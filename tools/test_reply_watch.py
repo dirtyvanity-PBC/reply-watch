@@ -61,8 +61,10 @@ class Changes(unittest.TestCase):
             self.assertIn(want, text)
         self.assertEqual(changes(dict(BASE, checks_failed=1), dict(BASE)), ["checks green again"])
 
-    def test_new_item_is_announced(self):
-        self.assertEqual(changes(None, BASE), ["now watching (open)"])
+    def test_new_item_reports_only_someone_elses_last_word(self):
+        self.assertEqual(changes(None, BASE), ["newly watched; last comment is maint's: c1"])
+        self.assertEqual(changes(None, dict(BASE, last_by="dirtyvanity")), [])
+        self.assertEqual(changes(None, dict(BASE, comments=0, last_by=None)), [])
 
 
 if __name__ == "__main__":

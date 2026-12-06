@@ -124,8 +124,11 @@ def snapshot(repo, n, kind):
 
 def changes(old, new):
     """Lines worth a session's attention; empty when nothing changed or only we acted."""
-    if old is None:
-        return [f"now watching ({new['state']})"]
+    if old is None:  # newly found: news only if someone else had the last word
+        who = new.get("last_by") or ""
+        if who and who.lower() != AUTHOR and not who.endswith("[bot]"):
+            return [f"newly watched; last comment is {who}'s: {new['last_url']}"]
+        return []
     out = []
     if new["state"] != old["state"]:
         out.append(f"state {old['state']} -> {new['state']}")
