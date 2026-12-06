@@ -1,0 +1,43 @@
+# Reply watch: maintainer replies on upstream PRs and issues, every 15 minutes, without John's Mac.
+# Copied from dirtyvanity-PBC/oss-contributions reply-watch/ by tools/publish-reply-watch.sh; change it there.
+# Public repo, so Actions minutes are free (John, 2026-12-06).
+name: reply watch
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: reply-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/test_reply_watch.py
+      - run: python3 tools/reply_watch.py --search
+      - name: Tell the inbox
+        run: |
+          [ -s reply-watch-report.md ] || exit 0
+          inbox=$(gh api "repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:reply-inbox" --jq '.[0].number // empty')
+          if [ -n "$inbox" ]; then
+            gh api "repos/${{ github.repository }}/issues/$inbox/comments" -F body=@reply-watch-report.md --jq .html_url
+          else
+            echo "::warning::no open reply-inbox PR; opening an issue instead"
+            gh api "repos/${{ github.repository }}/issues" -f title="Reply watch: upstream activity" -F body=@reply-watch-report.md --jq .html_url
+          fi
+      - name: Save state if changed
+        run: |
+          [ -z "$(git status --porcelain tracking/watch-state.json)" ] && exit 0
+          git config user.name "reply-watch (GitHub Action)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tracking/watch-state.json && git commit -qm "reply watch: state"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1

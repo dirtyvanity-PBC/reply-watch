@@ -1,1 +1,13 @@
 # reply-watch
+
+Watches public upstream issues and pull requests that involve [dirtyvanity](https://github.com/dirtyvanity) for
+maintainer replies, reviews, merges, closes and failing checks. Every 15 minutes, a GitHub Actions run searches
+GitHub for open public issues and PRs that involve him outside his own accounts, compares them with the last run
+(`tracking/watch-state.json`), and comments on the reply inbox (the open draft PR from branch `reply-inbox`) when
+something changed. Our own comments are not reported.
+
+It reads only public data, with the built-in Actions token. Nothing here is secret. The repo is public so the runs
+cost no Actions minutes (John's call, 2026-12-06).
+
+The source of truth is dirtyvanity-PBC/oss-contributions (private): `tools/reply_watch.py`, its tests and this
+folder (`reply-watch/`) live there, and `tools/publish-reply-watch.sh` copies them here. Change them there, not here.

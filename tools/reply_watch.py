@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Reply watch: notice maintainer replies on upstream PRs and issues without John's Mac.
+
+Hazel (Claude), 2026-12-06. The Mac loop (~/oss-watch) died whenever its Remote Control session parked, and a
+maintainer reply went unseen. This runs in GitHub Actions (reply-watch.yml), reads only public upstream data with the
+built-in token, and comments on the reply inbox (a draft PR in this repo) when something needs us. A session
+subscribed to that PR wakes on the comment; any session can also read the inbox's comments.
+
+What it watches comes from tracking/contributions.csv, so there is no second list to keep: for each issue URL, the
+last row decides; statuses in ACTIVE are watched, and so is every pull request URL in that issue's notes that John
+(dirtyvanity) opened. tracking/watch-extra.txt adds lines "owner/repo number pr|issue" by hand.
+
+  python3 tools/reply_watch.py              # check, print what changed, update the state file
+  python3 tools/reply_watch.py --search     # also find items by GitHub search (every open public issue or PR that
+                                            # involves John outside his own accounts); the public reply-watch repo
+                                            # uses only this, since it has no contributions.csv
+  python3 tools/reply_watch.py --dry-run    # check and print, change nothing
+Items watched last run and still open stay watched, so a close or merge is reported after search stops finding them.
+State: tracking/watch-state.json. With no state yet, the first run records a baseline and reports only the items
+where someone else had the last word (a reply that may still be waiting on us).
+Needs `gh` signed in (GH_TOKEN in Actions).
+"""
+import csv, json, pathlib, re, subprocess, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CSV = ROOT / "tracking" / "contributions.csv"
+EXTRA = ROOT / "tracking" / "watch-extra.txt"
+STATE = ROOT / "tracking" / "watch-state.json"
+AUTHOR = "dirtyvanity"
+OWN = ["dirtyvanity", "dirtyvanity-PBC", "John-Keeley"]
+ACTIVE = {"opened", "review-fix", "watch", "asked", "pushed"}
+ISSUE_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/(issues|pull)/(\d+)")
+
+
+def gh(path):
+    r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(f"{path}: {r.stderr.strip()[:200]}")
+    return json.loads(r.stdout)
+
+
+def items(csv_text, extra_text=""):
+    """Return {(repo, number): kind} to watch; kind is 'pr' or 'issue', or 'pr?' for a PR whose author is unchecked."""
+    last, notes = {}, {}
+    for row in csv.DictReader(csv_text.splitlines()):
+        url = (row.get("issue_url") or "").strip()
+        m = ISSUE_URL.fullmatch(url)
+        if not m:
+            continue
+        last[url] = (row.get("status") or "").strip()
+        notes.setdefault(url, []).append(row.get("notes") or "")
+    out = {}
+    for url, status in last.items():
+        if status not in ACTIVE:
+            continue
+        repo, kind, n = ISSUE_URL.fullmatch(url).groups()
+        out[(repo, int(n))] = "pr" if kind == "pull" else "issue"
+        for note in notes[url]:
+            for r, k, num in ISSUE_URL.findall(note):
+                if k == "pull" and r.lower() == repo.lower():
+                    out.setdefault((r, int(num)), "pr?")
+    for line in extra_text.splitlines():
+        parts = line.split("#")[0].split()
+        if len(parts) == 3 and parts[1].isdigit() and parts[2] in ("pr", "issue"):
+            out[(parts[0], int(parts[1]))] = parts[2]
+    return out
+
+
+def search_items():
+    """Open public issues and PRs that involve John (author, commenter, mention) in repos he doesn't own."""
+    out = {}
+    for kind, flag in (("issue", "is:issue"), ("pr", "is:pr")):  # search now requires one of the two
+        q = f"involves:{AUTHOR} is:open is:public {flag} " + " ".join(f"-user:{o}" for o in OWN)
+        for page in range(1, 6):
+            r = subprocess.run(["gh", "api", "-X", "GET", "search/issues", "-f", f"q={q}", "-f", "per_page=100",
+                                "-f", f"page={page}"], capture_output=True, text=True)
+            if r.returncode:
+                raise RuntimeError(f"search: {r.stderr.strip()[:200]}")
+            found = json.loads(r.stdout)["items"]
+            for it in found:
+                out[(it["repository_url"].split("/repos/", 1)[1], it["number"])] = kind
+            if len(found) < 100:
+                break
+    return out
+
+
+def carried(old):
+    """Items open at the last run: keep checking them until their close or merge is seen."""
+    out = {}
+    for key, s in old.items():
+        repo, n = key.rsplit("#", 1)
+        if s.get("state") == "open":
+            out[(repo, int(n))] = "pr" if "merged" in s else "issue"
+    return out
+
+
+def snapshot(repo, n, kind):
+    """What we compare between runs. None means skip (a PR someone else opened)."""
+    issue = gh(f"repos/{repo}/issues/{n}")
+    is_pr = "pull_request" in issue
+    if kind == "pr?" and (not is_pr or issue["user"]["login"].lower() != AUTHOR):
+        return None
+    s = {"url": issue["html_url"], "title": issue["title"][:80], "state": issue["state"],
+         "comments": issue["comments"], "last_by": None, "last_url": None}
+    if issue["comments"]:
+        page = (issue["comments"] - 1) // 100 + 1
+        cs = gh(f"repos/{repo}/issues/{n}/comments?per_page=100&page={page}")
+        if cs:
+            s["last_by"], s["last_url"] = cs[-1]["user"]["login"], cs[-1]["html_url"]
+    if is_pr:
+        pr = gh(f"repos/{repo}/pulls/{n}")
+        s["merged"] = pr["merged"]
+        s["review_comments"] = pr["review_comments"]
+        reviews = gh(f"repos/{repo}/pulls/{n}/reviews?per_page=100")
+        others = [r for r in reviews if r["user"]["login"].lower() != AUTHOR]
+        s["reviews"] = len(others)
+        if others:
+            s["review_last"] = f'{others[-1]["user"]["login"]} {others[-1]["state"]}'
+            s["review_url"] = others[-1]["html_url"]
+        runs = gh(f'repos/{repo}/commits/{pr["head"]["sha"]}/check-runs?per_page=100').get("check_runs", [])
+        s["checks_failed"] = sum(1 for c in runs if c["conclusion"] in ("failure", "timed_out", "action_required"))
+    return s
+
+
+def changes(old, new):
+    """Lines worth a session's attention; empty when nothing changed or only we acted."""
+    if old is None:
+        return [f"now watching ({new['state']})"]
+    out = []
+    if new["state"] != old["state"]:
+        out.append(f"state {old['state']} -> {new['state']}")
+    if new.get("merged") and not old.get("merged"):
+        out.append("MERGED upstream")
+    if new["comments"] > old["comments"] and (new["last_by"] or "").lower() != AUTHOR:
+        out.append(f"{new['comments'] - old['comments']} new comment(s), last by {new['last_by']}: {new['last_url']}")
+    if new.get("reviews", 0) > old.get("reviews", 0):
+        out.append(f"new review: {new.get('review_last')}: {new.get('review_url')}")
+    if new.get("review_comments", 0) > old.get("review_comments", 0):
+        out.append(f"{new['review_comments'] - old.get('review_comments', 0)} new inline review comment(s)")
+    if new.get("checks_failed", 0) and not old.get("checks_failed", 0):
+        out.append(f"{new['checks_failed']} check(s) failing")
+    if old.get("checks_failed", 0) and new.get("checks_failed") == 0:
+        out.append("checks green again")
+    return out
+
+
+def report(found):
+    lines = ["**Reply watch** found activity that may need us. Upstream writes go through the Mac publisher.", ""]
+    for key, (s, what) in sorted(found.items()):
+        lines.append(f"• [{key}]({s['url']}) {s['title']}")
+        lines += [f"  • {w}" for w in what]
+    return "\n".join(lines)
+
+
+def main(argv):
+    dry = "--dry-run" in argv
+    baseline = not STATE.exists()
+    old = {} if baseline else json.loads(STATE.read_text())
+    watch = carried(old)
+    if "--search" in argv:
+        watch.update(search_items())
+    for k, v in items(CSV.read_text() if CSV.exists() else "", EXTRA.read_text() if EXTRA.exists() else "").items():
+        watch.setdefault(k, v)
+    new, found, errors = {}, {}, []
+    for (repo, n), kind in sorted(watch.items()):
+        key = f"{repo}#{n}"
+        try:
+            s = snapshot(repo, n, kind)
+        except RuntimeError as e:
+            errors.append(str(e))
+            if key in old:
+                new[key] = old[key]
+            continue
+        if s is None:
+            continue
+        new[key] = s
+        if baseline:
+            who = s.get("last_by") or ""
+            what = [f"last comment is {who}'s: {s['last_url']}"] if who and who.lower() != AUTHOR and not who.endswith("[bot]") else []
+        else:
+            what = changes(old.get(key), s)
+        if what:
+            found[key] = (s, what)
+    print(f"watched {len(new)} item(s), {len(found)} with news, {len(errors)} error(s)"
+          + (" (baseline run)" if baseline else ""))
+    for e in errors:
+        print("error:", e, file=sys.stderr)
+    body = report(found) if found else ""
+    if body:
+        print(body)
+    if not dry:
+        STATE.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
+        (ROOT / "reply-watch-report.md").write_text(body)
+    # Every item failing means the watcher is blind; fail loudly instead of succeeding while doing nothing (D-0004).
+    return 1 if watch and errors and len(errors) >= len(watch) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
