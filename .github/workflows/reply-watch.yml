@@ -22,6 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/test_reply_watch.py
+      - name: Load state from the watch-state branch
+        run: |
+          if git fetch -q origin watch-state; then git show FETCH_HEAD:tracking/watch-state.json > tracking/watch-state.json; fi
       - run: python3 tools/reply_watch.py --search
       - name: Tell the inbox
         run: |
@@ -33,11 +36,20 @@ jobs:
             echo "::warning::no open reply-inbox PR; opening an issue instead"
             gh api "repos/${{ github.repository }}/issues" -f title="Reply watch: upstream activity" -F body=@reply-watch-report.md --jq .html_url
           fi
+      # Wren, 2026-12-07: the org ruleset now requires a pull request for main (runs failed from 03:01 UTC), so the
+      # state lives on its own branch, watch-state, which no ruleset covers. main's copy is only the first baseline.
       - name: Save state if changed
         run: |
-          [ -z "$(git status --porcelain tracking/watch-state.json)" ] && exit 0
+          cp tracking/watch-state.json "$RUNNER_TEMP/state.json"
+          git checkout -q -- tracking/watch-state.json
           git config user.name "reply-watch (GitHub Action)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tracking/watch-state.json && git commit -qm "reply watch: state"
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
-          exit 1 
+          if git fetch -q origin watch-state; then
+            git checkout -q -B watch-state FETCH_HEAD
+          else
+            git checkout -q --orphan watch-state && git rm -rqf --cached . && git clean -qfd -e reply-watch-report.md
+          fi
+          mkdir -p tracking && cp "$RUNNER_TEMP/state.json" tracking/watch-state.json
+          git add tracking/watch-state.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "reply watch: state" && git push -q origin HEAD:watch-state
