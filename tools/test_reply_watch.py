@@ -4,7 +4,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from reply_watch import carried, changes, items  # noqa: E402
+import datetime as dt  # noqa: E402
+from reply_watch import carried, changes, items, young  # noqa: E402
 
 CSV = """date,repo,issue_url,branch,status,notes
 2026-12-01,a/b,https://github.com/a/b/issues/1,,watch,"first look"
@@ -42,6 +43,16 @@ class Carried(unittest.TestCase):
         self.assertEqual(carried(old), {("a/b", 1): "pr", ("c/d", 3): "issue"})
 
 
+class Young(unittest.TestCase):
+    def test_only_open_prs_opened_recently(self):
+        now = dt.datetime(2026, 12, 7, 19, 0, tzinfo=dt.timezone.utc)
+        state = {"a/b#1": dict(BASE, opened="2026-12-07T18:28:09Z"),
+                 "a/b#2": dict(BASE, opened="2026-12-07T17:00:00Z"),
+                 "a/b#3": {"state": "open", "opened": "2026-12-07T18:50:00Z"},  # an issue, not a PR
+                 "a/b#4": dict(BASE, state="closed", opened="2026-12-07T18:50:00Z")}
+        self.assertEqual(young(state, now=now), ["a/b#1"])
+
+
 class Changes(unittest.TestCase):
     def test_nothing_changed(self):
         self.assertEqual(changes(BASE, dict(BASE)), [])
@@ -61,11 +72,22 @@ class Changes(unittest.TestCase):
             self.assertIn(want, text)
         self.assertEqual(changes(dict(BASE, checks_failed=1), dict(BASE)), ["checks green again"])
 
-    def test_new_item_reports_only_someone_elses_last_word(self):
+    def test_new_item_reports_what_others_already_did(self):
         self.assertEqual(changes(None, BASE), ["newly watched; last comment is maint's: c1"])
         self.assertEqual(changes(None, dict(BASE, last_by="dirtyvanity")), [])
         self.assertEqual(changes(None, dict(BASE, comments=0, last_by=None)), [])
+        # mssql-django 636 (2026-12-07): an automated review arrived before the watcher first saw the PR.
+        bot = dict(BASE, comments=0, last_by=None, reviews=1, review_last="copilot-pull-request-reviewer[bot] COMMENTED",
+                   review_url="r1", review_comments=3)
+        out = " | ".join(changes(None, bot))
+        self.assertIn("copilot-pull-request-reviewer[bot] COMMENTED: r1", out)
+        self.assertIn("3 inline review comment(s)", out)
+        self.assertIn("1 check(s) failing", " ".join(changes(None, dict(BASE, last_by=None, checks_failed=1))))
+        self.assertIn("bot[bot]", " ".join(changes(None, dict(BASE, last_by="bot[bot]"))))
 
+    def test_changes_requested_is_flagged(self):
+        out = changes(BASE, dict(BASE, reviews=1, review_last="m CHANGES_REQUESTED", review_url="r"))
+        self.assertTrue(out[0].startswith("CHANGES REQUESTED"), out)
 
 if __name__ == "__main__":
     unittest.main()
