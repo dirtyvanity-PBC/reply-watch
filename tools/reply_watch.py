@@ -20,7 +20,7 @@ State: tracking/watch-state.json. With no state yet, the first run records a bas
 where someone else had the last word (a reply that may still be waiting on us).
 Needs `gh` signed in (GH_TOKEN in Actions).
 """
-import csv, json, pathlib, re, subprocess, sys
+import csv, datetime as dt, json, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CSV = ROOT / "tracking" / "contributions.csv"
@@ -100,7 +100,7 @@ def snapshot(repo, n, kind):
     is_pr = "pull_request" in issue
     if kind == "pr?" and (not is_pr or issue["user"]["login"].lower() != AUTHOR):
         return None
-    s = {"url": issue["html_url"], "title": issue["title"][:80], "state": issue["state"],
+    s = {"url": issue["html_url"], "title": issue["title"][:80], "state": issue["state"], "opened": issue["created_at"],
          "comments": issue["comments"], "last_by": None, "last_url": None}
     if issue["comments"]:
         page = (issue["comments"] - 1) // 100 + 1
@@ -124,11 +124,18 @@ def snapshot(repo, n, kind):
 
 def changes(old, new):
     """Lines worth a session's attention; empty when nothing changed or only we acted."""
-    if old is None:  # newly found: news only if someone else had the last word
+    if old is None:  # newly found: report whatever others already did (bots too: an automated review asks for work)
+        out = []
         who = new.get("last_by") or ""
-        if who and who.lower() != AUTHOR and not who.endswith("[bot]"):
-            return [f"newly watched; last comment is {who}'s: {new['last_url']}"]
-        return []
+        if who and who.lower() != AUTHOR:
+            out.append(f"newly watched; last comment is {who}'s: {new['last_url']}")
+        if new.get("reviews", 0):
+            out.append(f"newly watched; review: {new.get('review_last')}: {new.get('review_url')}")
+        if new.get("review_comments", 0):
+            out.append(f"newly watched; {new['review_comments']} inline review comment(s)")
+        if new.get("checks_failed", 0):
+            out.append(f"newly watched; {new['checks_failed']} check(s) failing")
+        return out
     out = []
     if new["state"] != old["state"]:
         out.append(f"state {old['state']} -> {new['state']}")
@@ -137,13 +144,26 @@ def changes(old, new):
     if new["comments"] > old["comments"] and (new["last_by"] or "").lower() != AUTHOR:
         out.append(f"{new['comments'] - old['comments']} new comment(s), last by {new['last_by']}: {new['last_url']}")
     if new.get("reviews", 0) > old.get("reviews", 0):
-        out.append(f"new review: {new.get('review_last')}: {new.get('review_url')}")
+        flag = "CHANGES REQUESTED, " if "CHANGES_REQUESTED" in (new.get("review_last") or "") else ""
+        out.append(f"{flag}new review: {new.get('review_last')}: {new.get('review_url')}")
     if new.get("review_comments", 0) > old.get("review_comments", 0):
         out.append(f"{new['review_comments'] - old.get('review_comments', 0)} new inline review comment(s)")
     if new.get("checks_failed", 0) and not old.get("checks_failed", 0):
         out.append(f"{new['checks_failed']} check(s) failing")
     if old.get("checks_failed", 0) and new.get("checks_failed") == 0:
         out.append("checks green again")
+    return out
+
+
+def young(state, minutes=45, now=None):
+    """Open PRs opened in the last `minutes`."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    out = []
+    for key, s in state.items():
+        if s.get("state") == "open" and "merged" in s and s.get("opened"):
+            age = now - dt.datetime.fromisoformat(s["opened"].replace("Z", "+00:00"))
+            if age.total_seconds() < minutes * 60:
+                out.append(key)
     return out
 
 
@@ -194,6 +214,8 @@ def main(argv):
     if not dry:
         STATE.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
         (ROOT / "reply-watch-report.md").write_text(body)
+        # Bots and CI answer a new PR within minutes; the workflow looks again soon while any PR is this young.
+        (ROOT / "reply-watch-young.txt").write_text(str(len(young(new))))
     # Every item failing means the watcher is blind; fail loudly instead of succeeding while doing nothing (D-0004).
     return 1 if watch and errors and len(errors) >= len(watch) else 0
 
