@@ -1,7 +1,8 @@
 # reply-watch
 
 Watches public upstream issues and pull requests that involve [dirtyvanity](https://github.com/dirtyvanity) for
-maintainer replies, reviews, merges, closes and failing checks. Every 15 minutes, a GitHub Actions run searches
+comments and reviews from people, merges, closes and checks turning red (bot notes such as CodeRabbit, Copilot,
+codecov and azure-pipelines are ignored, John 2026-12-08). Every 15 minutes, a GitHub Actions run searches
 GitHub for open public issues and PRs that involve him outside his own accounts, compares them with the last run
 (`tracking/watch-state.json`), and comments on the reply inbox (the open draft PR from branch `reply-inbox`) when
 something changed. Our own comments are not reported.

@@ -3,7 +3,9 @@
 
 Hazel (Claude), 2026-12-06. The Mac loop (~/oss-watch) died whenever its Remote Control session parked, and a
 maintainer reply went unseen. This runs in GitHub Actions (reply-watch.yml), reads only public upstream data with the
-built-in token, and comments on the reply inbox (a draft PR in this repo) when something needs us. A session
+built-in token, and comments on the reply inbox (a draft PR in this repo) when something needs us: a person's
+comment or review, a merge or close, or a check turning red. Bot notes (CodeRabbit, Copilot, codecov, azure-pipelines)
+are not reported (John, 2026-12-08). A session
 subscribed to that PR wakes on the comment; any session can also read the inbox's comments.
 
 What it watches comes from tracking/contributions.csv, so there is no second list to keep: for each issue URL, the
@@ -94,6 +96,22 @@ def carried(old):
     return out
 
 
+# Accounts that post as users but are bots. GitHub Apps show type "Bot" or a "[bot]" suffix and need no entry.
+KNOWN_BOTS = {"codecov-commenter", "claassistant", "cla-bot", "msftbot", "dotnet-policy-service", "sonarcloud",
+              "sonarqubecloud", "netlify", "vercel", "coveralls", "changeset-bot", "pre-commit-ci", "linux-foundation-easycla"}
+
+
+def is_bot(user):
+    """Bots and CI: CodeRabbit, Copilot reviews, codecov, azure-pipelines, CLA bots. Their notes are not news (John, 2026-12-08)."""
+    login = (user.get("login") or "").lower()
+    return user.get("type") == "Bot" or login.endswith("[bot]") or login in KNOWN_BOTS
+
+
+def human(user):
+    """Someone other than John and other than a bot."""
+    return (user.get("login") or "").lower() != AUTHOR and not is_bot(user)
+
+
 def snapshot(repo, n, kind):
     """What we compare between runs. None means skip (a PR someone else opened)."""
     issue = gh(f"repos/{repo}/issues/{n}")
@@ -101,57 +119,54 @@ def snapshot(repo, n, kind):
     if kind == "pr?" and (not is_pr or issue["user"]["login"].lower() != AUTHOR):
         return None
     s = {"url": issue["html_url"], "title": issue["title"][:80], "state": issue["state"], "opened": issue["created_at"],
-         "comments": issue["comments"], "last_by": None, "last_url": None}
-    if issue["comments"]:
-        page = (issue["comments"] - 1) // 100 + 1
-        cs = gh(f"repos/{repo}/issues/{n}/comments?per_page=100&page={page}")
-        if cs:
-            s["last_by"], s["last_url"] = cs[-1]["user"]["login"], cs[-1]["html_url"]
+         "comments": issue["comments"], "human_last_by": None, "human_last_url": None}
+    last = (issue["comments"] - 1) // 100 + 1 if issue["comments"] else 0
+    for page in [p for p in (last, last - 1) if p > 0]:  # the newest comment by a person; one page back if all bots
+        people = [c for c in gh(f"repos/{repo}/issues/{n}/comments?per_page=100&page={page}") if not is_bot(c["user"])]
+        if people:
+            s["human_last_by"], s["human_last_url"] = people[-1]["user"]["login"], people[-1]["html_url"]
+            break
     if is_pr:
         pr = gh(f"repos/{repo}/pulls/{n}")
         s["merged"] = pr["merged"]
-        s["review_comments"] = pr["review_comments"]
         reviews = gh(f"repos/{repo}/pulls/{n}/reviews?per_page=100")
-        others = [r for r in reviews if r["user"]["login"].lower() != AUTHOR]
-        s["reviews"] = len(others)
-        if others:
-            s["review_last"] = f'{others[-1]["user"]["login"]} {others[-1]["state"]}'
-            s["review_url"] = others[-1]["html_url"]
+        people = [r for r in reviews if human(r["user"])]  # a person's inline comments always come in a review
+        s["human_reviews"] = len(people)
+        if people:
+            s["review_last"] = f'{people[-1]["user"]["login"]} {people[-1]["state"]}'
+            s["review_url"] = people[-1]["html_url"]
         runs = gh(f'repos/{repo}/commits/{pr["head"]["sha"]}/check-runs?per_page=100').get("check_runs", [])
-        s["checks_failed"] = sum(1 for c in runs if c["conclusion"] in ("failure", "timed_out", "action_required"))
+        # action_required is a first-time-contributor approval wait, not a red check of ours.
+        s["checks_failed"] = sum(1 for c in runs if c["conclusion"] in ("failure", "timed_out"))
     return s
 
 
 def changes(old, new):
-    """Lines worth a session's attention; empty when nothing changed or only we acted."""
-    if old is None:  # newly found: report whatever others already did (bots too: an automated review asks for work)
+    """News only: a person's comment or review, a merge or close, a check turning red. Bots and our own acts are not."""
+    who = (new.get("human_last_by") or "").lower()
+    if old is None:  # newly found: report what people already did, and red checks
         out = []
-        who = new.get("last_by") or ""
-        if who and who.lower() != AUTHOR:
-            out.append(f"newly watched; last comment is {who}'s: {new['last_url']}")
-        if new.get("reviews", 0):
+        if who and who != AUTHOR:
+            out.append(f"newly watched; last comment is {new['human_last_by']}'s: {new['human_last_url']}")
+        if new.get("human_reviews", 0):
             out.append(f"newly watched; review: {new.get('review_last')}: {new.get('review_url')}")
-        if new.get("review_comments", 0):
-            out.append(f"newly watched; {new['review_comments']} inline review comment(s)")
         if new.get("checks_failed", 0):
             out.append(f"newly watched; {new['checks_failed']} check(s) failing")
         return out
     out = []
-    if new["state"] != old["state"]:
-        out.append(f"state {old['state']} -> {new['state']}")
     if new.get("merged") and not old.get("merged"):
         out.append("MERGED upstream")
-    if new["comments"] > old["comments"] and (new["last_by"] or "").lower() != AUTHOR:
-        out.append(f"{new['comments'] - old['comments']} new comment(s), last by {new['last_by']}: {new['last_url']}")
-    if new.get("reviews", 0) > old.get("reviews", 0):
+    elif new["state"] != old["state"]:
+        out.append("closed without merge" if new["state"] == "closed" else f"state {old['state']} -> {new['state']}")
+    # A field missing from old state (written before 2026-12-08) is a baseline, not news.
+    if ("human_last_url" in old and new.get("human_last_url") != old["human_last_url"]
+            and new.get("human_last_url") and who != AUTHOR):
+        out.append(f"new comment by {new['human_last_by']}: {new['human_last_url']}")
+    if "human_reviews" in old and new.get("human_reviews", 0) > old["human_reviews"]:
         flag = "CHANGES REQUESTED, " if "CHANGES_REQUESTED" in (new.get("review_last") or "") else ""
         out.append(f"{flag}new review: {new.get('review_last')}: {new.get('review_url')}")
-    if new.get("review_comments", 0) > old.get("review_comments", 0):
-        out.append(f"{new['review_comments'] - old.get('review_comments', 0)} new inline review comment(s)")
     if new.get("checks_failed", 0) and not old.get("checks_failed", 0):
         out.append(f"{new['checks_failed']} check(s) failing")
-    if old.get("checks_failed", 0) and new.get("checks_failed") == 0:
-        out.append("checks green again")
     return out
 
 
@@ -198,8 +213,8 @@ def main(argv):
             continue
         new[key] = s
         if baseline:
-            who = s.get("last_by") or ""
-            what = [f"last comment is {who}'s: {s['last_url']}"] if who and who.lower() != AUTHOR and not who.endswith("[bot]") else []
+            who = s.get("human_last_by") or ""
+            what = [f"last comment is {who}'s: {s['human_last_url']}"] if who and who.lower() != AUTHOR else []
         else:
             what = changes(old.get(key), s)
         if what:

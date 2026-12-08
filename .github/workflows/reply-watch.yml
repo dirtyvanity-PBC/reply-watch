@@ -56,8 +56,7 @@ jobs:
           git add tracking/watch-state.json
           git diff --cached --quiet && exit 0
           git commit -qm "reply watch: state" && git push -q origin HEAD:watch-state
-      # Hazel, 2026-12-07: bots and CI answer a new PR within minutes (mssql-django 636's automated review waited for
-      # the hourly start). While a PR opened in the last 45 minutes is open, look again in 10 minutes. It stops on its own.
+      # Hazel, 2026-12-07: CI answers a new PR within minutes, and a red check there is ours to fix fast. While a PR opened in the last 45 minutes is open, look again in 10 minutes. It stops on its own.
       - name: Look again soon while a PR is new
         run: |
           n=$(cat "$RUNNER_TEMP/reply-watch-young.txt" 2>/dev/null || echo 0)
