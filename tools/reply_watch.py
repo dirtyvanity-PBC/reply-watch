@@ -17,6 +17,9 @@ last row decides; statuses in ACTIVE are watched, and so is every pull request U
                                             # involves John outside his own accounts); the public reply-watch repo
                                             # uses only this, since it has no contributions.csv
   python3 tools/reply_watch.py --dry-run    # check and print, change nothing
+  --search also reports INVITE items: open, unassigned issues labeled help wanted (or good first issue, accepting
+  PRs, up-for-grabs) opened in the last 3 days in a repo that has merged a PR of John's. A maintainer who merged our
+  work and asks for help is the best lead there is (John, 2026-12-08: SqlServerDsc #2503 nearly went unseen).
 Items watched last run and still open stay watched, so a close or merge is reported after search stops finding them.
 State: tracking/watch-state.json. With no state yet, the first run records a baseline and reports only the items
 where someone else had the last word (a reply that may still be waiting on us).
@@ -86,10 +89,55 @@ def search_items():
     return out
 
 
+INVITE_LABELS = ["help wanted", "good first issue", "accepting prs", "accepting-pr", "up-for-grabs"]
+INVITE_DAYS = 3
+
+
+def search(q, pages=3):
+    out = []
+    for page in range(1, pages + 1):
+        r = subprocess.run(["gh", "api", "-X", "GET", "search/issues", "-f", f"q={q}", "-f", "per_page=100",
+                            "-f", f"page={page}"], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"search: {r.stderr.strip()[:200]}")
+        found = json.loads(r.stdout)["items"]
+        out += found
+        if len(found) < 100:
+            break
+    return out
+
+
+def is_invite(it, since):
+    """An open, unassigned issue (not a PR) with an invite label, opened at or after `since`."""
+    labels = {l["name"].lower() for l in it.get("labels", [])}
+    return ("pull_request" not in it and it.get("state") == "open" and not it.get("assignees")
+            and labels & set(INVITE_LABELS) and it.get("created_at", "") >= since)
+
+
+def invites(seen, now=None):
+    """Fresh help-wanted issues in repos that merged a PR of John's, not reported before. Returns (new, all keys).
+    One search finds the repos; each repo's recent issues come from the issues API, because invite searches with
+    label lists hit GitHub's secondary rate limit after one or two queries."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    own = " ".join(f"-user:{o}" for o in OWN)
+    repos = {it["repository_url"].split("/repos/", 1)[1]
+             for it in search(f"is:pr is:merged is:public author:{AUTHOR} {own}")}
+    since = (now - dt.timedelta(days=INVITE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found = {}
+    for repo in sorted(repos):
+        for it in gh(f"repos/{repo}/issues?state=open&sort=created&direction=desc&per_page=100&since={since}"):
+            if is_invite(it, since):
+                found[f"{repo}#{it['number']}"] = it
+    fresh = {k: it for k, it in found.items() if k not in seen}
+    return fresh, sorted(found)
+
+
 def carried(old):
     """Items open at the last run: keep checking them until their close or merge is seen."""
     out = {}
     for key, s in old.items():
+        if key.startswith("_"):
+            continue
         repo, n = key.rsplit("#", 1)
         if s.get("state") == "open":
             out[(repo, int(n))] = "pr" if "merged" in s else "issue"
@@ -175,7 +223,7 @@ def young(state, minutes=45, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     out = []
     for key, s in state.items():
-        if s.get("state") == "open" and "merged" in s and s.get("opened"):
+        if not key.startswith("_") and s.get("state") == "open" and "merged" in s and s.get("opened"):
             age = now - dt.datetime.fromisoformat(s["opened"].replace("Z", "+00:00"))
             if age.total_seconds() < minutes * 60:
                 out.append(key)
@@ -195,8 +243,13 @@ def main(argv):
     baseline = not STATE.exists()
     old = {} if baseline else json.loads(STATE.read_text())
     watch = carried(old)
+    invited, invite_keys = {}, old.get("_invites", [])
     if "--search" in argv:
         watch.update(search_items())
+        try:
+            invited, invite_keys = invites(set(old.get("_invites", [])))
+        except Exception as e:   # invites are extra; never let them blind the watch itself
+            print("error: invites:", e, file=sys.stderr)
     for k, v in items(CSV.read_text() if CSV.exists() else "", EXTRA.read_text() if EXTRA.exists() else "").items():
         watch.setdefault(k, v)
     new, found, errors = {}, {}, []
@@ -219,7 +272,12 @@ def main(argv):
             what = changes(old.get(key), s)
         if what:
             found[key] = (s, what)
-    print(f"watched {len(new)} item(s), {len(found)} with news, {len(errors)} error(s)"
+    for key, it in sorted(invited.items()):
+        labels = ", ".join(l["name"] for l in it.get("labels", []) if l["name"].lower() in INVITE_LABELS)
+        found[key] = ({"url": it["html_url"], "title": it["title"]},
+                      [f"INVITE: new {labels} issue by {it['user']['login']} in a repo that merged our work; claim first"])
+    new["_invites"] = invite_keys
+    print(f"watched {len(new) - 1} item(s), {len(invited)} invite(s), {len(found)} with news, {len(errors)} error(s)"
           + (" (baseline run)" if baseline else ""))
     for e in errors:
         print("error:", e, file=sys.stderr)
