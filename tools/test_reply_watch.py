@@ -5,7 +5,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime as dt  # noqa: E402
-from reply_watch import carried, changes, human, is_bot, items, young  # noqa: E402
+import reply_watch  # noqa: E402
+from reply_watch import carried, changes, human, is_invite, is_bot, items, young  # noqa: E402
 
 CSV = """date,repo,issue_url,branch,status,notes
 2026-12-01,a/b,https://github.com/a/b/issues/1,,watch,"first look"
@@ -110,3 +111,32 @@ class Bots(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Invites(unittest.TestCase):
+    def test_only_open_unassigned_labeled_fresh_issues(self):
+        ok = {"state": "open", "assignees": [], "labels": [{"name": "Help Wanted"}], "created_at": "2026-12-08T17:57:40Z"}
+        self.assertTrue(is_invite(ok, "2026-12-05T00:00:00Z"))
+        for bad in ({**ok, "pull_request": {}}, {**ok, "assignees": [{"login": "x"}]}, {**ok, "state": "closed"},
+                    {**ok, "labels": [{"name": "bug"}]}, {**ok, "created_at": "2026-12-01T00:00:00Z"}):
+            self.assertFalse(is_invite(bad, "2026-12-05T00:00:00Z"))
+
+    def test_only_unseen_invites_are_new(self):
+        merged = [{"repository_url": "https://api.github.com/repos/d/SqlServerDsc"}]
+        hit = {"number": 2503, "state": "open", "assignees": [], "created_at": "2099-01-01T00:00:00Z",
+               "html_url": "u", "title": "t", "labels": [{"name": "help wanted"}], "user": {"login": "johlju"}}
+        old, old_gh = reply_watch.search, reply_watch.gh
+        reply_watch.search = lambda q, pages=3: merged
+        reply_watch.gh = lambda path: [hit] if path.startswith("repos/d/SqlServerDsc/issues?") else []
+        try:
+            fresh, keys = reply_watch.invites(set())
+            self.assertEqual(list(fresh), ["d/SqlServerDsc#2503"])
+            fresh, keys = reply_watch.invites(set(keys))
+            self.assertEqual(fresh, {})
+            self.assertEqual(keys, ["d/SqlServerDsc#2503"])
+        finally:
+            reply_watch.search, reply_watch.gh = old, old_gh
+
+    def test_carried_and_young_skip_the_invite_list(self):
+        self.assertEqual(carried({"_invites": ["a/b#1"]}), {})
+        self.assertEqual(young({"_invites": ["a/b#1"]}), [])
