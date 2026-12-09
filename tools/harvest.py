@@ -38,7 +38,7 @@ BLOCKING = re.compile(r"unconfirmed|wontfix|won't fix|duplicate|invalid|question
 STRONG = re.compile(r"help.?wanted|good.?first|up.?for.?grabs|accepting.?prs|contributions?.?welcome|E-easy|"
                     r"E-help|(?<!un)confirmed|accepted|status:.?ready|pr.?welcome", re.I)
 NOT_USER = re.compile(r"internal|untriaged|needs.?triage|known.?build.?error|blocking-clean-ci|test.?failure|"
-                      r"infrastructure|\bci\b|flaky|\brelease\b|backlog.?tracker|\bmeta\b|\bchore\b", re.I)
+                      r"infrastructure|\bci\b|flaky|upstream|\brelease\b|backlog.?tracker|\bmeta\b|\bchore\b", re.I)
 CLAIM = re.compile(r"(i'?d like to|can i|could i|may i|let me|i'?ll|i will|i want to|i can)\s+(work on|take|pick|"
                    r"fix|tackle|handle|try)|working on (this|it|a fix)|assign (it |this )?to me|assign me|"
                    r"i have a (fix|patch|branch)|pr (is )?(coming|incoming)|opened a pr", re.I)
