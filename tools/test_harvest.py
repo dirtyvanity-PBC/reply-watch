@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import harvest as h  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 9, tzinfo=dt.timezone.utc)
+h.html_get = lambda url, timeout=30: None  # tests never touch github.com
 
 
 def issue(n, **kw):
@@ -91,6 +92,26 @@ class Fetch(unittest.TestCase):
         self.assertEqual([i["n"] for i in out["o/r"]["issues"]], [2, 6])
         self.assertEqual(out["o/r"]["issues"][0]["tl"], "2026-12-08")
         self.assertFalse(out["o/r"]["outside_opened_90d"])
+
+    def test_restricted_pulls_page_marks_repo(self):  # Kozea/WeasyPrint #2979, 2026-12-09
+        def get(path, etag, token):
+            if "/timeline" in path:
+                return 200, [], None, 900
+            if "/pulls" in path:
+                return 200, [], "P", 900
+            return 200, [issue(1, title="export drops the last row", labels=[{"name": "help wanted"}])], "I", 900
+        seen = []
+        def page(url):
+            seen.append(url)
+            return "<span>Only collaborators can create PRs</span>" if "closed/" in url else "<span>New pull request</span>"
+        out, state = {}, {}
+        h.fetch([("closed/r", "x", 1), ("open/r", "x", 1)], state, out, 50, None, get=get, now=NOW, page=page)
+        self.assertTrue(out["closed/r"]["pr_restricted"])
+        self.assertFalse(out["open/r"]["pr_restricted"])
+        h.fetch([("closed/r", "x", 1)], state, out, 50, None, get=get, now=NOW, page=page)
+        self.assertEqual(len(seen), 2)  # read at most weekly
+        self.assertIsNone(h.score_issue(dict(out["closed/r"], outside_merged_90d=3, outside_opened_90d=True), out["closed/r"]["issues"][0], NOW.date()))
+        self.assertIsNotNone(h.score_issue(dict(out["open/r"], outside_merged_90d=3, outside_opened_90d=True), out["open/r"]["issues"][0], NOW.date()))
 
     def test_self_labeled_issues_are_dropped(self):
         k = {"labels": ["bug"], "assoc": "NONE", "author": "rep"}

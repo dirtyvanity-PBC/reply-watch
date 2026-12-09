@@ -212,8 +212,38 @@ def gh_get(path, etag, token):
         return e.code, None, etag, rem
 
 
-def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
+RESTRICTED = ("Pull request creation is restricted", "Only collaborators can create PRs")
+
+
+def html_get(url, timeout=30):
+    """A github.com web page, or None. The API doesn't show the "limit pull requests to collaborators" setting, but the
+    /pulls page says it (Kozea/WeasyPrint, 2026-12-09: an outside offer got "PRs are closed")."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read().decode("utf-8", "replace")
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+
+
+def pr_gate(repo, st, entry, now, page=html_get):
+    """Mark entry["pr_restricted"] from the repo's /pulls page, read at most weekly and only for repos with a pickable
+    issue (costs no API quota)."""
+    if not any(pickable(k) and not k["has_pr"] for k in entry["issues"]):
+        return
+    if st.get("pr_gate_on", "") >= (now - dt.timedelta(days=7)).strftime("%Y-%m-%d") and "pr_restricted" in st:
+        entry["pr_restricted"] = st["pr_restricted"]
+        return
+    body = page(f"https://github.com/{repo}/pulls")
+    if body is None:
+        return
+    st["pr_restricted"] = entry["pr_restricted"] = any(m in body for m in RESTRICTED)
+    st["pr_gate_on"] = now.strftime("%Y-%m-%d")
+
+
+def fetch(repos, state, issues, budget, token, get=gh_get, now=None, page=None):
     now = now or utcnow()
+    page = page or html_get
     order = sorted(repos, key=lambda r: state.get(r[0], {}).get("fetched", ""))
     calls = 0
     for repo, reg, downloads in order:
@@ -281,6 +311,7 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
                 k["tl"] = k["updated"]
             rem2 = min(rem2, rem3)
         entry["issues"] = [k for k in entry["issues"] if not dead(k)]
+        pr_gate(repo, st, entry, now, page)
         entry["fetched"] = st["fetched"][:10]
         issues[repo] = entry
         if min(rem1, rem2) < 60:
@@ -360,6 +391,8 @@ def score_issue(entry, it, today):
         return None
     if not it.get("tl"):
         return None  # timeline not read yet: a linked PR or claim could hide there (docling #864, #867)
+    if entry.get("pr_restricted"):
+        return None  # "Only collaborators can create PRs" on its /pulls page (Kozea/WeasyPrint #2979)
     if entry.get("outside_opened_90d") is False:
         return None  # no outsider opened a PR in 90 days (collab_only.py's test; pin-project-lite #91)
     om = entry.get("outside_merged_90d")
