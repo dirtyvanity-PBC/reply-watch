@@ -102,6 +102,7 @@ def keep_issue(it, now, refs):
     return {
         "n": it["number"], "title": it.get("title", "")[:160], "labels": labels,
         "assoc": it.get("author_association", ""), "comments": it.get("comments", 0),
+        "author": (it.get("user") or {}).get("login", ""),
         "created": created[:10], "updated": it.get("updated_at", "")[:10],
         "reactions": (it.get("reactions") or {}).get("total_count", 0),
         "has_pr": it["number"] in refs,
@@ -112,6 +113,7 @@ def dead(k):
     """Never worth screening: blocked label, crowded thread or docs-only."""
     labels = " ".join(k["labels"])
     return bool(BLOCKING.search(labels) or NOT_USER.search(labels) or k.get("claimed") or k.get("linked_pr") or
+                k.get("self_labeled") or
                 k["comments"] > 12 or
                 re.search(r"^\[?(operational|ci|flaky|test failure)|\bflaky\b|\bci\b", k["title"], re.I) or
                 re.search(r"\b(docs?|typo|readme|documentation)\b", f"{k['title']} {labels}", re.I))
@@ -136,6 +138,21 @@ def timeline_facts(events):
         elif kind == "commented" and e.get("author_association") not in MAINTAINER and CLAIM.search(e.get("body") or ""):
             claimed = True
     return linked, claimed
+
+
+def self_labeled(events, k):
+    """True when every wanted/bug label on the issue was put there by its own non-maintainer author (an issue
+    template or the reporter), so no maintainer has said anything yet (terrazzo #853, kia_uvo #2132)."""
+    if k.get("assoc") in MAINTAINER or not k.get("author"):
+        return False
+    wanted = [l for l in k["labels"] if STRONG.search(l) or re.search(r"\bbug\b", l, re.I)]
+    if not wanted:
+        return False
+    by = {}
+    for e in events or []:
+        if e.get("event") == "labeled":
+            by[(e.get("label") or {}).get("name")] = (e.get("actor") or {}).get("login", "")
+    return all(by.get(l, k["author"]) == k["author"] for l in wanted)
 
 
 def pr_facts(prs, now):
@@ -250,8 +267,8 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
         old = {k["n"]: k for k in issues.get(repo, {}).get("issues", [])}
         for k in entry["issues"]:  # read each pickable issue's timeline once per update: linked PRs and claims
             prev = old.get(k["n"], {})
-            if prev.get("tl") == k["updated"]:
-                for f in ("claimed", "linked_pr", "tl"):
+            if prev.get("tl") == k["updated"] and "self_labeled" in prev:
+                for f in ("claimed", "linked_pr", "tl", "self_labeled"):
                     k[f] = prev.get(f, False)
                 continue
             if k["has_pr"] or not pickable(k) or calls >= budget:
@@ -260,6 +277,7 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
             calls += 1
             if c3 == 200:
                 k["linked_pr"], k["claimed"] = timeline_facts(tl)
+                k["self_labeled"] = self_labeled(tl, k)
                 k["tl"] = k["updated"]
             rem2 = min(rem2, rem3)
         entry["issues"] = [k for k in entry["issues"] if not dead(k)]
