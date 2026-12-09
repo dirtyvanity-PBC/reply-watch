@@ -1,5 +1,5 @@
 # Issue harvest for discovery: open issues and recent PRs of ~4,000 top-download repos (800 per registry), cached with ETags on the
-# harvest branch, so screeners read a list instead of spending search quota (Tamsin, 2026-12-09).
+# harvest branch, plus repos scouted GitHub-wide by label and language, so screeners read a list instead of spending search quota (Tamsin, 2026-12-09).
 # Copied from dirtyvanity-PBC/oss-contributions (tools/harvest.py, reply-watch/harvest.yml, reply-watch/harvest/)
 # by tools/publish-reply-watch.sh; change it there. Public repo, so Actions minutes are free.
 # The Action token allows 1,000 calls an hour; 304 answers cost nothing; each run takes the stalest repos first.
@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/h"
           if git fetch -q origin harvest; then
-            for f in repos.tsv state.json issues.json; do git show "FETCH_HEAD:harvest/$f" > "$RUNNER_TEMP/h/$f" 2>/dev/null || rm -f "$RUNNER_TEMP/h/$f"; done
+            for f in repos.tsv scouted.tsv state.json issues.json; do git show "FETCH_HEAD:harvest/$f" > "$RUNNER_TEMP/h/$f" 2>/dev/null || rm -f "$RUNNER_TEMP/h/$f"; done
           fi
       - name: Rebuild the repo list weekly
         run: |
@@ -39,11 +39,16 @@ jobs:
           if [ ! -s "$f" ] || [ "${{ inputs.rebuild }}" = true ] || [ "$(date +%u)" = 1 -a "$(date +%H)" = 00 ]; then
             python3 tools/harvest.py repos --out "$f.new" && [ -s "$f.new" ] && mv "$f.new" "$f"
           fi
+      - name: Scout repos GitHub-wide (rotating label x language searches, 500+ stars)
+        run: |
+          h="$RUNNER_TEMP/h"
+          python3 tools/harvest.py scout --repos "$h/repos.tsv" --extra harvest/extra.txt \
+            --state "$h/state.json" --out "$h/scouted.tsv" --queries 24 || true
       - name: Fetch issues
         run: |
           h="$RUNNER_TEMP/h"
-          python3 tools/harvest.py fetch --repos "$h/repos.tsv" --extra harvest/extra.txt \
-            --state "$h/state.json" --out "$h/issues.json" --budget 900
+          python3 tools/harvest.py fetch --repos "$h/repos.tsv" --extra harvest/extra.txt --scouted "$h/scouted.tsv" \
+            --state "$h/state.json" --out "$h/issues.json" --budget 800
       - name: Save to the harvest branch
         run: |
           git config user.name "issue harvest (GitHub Action)"

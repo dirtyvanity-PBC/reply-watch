@@ -327,9 +327,9 @@ def dump_lines(issues):
     return "{\n" + body + "\n}\n"
 
 
-def read_repos(path, extra=None):
+def read_repos(path, *extras):
     rows, seen = [], set()
-    for p in [path] + ([extra] if extra else []):
+    for p in [path, *extras]:
         if not p or not Path(p).exists():
             continue
         for line in Path(p).read_text().splitlines():
@@ -341,6 +341,50 @@ def read_repos(path, extra=None):
                 seen.add(parts[0].lower())
                 rows.append((parts[0], parts[1], int(parts[2] or 0)))
     return rows
+
+
+# ---------- scout ----------
+# GitHub-wide discovery beyond the registry list (John 12-09: "entire world out there"). Each run sends a few
+# rotating issue searches under the Action token, keeps repos with 500+ stars, and appends them to scouted.tsv,
+# which fetch reads like extra.txt, so every scouted repo goes through the same timeline, claim and /pulls gates.
+SCOUT_LANGS = ["Go", "Rust", "TypeScript", "JavaScript", "Java", "C#", "C++", "C", "Kotlin", "PHP", "Ruby",
+               "Python", "Swift", "Dart", "Elixir", "Scala", "Haskell", "Zig", "Lua", "Shell"]
+SCOUT_LABELS = ["help wanted", "good first issue", "accepting prs", "pr welcome", "contributions welcome",
+                "confirmed", "regression", "up-for-grabs", "status: accepting prs", "E-easy"]
+MIN_STARS = 500
+
+
+def scout_queries(today):
+    since = (today - dt.timedelta(days=120)).isoformat()
+    return [f'is:issue is:open no:assignee -linked:pr comments:<6 created:>{since} label:"{lab}" language:"{lang}"'
+            for lab in SCOUT_LABELS for lang in SCOUT_LANGS]
+
+
+def scout(state, known, token, n=24, get=gh_get, today=None, pause=3.0):
+    """Run the next n searches in the rotation; return new (repo, stars) with MIN_STARS+ stars."""
+    today = today or dt.date.today()
+    qs = scout_queries(today)
+    sc = state.setdefault("_scout", {"i": 0, "seen": {}})
+    seen, found = sc["seen"], []
+    for _ in range(min(n, len(qs))):
+        q = qs[sc["i"] % len(qs)]
+        code, res, _, _ = get("/search/issues?per_page=100&sort=created&q=" + urllib.parse.quote(q), None, token)
+        if code in (403, 429):
+            break  # rate limited: resume at this query next run
+        sc["i"] += 1
+        for it in (res or {}).get("items", []):
+            repo = "/".join(it.get("repository_url", "").split("/")[-2:])
+            if not repo or repo.lower() in known or repo.lower() in seen:
+                continue
+            c, info, _, _ = get(f"/repos/{repo}", None, token)
+            stars = (info or {}).get("stargazers_count", 0)
+            ok = c == 200 and stars >= MIN_STARS and not info.get("archived") and not info.get("fork")
+            seen[repo.lower()] = today.isoformat() if ok else "no"
+            if ok:
+                found.append((repo, stars))
+        if pause:
+            time.sleep(pause)
+    return found
 
 
 # ---------- pick ----------
@@ -451,7 +495,14 @@ def main(argv=None):
     b.add_argument("--state", default="harvest/state.json")
     b.add_argument("--out", default="harvest/issues.json")
     b.add_argument("--extra", default="harvest/extra.txt")
+    b.add_argument("--scouted", default="harvest/scouted.tsv")
     b.add_argument("--budget", type=int, default=900)
+    d = sub.add_parser("scout")
+    d.add_argument("--repos", default="harvest/repos.tsv")
+    d.add_argument("--state", default="harvest/state.json")
+    d.add_argument("--out", default="harvest/scouted.tsv")
+    d.add_argument("--extra", default="harvest/extra.txt")
+    d.add_argument("--queries", type=int, default=24)
     c = sub.add_parser("pick")
     c.add_argument("--issues", default="-")
     c.add_argument("--top", type=int, default=60)
@@ -463,7 +514,7 @@ def main(argv=None):
         Path(args.out).write_text("".join(f"{r}\t{g}\t{d}\n" for r, g, d in rows))
         print(f"{len(rows)} repos -> {args.out}")
     elif args.cmd == "fetch":
-        repos = read_repos(args.repos, args.extra)
+        repos = read_repos(args.repos, args.extra, args.scouted)
         sp, op = Path(args.state), Path(args.out)
         state = json.loads(sp.read_text()) if sp.exists() else {}
         issues = json.loads(op.read_text()) if op.exists() else {}
@@ -473,6 +524,15 @@ def main(argv=None):
         op.write_text(dump_lines(issues))
         n = sum(len(e["issues"]) for e in issues.values())
         print(f"{calls} calls; {len(issues)} repos cached, {n} open unassigned issues")
+    elif args.cmd == "scout":
+        sp, op = Path(args.state), Path(args.out)
+        state = json.loads(sp.read_text()) if sp.exists() else {}
+        known = {r[0].lower() for r in read_repos(args.repos, args.extra, str(op))}
+        found = scout(state, known, os.environ.get("GH_TOKEN"), args.queries)
+        with op.open("a") as f:
+            f.writelines(f"{r}\tscout\t{st}\n" for r, st in found)
+        sp.write_text(json.dumps(state, separators=(",", ":"), sort_keys=True))
+        print(f"scout: {len(found)} new repos -> {op}")
     else:
         text = sys.stdin.read() if args.issues == "-" else Path(args.issues).read_text()
         root = Path(__file__).resolve().parent.parent
