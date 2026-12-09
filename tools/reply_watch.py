@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Reply watch: notice maintainer replies on upstream PRs and issues without John's Mac.
+"""Reply watch: notice maintainer replies on upstream PRs and issues without the owner's Mac.
 
 Hazel (Claude), 2026-12-06. The Mac loop (~/oss-watch) died whenever its Remote Control session parked, and a
 maintainer reply went unseen. This runs in GitHub Actions (reply-watch.yml), reads only public upstream data with the
 built-in token, and comments on the reply inbox (a draft PR in this repo) when something needs us: a person's
 comment or review, a merge or close, or a check turning red. Bot notes (CodeRabbit, Copilot, codecov, azure-pipelines)
-are not reported (John, 2026-12-08). A session
+are not reported (the owner, 2026-12-08). A session
 subscribed to that PR wakes on the comment; any session can also read the inbox's comments.
 
 What it watches comes from tracking/contributions.csv, so there is no second list to keep: for each issue URL, the
-last row decides; statuses in ACTIVE are watched, and so is every pull request URL in that issue's notes that John
+last row decides; statuses in ACTIVE are watched, and so is every pull request URL in that issue's notes that the owner
 (dirtyvanity) opened. tracking/watch-extra.txt adds lines "owner/repo number pr|issue" by hand.
 
   python3 tools/reply_watch.py              # check, print what changed, update the state file
   python3 tools/reply_watch.py --search     # also find items by GitHub search (every open public issue or PR that
-                                            # involves John outside his own accounts); the public reply-watch repo
+                                            # involves the owner outside his own accounts); the public reply-watch repo
                                             # uses only this, since it has no contributions.csv
   python3 tools/reply_watch.py --dry-run    # check and print, change nothing
   --search also reports INVITE items: open, unassigned issues labeled help wanted (or good first issue, accepting
-  PRs, up-for-grabs) opened in the last 3 days in a repo that has merged a PR of John's. A maintainer who merged our
-  work and asks for help is the best lead there is (John, 2026-12-08: SqlServerDsc #2503 nearly went unseen).
+  PRs, up-for-grabs) opened in the last 3 days in a repo that has merged a PR of the owner's. A maintainer who merged our
+  work and asks for help is the best lead there is (the owner, 2026-12-08: SqlServerDsc #2503 nearly went unseen).
 Items watched last run and still open stay watched, so a close or merge is reported after search stops finding them.
 State: tracking/watch-state.json. With no state yet, the first run records a baseline and reports only the items
 where someone else had the last word (a reply that may still be waiting on us).
@@ -32,7 +32,7 @@ CSV = ROOT / "tracking" / "contributions.csv"
 EXTRA = ROOT / "tracking" / "watch-extra.txt"
 STATE = ROOT / "tracking" / "watch-state.json"
 AUTHOR = "dirtyvanity"
-OWN = ["dirtyvanity", "dirtyvanity-PBC", "John-Keeley"]
+OWN = ["dirtyvanity", "dirtyvanity-PBC"]
 ACTIVE = {"opened", "review-fix", "watch", "asked", "pushed"}
 ISSUE_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/(issues|pull)/(\d+)")
 
@@ -72,7 +72,7 @@ def items(csv_text, extra_text=""):
 
 
 def search_items():
-    """Open public issues and PRs that involve John (author, commenter, mention) in repos he doesn't own."""
+    """Open public issues and PRs that involve the owner (author, commenter, mention) in repos he doesn't own."""
     out = {}
     for kind, flag in (("issue", "is:issue"), ("pr", "is:pr")):  # search now requires one of the two
         q = f"involves:{AUTHOR} is:open is:public {flag} " + " ".join(f"-user:{o}" for o in OWN)
@@ -115,7 +115,7 @@ def is_invite(it, since):
 
 
 def invites(seen, now=None):
-    """Fresh help-wanted issues in repos that merged a PR of John's, not reported before. Returns (new, all keys).
+    """Fresh help-wanted issues in repos that merged a PR of the owner's, not reported before. Returns (new, all keys).
     One search finds the repos; each repo's recent issues come from the issues API, because invite searches with
     label lists hit GitHub's secondary rate limit after one or two queries."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -150,13 +150,13 @@ KNOWN_BOTS = {"codecov-commenter", "claassistant", "cla-bot", "msftbot", "dotnet
 
 
 def is_bot(user):
-    """Bots and CI: CodeRabbit, Copilot reviews, codecov, azure-pipelines, CLA bots. Their notes are not news (John, 2026-12-08)."""
+    """Bots and CI: CodeRabbit, Copilot reviews, codecov, azure-pipelines, CLA bots. Their notes are not news (the owner, 2026-12-08)."""
     login = (user.get("login") or "").lower()
     return user.get("type") == "Bot" or login.endswith("[bot]") or login in KNOWN_BOTS
 
 
 def human(user):
-    """Someone other than John and other than a bot."""
+    """Someone other than the owner and other than a bot."""
     return (user.get("login") or "").lower() != AUTHOR and not is_bot(user)
 
 

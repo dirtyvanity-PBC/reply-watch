@@ -25,7 +25,7 @@ class Items(unittest.TestCase):
     def test_last_row_decides_and_prs_in_notes_join(self):
         w = items(CSV)
         self.assertEqual(w[("a/b", 1)], "issue")
-        self.assertEqual(w[("a/b", 9)], "pr?")      # John's PR from the notes; author checked at fetch time
+        self.assertEqual(w[("a/b", 9)], "pr?")      # the owner's PR from the notes; author checked at fetch time
         self.assertNotIn(("c/d", 5), w)             # another repo's PR mentioned in passing
         self.assertNotIn(("a/b", 2), w)             # merged: done
         self.assertNotIn(("a/b", 3), w)
