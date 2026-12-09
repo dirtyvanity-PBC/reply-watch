@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Tests for tools/harvest.py: repo list, fetch with ETags, PR references, pick filters."""
+import datetime as dt
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import harvest as h  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 9, tzinfo=dt.timezone.utc)
+
+
+def issue(n, **kw):
+    base = {"number": n, "title": f"bug {n}", "labels": [], "author_association": "NONE", "comments": 0,
+            "created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-08T00:00:00Z", "assignees": []}
+    base.update(kw)
+    return base
+
+
+class Repos(unittest.TestCase):
+    def test_dedupes_to_github_and_keeps_max_downloads(self):
+        pages = {
+            "npmjs.org": [{"repository_url": "https://github.com/a/b", "downloads": 5},
+                          {"repository_url": "https://gitlab.com/x/y", "downloads": 9}],
+            "pypi.org": [{"repository_url": "https://github.com/A/b.git", "downloads": 50}],
+        }
+
+        def fake(url):
+            reg = url.split("/registries/")[1].split("/")[0]
+            page = int(url.split("page=")[-1])
+            return (pages.get(reg, []) if page == 1 else []), {}
+
+        h.time.sleep = lambda s: None
+        rows = h.build_repos(100, fetch=fake)
+        self.assertEqual(rows, [("A/b", "pypi.org", 50)])
+
+
+class Fetch(unittest.TestCase):
+    def test_filters_marks_prs_and_uses_etags(self):
+        calls = []
+
+        def get(path, etag, token):
+            calls.append((path.split("?")[0], etag))
+            if "/pulls" in path:
+                prs = [{"title": "Fix #2", "body": "", "head": {"ref": "x"}, "merged_at": "2026-12-01T00:00:00Z",
+                        "author_association": "CONTRIBUTOR"},
+                       {"title": "chore", "body": "", "head": {"ref": "fix-5"}, "merged_at": None,
+                        "author_association": "MEMBER"}]
+                return 200, prs, "P1", 900
+            its = [issue(1), issue(2), issue(3, assignees=[{"login": "z"}]), issue(4, pull_request={}),
+                   issue(5), issue(6, created_at="2024-01-01T00:00:00Z")]
+            return 200, its, "I1", 900
+
+        state, out = {}, {}
+        n = h.fetch([("o/r", "npmjs.org", 10)], state, out, 10, None, get=get, now=NOW)
+        self.assertEqual(n, 2)
+        got = {i["n"]: i["has_pr"] for i in out["o/r"]["issues"]}
+        self.assertEqual(got, {1: False, 2: True, 5: True})
+        self.assertEqual(out["o/r"]["outside_merged_90d"], 1)
+        self.assertEqual(state["o/r"]["etag_i"], "I1")
+
+        def get304(path, etag, token):
+            calls.append((path.split("?")[0], etag))
+            return 304, None, etag, 900
+
+        h.fetch([("o/r", "npmjs.org", 10)], state, out, 10, None, get=get304, now=NOW)
+        self.assertEqual(calls[-1][1], "I1")
+        self.assertEqual(len(out["o/r"]["issues"]), 3)  # 304 keeps the cached list
+
+    def test_budget_and_stalest_first(self):
+        seen = []
+
+        def get(path, etag, token):
+            seen.append(path.split("/")[2] + "/" + path.split("/")[3])
+            return 200, [], None, 900
+
+        state = {"a/a": {"fetched": "2026-12-09T00:00:00Z"}, "b/b": {"fetched": "2026-12-01T00:00:00Z"}}
+        h.fetch([("a/a", "x", 1), ("b/b", "x", 1), ("c/c", "x", 1)], state, {}, 4, None, get=get, now=NOW)
+        self.assertEqual(seen, ["c/c", "c/c", "b/b", "b/b"])
+
+
+class Files(unittest.TestCase):
+    def test_dump_lines_round_trips_and_extra_merges(self):
+        import json, tempfile
+        data = {"b/b": {"issues": []}, "a/a": {"issues": [{"n": 1}]}}
+        text = h.dump_lines(data)
+        self.assertEqual(json.loads(text), data)
+        self.assertEqual(len(text.splitlines()), 4)
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "r.tsv").write_text("o/r\tpypi.org\t5\n")
+            Path(d, "x.txt").write_text("# extras\nO/R\nm/m\n")
+            self.assertEqual(h.read_repos(f"{d}/r.tsv", f"{d}/x.txt"), [("o/r", "pypi.org", 5), ("m/m", "extra", 0)])
+
+
+class Pick(unittest.TestCase):
+    def entry(self, **kw):
+        e = {"downloads": 10_000_000, "outside_merged_90d": 8,
+             "issues": [{"n": 1, "title": "Crash on empty input", "labels": ["help wanted"], "assoc": "MEMBER",
+                         "comments": 1, "created": "2026-12-01", "reactions": 2, "has_pr": False}]}
+        e.update(kw)
+        return e
+
+    def test_scores_and_filters(self):
+        today = dt.date(2026, 12, 9)
+        issues = {"o/good": self.entry(), "o/done": self.entry(), "nodejs/node": self.entry()}
+        issues["o/done"]["issues"] = [dict(issues["o/done"]["issues"][0], has_pr=True)]
+        names = h.skip_names("## Skip (x)\n- AI or agent bans: DuckDB, nodejs/node, Vite\n\n## Next\n",
+                             "# header\ndataplat/dbatools\treason\n")
+        self.assertIn("nodejs/node", names)
+        self.assertIn("dataplat/dbatools", names)
+        got = h.pick(issues, set(), names, 10, today)
+        self.assertEqual([u for _, u, _ in got], ["https://github.com/o/good/issues/1"])
+        self.assertEqual(h.pick(issues, {"https://github.com/o/good/issues/1"}, names, 10, today), [])
+
+    def test_blocking_label_docs_and_no_outside_merges_drop(self):
+        today = dt.date(2026, 12, 9)
+        base = self.entry()["issues"][0]
+        for change in ({"labels": ["needs-repro"]}, {"title": "Fix typo in README"}):
+            e = self.entry(issues=[dict(base, **change)])
+            self.assertEqual(h.pick({"o/r": e}, set(), set(), 5, today), [], change)
+        self.assertEqual(h.pick({"o/r": self.entry(outside_merged_90d=0)}, set(), set(), 5, today)[0][0] < 60, True)
+
+    def test_three_per_repo(self):
+        today = dt.date(2026, 12, 9)
+        base = self.entry()["issues"][0]
+        e = self.entry(issues=[dict(base, n=i) for i in range(1, 7)])
+        self.assertEqual(len(h.pick({"o/r": e}, set(), set(), 10, today)), 3)
+
+    def test_real_decisions_file_parses(self):
+        dec = Path(__file__).resolve().parent.parent / "docs/decisions.md"
+        if not dec.exists():
+            self.skipTest("decisions.md lives in oss-contributions only")
+        names = h.skip_names(dec.read_text(), "")
+        for want in ("duckdb", "nodejs/node", "polars", "immich"):
+            self.assertIn(want, names)
+
+
+if __name__ == "__main__":
+    unittest.main()
