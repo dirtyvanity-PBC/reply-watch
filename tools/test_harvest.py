@@ -170,6 +170,22 @@ class Pick(unittest.TestCase):
         self.assertEqual([u for _, u, _ in got], ["https://github.com/o/good/issues/1"])
         self.assertEqual(h.pick(issues, {"https://github.com/o/good/issues/1"}, names, 10, today), [])
 
+    def test_fast_merging_repo_ranks_first(self):  # John, 2026-12-09: favor repos that merge outside PRs fast
+        today = dt.date(2026, 12, 9)
+        issues = {"o/slow": self.entry(outside_merge_days=75), "o/fast": self.entry(outside_merge_days=2)}
+        got = h.pick(issues, set(), set(), 10, today)
+        self.assertEqual([u.split("/")[4] for _, u, _ in got], ["fast", "slow"])
+
+    def test_merge_days_median_of_outsiders_only(self):
+        prs = [{"created_at": "2026-12-01T00:00:00Z", "merged_at": "2026-12-02T00:00:00Z", "author_association": "NONE"},
+               {"created_at": "2026-11-20T00:00:00Z", "merged_at": "2026-12-01T00:00:00Z", "author_association": "CONTRIBUTOR"},
+               {"created_at": "2026-12-01T00:00:00Z", "merged_at": "2026-12-01T00:00:00Z", "author_association": "MEMBER"},
+               {"created_at": "2026-12-01T00:00:00Z", "merged_at": None, "author_association": "NONE"},
+               {"created_at": "2026-12-01T00:00:00Z", "merged_at": "2026-12-05T00:00:00Z", "author_association": "NONE",
+                "user": {"login": "renovate[bot]"}}]
+        self.assertEqual(h.merge_days(prs, NOW), 6.0)
+        self.assertIsNone(h.merge_days([], NOW))
+
     def test_blocking_label_docs_and_no_outside_merges_drop(self):
         today = dt.date(2026, 12, 9)
         base = self.entry()["issues"][0]
@@ -183,6 +199,12 @@ class Pick(unittest.TestCase):
         self.assertTrue(h.skipped("Parcel-Bundler/lightningcss", set(), {"parcel-bundler/lightningcss"}))
         self.assertFalse(h.skipped("pester/Pester", set(), {"parcel-bundler/lightningcss"}))
         self.assertIn("parcel-bundler/lightningcss", h.collab_only.repos())
+
+    def test_ai_banned_repo_is_skipped(self):  # tracking/ai-policy.tsv, 2026-12-09
+        self.assertTrue(h.skipped("yt-dlp/yt-dlp", set(), set(), {"yt-dlp/yt-dlp"}))
+        self.assertFalse(h.skipped("pester/Pester", set(), set(), {"yt-dlp/yt-dlp"}))
+        if (Path(__file__).parent / "ai_policy.py").exists():  # reply-watch's copy fetches only, without the list
+            self.assertTrue(h.skipped("JHY/jsoup", set(), set()))  # the real list, loaded when none is passed
 
     def test_three_per_repo(self):
         today = dt.date(2026, 12, 9)

@@ -154,6 +154,32 @@ def pr_facts(prs, now):
     return refs, outside
 
 
+def merge_days(prs, now):
+    """Median days from open to merge for outsiders' PRs merged in the last 90 days, or None (John, 2026-12-09:
+    favor repos that merge outside PRs fast; count alone hid repos that take months)."""
+    cutoff = (now - dt.timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    days = sorted(speed_days(p["created_at"], p["merged_at"]) for p in prs
+                  if p.get("merged_at") and p["merged_at"] >= cutoff and p.get("created_at")
+                  and p.get("author_association") not in MAINTAINER
+                  and not (p.get("user") or {}).get("login", "").endswith("[bot]"))
+    if not days:
+        return None
+    mid = len(days) // 2
+    return round(days[mid] if len(days) % 2 else (days[mid - 1] + days[mid]) / 2, 1)
+
+
+def speed_days(opened, merged):
+    t = lambda x: dt.datetime.strptime(x[:19], "%Y-%m-%dT%H:%M:%S")
+    return max(0.0, (t(merged) - t(opened)).total_seconds() / 86400)
+
+
+def speed_points(days):
+    """+10 for a median merge within a week, +5 within a month, -5 past two months, 0 if unknown."""
+    if days is None:
+        return 0
+    return 10 if days <= 7 else 5 if days <= 30 else 0 if days <= 60 else -5
+
+
 def gh_get(path, etag, token):
     h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
     if token:
@@ -193,6 +219,7 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
         if c1 == 200:
             st["etag_p"] = e1
             refs_p, entry["outside_merged_90d"] = pr_facts(prs, now)
+            entry["outside_merge_days"] = merge_days(prs, now)
             entry["outside_opened_90d"] = -1 in refs_p
             refs_p.discard(-1)
             st["refs"] = sorted(refs_p)
@@ -285,11 +312,19 @@ def skip_names(decisions_text, backoff_text):
     return names
 
 
-def skipped(repo, names, collab=None):
-    """A skip-listed repo, or one that refuses outside PRs (tracking/collab-only.txt; lightningcss #1401)."""
+def skipped(repo, names, collab=None, ai_banned=None):
+    """A skip-listed repo, one that refuses outside PRs (tracking/collab-only.txt; lightningcss #1401), or one whose
+    published policy bars AI contributions (tracking/ai-policy.tsv, tools/ai_policy.py; 2026-12-09)."""
     owner, name = repo.lower().split("/", 1)
     collab = collab_only.repos() if collab is None else collab
-    return repo.lower() in names or name in names or owner in names or repo.lower() in collab
+    if ai_banned is None:
+        try:  # here, not at the top: reply-watch's copy fetches only and doesn't ship ai_policy.py
+            import ai_policy
+            ai_banned = ai_policy.banned()
+        except ImportError:
+            ai_banned = set()
+    return (repo.lower() in names or name in names or owner in names or repo.lower() in collab
+            or repo.lower() in ai_banned)
 
 
 def score_issue(entry, it, today):
@@ -313,6 +348,7 @@ def score_issue(entry, it, today):
     if om == 0:
         return None  # no outside merge in 90 days: outsiders may not even be able to open a PR (collab_only.py)
     s += min(om or 0, 20)  # up to 20 for merging outside PRs
+    s += speed_points(entry.get("outside_merge_days"))  # and how fast they merge them
     s += min(len(str(int(entry.get("downloads") or 0))), 12)  # up to 12 for download magnitude
     age = (today - dt.date.fromisoformat(it["created"])).days
     s += 10 if age <= 30 else 6 if age <= 90 else 2 if age <= 180 else 0
