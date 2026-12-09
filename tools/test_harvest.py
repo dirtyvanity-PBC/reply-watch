@@ -55,7 +55,7 @@ class Fetch(unittest.TestCase):
         state, out = {}, {}
         n = h.fetch([("o/r", "npmjs.org", 10)], state, out, 10, None, get=get, now=NOW)
         self.assertEqual(n, 2)
-        got = {i["n"]: i["has_pr"] for i in out["o/r"]["issues"]}
+        got = {i["n"]: i["has_pr"] for i in out["o/r"]["issues"]}  # unlabeled: no comment reads
         self.assertEqual(got, {1: False, 2: True, 5: True})
         self.assertEqual(out["o/r"]["outside_merged_90d"], 1)
         self.assertEqual(state["o/r"]["etag_i"], "I1")
@@ -67,6 +67,46 @@ class Fetch(unittest.TestCase):
         h.fetch([("o/r", "npmjs.org", 10)], state, out, 10, None, get=get304, now=NOW)
         self.assertEqual(calls[-1][1], "I1")
         self.assertEqual(len(out["o/r"]["issues"]), 3)  # 304 keeps the cached list
+
+    def test_comment_claims_drop_wanted_issues(self):
+        def get(path, etag, token):
+            if "/comments" in path:
+                n = int(path.split("/issues/")[1].split("/")[0])
+                body = "I'd like to work on this" if n == 1 else "same here, +1"
+                return 200, [{"body": body, "author_association": "NONE"}], None, 900
+            if "/pulls" in path:
+                return 200, [], "P", 900
+            hw = [{"name": "help wanted"}]
+            return 200, [issue(1, labels=hw, comments=1), issue(2, labels=hw, comments=2),
+                         issue(3, labels=[{"name": "Known Build Error"}]), issue(4, title="[Operational Issue]: hang")], "I", 900
+
+        out = {}
+        h.fetch([("o/r", "x", 1)], {}, out, 50, None, get=get, now=NOW)
+        self.assertEqual([i["n"] for i in out["o/r"]["issues"]], [2])
+        self.assertEqual(out["o/r"]["issues"][0]["checked"], "2026-12-08")
+
+    def test_busy_repo_reads_wanted_labels(self):
+        paths = []
+
+        def get(path, etag, token):
+            paths.append(path)
+            if "/labels?" in path:
+                return 200, [{"name": "bug"}, {"name": "help wanted"}], None, 900
+            if "labels=help%20wanted" in path:
+                return 200, [issue(500, labels=[{"name": "help wanted"}])], None, 900
+            if "/pulls" in path:
+                return 200, [], "P", 900
+            return 200, [issue(n) for n in range(1, 101)], "I", 900
+
+        out = {}
+        h.fetch([("o/r", "x", 1)], {}, out, 50, None, get=get, now=NOW)
+        self.assertIn(500, [i["n"] for i in out["o/r"]["issues"]])
+        self.assertEqual(sum("labels=help%20wanted" in p for p in paths), 1)
+
+    def test_unconfirmed_is_not_confirmed(self):
+        it = {"n": 1, "title": "Crash when parsing an empty file", "labels": ["Status: Unconfirmed"], "assoc": "NONE",
+              "comments": 0, "created": "2026-12-01", "reactions": 0, "has_pr": False}
+        self.assertIsNone(h.score_issue({"downloads": 1, "outside_merged_90d": 3}, it, dt.date(2026, 12, 9)))
 
     def test_budget_and_stalest_first(self):
         seen = []
