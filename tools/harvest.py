@@ -27,6 +27,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import collab_only  # noqa: E402
+
 UA = "oss-issue-ranker/0.1"
 REGISTRIES = ["npmjs.org", "pypi.org", "crates.io", "nuget.org", "proxy.golang.org", "rubygems.org",
               "packagist.org", "repo1.maven.org"]
@@ -108,15 +111,41 @@ def keep_issue(it, now, refs):
 def dead(k):
     """Never worth screening: blocked label, crowded thread or docs-only."""
     labels = " ".join(k["labels"])
-    return bool(BLOCKING.search(labels) or NOT_USER.search(labels) or k.get("claimed") or k["comments"] > 12 or
+    return bool(BLOCKING.search(labels) or NOT_USER.search(labels) or k.get("claimed") or k.get("linked_pr") or
+                k["comments"] > 12 or
                 re.search(r"^\[?(operational|ci|flaky|test failure)|\bflaky\b|\bci\b", k["title"], re.I) or
                 re.search(r"\b(docs?|typo|readme|documentation)\b", f"{k['title']} {labels}", re.I))
+
+
+def pickable(k):
+    labels = " ".join(k["labels"])
+    return bool(STRONG.search(labels) or (re.search(r"\bbug\b", labels, re.I) and k["assoc"] not in MAINTAINER))
+
+
+def timeline_facts(events):
+    """(linked_pr, claimed) from an issue timeline: an open or merged PR that references or is connected to the
+    issue, and an outsider's comment saying they're on it."""
+    linked = claimed = False
+    for e in events or []:
+        kind = e.get("event")
+        if kind in ("connected", "cross-referenced"):
+            src = (e.get("source") or {}).get("issue") or {}
+            if kind == "connected" or ("pull_request" in src and
+                                       (src.get("state") == "open" or (src.get("pull_request") or {}).get("merged_at"))):
+                linked = True
+        elif kind == "commented" and e.get("author_association") not in MAINTAINER and CLAIM.search(e.get("body") or ""):
+            claimed = True
+    return linked, claimed
 
 
 def pr_facts(prs, now):
     refs, outside = set(), 0
     cutoff = (now - dt.timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
     for p in prs:
+        login = (p.get("user") or {}).get("login", "")
+        if (p.get("created_at") or "") >= cutoff and p.get("author_association") not in MAINTAINER \
+                and not login.endswith("[bot]") and (p.get("user") or {}).get("type") != "Bot":
+            refs.add(-1)  # marker: an outsider opened a PR in the window (collab_only.py's test)
         text = f"{p.get('title') or ''} {p.get('body') or ''} {(p.get('head') or {}).get('ref', '')}"
         refs.update(int(x) for x in REF.findall(text))
         refs.update(int(x) for x in re.findall(r"(?:issue|fix|gh)[-_/]?(\d+)", text, re.I))
@@ -164,6 +193,8 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
         if c1 == 200:
             st["etag_p"] = e1
             refs_p, entry["outside_merged_90d"] = pr_facts(prs, now)
+            entry["outside_opened_90d"] = -1 in refs_p
+            refs_p.discard(-1)
             st["refs"] = sorted(refs_p)
         refs = set(st.get("refs", []))
         if c2 == 200 and len(its) >= 100 and calls + 3 <= budget:
@@ -190,19 +221,19 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
             for k in entry["issues"]:
                 k["has_pr"] = k["n"] in refs
         old = {k["n"]: k for k in issues.get(repo, {}).get("issues", [])}
-        for k in entry["issues"]:  # read comments of wanted issues for claims, once per update
+        for k in entry["issues"]:  # read each pickable issue's timeline once per update: linked PRs and claims
             prev = old.get(k["n"], {})
-            if prev.get("checked") == k["updated"]:
-                k["claimed"], k["checked"] = prev.get("claimed", False), prev["checked"]
+            if prev.get("tl") == k["updated"]:
+                for f in ("claimed", "linked_pr", "tl"):
+                    k[f] = prev.get(f, False)
                 continue
-            if not k["comments"] or k["has_pr"] or not STRONG.search(" ".join(k["labels"])) or calls >= budget:
+            if k["has_pr"] or not pickable(k) or calls >= budget:
                 continue
-            c3, com, _, rem3 = get(f"/repos/{repo}/issues/{k['n']}/comments?per_page=100", None, token)
+            c3, tl, _, rem3 = get(f"/repos/{repo}/issues/{k['n']}/timeline?per_page=100", None, token)
             calls += 1
             if c3 == 200:
-                k["claimed"] = any(CLAIM.search(x.get("body") or "") and x.get("author_association") not in MAINTAINER
-                                   for x in com)
-                k["checked"] = k["updated"]
+                k["linked_pr"], k["claimed"] = timeline_facts(tl)
+                k["tl"] = k["updated"]
             rem2 = min(rem2, rem3)
         entry["issues"] = [k for k in entry["issues"] if not dead(k)]
         entry["fetched"] = st["fetched"][:10]
@@ -254,9 +285,11 @@ def skip_names(decisions_text, backoff_text):
     return names
 
 
-def skipped(repo, names):
+def skipped(repo, names, collab=None):
+    """A skip-listed repo, or one that refuses outside PRs (tracking/collab-only.txt; lightningcss #1401)."""
     owner, name = repo.lower().split("/", 1)
-    return repo.lower() in names or name in names or owner in names
+    collab = collab_only.repos() if collab is None else collab
+    return repo.lower() in names or name in names or owner in names or repo.lower() in collab
 
 
 def score_issue(entry, it, today):
@@ -272,10 +305,14 @@ def score_issue(entry, it, today):
         s += 10  # a user's bug a maintainer labeled: ask-first material
     else:
         return None
+    if not it.get("tl"):
+        return None  # timeline not read yet: a linked PR or claim could hide there (docling #864, #867)
+    if entry.get("outside_opened_90d") is False:
+        return None  # no outsider opened a PR in 90 days (collab_only.py's test; pin-project-lite #91)
     om = entry.get("outside_merged_90d")
-    s += min(om or 0, 20)  # up to 20 for merging outside PRs
     if om == 0:
-        s -= 15
+        return None  # no outside merge in 90 days: outsiders may not even be able to open a PR (collab_only.py)
+    s += min(om or 0, 20)  # up to 20 for merging outside PRs
     s += min(len(str(int(entry.get("downloads") or 0))), 12)  # up to 12 for download magnitude
     age = (today - dt.date.fromisoformat(it["created"])).days
     s += 10 if age <= 30 else 6 if age <= 90 else 2 if age <= 180 else 0
