@@ -39,11 +39,11 @@ jobs:
           if [ ! -s "$f" ] || [ "${{ inputs.rebuild }}" = true ] || [ "$(date +%u)" = 1 -a "$(date +%H)" = 00 ]; then
             python3 tools/harvest.py repos --out "$f.new" && [ -s "$f.new" ] && mv "$f.new" "$f"
           fi
-      - name: Scout repos GitHub-wide (rotating label x language searches, 500+ stars)
+      - name: Scout repos GitHub-wide (6 rotating repository searches: 500+ stars, open help-wanted or good-first issues)
         run: |
           h="$RUNNER_TEMP/h"
           python3 tools/harvest.py scout --repos "$h/repos.tsv" --extra harvest/extra.txt \
-            --state "$h/state.json" --out "$h/scouted.tsv" --queries 24 || true
+            --state "$h/state.json" --out "$h/scouted.tsv" --queries 6 || true
       - name: Fetch issues
         run: |
           h="$RUNNER_TEMP/h"
