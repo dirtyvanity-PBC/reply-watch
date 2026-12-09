@@ -150,6 +150,14 @@ class Fetch(unittest.TestCase):
         self.assertIn(500, [i["n"] for i in out["o/r"]["issues"]])
         self.assertEqual(sum("labels=help%20wanted" in p for p in paths), 1)
 
+    def test_good_first_issues_are_never_picked(self):  # kept for human newcomers (John, 2026-12-09)
+        for labels in (["good first issue", "help wanted"], ["first-timers-only"], ["E-easy", "bug"]):
+            it = {"n": 1, "title": "Crash when parsing an empty file", "labels": labels, "assoc": "NONE",
+                  "comments": 0, "created": "2026-12-01", "reactions": 0, "has_pr": False, "tl": "x"}
+            self.assertIsNone(h.score_issue({"downloads": 1, "outside_merged_90d": 3}, it, dt.date(2026, 12, 9)))
+        it["labels"] = ["help wanted"]
+        self.assertIsNotNone(h.score_issue({"downloads": 1, "outside_merged_90d": 3}, it, dt.date(2026, 12, 9)))
+
     def test_unconfirmed_is_not_confirmed(self):
         it = {"n": 1, "title": "Crash when parsing an empty file", "labels": ["Status: Unconfirmed"], "assoc": "NONE",
               "comments": 0, "created": "2026-12-01", "reactions": 0, "has_pr": False, "tl": "x"}

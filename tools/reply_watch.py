@@ -17,7 +17,7 @@ last row decides; statuses in ACTIVE are watched, and so is every pull request U
                                             # involves the owner outside his own accounts); the public reply-watch repo
                                             # uses only this, since it has no contributions.csv
   python3 tools/reply_watch.py --dry-run    # check and print, change nothing
-  --search also reports INVITE items: open, unassigned issues labeled help wanted (or good first issue, accepting
+  --search also reports INVITE items: open, unassigned issues labeled help wanted (or accepting
   PRs, up-for-grabs) opened in the last 3 days in a repo that has merged a PR of the owner's. A maintainer who merged our
   work and asks for help is the best lead there is (the owner, 2026-12-08: SqlServerDsc #2503 nearly went unseen).
 Items watched last run and still open stay watched, so a close or merge is reported after search stops finding them.
@@ -89,7 +89,7 @@ def search_items():
     return out
 
 
-INVITE_LABELS = ["help wanted", "good first issue", "accepting prs", "accepting-pr", "up-for-grabs"]
+INVITE_LABELS = ["help wanted", "accepting prs", "accepting-pr", "up-for-grabs"]
 INVITE_DAYS = 3
 
 

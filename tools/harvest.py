@@ -35,8 +35,10 @@ REGISTRIES = ["npmjs.org", "pypi.org", "crates.io", "nuget.org", "proxy.golang.o
               "packagist.org", "repo1.maven.org", "hex.pm"]
 BLOCKING = re.compile(r"unconfirmed|wontfix|won't fix|duplicate|invalid|question|needs.?(info|repro|design|discussion)|"
                       r"blocked|on.?hold|stale|discussion|proposal|rfc|epic|tracking", re.I)
-STRONG = re.compile(r"help.?wanted|good.?first|up.?for.?grabs|accepting.?prs|contributions?.?welcome|E-easy|"
+STRONG = re.compile(r"help.?wanted|up.?for.?grabs|accepting.?prs|contributions?.?welcome|"
                     r"E-help|(?<!un)confirmed|accepted|status:.?ready|pr.?welcome", re.I)
+# Kept for human newcomers: agents never take these (John via coordinator, 2026-12-09).
+NEWCOMER = re.compile(r"good.?first|first.?timers?|beginner|newcomer|starter.?issue|E-easy", re.I)
 NOT_USER = re.compile(r"internal|untriaged|needs.?triage|known.?build.?error|blocking-clean-ci|test.?failure|"
                       r"infrastructure|\bci\b|flaky|upstream|\brelease\b|backlog.?tracker|\bmeta\b|\bchore\b", re.I)
 CLAIM = re.compile(r"(i'?d like to|can i|could i|may i|let me|i'?ll|i will|i want to|i can)\s+(work on|take|pick|"
@@ -112,7 +114,7 @@ def keep_issue(it, now, refs):
 def dead(k):
     """Never worth screening: blocked label, crowded thread or docs-only."""
     labels = " ".join(k["labels"])
-    return bool(BLOCKING.search(labels) or NOT_USER.search(labels) or k.get("claimed") or k.get("linked_pr") or
+    return bool(BLOCKING.search(labels) or NOT_USER.search(labels) or NEWCOMER.search(labels) or k.get("claimed") or k.get("linked_pr") or
                 k.get("self_labeled") or
                 k["comments"] > 12 or
                 re.search(r"^\[?(operational|ci|flaky|test failure)|\bflaky\b|\bci\b", k["title"], re.I) or
@@ -350,7 +352,7 @@ def read_repos(path, *extras):
 # which fetch reads like extra.txt, so every scouted repo goes through the same timeline, claim and /pulls gates.
 SCOUT_LANGS = ["Go", "Rust", "TypeScript", "JavaScript", "Java", "C#", "C++", "C", "Kotlin", "PHP", "Ruby",
                "Python", "Swift", "Dart", "Elixir", "Scala", "Haskell", "Zig", "Lua", "Shell"]
-SCOUT_KINDS = ["help-wanted-issues", "good-first-issues"]
+SCOUT_KINDS = ["help-wanted-issues"]  # not good-first: those are for human newcomers
 SCOUT_STARS = ["500..1999", "2000..9999", ">=10000"]
 
 
@@ -362,7 +364,7 @@ def scout_queries(today):
 
 def scout(state, known, token, n=24, get=gh_get, today=None, pause=8.0):
     """Run the next n repository searches in the rotation (repos with 500+ stars, a push in 30 days and open
-    help-wanted or good-first issues); return the new (repo, stars). Repository search filters stars itself,
+    help-wanted issues); return the new (repo, stars). Repository search filters stars itself,
     so no per-repo calls are spent."""
     today = today or dt.date.today()
     qs = scout_queries(today)
