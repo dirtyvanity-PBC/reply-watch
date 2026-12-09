@@ -392,15 +392,13 @@ def scout(state, known, token, n=24, get=gh_get, today=None, pause=8.0):
 
 # ---------- pick ----------
 
-def skip_names(decisions_text, backoff_text):
-    """Lowercased names from decisions.md's Skip section and backoff.txt."""
+def skip_names(skips_text, backoff_text):
+    """Lowercased owner/name (or owner, for an owner/* row) from tracking/repo-skips.tsv and backoff.txt."""
     names = set()
-    sec = re.search(r"## Skip.*?(?=\n## )", decisions_text, re.S)
-    for chunk in re.split(r"[,:;()\n]", sec.group(0) if sec else ""):
-        w = chunk.strip(" -.*`").lower()
-        w = re.sub(r"\s+(replies|libs?|org)$", "", w)
-        if 2 < len(w) < 40 and not re.search(r"\b(and|the|most|more|good|need|staff|swarmed|tamsin)\b", w):
-            names.add(w)
+    for line in skips_text.splitlines()[1:]:
+        cols = line.split("\t")
+        if len(cols) >= 4 and (cols[3] == "never" or cols[3] > dt.date.today().isoformat()):
+            names.add(cols[0].lower().removesuffix("/*"))
     for line in backoff_text.splitlines():
         line = line.split("#")[0].split("\t")[0].strip().lower()
         if line:
@@ -550,7 +548,7 @@ def main(argv=None):
     else:
         text = sys.stdin.read() if args.issues == "-" else Path(args.issues).read_text()
         root = Path(__file__).resolve().parent.parent
-        dec = (root / "docs/decisions.md").read_text() if (root / "docs/decisions.md").exists() else ""
+        dec = (root / "tracking/repo-skips.tsv").read_text() if (root / "tracking/repo-skips.tsv").exists() else ""
         bo = (root / "tracking/backoff.txt").read_text() if (root / "tracking/backoff.txt").exists() else ""
         for s, url, title in pick(json.loads(text), load_known(), skip_names(dec, bo), args.top):
             print(f"{s}\t{url}\t{title}")
