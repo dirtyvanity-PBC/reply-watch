@@ -116,7 +116,8 @@ def dead(k):
                 k.get("self_labeled") or
                 k["comments"] > 12 or
                 re.search(r"^\[?(operational|ci|flaky|test failure)|\bflaky\b|\bci\b", k["title"], re.I) or
-                re.search(r"\b(docs?|typo|readme|documentation)\b", f"{k['title']} {labels}", re.I))
+                re.search(r"\b(docs?|typo|readme|documentation)\b", f"{k['title']} {labels}", re.I) or
+                re.search(r"\b(update|bump)\s+\S+\s+from\s+\S+\s+to\b", k["title"], re.I))  # dependency bumps
 
 
 def pickable(k):
@@ -450,11 +451,20 @@ def score_issue(entry, it, today):
     return round(s, 1)
 
 
+def self_filed_backlog(entry, today):
+    """A repo whose wanted-label issues are mostly its own team's recent filings (agent-written backlogs such as
+    erkamyaman/rust-anything, 12-09): outsiders' fixes there aren't a maintainer's ask."""
+    since = (today - dt.timedelta(days=30)).isoformat()
+    recent = [k for k in entry.get("issues", []) if k["created"] >= since and STRONG.search(" ".join(k["labels"]))]
+    own = [k for k in recent if k["assoc"] in MAINTAINER]
+    return len(own) >= 15 and len(own) >= 0.8 * len(recent)
+
+
 def pick(issues, known, names, top, today=None):
     today = today or dt.date.today()
     out = []
     for repo, entry in issues.items():
-        if skipped(repo, names):
+        if skipped(repo, names) or self_filed_backlog(entry, today):
             continue
         for it in entry.get("issues", []):
             url = f"https://github.com/{repo}/issues/{it['n']}"
