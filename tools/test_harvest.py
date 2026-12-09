@@ -68,22 +68,38 @@ class Fetch(unittest.TestCase):
         self.assertEqual(calls[-1][1], "I1")
         self.assertEqual(len(out["o/r"]["issues"]), 3)  # 304 keeps the cached list
 
-    def test_comment_claims_drop_wanted_issues(self):
+    def test_timeline_drops_claims_and_linked_prs(self):
         def get(path, etag, token):
-            if "/comments" in path:
+            if "/timeline" in path:
                 n = int(path.split("/issues/")[1].split("/")[0])
-                body = "I'd like to work on this" if n == 1 else "same here, +1"
-                return 200, [{"body": body, "author_association": "NONE"}], None, 900
+                if n == 1:
+                    return 200, [{"event": "commented", "body": "I'd like to work on this", "author_association": "NONE"}], None, 900
+                if n == 5:  # docling #864: an outside PR linked only through the timeline
+                    return 200, [{"event": "cross-referenced", "source": {"issue": {"state": "open", "pull_request": {}}}}], None, 900
+                if n == 6:  # a closed, unmerged PR doesn't block
+                    return 200, [{"event": "cross-referenced", "source": {"issue": {"state": "closed", "pull_request": {"merged_at": None}}}}], None, 900
+                return 200, [{"event": "commented", "body": "same here, +1", "author_association": "NONE"}], None, 900
             if "/pulls" in path:
                 return 200, [], "P", 900
             hw = [{"name": "help wanted"}]
             return 200, [issue(1, labels=hw, comments=1), issue(2, labels=hw, comments=2),
-                         issue(3, labels=[{"name": "Known Build Error"}]), issue(4, title="[Operational Issue]: hang")], "I", 900
+                         issue(3, labels=[{"name": "Known Build Error"}]), issue(4, title="[Operational Issue]: hang"),
+                         issue(5, labels=hw), issue(6, labels=hw)], "I", 900
 
         out = {}
         h.fetch([("o/r", "x", 1)], {}, out, 50, None, get=get, now=NOW)
-        self.assertEqual([i["n"] for i in out["o/r"]["issues"]], [2])
-        self.assertEqual(out["o/r"]["issues"][0]["checked"], "2026-12-08")
+        self.assertEqual([i["n"] for i in out["o/r"]["issues"]], [2, 6])
+        self.assertEqual(out["o/r"]["issues"][0]["tl"], "2026-12-08")
+        self.assertFalse(out["o/r"]["outside_opened_90d"])
+
+    def test_collab_only_and_unread_timeline_never_picked(self):
+        today = dt.date(2026, 12, 9)
+        it = {"n": 1, "title": "Crash on empty input file", "labels": ["help wanted"], "assoc": "NONE",
+              "comments": 0, "created": "2026-12-01", "reactions": 0, "has_pr": False, "tl": "2026-12-08"}
+        e = {"downloads": 10_000, "outside_merged_90d": 3, "outside_opened_90d": True, "issues": [it]}
+        self.assertEqual(len(h.pick({"o/r": e}, set(), set(), 5, today)), 1)
+        self.assertEqual(h.pick({"o/r": dict(e, outside_opened_90d=False)}, set(), set(), 5, today), [])
+        self.assertEqual(h.pick({"o/r": dict(e, issues=[dict(it, tl=None)])}, set(), set(), 5, today), [])
 
     def test_busy_repo_reads_wanted_labels(self):
         paths = []
@@ -105,7 +121,7 @@ class Fetch(unittest.TestCase):
 
     def test_unconfirmed_is_not_confirmed(self):
         it = {"n": 1, "title": "Crash when parsing an empty file", "labels": ["Status: Unconfirmed"], "assoc": "NONE",
-              "comments": 0, "created": "2026-12-01", "reactions": 0, "has_pr": False}
+              "comments": 0, "created": "2026-12-01", "reactions": 0, "has_pr": False, "tl": "x"}
         self.assertIsNone(h.score_issue({"downloads": 1, "outside_merged_90d": 3}, it, dt.date(2026, 12, 9)))
 
     def test_budget_and_stalest_first(self):
@@ -137,7 +153,8 @@ class Pick(unittest.TestCase):
     def entry(self, **kw):
         e = {"downloads": 10_000_000, "outside_merged_90d": 8,
              "issues": [{"n": 1, "title": "Crash on empty input", "labels": ["help wanted"], "assoc": "MEMBER",
-                         "comments": 1, "created": "2026-12-01", "reactions": 2, "has_pr": False}]}
+                         "comments": 1, "created": "2026-12-01", "reactions": 2, "has_pr": False,
+                         "tl": "2026-12-08"}]}
         e.update(kw)
         return e
 
@@ -159,7 +176,13 @@ class Pick(unittest.TestCase):
         for change in ({"labels": ["needs-repro"]}, {"title": "Fix typo in README"}):
             e = self.entry(issues=[dict(base, **change)])
             self.assertEqual(h.pick({"o/r": e}, set(), set(), 5, today), [], change)
-        self.assertEqual(h.pick({"o/r": self.entry(outside_merged_90d=0)}, set(), set(), 5, today)[0][0] < 60, True)
+        # No outside merge in 90 days: outsiders may not be able to open a PR at all (lightningcss #1401).
+        self.assertEqual(h.pick({"o/r": self.entry(outside_merged_90d=0)}, set(), set(), 5, today), [])
+
+    def test_collaborators_only_repo_is_skipped(self):
+        self.assertTrue(h.skipped("Parcel-Bundler/lightningcss", set(), {"parcel-bundler/lightningcss"}))
+        self.assertFalse(h.skipped("pester/Pester", set(), {"parcel-bundler/lightningcss"}))
+        self.assertIn("parcel-bundler/lightningcss", h.collab_only.repos())
 
     def test_three_per_repo(self):
         today = dt.date(2026, 12, 9)
