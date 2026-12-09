@@ -167,25 +167,22 @@ class Fetch(unittest.TestCase):
         self.assertEqual(seen, ["c/c", "c/c", "b/b", "b/b"])
 
 
-    def test_scout_keeps_starred_new_repos_and_stops_on_rate_limit(self):  # John 12-09: "entire world out there"
+    def test_scout_adds_new_repos_and_stops_on_rate_limit(self):  # John 12-09: "entire world out there"
         calls = []
 
         def get(path, etag, token):
             calls.append(path)
-            if path.startswith("/search/"):
-                if len([c for c in calls if c.startswith("/search/")]) == 2:
-                    return 403, None, None, 0
-                items = [{"repository_url": "https://api.github.com/repos/" + r} for r in ("big/one", "small/one", "known/one", "big/one")]
-                return 200, {"items": items}, None, 29
-            stars = {"/repos/big/one": 4000, "/repos/small/one": 40}[path]
-            return 200, {"stargazers_count": stars, "archived": False, "fork": False}, None, 900
+            if len(calls) == 3:
+                return 403, None, None, 0
+            items = [{"full_name": r, "stargazers_count": 900} for r in ("big/one", "known/one", "big/one")]
+            return 200, {"items": items}, None, 29
 
         state = {}
         found = h.scout(state, {"known/one"}, None, n=5, get=get, today=NOW.date(), pause=0)
-        self.assertEqual(found, [("big/one", 4000)])
-        self.assertEqual(state["_scout"]["i"], 1)  # the limited query is retried next run
-        self.assertEqual(state["_scout"]["seen"]["small/one"], "no")
-        self.assertEqual(len([c for c in calls if c.startswith("/repos/")]), 2)  # each repo checked once
+        self.assertEqual(found, [("big/one", 900)])
+        self.assertEqual(state["_scout"]["i"], 2)  # the limited query is retried next run
+        self.assertTrue(all(c.startswith("/search/repositories") for c in calls))
+        self.assertIn("stars:500..1999", h.scout_queries(NOW.date())[0])
 
 
 class Files(unittest.TestCase):

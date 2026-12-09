@@ -345,43 +345,40 @@ def read_repos(path, *extras):
 
 # ---------- scout ----------
 # GitHub-wide discovery beyond the registry list (John 12-09: "entire world out there"). Each run sends a few
-# rotating issue searches under the Action token, keeps repos with 500+ stars, and appends them to scouted.tsv,
+# rotating repository searches under the Action token (500+ stars, open help-wanted issues), and appends them to scouted.tsv,
 # which fetch reads like extra.txt, so every scouted repo goes through the same timeline, claim and /pulls gates.
 SCOUT_LANGS = ["Go", "Rust", "TypeScript", "JavaScript", "Java", "C#", "C++", "C", "Kotlin", "PHP", "Ruby",
                "Python", "Swift", "Dart", "Elixir", "Scala", "Haskell", "Zig", "Lua", "Shell"]
-SCOUT_LABELS = ["help wanted", "good first issue", "accepting prs", "pr welcome", "contributions welcome",
-                "confirmed", "regression", "up-for-grabs", "status: accepting prs", "E-easy"]
-MIN_STARS = 500
+SCOUT_KINDS = ["help-wanted-issues", "good-first-issues"]
+SCOUT_STARS = ["500..1999", "2000..9999", ">=10000"]
 
 
 def scout_queries(today):
-    since = (today - dt.timedelta(days=120)).isoformat()
-    return [f'is:issue is:open no:assignee -linked:pr comments:<6 created:>{since} label:"{lab}" language:"{lang}"'
-            for lab in SCOUT_LABELS for lang in SCOUT_LANGS]
+    since = (today - dt.timedelta(days=30)).isoformat()
+    return [f"stars:{st} {kind}:>1 pushed:>{since} archived:false fork:false language:\"{lang}\""
+            for kind in SCOUT_KINDS for st in SCOUT_STARS for lang in SCOUT_LANGS]
 
 
-def scout(state, known, token, n=24, get=gh_get, today=None, pause=3.0):
-    """Run the next n searches in the rotation; return new (repo, stars) with MIN_STARS+ stars."""
+def scout(state, known, token, n=24, get=gh_get, today=None, pause=8.0):
+    """Run the next n repository searches in the rotation (repos with 500+ stars, a push in 30 days and open
+    help-wanted or good-first issues); return the new (repo, stars). Repository search filters stars itself,
+    so no per-repo calls are spent."""
     today = today or dt.date.today()
     qs = scout_queries(today)
     sc = state.setdefault("_scout", {"i": 0, "seen": {}})
     seen, found = sc["seen"], []
     for _ in range(min(n, len(qs))):
         q = qs[sc["i"] % len(qs)]
-        code, res, _, _ = get("/search/issues?per_page=100&sort=created&q=" + urllib.parse.quote(q), None, token)
+        code, res, _, _ = get("/search/repositories?per_page=100&sort=updated&q=" + urllib.parse.quote(q), None, token)
         if code in (403, 429):
             break  # rate limited: resume at this query next run
         sc["i"] += 1
-        for it in (res or {}).get("items", []):
-            repo = "/".join(it.get("repository_url", "").split("/")[-2:])
+        for r in (res or {}).get("items", []):
+            repo = r.get("full_name", "")
             if not repo or repo.lower() in known or repo.lower() in seen:
                 continue
-            c, info, _, _ = get(f"/repos/{repo}", None, token)
-            stars = (info or {}).get("stargazers_count", 0)
-            ok = c == 200 and stars >= MIN_STARS and not info.get("archived") and not info.get("fork")
-            seen[repo.lower()] = today.isoformat() if ok else "no"
-            if ok:
-                found.append((repo, stars))
+            seen[repo.lower()] = today.isoformat()
+            found.append((repo, r.get("stargazers_count", 0)))
         if pause:
             time.sleep(pause)
     return found
