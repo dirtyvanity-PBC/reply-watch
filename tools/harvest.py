@@ -23,16 +23,22 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 UA = "oss-issue-ranker/0.1"
 REGISTRIES = ["npmjs.org", "pypi.org", "crates.io", "nuget.org", "proxy.golang.org", "rubygems.org",
               "packagist.org", "repo1.maven.org"]
-WANTED = re.compile(r"help.?wanted|good.?first|up.?for.?grabs|accepting.?prs|contributions?.?welcome|"
-                    r"confirmed|accepted|triaged|status:.?ready|bug", re.I)
-BLOCKING = re.compile(r"wontfix|won't fix|duplicate|invalid|question|needs.?(info|repro|design|discussion)|"
+BLOCKING = re.compile(r"unconfirmed|wontfix|won't fix|duplicate|invalid|question|needs.?(info|repro|design|discussion)|"
                       r"blocked|on.?hold|stale|discussion|proposal|rfc|epic|tracking", re.I)
+STRONG = re.compile(r"help.?wanted|good.?first|up.?for.?grabs|accepting.?prs|contributions?.?welcome|E-easy|"
+                    r"E-help|(?<!un)confirmed|accepted|status:.?ready|pr.?welcome", re.I)
+NOT_USER = re.compile(r"internal|untriaged|needs.?triage|known.?build.?error|blocking-clean-ci|test.?failure|"
+                      r"infrastructure|\bci\b|flaky|\brelease\b|backlog.?tracker|\bmeta\b|\bchore\b", re.I)
+CLAIM = re.compile(r"(i'?d like to|can i|could i|may i|let me|i'?ll|i will|i want to|i can)\s+(work on|take|pick|"
+                   r"fix|tackle|handle|try)|working on (this|it|a fix)|assign (it |this )?to me|assign me|"
+                   r"i have a (fix|patch|branch)|pr (is )?(coming|incoming)|opened a pr", re.I)
 MAINTAINER = {"OWNER", "MEMBER", "COLLABORATOR"}
 REF = re.compile(r"(?:#|/issues/)(\d+)\b")
 
@@ -102,7 +108,8 @@ def keep_issue(it, now, refs):
 def dead(k):
     """Never worth screening: blocked label, crowded thread or docs-only."""
     labels = " ".join(k["labels"])
-    return bool(BLOCKING.search(labels) or k["comments"] > 12 or
+    return bool(BLOCKING.search(labels) or NOT_USER.search(labels) or k.get("claimed") or k["comments"] > 12 or
+                re.search(r"^\[?(operational|ci|flaky|test failure)|\bflaky\b|\bci\b", k["title"], re.I) or
                 re.search(r"\b(docs?|typo|readme|documentation)\b", f"{k['title']} {labels}", re.I))
 
 
@@ -159,12 +166,45 @@ def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
             refs_p, entry["outside_merged_90d"] = pr_facts(prs, now)
             st["refs"] = sorted(refs_p)
         refs = set(st.get("refs", []))
+        if c2 == 200 and len(its) >= 100 and calls + 3 <= budget:
+            # busy repo: the newest 100 hide older wanted issues, so also read its wanted labels (max 2)
+            if "strong" not in st or st.get("labels_on", "") < (now - dt.timedelta(days=7)).strftime("%Y-%m-%d"):
+                c4, labs, _, _ = get(f"/repos/{repo}/labels?per_page=100", None, token)
+                calls += 1
+                if c4 == 200:
+                    st["strong"] = [l["name"] for l in labs if STRONG.search(l["name"])][:2]
+                    st["labels_on"] = now.strftime("%Y-%m-%d")
+            for lab in st.get("strong", []):
+                if calls >= budget:
+                    break
+                c5, more, _, _ = get(f"/repos/{repo}/issues?state=open&labels={urllib.parse.quote(lab)}&per_page=100",
+                                     None, token)
+                calls += 1
+                if c5 == 200:
+                    have = {i["number"] for i in its}
+                    its = its + [i for i in more if i["number"] not in have]
         if c2 == 200:
             st["etag_i"] = e2
             entry["issues"] = [k for k in (keep_issue(i, now, refs) for i in its) if k and not dead(k)]
         elif c1 == 200:  # PRs changed but issues didn't: refresh has_pr marks
             for k in entry["issues"]:
                 k["has_pr"] = k["n"] in refs
+        old = {k["n"]: k for k in issues.get(repo, {}).get("issues", [])}
+        for k in entry["issues"]:  # read comments of wanted issues for claims, once per update
+            prev = old.get(k["n"], {})
+            if prev.get("checked") == k["updated"]:
+                k["claimed"], k["checked"] = prev.get("claimed", False), prev["checked"]
+                continue
+            if not k["comments"] or k["has_pr"] or not STRONG.search(" ".join(k["labels"])) or calls >= budget:
+                continue
+            c3, com, _, rem3 = get(f"/repos/{repo}/issues/{k['n']}/comments?per_page=100", None, token)
+            calls += 1
+            if c3 == 200:
+                k["claimed"] = any(CLAIM.search(x.get("body") or "") and x.get("author_association") not in MAINTAINER
+                                   for x in com)
+                k["checked"] = k["updated"]
+            rem2 = min(rem2, rem3)
+        entry["issues"] = [k for k in entry["issues"] if not dead(k)]
         entry["fetched"] = st["fetched"][:10]
         issues[repo] = entry
         if min(rem1, rem2) < 60:
@@ -222,14 +262,16 @@ def skipped(repo, names):
 def score_issue(entry, it, today):
     if it["has_pr"]:
         return None
-    if dead(it):
-        return None
+    if dead(it) or len(it["title"].split(":")[-1].strip()) < 12:
+        return None  # dead, or a title too short to be a real report
     labels = " ".join(it["labels"])
     s = 0.0
-    if WANTED.search(labels):
-        s += 25 if re.search(r"help.?wanted|good.?first|up.?for.?grabs|accepting", labels, re.I) else 15
-    if it["assoc"] in MAINTAINER:
-        s += 10
+    if STRONG.search(labels):
+        s += 30
+    elif re.search(r"\bbug\b", labels, re.I) and it["assoc"] not in MAINTAINER:
+        s += 10  # a user's bug a maintainer labeled: ask-first material
+    else:
+        return None
     om = entry.get("outside_merged_90d")
     s += min(om or 0, 20)  # up to 20 for merging outside PRs
     if om == 0:
