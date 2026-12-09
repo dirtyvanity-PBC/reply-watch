@@ -5,7 +5,7 @@ Search allows 30 queries a minute; the REST issues endpoint allows 1,000 an hour
 answers to an ETag cost nothing. So a GitHub Action in the public reply-watch repo (free minutes) pulls issue lists
 for the most-downloaded packages' repos, and screeners read the cached list instead of searching.
 
-  harvest.py repos  [--out harvest/repos.tsv] [--per-registry 300]
+  harvest.py repos  [--out harvest/repos.tsv] [--per-registry 800]
       Top packages by downloads on each registry (ecosyste.ms), deduped to GitHub repos.
   harvest.py fetch  [--repos harvest/repos.tsv] [--state harvest/state.json] [--out harvest/issues.json] [--budget 900]
       In the Action: open issues (sorted by update) and recent PRs for the stalest repos, with ETags.
@@ -32,7 +32,7 @@ import collab_only  # noqa: E402
 
 UA = "oss-issue-ranker/0.1"
 REGISTRIES = ["npmjs.org", "pypi.org", "crates.io", "nuget.org", "proxy.golang.org", "rubygems.org",
-              "packagist.org", "repo1.maven.org"]
+              "packagist.org", "repo1.maven.org", "hex.pm"]
 BLOCKING = re.compile(r"unconfirmed|wontfix|won't fix|duplicate|invalid|question|needs.?(info|repro|design|discussion)|"
                       r"blocked|on.?hold|stale|discussion|proposal|rfc|epic|tracking", re.I)
 STRONG = re.compile(r"help.?wanted|good.?first|up.?for.?grabs|accepting.?prs|contributions?.?welcome|E-easy|"
@@ -412,7 +412,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("repos")
     a.add_argument("--out", default="harvest/repos.tsv")
-    a.add_argument("--per-registry", type=int, default=300)
+    a.add_argument("--per-registry", type=int, default=800)
     b = sub.add_parser("fetch")
     b.add_argument("--repos", default="harvest/repos.tsv")
     b.add_argument("--state", default="harvest/state.json")
