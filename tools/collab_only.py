@@ -20,7 +20,7 @@ context". So code refuses, at every step:
   python3 tools/collab_only.py add <owner/repo> <why>    # list a repo
 Standard library only.
 """
-import datetime, json, pathlib, subprocess, sys
+import datetime, json, pathlib, re, subprocess, sys, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILE = ROOT / "tracking" / "collab-only.txt"
@@ -67,10 +67,45 @@ def gh_search(query):
     return json.loads(out.stdout).get("items") or []
 
 
-def check(repo, path=FILE, search=gh_search, today=None):
+# CONTRIBUTING rules that bar picking issues off the tracker, or ask that contributors be users of the project
+# (vitessio/vitess #21488, 2026-12-09: "issue sniping ... may be closed without review"). Our flow is exactly that.
+SNIPE = re.compile(r"issue.?snip|an open issue is not an invitation|(problem|bug|issue) affects you|"
+                   r"authors? who (do not|don't) use|must (already )?be (a |an )?(active |real )?users? of|"
+                   r"only (accept|review|merge) (contributions|pull requests|prs) from (people|users|contributors) who use",
+                   re.I)
+CONTRIB_PATHS = ("CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md", "CONTRIBUTING.rst")
+
+
+def raw_get(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": "oss-issue-ranker/0.1"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read(400_000).decode("utf-8", "replace")
+    except (urllib.error.URLError, OSError):
+        return None
+
+
+def contributing_bar(repo, get=raw_get):
+    """The CONTRIBUTING line that bars issue sniping or non-users, or None."""
+    for p in CONTRIB_PATHS:
+        text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
+        if not text:
+            continue
+        m = SNIPE.search(text)
+        if m:
+            line = text[text.rfind("\n", 0, m.start()) + 1:text.find("\n", m.end()) % (len(text) + 1)].strip()
+            return f"{repo} {p} bars picking issues off the tracker or non-users: \"{line[:200]}\""
+        return None
+    return None
+
+
+def check(repo, path=FILE, search=gh_search, today=None, contrib=contributing_bar):
     """The reason outsiders can't land a PR in repo, or None. A failed search fails closed."""
     if listed(repo, path):
         return f"{repo} is in tracking/collab-only.txt: GitHub refuses pull requests from outside contributors"
+    bar = contrib(repo) if contrib else None
+    if bar:
+        return bar
     today = today or datetime.date.today().isoformat()
     since = (datetime.date.fromisoformat(today) - datetime.timedelta(days=WINDOW_DAYS)).isoformat()
     try:

@@ -234,13 +234,16 @@ def pr_gate(repo, st, entry, now, page=html_get):
     issue (costs no API quota)."""
     if not any(pickable(k) and not k["has_pr"] for k in entry["issues"]):
         return
-    if st.get("pr_gate_on", "") >= (now - dt.timedelta(days=7)).strftime("%Y-%m-%d") and "pr_restricted" in st:
-        entry["pr_restricted"] = st["pr_restricted"]
+    if (st.get("pr_gate_on", "") >= (now - dt.timedelta(days=7)).strftime("%Y-%m-%d") and "pr_restricted" in st
+            and "contrib_bar" in st):
+        entry["pr_restricted"], entry["contrib_bar"] = st["pr_restricted"], st["contrib_bar"]
         return
     body = page(f"https://github.com/{repo}/pulls")
     if body is None:
         return
     st["pr_restricted"] = entry["pr_restricted"] = any(m in body for m in RESTRICTED)
+    # CONTRIBUTING that bars issue sniping or non-users (vitessio/vitess #21488): our flow is exactly that
+    st["contrib_bar"] = entry["contrib_bar"] = bool(collab_only.contributing_bar(repo, get=page))
     st["pr_gate_on"] = now.strftime("%Y-%m-%d")
 
 
@@ -435,6 +438,8 @@ def score_issue(entry, it, today):
         return None
     if not it.get("tl"):
         return None  # timeline not read yet: a linked PR or claim could hide there (docling #864, #867)
+    if entry.get("contrib_bar"):
+        return None  # CONTRIBUTING bars issue sniping or non-users (vitessio/vitess #21488)
     if entry.get("pr_restricted"):
         return None  # "Only collaborators can create PRs" on its /pulls page (Kozea/WeasyPrint #2979)
     if entry.get("outside_opened_90d") is False:
