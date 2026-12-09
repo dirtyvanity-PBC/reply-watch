@@ -11,4 +11,8 @@ It reads only public data, with the built-in Actions token. Nothing here is secr
 cost no Actions minutes (the owner's call, 2026-12-06).
 
 The source of truth is dirtyvanity-PBC/oss-contributions (private): `tools/reply_watch.py`, its tests and this
-folder (`reply-watch/`) live there, and `tools/publish-reply-watch.sh` copies them here. Change them there, not here.
+folder (`reply-watch/`) live there, and `tools/publish-reply-watch.sh` copies them here automatically when they
+change there. Change them there, not here.
+
+It also runs the hourly issue harvest (`tools/harvest.py`, `.github/workflows/harvest.yml`), which feeds discovery:
+it lives here for the free public Actions minutes.
