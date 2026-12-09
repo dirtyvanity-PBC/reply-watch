@@ -261,6 +261,14 @@ class Pick(unittest.TestCase):
         e = self.entry(issues=[dict(base, n=i) for i in range(1, 7)])
         self.assertEqual(len(h.pick({"o/r": e}, set(), set(), 10, today)), 3)
 
+    def test_self_filed_backlogs_and_dependency_bumps_drop(self):  # erkamyaman/rust-anything, rocketmq-rust, 12-09
+        today = dt.date(2026, 12, 9)
+        base = self.entry()["issues"][0]
+        own = [dict(base, n=i, assoc="OWNER", created="2026-12-01") for i in range(1, 17)]
+        self.assertEqual(h.pick({"o/r": self.entry(issues=own)}, set(), set(), 10, today), [])
+        self.assertTrue(h.dead(dict(base, title="[Enhancement] Update rmcp from 3.12.0 to 3.12.1 (cargo)")))
+        self.assertEqual(len(h.pick({"o/r": self.entry(issues=own[:5])}, set(), set(), 10, today)), 3)
+
     def test_real_decisions_file_parses(self):
         dec = Path(__file__).resolve().parent.parent / "docs/decisions.md"
         if not dec.exists():
