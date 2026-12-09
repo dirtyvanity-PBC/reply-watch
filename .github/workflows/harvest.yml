@@ -1,0 +1,54 @@
+# Issue harvest for discovery: open issues and recent PRs of ~1,700 top-download repos, cached with ETags on the
+# harvest branch, so screeners read a list instead of spending search quota (Tamsin, 2026-12-09).
+# Copied from dirtyvanity-PBC/oss-contributions (tools/harvest.py, reply-watch/harvest.yml, reply-watch/harvest/)
+# by tools/publish-reply-watch.sh; change it there. Public repo, so Actions minutes are free.
+# The Action token allows 1,000 calls an hour; 304 answers cost nothing; each run takes the stalest repos first.
+name: issue harvest
+on:
+  schedule:
+    - cron: "11 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: harvest
+  cancel-in-progress: false
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/test_harvest.py
+      - name: Load the cache from the harvest branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/h"
+          if git fetch -q origin harvest; then
+            for f in repos.tsv state.json issues.json; do git show "FETCH_HEAD:harvest/$f" > "$RUNNER_TEMP/h/$f" 2>/dev/null || rm -f "$RUNNER_TEMP/h/$f"; done
+          fi
+      - name: Rebuild the repo list weekly
+        run: |
+          f="$RUNNER_TEMP/h/repos.tsv"
+          if [ ! -s "$f" ] || [ "$(date +%u)" = 1 -a "$(date +%H)" = 00 ]; then
+            python3 tools/harvest.py repos --out "$f.new" && [ -s "$f.new" ] && mv "$f.new" "$f"
+          fi
+      - name: Fetch issues
+        run: |
+          h="$RUNNER_TEMP/h"
+          python3 tools/harvest.py fetch --repos "$h/repos.tsv" --extra harvest/extra.txt \
+            --state "$h/state.json" --out "$h/issues.json" --budget 900
+      - name: Save to the harvest branch
+        run: |
+          git config user.name "issue harvest (GitHub Action)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin harvest; then
+            git checkout -q -B harvest FETCH_HEAD
+          else
+            git checkout -q --orphan harvest && git rm -rqf --cached . && git clean -qfd
+          fi
+          mkdir -p harvest && cp "$RUNNER_TEMP"/h/*.tsv "$RUNNER_TEMP"/h/*.json harvest/
+          git add harvest
+          git diff --cached --quiet && exit 0
+          git commit -qm "harvest: $(date -u +%FT%H:%MZ)" && git push -q origin HEAD:harvest

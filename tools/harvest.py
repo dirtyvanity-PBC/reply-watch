@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Bulk issue harvest for discovery (Tamsin, 2026-12-09; John: "there's so many - how could we run out").
+
+Search allows 30 queries a minute; the REST issues endpoint allows 1,000 an hour on an Action's token and 304
+answers to an ETag cost nothing. So a GitHub Action in the public reply-watch repo (free minutes) pulls issue lists
+for the most-downloaded packages' repos, and screeners read the cached list instead of searching.
+
+  harvest.py repos  [--out harvest/repos.tsv] [--per-registry 300]
+      Top packages by downloads on each registry (ecosyste.ms), deduped to GitHub repos.
+  harvest.py fetch  [--repos harvest/repos.tsv] [--state harvest/state.json] [--out harvest/issues.json] [--budget 900]
+      In the Action: open issues (sorted by update) and recent PRs for the stalest repos, with ETags.
+      Keeps unassigned issues from the last year; marks issues a PR references, counts outside merges.
+  harvest.py pick   [--issues FILE|-] [--top 60]
+      Here: drop screened, contributed, skipped and backoff repos, score the rest, print issue URLs best first.
+
+Standard library only. ecosyste.ms gets a generic User-Agent with no contact details.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+UA = "oss-issue-ranker/0.1"
+REGISTRIES = ["npmjs.org", "pypi.org", "crates.io", "nuget.org", "proxy.golang.org", "rubygems.org",
+              "packagist.org", "repo1.maven.org"]
+WANTED = re.compile(r"help.?wanted|good.?first|up.?for.?grabs|accepting.?prs|contributions?.?welcome|"
+                    r"confirmed|accepted|triaged|status:.?ready|bug", re.I)
+BLOCKING = re.compile(r"wontfix|won't fix|duplicate|invalid|question|needs.?(info|repro|design|discussion)|"
+                      r"blocked|on.?hold|stale|discussion|proposal|rfc|epic|tracking", re.I)
+MAINTAINER = {"OWNER", "MEMBER", "COLLABORATOR"}
+REF = re.compile(r"(?:#|/issues/)(\d+)\b")
+
+
+def utcnow():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def get_json(url, headers=None, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r), dict(r.headers)
+
+
+# ---------- repos ----------
+
+def github_repo(url):
+    m = re.match(r"https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url or "")
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def build_repos(per_registry, fetch=get_json):
+    best = {}
+    for reg in REGISTRIES:
+        page = 1
+        while (page - 1) * 100 < per_registry:
+            url = (f"https://packages.ecosyste.ms/api/v1/registries/{reg}/packages"
+                   f"?sort=downloads&order=desc&per_page=100&page={page}")
+            try:
+                data, _ = fetch(url)
+            except (urllib.error.URLError, TimeoutError, ValueError) as e:
+                print(f"skip {reg} page {page}: {e}", file=sys.stderr)
+                break
+            if not data:
+                break
+            for p in data:
+                repo = github_repo(p.get("repository_url"))
+                if not repo:
+                    continue
+                d = p.get("downloads") or 0
+                key = repo.lower()
+                if key not in best or d > best[key][2]:
+                    best[key] = (repo, reg, d)
+            page += 1
+            time.sleep(1)
+    return sorted(best.values(), key=lambda t: -t[2])
+
+
+# ---------- fetch ----------
+
+def keep_issue(it, now, refs):
+    if "pull_request" in it or it.get("assignee") or it.get("assignees") or it.get("locked"):
+        return None
+    created = it.get("created_at", "")
+    if created < (now - dt.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ"):
+        return None
+    labels = [l["name"] if isinstance(l, dict) else str(l) for l in it.get("labels", [])]
+    return {
+        "n": it["number"], "title": it.get("title", "")[:160], "labels": labels,
+        "assoc": it.get("author_association", ""), "comments": it.get("comments", 0),
+        "created": created[:10], "updated": it.get("updated_at", "")[:10],
+        "reactions": (it.get("reactions") or {}).get("total_count", 0),
+        "has_pr": it["number"] in refs,
+    }
+
+
+def dead(k):
+    """Never worth screening: blocked label, crowded thread or docs-only."""
+    labels = " ".join(k["labels"])
+    return bool(BLOCKING.search(labels) or k["comments"] > 12 or
+                re.search(r"\b(docs?|typo|readme|documentation)\b", f"{k['title']} {labels}", re.I))
+
+
+def pr_facts(prs, now):
+    refs, outside = set(), 0
+    cutoff = (now - dt.timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for p in prs:
+        text = f"{p.get('title') or ''} {p.get('body') or ''} {(p.get('head') or {}).get('ref', '')}"
+        refs.update(int(x) for x in REF.findall(text))
+        refs.update(int(x) for x in re.findall(r"(?:issue|fix|gh)[-_/]?(\d+)", text, re.I))
+        if p.get("merged_at") and p["merged_at"] >= cutoff and p.get("author_association") not in MAINTAINER:
+            outside += 1
+    return refs, outside
+
+
+def gh_get(path, etag, token):
+    h = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    if etag:
+        h["If-None-Match"] = etag
+    req = urllib.request.Request("https://api.github.com" + path, headers={"User-Agent": UA, **h})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return 200, json.load(r), r.headers.get("ETag"), int(r.headers.get("X-RateLimit-Remaining", "999"))
+    except urllib.error.HTTPError as e:
+        rem = int(e.headers.get("X-RateLimit-Remaining", "999")) if e.headers else 999
+        return e.code, None, etag, rem
+
+
+def fetch(repos, state, issues, budget, token, get=gh_get, now=None):
+    now = now or utcnow()
+    order = sorted(repos, key=lambda r: state.get(r[0], {}).get("fetched", ""))
+    calls = 0
+    for repo, reg, downloads in order:
+        if calls + 2 > budget:
+            break
+        st = state.setdefault(repo, {})
+        c1, prs, e1, rem1 = get(f"/repos/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=100",
+                                st.get("etag_p"), token)
+        c2, its, e2, rem2 = get(f"/repos/{repo}/issues?state=open&sort=updated&direction=desc&per_page=100",
+                                st.get("etag_i"), token)
+        calls += 2
+        st["fetched"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if c1 in (404, 410, 451) or c2 in (404, 410, 451):
+            issues.pop(repo, None)
+            st["gone"] = True
+            continue
+        entry = issues.get(repo, {"repo": repo, "registry": reg, "downloads": downloads, "issues": [],
+                                  "outside_merged_90d": None})
+        entry.update(registry=reg, downloads=downloads)
+        if c1 == 200:
+            st["etag_p"] = e1
+            refs_p, entry["outside_merged_90d"] = pr_facts(prs, now)
+            st["refs"] = sorted(refs_p)
+        refs = set(st.get("refs", []))
+        if c2 == 200:
+            st["etag_i"] = e2
+            entry["issues"] = [k for k in (keep_issue(i, now, refs) for i in its) if k and not dead(k)]
+        elif c1 == 200:  # PRs changed but issues didn't: refresh has_pr marks
+            for k in entry["issues"]:
+                k["has_pr"] = k["n"] in refs
+        entry["fetched"] = st["fetched"][:10]
+        issues[repo] = entry
+        if min(rem1, rem2) < 60:
+            print(f"rate limit low ({min(rem1, rem2)}), stopping", file=sys.stderr)
+            break
+    return calls
+
+
+def dump_lines(issues):
+    """JSON object with one repo per line, so the hourly commit's git delta stays small."""
+    body = ",\n".join(f"{json.dumps(k)}:{json.dumps(issues[k], separators=(',', ':'), sort_keys=True)}"
+                       for k in sorted(issues))
+    return "{\n" + body + "\n}\n"
+
+
+def read_repos(path, extra=None):
+    rows, seen = [], set()
+    for p in [path] + ([extra] if extra else []):
+        if not p or not Path(p).exists():
+            continue
+        for line in Path(p).read_text().splitlines():
+            line = line.split("#")[0].strip()
+            if not line:
+                continue
+            parts = (line.split("\t") + ["extra", "0"])[:3]
+            if parts[0].lower() not in seen:
+                seen.add(parts[0].lower())
+                rows.append((parts[0], parts[1], int(parts[2] or 0)))
+    return rows
+
+
+# ---------- pick ----------
+
+def skip_names(decisions_text, backoff_text):
+    """Lowercased names from decisions.md's Skip section and backoff.txt."""
+    names = set()
+    sec = re.search(r"## Skip.*?(?=\n## )", decisions_text, re.S)
+    for chunk in re.split(r"[,:;()\n]", sec.group(0) if sec else ""):
+        w = chunk.strip(" -.*`").lower()
+        w = re.sub(r"\s+(replies|libs?|org)$", "", w)
+        if 2 < len(w) < 40 and not re.search(r"\b(and|the|most|more|good|need|staff|swarmed|tamsin)\b", w):
+            names.add(w)
+    for line in backoff_text.splitlines():
+        line = line.split("#")[0].split("\t")[0].strip().lower()
+        if line:
+            names.add(line)
+    return names
+
+
+def skipped(repo, names):
+    owner, name = repo.lower().split("/", 1)
+    return repo.lower() in names or name in names or owner in names
+
+
+def score_issue(entry, it, today):
+    if it["has_pr"]:
+        return None
+    if dead(it):
+        return None
+    labels = " ".join(it["labels"])
+    s = 0.0
+    if WANTED.search(labels):
+        s += 25 if re.search(r"help.?wanted|good.?first|up.?for.?grabs|accepting", labels, re.I) else 15
+    if it["assoc"] in MAINTAINER:
+        s += 10
+    om = entry.get("outside_merged_90d")
+    s += min(om or 0, 20)  # up to 20 for merging outside PRs
+    if om == 0:
+        s -= 15
+    s += min(len(str(int(entry.get("downloads") or 0))), 12)  # up to 12 for download magnitude
+    age = (today - dt.date.fromisoformat(it["created"])).days
+    s += 10 if age <= 30 else 6 if age <= 90 else 2 if age <= 180 else 0
+    s += min(it["reactions"], 5)
+    if it["comments"] > 6:
+        s -= 5
+    return round(s, 1)
+
+
+def pick(issues, known, names, top, today=None):
+    today = today or dt.date.today()
+    out = []
+    for repo, entry in issues.items():
+        if skipped(repo, names):
+            continue
+        for it in entry.get("issues", []):
+            url = f"https://github.com/{repo}/issues/{it['n']}"
+            if url in known:
+                continue
+            s = score_issue(entry, it, today)
+            if s is not None and s >= 30:
+                out.append((s, url, it["title"]))
+    out.sort(key=lambda t: -t[0])
+    per_repo, picked = {}, []
+    for s, url, title in out:  # at most 3 per repo so one busy repo can't fill the list
+        repo = url.split("/issues/")[0]
+        if per_repo.get(repo, 0) < 3:
+            per_repo[repo] = per_repo.get(repo, 0) + 1
+            picked.append((s, url, title))
+        if len(picked) >= top:
+            break
+    return picked
+
+
+def load_known():
+    sys.path.insert(0, str(Path(__file__).parent))
+    import screened  # noqa: E402
+    return screened.known()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("repos")
+    a.add_argument("--out", default="harvest/repos.tsv")
+    a.add_argument("--per-registry", type=int, default=300)
+    b = sub.add_parser("fetch")
+    b.add_argument("--repos", default="harvest/repos.tsv")
+    b.add_argument("--state", default="harvest/state.json")
+    b.add_argument("--out", default="harvest/issues.json")
+    b.add_argument("--extra", default="harvest/extra.txt")
+    b.add_argument("--budget", type=int, default=900)
+    c = sub.add_parser("pick")
+    c.add_argument("--issues", default="-")
+    c.add_argument("--top", type=int, default=60)
+    args = ap.parse_args(argv)
+
+    if args.cmd == "repos":
+        rows = build_repos(args.per_registry)
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text("".join(f"{r}\t{g}\t{d}\n" for r, g, d in rows))
+        print(f"{len(rows)} repos -> {args.out}")
+    elif args.cmd == "fetch":
+        repos = read_repos(args.repos, args.extra)
+        sp, op = Path(args.state), Path(args.out)
+        state = json.loads(sp.read_text()) if sp.exists() else {}
+        issues = json.loads(op.read_text()) if op.exists() else {}
+        calls = fetch(repos, state, issues, args.budget, os.environ.get("GH_TOKEN"))
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        sp.write_text(json.dumps(state, separators=(",", ":"), sort_keys=True))
+        op.write_text(dump_lines(issues))
+        n = sum(len(e["issues"]) for e in issues.values())
+        print(f"{calls} calls; {len(issues)} repos cached, {n} open unassigned issues")
+    else:
+        text = sys.stdin.read() if args.issues == "-" else Path(args.issues).read_text()
+        root = Path(__file__).resolve().parent.parent
+        dec = (root / "docs/decisions.md").read_text() if (root / "docs/decisions.md").exists() else ""
+        bo = (root / "tracking/backoff.txt").read_text() if (root / "tracking/backoff.txt").exists() else ""
+        for s, url, title in pick(json.loads(text), load_known(), skip_names(dec, bo), args.top):
+            print(f"{s}\t{url}\t{title}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
