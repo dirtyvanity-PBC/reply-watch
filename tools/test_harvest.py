@@ -92,6 +92,16 @@ class Fetch(unittest.TestCase):
         self.assertEqual(out["o/r"]["issues"][0]["tl"], "2026-12-08")
         self.assertFalse(out["o/r"]["outside_opened_90d"])
 
+    def test_self_labeled_issues_are_dropped(self):
+        k = {"labels": ["bug"], "assoc": "NONE", "author": "rep"}
+        by_rep = [{"event": "labeled", "label": {"name": "bug"}, "actor": {"login": "rep"}}]
+        by_maint = [{"event": "labeled", "label": {"name": "bug"}, "actor": {"login": "maint"}}]
+        self.assertTrue(h.self_labeled(by_rep, k))
+        self.assertTrue(h.self_labeled([], k))  # template label: no event, applied with the issue
+        self.assertFalse(h.self_labeled(by_maint, k))
+        self.assertFalse(h.self_labeled(by_rep, dict(k, assoc="MEMBER")))
+        self.assertTrue(h.dead({"labels": ["bug"], "title": "Crash on start", "comments": 0, "self_labeled": True}))
+
     def test_collab_only_and_unread_timeline_never_picked(self):
         today = dt.date(2026, 12, 9)
         it = {"n": 1, "title": "Crash on empty input file", "labels": ["help wanted"], "assoc": "NONE",
