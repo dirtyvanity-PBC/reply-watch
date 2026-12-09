@@ -1,4 +1,4 @@
-# Issue harvest for discovery: open issues and recent PRs of ~1,700 top-download repos, cached with ETags on the
+# Issue harvest for discovery: open issues and recent PRs of ~4,000 top-download repos (800 per registry), cached with ETags on the
 # harvest branch, so screeners read a list instead of spending search quota (Tamsin, 2026-12-09).
 # Copied from dirtyvanity-PBC/oss-contributions (tools/harvest.py, reply-watch/harvest.yml, reply-watch/harvest/)
 # by tools/publish-reply-watch.sh; change it there. Public repo, so Actions minutes are free.
@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "11 * * * *"
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild the repo list now
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -31,7 +36,7 @@ jobs:
       - name: Rebuild the repo list weekly
         run: |
           f="$RUNNER_TEMP/h/repos.tsv"
-          if [ ! -s "$f" ] || [ "$(date +%u)" = 1 -a "$(date +%H)" = 00 ]; then
+          if [ ! -s "$f" ] || [ "${{ inputs.rebuild }}" = true ] || [ "$(date +%u)" = 1 -a "$(date +%H)" = 00 ]; then
             python3 tools/harvest.py repos --out "$f.new" && [ -s "$f.new" ] && mv "$f.new" "$f"
           fi
       - name: Fetch issues
