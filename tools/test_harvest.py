@@ -225,10 +225,13 @@ class Pick(unittest.TestCase):
         today = dt.date(2026, 12, 9)
         issues = {"o/good": self.entry(), "o/done": self.entry(), "nodejs/node": self.entry()}
         issues["o/done"]["issues"] = [dict(issues["o/done"]["issues"][0], has_pr=True)]
-        names = h.skip_names("## Skip (x)\n- AI or agent bans: DuckDB, nodejs/node, Vite\n\n## Next\n",
+        names = h.skip_names("repo\tdate\treason\trecheck\tby\tnote\nnodejs/node\t2026-12-08\tai-ban\tnever\tclaude\tx\n"
+                             "old/r\t2026-12-01\tswarmed\t2026-12-02\tclaude\tx\nantfu/*\t2026-12-08\tai-ban\tnever\tclaude\tx\n",
                              "# header\ndataplat/dbatools\treason\n")
         self.assertIn("nodejs/node", names)
         self.assertIn("dataplat/dbatools", names)
+        self.assertIn("antfu", names)  # owner/* skips the whole owner
+        self.assertNotIn("old/r", names)  # its recheck date has come
         got = h.pick(issues, set(), names, 10, today)
         self.assertEqual([u for _, u, _ in got], ["https://github.com/o/good/issues/1"])
         self.assertEqual(h.pick(issues, {"https://github.com/o/good/issues/1"}, names, 10, today), [])
@@ -283,12 +286,12 @@ class Pick(unittest.TestCase):
         self.assertTrue(h.dead(dict(base, title="[Enhancement] Update rmcp from 3.12.0 to 3.12.1 (cargo)")))
         self.assertEqual(len(h.pick({"o/r": self.entry(issues=own[:5])}, set(), set(), 10, today)), 3)
 
-    def test_real_decisions_file_parses(self):
-        dec = Path(__file__).resolve().parent.parent / "docs/decisions.md"
-        if not dec.exists():
-            self.skipTest("decisions.md lives in oss-contributions only")
-        names = h.skip_names(dec.read_text(), "")
-        for want in ("duckdb", "nodejs/node", "polars", "immich"):
+    def test_real_repo_skips_file_parses(self):
+        skips = Path(__file__).resolve().parent.parent / "tracking/repo-skips.tsv"
+        if not skips.exists():
+            self.skipTest("repo-skips.tsv lives in oss-contributions only")
+        names = h.skip_names(skips.read_text(), "")
+        for want in ("duckdb/duckdb", "nodejs/node", "pola-rs/polars", "immich-app/immich", "astral-sh"):
             self.assertIn(want, names)
 
 
