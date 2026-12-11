@@ -1,0 +1,134 @@
+{
+ "url": "https://github.com/cloudflare/agents/issues/3973",
+ "repo": "cloudflare/agents",
+ "number": 3973,
+ "title": "A second tab shows a tool part with an extra toolName until it reloads",
+ "state": "open",
+ "author": "mattzcarey",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "priority: low",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "With two tabs open on a chat, after a turn with a tool call the second tab's tool part carries a `toolName` field that the stored message and the first tab do not have. Everything else is equal: ids, part types, text, the tool's state, input and output, and metadata. A reload shows the stored message.\n\n**How it was measured.** The real `useAgent` + `useAgentChat` hook, two tabs on one agent, a turn with one server tool call, each tab's messages compared with storage field by field, 4 December, 10 runs a cell:\n\n- `AIChatAgent` on main: tab 1 equals storage 10 of 10; tab 2 has the extra `toolName`, 10 of 10;\n- `Think` on main: the same; a new tab (a reload) equals storage 10 of 10;\n- think 0.24.0: tab 2 equals storage exactly (there it is tab 1 that carries the extra `toolName`);\n- ai-chat 0.12.3: tab 1 carries the extra `toolName`, and both tabs also show reply metadata that storage lacks.\n\nNot measured: a reload for `AIChatAgent`.\n\n**What the release does.** The extra field exists there too, on the other tab.\n\n**Fix shape.** Send other tabs the tool part as it is stored, or drop the field when applying a live chunk.\n\nNot in the release.\n",
+ "comments": [
+  {
+   "author": "DashRam64",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "I have a fix for this on a branch, since PRs here are limited to collaborators: https://github.com/DashRam64/agents/tree/fix/other-tab-tool-name-3973\n\napplyChunkToParts was setting toolName on the tool parts it builds from tool-input-start, tool-input-available and tool-input-error, but the AI SDK's static tool parts (and what the server stores) carry the name only in the type, so the second tab's copy differed until reload. The fix stops setting that field; everything that reads a tool part's name already falls back to its type. A new test in broadcast-state.test.ts compares the broadcast state machine's tool part with the one readUIMessageStream builds, and fails before the change and passes after. There's a changeset (agents: patch). Happy to adjust it, or open a PR if you can let it through."
+  },
+  {
+   "author": "izakali",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Adding one data point for whoever picks this up, since PR creation here is limited to collaborators.\n\nBesides the `toolName` field on static parts, the same three branches of `applyChunkToParts` (`tool-input-start`, `tool-input-available`, `tool-input-error`) ignore `chunk.dynamic`. The AI SDK's `processUIMessageStream` (checked in `ai@7.0.188`) builds a `{ type: \"dynamic-tool\", toolName }` part when the chunk has `dynamic: true`, so for dynamic tools the other tab currently holds `tool-<name>` while the stored message holds `dynamic-tool`. Dropping `toolName` alone leaves that case different.\n\nA commit covering both shapes, on top of `c28f778`: https://github.com/izakali/agents/commit/8fe1f80c04dc190b6b090489f2c89b225529ef0c\n\n- `applyChunkToParts` builds `{ type: \"tool-<name>\" }` for static chunks and `{ type: \"dynamic-tool\", toolName }` for `dynamic: true` chunks; `StreamChunkData` gets the optional `dynamic` field.\n- `stream-accumulator.test.ts` checks both shapes for the three chunk types. On `main` the 3 cases fail; with the commit the file passes (69/69). Applied to the branch linked above, the static assertions pass and the 3 dynamic ones fail (`type: \"tool-lookup\"` instead of `\"dynamic-tool\"`).\n- Locally: 645 Node tests of `agents`, `pnpm run build` and `pnpm run check` pass. The two-tab browser and Workers runtime tests were not run.\n\nHappy for either branch to be used; this is only so the dynamic case is not lost.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "DashRam64"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ZoomX-AI/zoomix-ai-office",
+   "pushed": "2026-12-07",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "examples/chat-sdk-messenger/README.md",
+    "examples/chat-sdk-messenger/package.json",
+    "examples/chat-sdk-messenger/src/intelligence/conversation-agent.ts",
+    "examples/chat-sdk-messenger/wrangler.jsonc"
+   ]
+  },
+  {
+   "fork": "maththewodishoo/agents",
+   "pushed": "2026-12-05",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "examples/tj-studio/.env.example",
+    "examples/tj-studio/README.md",
+    "examples/tj-studio/index.html",
+    "examples/tj-studio/migrations/0001_init.sql",
+    "examples/tj-studio/package.json",
+    "examples/tj-studio/public/icon.svg",
+    "examples/tj-studio/public/icons/hero-robot.jpg",
+    "examples/tj-studio/public/icons/icon-1024.jpg",
+    "examples/tj-studio/public/icons/icon-120.png",
+    "examples/tj-studio/public/icons/icon-152.png",
+    "examples/tj-studio/public/icons/icon-180.png",
+    "examples/tj-studio/public/icons/icon-192.png",
+    "examples/tj-studio/public/icons/icon-512.png",
+    "examples/tj-studio/public/icons/icon-64.png",
+    "examples/tj-studio/public/icons/splash-1170.png",
+    "examples/tj-studio/public/manifest.webmanifest",
+    "examples/tj-studio/public/offline.html",
+    "examples/tj-studio/public/sw.js",
+    "examples/tj-studio/src/agents/assistant.ts",
+    "examples/tj-studio/src/agents/studio.ts",
+    "examples/tj-studio/src/app/App.tsx",
+    "examples/tj-studio/src/app/api.ts",
+    "examples/tj-studio/src/app/screens/Activity.tsx",
+    "examples/tj-studio/src/app/screens/Agents.tsx",
+    "examples/tj-studio/src/app/screens/Assistant.tsx",
+    "examples/tj-studio/src/app/screens/Automations.tsx",
+    "examples/tj-studio/src/app/screens/Build.tsx",
+    "examples/tj-studio/src/app/screens/Harness.tsx",
+    "examples/tj-studio/src/app/screens/Home.tsx",
+    "examples/tj-studio/src/app/screens/Media.tsx",
+    "examples/tj-studio/src/app/screens/Memory.tsx",
+    "examples/tj-studio/src/app/screens/Research.tsx",
+    "examples/tj-studio/src/app/screens/Settings.tsx",
+    "examples/tj-studio/src/app/screens/Workspace.tsx",
+    "examples/tj-studio/src/app/studio.ts",
+    "examples/tj-studio/src/app/types.ts",
+    "examples/tj-studio/src/app/ui-bits.tsx",
+    "examples/tj-studio/src/app/ui.tsx",
+    "examples/tj-studio/src/client.tsx",
+    "examples/tj-studio/src/env.d.ts",
+    "examples/tj-studio/src/lib/agents/definitions.ts",
+    "examples/tj-studio/src/lib/agents/plan.ts",
+    "examples/tj-studio/src/lib/agents/runner.ts",
+    "examples/tj-studio/src/lib/ai.ts",
+    "examples/tj-studio/src/lib/auth.ts",
+    "examples/tj-studio/src/lib/crypto.ts",
+    "examples/tj-studio/src/lib/db.ts",
+    "examples/tj-studio/src/lib/github.ts",
+    "examples/tj-studio/src/lib/http.ts",
+    "examples/tj-studio/src/lib/media.ts",
+    "examples/tj-studio/src/lib/research.ts",
+    "examples/tj-studio/src/routes/app.ts",
+    "examples/tj-studio/src/routes/auth.ts",
+    "examples/tj-studio/src/routes/integrations.ts",
+    "examples/tj-studio/src/server.ts",
+    "examples/tj-studio/src/shared.ts",
+    "examples/tj-studio/src/styles.css",
+    "examples/tj-studio/tests/auth.test.ts",
+    "examples/tj-studio/tests/plan.test.ts",
+    "examples/tj-studio/tests/preview.test.ts",
+    "examples/tj-studio/tsconfig.json",
+    "examples/tj-studio/vite.config.ts",
+    "examples/tj-studio/vitest.config.ts",
+    "examples/tj-studio/wrangler.jsonc",
+    "pnpm-lock.yaml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T20:51Z"
+}
