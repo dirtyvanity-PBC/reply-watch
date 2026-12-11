@@ -193,6 +193,18 @@ HUMAN_REPLY = re.compile(
     r"|\b(?:responses?|replies|answers?) to (?:\w+ ){0,3}?(?:feedback|comments?|reviews?|questions?)\b[^.]{0,20}?"
     r"\b(?:must|should) (?:come from|be written by|be from) (?:a )?humans?\b", re.I)
 REPLIES_FILE = ROOT / "tracking" / "human-replies.txt"
+# "Only a human may sign off" rules (Nextcloud's AI policy, 2026-12-11): agents must not add Signed-off-by, because only
+# a person can certify the DCO. Our commits are made by the agent, so these bar a repo unless John signs off there himself
+# and it is listed in tracking/human-signoff.txt.
+HUMAN_SIGNOFF = re.compile(
+    r"\b(?:do not|don'?t|must not|may not|should not|never|cannot|can'?t|are not allowed to|is not allowed to) "
+    r"(?:add|include|write|insert|append|use)\b[^.]{0,30}?\bsigned-off-by\b"
+    r"|\bonly (?:a )?(?:humans?|people|persons?|the (?:human )?(?:contributor|author|submitter)) (?:can|may|must) "
+    r"(?:legally )?(?:certify|sign off|add (?:the |a )?sign-?off)"
+    r"|\bleave the sign-?off to the (?:human |human )?(?:contributor|author|submitter)\b"
+    r"|\bsign-?offs? (?:must|has to|have to|should) (?:be )?(?:made|added|done|written) by (?:a )?(?:humans?|person|people)\b",
+    re.I)
+SIGNOFF_FILE = ROOT / "tracking" / "human-signoff.txt"
 # A policy kept elsewhere and linked ("This repository follows the [Yazi AI Policy](...)", rust-lang's "[LLM usage
 # policy]: https://forge.rust-lang.org/policies/llm-usage.html"): followed one hop, raw GitHub files only.
 POLICY_LINK = re.compile(r"\[([^\]\n]{0,200})\]\(<?([^)\s>]{1,500})>?\)|^[ \t]{0,3}\[([^\]\n]{1,200})\]:[ \t]*<?([^\s>]{1,500})",
@@ -237,13 +249,17 @@ def human_reply_line(text):
     return None
 
 
-def human_replies(path=REPLIES_FILE):
-    """Repos where John answers review comments himself, lowercased ('owner/*' covers an owner)."""
-    return repos(path)
+def human_signoff_line(text):
+    """The sentence in text that says only a human, not an agent, may add a DCO sign-off, or None."""
+    for s in _sentences(text):
+        if HUMAN_SIGNOFF.search(s):
+            return s
+    return None
 
 
-def _answered_by_john(repo, path=REPLIES_FILE):
-    listed_ = human_replies(path)
+def _john_does_it(repo, path):
+    """True if repo is in path's list of repos where John does a step himself ('owner/*' covers an owner)."""
+    listed_ = repos(path)
     repo = (repo or "").lower()
     return repo in listed_ or repo.split("/")[0] + "/*" in listed_
 
@@ -276,33 +292,38 @@ def policy_links(repo, path, text):
     return out
 
 
-def ai_bar(repo, get=None, replies=REPLIES_FILE):
+def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
     """The line in repo's own files, or in an AI policy they link to, that bars AI-written contributions, AI-written PR
-    text or AI attribution, or asks that a human answer review comments (unless the repo is in `replies`), or None.
-    With the default reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or
-    retries."""
+    text or AI attribution, or that asks for a step only John can do (a human answers review comments, a human adds the
+    DCO sign-off) unless the repo is listed as one where he does it (`replies`, `signoff`), or None. With the default
+    reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or retries."""
     get = get or (lambda url: raw_get(url, strict=True))
+    checks = [(ai_ban_line, "bars AI-written contributions or AI disclosure")]
+    if not _john_does_it(repo, replies):
+        checks.append((human_reply_line, "asks that a human, not an AI, answer review comments (fits only if John "
+                                         "answers them; then list it in tracking/human-replies.txt)"))
+    if not _john_does_it(repo, signoff):
+        checks.append((human_signoff_line, "says only a human may add the DCO Signed-off-by (fits only if John signs "
+                                           "off himself; then list it in tracking/human-signoff.txt)"))
+
+    def bar(text, where):
+        for find, what in checks:
+            line = find(text)
+            if line:
+                return f"{repo} {where} {what}: \"{line[:200]}\""
+        return None
+
     links = []
-    human = None if _answered_by_john(repo, replies) else human_reply_line
     for p in AI_PATHS:
         text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
-        line = ai_ban_line(text)
-        if line:
-            return f"{repo} {p} bars AI-written contributions or AI disclosure: \"{line[:200]}\""
-        line = human and human(text)
-        if line:
-            return (f"{repo} {p} asks that a human, not an AI, answer review comments (fits only if John answers them; "
-                    f"then list it in tracking/human-replies.txt): \"{line[:200]}\"")
+        found = bar(text, p)
+        if found:
+            return found
         links += [u for u in policy_links(repo, p, text) if u not in links]
     for url in links[:MAX_LINKS]:
-        text = get(url)
-        line = ai_ban_line(text)
-        if line:
-            return f"{repo} links an AI policy ({url}) that bars AI-written contributions or AI disclosure: \"{line[:200]}\""
-        line = human and human(text)
-        if line:
-            return (f"{repo} links an AI policy ({url}) that asks that a human answer review comments (fits only if "
-                    f"John answers them; then list it in tracking/human-replies.txt): \"{line[:200]}\"")
+        found = bar(get(url), f"links an AI policy ({url}) that")
+        if found:
+            return found
     return None
 
 
