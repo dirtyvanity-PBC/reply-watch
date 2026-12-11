@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/h3js/h3/issues/1204",
+ "repo": "h3js/h3",
+ "number": 1204,
+ "title": "toWebRequest is not creating abort signal",
+ "state": "open",
+ "author": "IlyaSemenov",
+ "assoc": "CONTRIBUTOR",
+ "created": "2025-09-14",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "IlyaSemenov"
+  },
+  {
+   "name": "v1",
+   "by": "pi0"
+  }
+ ],
+ "assignees": [],
+ "body": "### Environment\n\n- h3@1.15.3\n- Node v22.16.0\n\n### Reproduction\n\nThe problem is clear by looking at the code — the [signal property](https://developer.mozilla.org/en-US/docs/Web/API/Request/signal) is not created:\n\nhttps://github.com/h3js/h3/blob/ec77d6bc148e4ff7629ba56577697055cc0fcf2e/src/utils/request.ts#L354-L365\n\nI would have created a demo reproduction with trpc-nuxt but StackBlitz currently has a problem running Nuxt apps, will do once https://github.com/nuxt/nuxt/issues/33120 is fixed.\n\n### Describe the bug\n\n`toWebRequest` is not creating the abort signal (which other libraries depend upon). That makes the code that uses the web requests created from h3 events to stuck forever when e.g. handling subscriptions.\n\nRelated issue: https://github.com/wobsoriano/trpc-nuxt/issues/191\n\n### Additional context\n\nI extended `toWebRequest` to pass the `AbortSignal` to work around the issue:\n\n```ts\nfunction toWebRequest(event: H3Event) {\n  return event.web?.request || new Request(getRequestURL(event), {\n    // @ts-ignore Undici option\n    duplex: \"half\",\n    method: event.method,\n    headers: event.headers,\n    body: getRequestWebStream(event),\n    signal: (() => {\n      const abortController = new AbortController()\n      event.node.req.on(\"close\", () => abortController.abort())\n      return abortController.signal\n    })(),\n  })\n}\n```\n\n### Logs\n\n```sh\n\n```",
+ "comments": [
+  {
+   "author": "pi0",
+   "assoc": "MEMBER",
+   "date": "2025-09-15",
+   "body": "Thanks for the report. Feel free to open a PR for adding support. \n\nOnly we have to make sure signal is lazy created. Check https://github.com/h3js/srvx/pull/76 as reference"
+  },
+  {
+   "author": "kricsleo",
+   "assoc": "MEMBER",
+   "date": "2025-10-12",
+   "body": "@IlyaSemenov Do you have any plans to work on this? If not, I'd be happy to fix it ❤️"
+  },
+  {
+   "author": "IlyaSemenov",
+   "assoc": "CONTRIBUTOR",
+   "date": "2025-10-12",
+   "body": "Sure, please do. If it were hanging like this for some time more, I could at some point pick it up, but if you're willing to fix this, please go ahead!"
+  },
+  {
+   "author": "productdevbook",
+   "assoc": "MEMBER",
+   "date": "2026-03-14",
+   "body": "@pi0 This is labeled v1. In v2, `toWebRequest` no longer exists — `event.req` IS already a web standard `Request` object (via srvx). The abort signal comes from the platform's native `Request.signal`.\n\nThere's also an open PR #1220 targeting this for v1. Can this be closed as not applicable to v2?"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/h3js/h3/pull/1220",
+   "title": "feat(toWebRequest): add request abort signal",
+   "state": "open",
+   "author": "kricsleo",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/h3js/h3/pull/1418",
+   "title": "fix(request): add AbortSignal to toWebRequest for client disconnect detection",
+   "state": "open",
+   "author": "LeSingh1",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/nperez0111/bookhive/pull/172",
+   "title": "feat: multi-CPU scaling with SO_REUSEPORT, anon page cache, and lint cleanup",
+   "state": "closed",
+   "author": "nperez0111",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:25Z"
+}

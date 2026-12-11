@@ -1,0 +1,83 @@
+{
+ "url": "https://github.com/generaltranslation/gt/issues/3277",
+ "repo": "generaltranslation/gt",
+ "number": 3277,
+ "title": "CLI: gt generate writes catalog keys in the OS directory order",
+ "state": "open",
+ "author": "pauldupuyjr",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "`gt generate` writes catalog keys in the order it reads source files. That order differs between Windows and macOS or Linux.\n\n## Expected and actual\n\nAdding one message should add one line to each catalog. On Windows, the first run that adds a message rewrites every catalog in a different key order instead.\n\n## Reproduce\n\nUse a project with two source files in one directory that sort differently with and without case, such as `linkRequest.ts` and `linkedThread.ts`. Each file holds a `msg()`.\n\n1. Run `gt generate` on macOS or Linux and commit the catalogs.\n2. On Windows, add one message and run `gt generate`.\n3. In every catalog, the diff moves each key from a file that sorts differently on Windows.\n\n## Cause\n\n`matchFiles` in `packages/cli/src/fs/matchFiles.ts` returns the `fast-glob` results unsorted, on both `main` and `samsara`. `fast-glob` lists files in Node's `fs.readdir` order. On Linux and macOS, libuv sorts each directory with `strcmp`, in `uv__fs_scandir_sort` in `src/unix/fs.c`. On Windows, libuv returns the NTFS order, which ignores case. So `linkRequest.ts` comes before `linkedThread.ts` on macOS and Linux, and after it on Windows.\n\n`generate` compares each catalog with `isDeepStrictEqual`, which ignores key order. A run that changes no message writes nothing, so the new order appears only after a message changes. `--check` uses the same comparison, so it passes with either order.\n\nDownloads do not have this problem. `downloadFileBatch` writes GTJSON with sorted keys, per #1304 and #2423. `generate` writes its catalogs in `cli/inline.ts` and never sorts them.\n\n## Measured\n\nI measured this on pingdotgg/t3code. Its web app has about 2,450 source files, 11,000 keys, and 11 catalogs. One new message on Windows changed about 80,000 catalog lines after formatting. A `--require` preload that sorts `fs.readdirSync` results with `strcmp` cut that to about 17,600 lines on the same machine. The remaining lines are keys already out of scan order in the committed catalogs, and macOS and Linux runs move those too.\n\n## Environment\n\n- I ran gt 3.0.0-samsara.16, the current `samsara` tag. I did not run the `latest` tag, 2.29.0, but `main` has the same `matchFiles`.\n- The Windows machine runs Windows 11 Pro 26200 on NTFS, with Node 26.13.1.\n- For Linux, I ran the same `fast-glob` 3.3.3 walk on ext4 under WSL2, on Ubuntu 26.04 with Node 26.12.1. It listed every directory in `strcmp` order.\n- I did not run on macOS. The committed t3code catalogs follow the `strcmp` order in 42 of 53 directories, and the Windows order in 32.\n\n## Options\n\n- Keep an existing catalog's key order for the keys that remain, and add new keys in scan order. The diff then holds only the changed keys on every OS, even when the committed order already differs from the scan order.\n- Sort the file list in `matchFiles` with a locale-independent comparison, so every OS reads files in the same order. That reorders existing catalogs once.\n\nI can send a PR for either option. Tell me which one you prefer, and whether it should target `main` or `samsara`.\n\nI found this while adding UI messages to T3 Code on Windows.",
+ "comments": [
+  {
+   "author": "pullfrog[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "\n<!-- PULLFROG_DIVIDER_DO_NOT_REMOVE_PLZ -->\n<sup><a href=\"https://pullfrog.com\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://pullfrog.com/logos/frog-squircle-18px.png\"><img src=\"https://pullfrog.com/logos/frog-green-full-18px.png\" width=\"9px\" height=\"9px\" style=\"vertical-align: middle; \" alt=\"Pullfrog\"></picture></a>&nbsp;&nbsp;｜ [Build this ➔](https://pullfrog.com/trigger/generaltranslation/gt/3277?action=build) ｜ [Make a plan ➔](https://pullfrog.com/trigger/generaltranslation/gt/3277?action=plan)</sup>"
+  },
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/generaltranslation/issue/GEN-1609\">GEN-1609</a></p>"
+  },
+  {
+   "author": "chenxin-yan",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "we are currently working on the prerelease branch for the next major version `samsara`, can you check if this issue is still relevant in that branch? feel free to open a PR as well"
+  },
+  {
+   "author": "pauldupuyjr",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "The key order still changes on `samsara` at d933cfb. I built the CLI from that commit. I ran it on a project with two files, `src/linkRequest.ts` and `src/linkedThread.ts`, each with one `msg()`. On Linux, `gt generate` wrote the `linkRequest` key first. On Windows, I added one message to `linkRequest.ts` and ran the same build. It moved the `linkedThread` key to the top of `en.json` and `de.json`. `gt generate --check` on Windows passed against the catalogs written on Linux.\n\nI'll open a PR against `samsara` that keeps an existing catalog's key order and adds new keys in scan order, the first option in the issue."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/generaltranslation/gt/pull/3278",
+   "title": "fix(cli): keep the key order of the files gt generate rewrites",
+   "state": "closed",
+   "author": "pauldupuyjr",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/generaltranslation/gt/pull/3287",
+   "title": "[ci] samsara release (samsara)",
+   "state": "open",
+   "author": "github-actions[bot]",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "cb708df02bbb701b8065d362779de3249a2bf862",
+   "repo": "pauldupuyjr/gt",
+   "by": "pauldupuyjr",
+   "date": "2026-12-11"
+  },
+  {
+   "sha": "704a56b41d4b82250f7c24455f5a47d3dcc23f1b",
+   "repo": "pauldupuyjr/gt",
+   "by": "chenxin-yan",
+   "date": "2026-12-11"
+  },
+  {
+   "sha": "9863807f96ae52a2d699646cb59791ac36b6e1ba",
+   "repo": "generaltranslation/gt",
+   "by": "eoinest",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:25Z"
+}

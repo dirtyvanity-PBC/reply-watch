@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/silverbulletmd/silverbullet/issues/2357",
+ "repo": "silverbulletmd/silverbullet",
+ "number": 2357,
+ "title": "nixpkgs build of 3.0.1 fails due to test failure",
+ "state": "open",
+ "author": "dancek",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dancek"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before you file\n\n- [x] I searched [existing issues](https://github.com/silverbulletmd/silverbullet/issues?q=is%3Aissue) and this hasn't been reported yet.\n- [x] I can still reproduce this on the latest release (or `edge`).\n\n### SilverBullet version\n\n3.0.1\n\n### How do you run SilverBullet?\n\nOther (explain below)\n\n### Browser and operating system\n\nnixpkgs\n\n### What happened?\n\nI'm running Silverbullet on a NixOS server and wish to upgrade to the newest version. But the automated package updater fails to build it.\n\n### What did you expect to happen?\n\nI expect the build to succeed\n\n### Steps to reproduce\n\n1. Wait until the nixpkgs-update queue reaches silverbullet\n2. See if build succeeds\n\n### How much does this affect you?\n\nIt gets in my way regularly, and there's no good workaround\n\n### Logs\n\n```shell\nThe most recent build log is at https://nixpkgs-update-logs.nixos.org/silverbullet/2026-12-10.log\n\nRelevant snippet:\n\nReceived ExitFailure 1 when running\nRaw command: nix-build --option sandbox true --arg config \"{ allowUnfree = true; allowAliases = false; }\" --arg overlays \"[ ]\" -A silverbullet\nnix build failed.\ntest fs_invalid_late_batch_and_dry_run_leave_original_bytes_unchanged ... ok\ntest space::space_mv_moves_files_and_updates_registry ... ok\ntest writes::desktop_folder_space_reload_waits_for_the_runtime_then_reports_no_runtime ... FAILED\ntest fs_binary_roundtrip_and_oversize_read_never_emit_partial_stdout ... ok\ntest several_paths_print_sections_with_revisions ... ok\ntest writes::revision_conflict_says_how_to_reread ... ok\ntest writes::no_reload_skips_the_reload ... ok\ntest writes::script_write_without_runtime_succeeds_and_reports_no_runtime ... ok\ntest fs_text_journey_uses_listing_revisions_atomic_edit_and_conditional_delete ... ok\ntest help_shows_space_skills_and_outline ... ok\ntest search_status_search_and_related_use_the_native_endpoints ... ok\n\nfailures:\n\n---- writes::desktop_folder_space_reload_waits_for_the_runtime_then_reports_no_runtime stdout ----\n\nthread 'writes::desktop_folder_space_reload_waits_for_the_runtime_then_reports_no_runtime' (10100) panicked at bin/sb/tests/integration/writes.rs:338:5:\nassertion `left == right` failed: stderr: {\"error\":{\"code\":\"connection_failed\",\"message\":\"This requires SilverBullet Desktop, which is not installed (or has not been started yet).\"}}\n\n  left: 8\n right: 0\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    writes::desktop_folder_space_reload_waits_for_the_runtime_then_reports_no_runtime\n\ntest result: FAILED. 27 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s\n\n\u001b[1m\u001b[91merror\u001b[0m: test failed, to rerun pass `-p sb --test integration`\n```\n\n### Anything else?\n\nI'm not a nixpkgs maintainer and didn't contact them, because it looks like a silverbullet issue from logs. (Building without Silverbullet Desktop makes the tests fail, if I understand correctly.)\n\nSorry if I'm wrong and it's a nixpkgs issue. I'm willing to contact them if needed.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:25Z"
+}
