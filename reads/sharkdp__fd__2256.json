@@ -1,0 +1,95 @@
+{
+ "url": "https://github.com/sharkdp/fd/issues/2256",
+ "repo": "sharkdp/fd",
+ "number": 2256,
+ "title": "[BUG] `{/}` placeholder passes dash file names as options",
+ "state": "open",
+ "author": "BSVS777",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "BSVS777"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checks\n\n- [x] I have read the troubleshooting section and still think this is a bug.\n\n### Describe the bug you encountered:\n\nThe `{/}` placeholder returns `-rf.jpg` without the `./` prefix. With `{/}` the name is passed as `-rf.jpg`, so a command run with `--exec` can read it as an option. With `{}` it is passed as `./-rf.jpg`, so it is read as a path.\n\nThis is the same problem as #2236, but that one was about `{.}`.\n\nSteps to reproduce (PowerShell, `printf` from Git for Windows):\n\n```\nNew-Item -ItemType File -- \"-rf.jpg\"\nfd -e jpg -x printf \"[%s]\\n\" \"{/}\"\nfd -e jpg -x printf \"[%s]\\n\" \"{}\"\n```\n\nOutput:\n\n```\n[-rf.jpg]n\n[./-rf.jpg]n\n```\n\n(The trailing `n` comes from how PowerShell passes `\\n` to `printf`; it is not part of the bug.)\n\nI have a fix with tests ready and can open a PR if this is welcome.\n\n### Describe what you expected to happen:\n\n`{/}` should return `./-rf.jpg`, the same way `{}` already does, so the command reads it as a path.\n\n### What version of `fd` are you using?\n\nfd 10.5.2 (built from master at e6d2099)\n\n### Which operating system / distribution are you on?\n\n```shell\nWindows 11 Home 10.0.26200\n```",
+ "comments": [
+  {
+   "author": "tmccombs",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-06",
+   "body": "Hmmm, this is more difficult. We can't just return `./-rf.jpg`, because that isn't actually the basename, and may not even be an existing path. For example, what if the file is in a folder, like `a/b/-rf.jpg` ? Then `./-rf.jpg` either doesn't exist, or if it does, it is a different file. \n\nWe could potentially use the full path in this case... but that seems surprising and could potentially break things. Similarly with any kind of escaping format. "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/sharkdp/fd/pull/2259",
+   "title": "Prefix ./ to a dash basename in {/}",
+   "state": "closed",
+   "author": "Bindles",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "dae7848c3b5c303a34339aad7a1a610e0e67cdf6",
+   "repo": "Bindles/fd",
+   "by": "Bindles",
+   "date": "2026-12-09"
+  },
+  {
+   "sha": "9d3d3fa222ef12b4370578fc68e1d3034ac08748",
+   "repo": "Bindles/fd",
+   "by": "Bindles",
+   "date": "2026-12-09"
+  },
+  {
+   "sha": "2c059a799c8481137930d40951c22e3aee3f0b66",
+   "repo": "Bindles/fd",
+   "by": "Bindles",
+   "date": "2026-12-09"
+  },
+  {
+   "sha": "bdee827fb2b27b5521e76e175dcd49722e8d2a55",
+   "repo": "Bindles/fd",
+   "by": "Bindles",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "docnevis/demo-fd",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".docnevis.yml",
+    ".docnevis/readings.json",
+    ".docnevis/recipes.yml",
+    ".docnevis/state.json",
+    ".github/workflows/docs.yml",
+    "README.md",
+    "src/cli.rs",
+    "src/config.rs",
+    "src/main.rs",
+    "src/walk.rs"
+   ]
+  },
+  {
+   "fork": "liyouzai13/fd",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-rust-bin.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:37Z"
+}

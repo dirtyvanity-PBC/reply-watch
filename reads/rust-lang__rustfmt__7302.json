@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/rust-lang/rustfmt/issues/7302",
+ "repo": "rust-lang/rustfmt",
+ "number": 7302,
+ "title": "Trailing backslash re-indents raw string in macro",
+ "state": "open",
+ "author": "kjanat",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "jieyouxu"
+  },
+  {
+   "name": "A-macros",
+   "by": "jieyouxu"
+  },
+  {
+   "name": "A-strings",
+   "by": "jieyouxu"
+  },
+  {
+   "name": "I-changes-semantics",
+   "by": "jieyouxu"
+  }
+ ],
+ "assignees": [],
+ "body": "rustfmt changes the content of a raw string inside a brace-delimited macro call when a line of the string ends in a backslash.\n\n### Input\n\n```rust\nfn main() {\n    let text = m! {r#\"\n        a \\\n           b\"#};\n}\n```\n\n### Output\n\n```rust\nfn main() {\n    let text = m! {r#\"\n    a \\\n    b\"#};\n}\n```\n\n### Expected output\n\nThe input, unchanged. A raw string has no escapes, so the backslash and the line break are plain characters, and the leading spaces of each line are part of the string.\n\n### What changes it\n\n| Variant | Result |\n| --- | --- |\n| `m! {r#\"…\"#}` in a `let` | changed |\n| `m! {r#\"…\"#};` as a statement | changed |\n| `m! {r\"…\"}`, raw string without hashes | changed |\n| `m!(r#\"…\"#)` | unchanged |\n| `f(r#\"…\"#)` | unchanged |\n| `r#\"…\"#` without a call | unchanged |\n| the same string without the backslash | unchanged |\n\nWith more lines after the backslash, rustfmt moves the line that ends in the backslash and leaves the following lines:\n\n```rust\n    let text = m! {r#\"\n        a \\\n           b\n              c\"#};\n```\n\nbecomes\n\n```rust\n    let text = m! {r#\"\n    a \\\n           b\n              c\"#};\n```\n\n### Workaround\n\n`skip_macro_invocations = [\"m\"]` leaves the call as written.\n\n### Meta\n\nNo configuration file, `--edition 2024`.\n\n- `rustfmt 1.11.0-stable (20ddd01716 2026-11-25)`\n- `rustfmt 1.12.0-nightly (0d885462f4 2026-12-07)`\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:38Z"
+}

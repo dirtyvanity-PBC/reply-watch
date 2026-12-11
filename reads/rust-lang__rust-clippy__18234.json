@@ -1,0 +1,47 @@
+{
+ "url": "https://github.com/rust-lang/rust-clippy/issues/18234",
+ "repo": "rust-lang/rust-clippy",
+ "number": 18234,
+ "title": "manual_is_variant_and doesn't lint some cases that are picked up by map_unwrap_or instead",
+ "state": "open",
+ "author": "SuchAFuriousDeath",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "SuchAFuriousDeath"
+  },
+  {
+   "name": "I-false-negative",
+   "by": "SuchAFuriousDeath"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nI believe `manual_is_variant_and` should lint all the cases below, not only `option_default` and `result_default`. \n\nIt should be noted `map_unwrap_or` does lint `option_false`, `option_true` and `result_false` (in `option_true` a suboptimal expression is suggested: `option.map_or(true, |x| x % 2 == 0)` instead of `option.is_none_or(|x| x % 2 == 0)`). Maybe the logic for these cases should be moved from `map_unwrap_or` to `manual_is_variant_and`? I already found some precedent for this: https://github.com/rust-lang/rust-clippy/blob/a5288698cdb244992342e9a394ae4724e4f84f74/clippy_lints/src/methods/map_unwrap_or_default.rs#L33-L37 \n\nRelated: #15998, the PR for that hasn't seen any activity in months.\n\n\n\n### Lint Name\n\nmanual_is_variant_and\n\n### Reproducer\n\nI tried this code:\n\n```rust\n#![warn(clippy::manual_is_variant_and)]\n\npub fn option_default(option: Option<i32>) -> bool {\n    option.map(|x| x % 2 == 0).unwrap_or_default()\n}\n\npub fn option_false(option: Option<i32>) -> bool {\n    option.map(|x| x % 2 == 0).unwrap_or(false)\n}\n\npub fn option_true(option: Option<i32>) -> bool {\n    option.map(|x| x % 2 == 0).unwrap_or(true)\n}\n\npub fn result_default(result: Result<i32, ()>) -> bool {\n    result.map(|x| x % 2 == 0).unwrap_or_default()\n}\n\npub fn result_false(result: Result<i32, ()>) -> bool {\n    result.map(|x| x % 2 == 0).unwrap_or(false)\n}\n```\n\nI expected to see this happen:\n```rust\n#![warn(clippy::manual_is_variant_and)]\n\npub fn option_default(option: Option<i32>) -> bool {\n    option.is_some_and(|x| x % 2 == 0)\n}\n\npub fn option_false(option: Option<i32>) -> bool {\n    option.is_some_and(|x| x % 2 == 0)\n}\n\npub fn option_true(option: Option<i32>) -> bool {\n    option.is_none_or(|x| x % 2 == 0)\n}\n\npub fn result_default(result: Result<i32, ()>) -> bool {\n    result.is_ok_and(|x| x % 2 == 0)\n}\n\npub fn result_false(result: Result<i32, ()>) -> bool {\n    result.is_ok_and(|x| x % 2 == 0)\n}\n```\n\nInstead, this happened:\n```rust\n#![warn(clippy::manual_is_variant_and)]\n\npub fn option_default(option: Option<i32>) -> bool {\n    option.is_some_and(|x| x % 2 == 0)\n}\n\npub fn option_false(option: Option<i32>) -> bool {\n    option.map(|x| x % 2 == 0).unwrap_or(false)\n}\n\npub fn option_true(option: Option<i32>) -> bool {\n    option.map(|x| x % 2 == 0).unwrap_or(true)\n}\n\npub fn result_default(result: Result<i32, ()>) -> bool {\n    result.is_ok_and(|x| x % 2 == 0)\n}\n\npub fn result_false(result: Result<i32, ()>) -> bool {\n    result.map(|x| x % 2 == 0).unwrap_or(false)\n}\n```\n\n\n### Version\n\n```text\nrustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0\nLLVM version: 23.1.5\n```\n\n\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/ruffle-rs/ruffle/pull/25528",
+   "title": "chore: Enable `map_unwrap_or` lint",
+   "state": "open",
+   "author": "tygyh",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SzilvasiPeter/rust-clippy",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:38Z"
+}
