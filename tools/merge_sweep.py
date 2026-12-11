@@ -10,7 +10,8 @@ the ledger here (tracking/sweep-ledger.tsv) and prints one line per blocked PR w
 Flags per PR (all from one query):
   changes     a reviewer's latest review requests changes
   waiting     a person (not us, not a bot) had the last word after our last commit or comment
-  red         a check failed (names and details URLs listed; CLA checks go to `cla` instead)
+  red         a check failed (names and details URLs listed; CLA checks go to `cla` instead, and maintainer
+              gates such as milestone, label or approver checks are listed under `gates` without a flag)
   ci-approval checks wait for a maintainer to approve running them (first-time contributor)
   conflict    GitHub says the branch conflicts with its base
   behind      the base moved and the repo requires an up-to-date branch
@@ -41,6 +42,8 @@ BOT_NAMES = {"coderabbitai", "copilot", "codecov", "codecov-commenter", "azure-p
              "gemini-code-assist", "sourcery-ai", "socket-security", "changeset-bot", "bors"}
 CLA_RE = re.compile(r"\bcla\b|license/cla|contributor license|easycla|cla-?assistant|cla/google", re.I)
 CLA_SIGNED_RE = re.compile(r"all (committers|contributors) have signed|cla (is )?signed|signed the cla|thank you for signing", re.I)
+# Maintainer-side gates (labels, milestones, approvals) fail until a maintainer acts: not ours to fix, not flaky.
+GATE_RE = re.compile(r"milestone|label|approver|approval|ha-bot|triage|required-review|external-contributor", re.I)
 FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE"}
 ACTIONS = {"owner", "nudge", "rerun", "cla", "fixed", "skip"}
 
@@ -121,14 +124,16 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
     flags, item = [], {"url": pr["url"], "repo": pr["repository"]["nameWithOwner"], "n": pr["number"],
                         "title": pr["title"], "draft": bool(pr.get("isDraft")), "opened": pr.get("createdAt")}
     committed, ctxs = contexts(pr)
-    red, cla, approval = [], [], []
+    red, cla, approval, gates = [], [], [], []
     for c in ctxs:
         name, out, url, summary = check_state(c)
         if CLA_RE.search(name):
             if out in ("failed", "pending", "approval"):
                 cla.append({"name": name, "url": url, "summary": short(summary, 200)})
             continue
-        if out == "failed":
+        if out == "failed" and GATE_RE.search(name):
+            gates.append(name)
+        elif out == "failed":
             red.append({"name": name, "url": url, "summary": short(summary, 200)})
         elif out == "approval":
             approval.append(name)
@@ -170,6 +175,8 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
     if red:
         flags.append("red")
         item["red"] = red
+    if gates:
+        item["gates"] = gates   # informational: a maintainer's step, never a fix or a rerun ask
     if approval:
         flags.append("ci-approval")
         item["ci_approval"] = approval

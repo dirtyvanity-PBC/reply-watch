@@ -39,6 +39,11 @@ class Flags(unittest.TestCase):
         self.assertEqual(i["flags"], ["red"])
         self.assertEqual(i["red"], [{"name": "test", "url": "u/test", "summary": ""}])
 
+    def test_maintainer_gate_is_not_red(self):
+        i = ms.assess(pr(commits=with_checks(run("Validate milestone", "FAILURE"), run("pr-required-labels", "FAILURE"))), NOW)
+        self.assertEqual(i["flags"], [])
+        self.assertEqual(i["gates"], ["Validate milestone", "pr-required-labels"])
+
     def test_cla_check_is_cla_not_red(self):
         status = {"__typename": "StatusContext", "context": "license/cla", "state": "PENDING", "targetUrl": "cla", "description": ""}
         i = ms.assess(pr(commits=with_checks(status)), NOW)
