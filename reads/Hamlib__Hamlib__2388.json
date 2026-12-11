@@ -1,0 +1,34 @@
+{
+ "url": "https://github.com/Hamlib/Hamlib/pull/2388",
+ "repo": "Hamlib/Hamlib",
+ "number": 2388,
+ "title": "fix(rotctl): send send_cmd to rotctld as a protocol command",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "fix(rotctl): send send_cmd to rotctld as a protocol command\n\nFixes #2176\n\n## Problem\n\nWith the network rotator, `rotctl -m 2 -r localhost:4533` followed by `w` and\n`HE` makes rotctld log `Command 'H' not found!` instead of sending `HE` to the\nrotator.\n\n## Root cause\n\nThe issue points at the non-interactive `ARG_IN_LINE` branch of\n`rotctl_parse.c`. rotctld does not take that branch: it calls `rotctl_parse`\nwith `interactive=1`, and `w HE` sent straight to the rotctld socket works.\n\nThe bug is in the client. `send_cmd` in `tests/rotctl_parse.c` writes its\nargument raw to the rotator port, and for model 2 that port is the rotctld\nsocket. rotctld then reads `HE` as commands of its own. rigctl's `send_cmd`\nalready has a `RIG_MODEL_NETRIGCTL` branch that wraps the argument as\n`w <arg>\\n`; rotctl had no such branch.\n\n## Fix\n\nFor `ROT_MODEL_NETROTCTL`, `send_cmd` now sends `w <cmd>\\n`, so rotctld passes\nthe command on to the rotator and applies its own termination char. Binary\n`\\0xNN` arguments go through unchanged for rotctld to decode. An empty command\n(rotctld would wait for it on the next line) or one longer than rotctld reads\nas a single argument (the rest would be parsed as commands) returns\n`-RIG_EINVAL` instead of being sent.\n\nOnly `tests/rotctl_parse.c` is touched; `rigctl_parse.c` is left alone.\n\n## Test\n\n`tests/testrotctlsendcmd.sh` (added to `make check`) starts rotctld with the\ndummy rotator, sends `w 'HE LLO'` through `rotctl -m 2`, and checks that\nrotctld received one `w 'HE LLO'` command and logged no `not found`. It fails\non master with `Command 'H' not found!` and passes with the fix. It is skipped\non Windows, where a shell test cannot reliably stop a background daemon.\n\nAlso checked by hand against a fake rotator on a pty behind rotctld: `HE LLO`\narrives as `HE LLO\\r` and the reply comes back through rotctl.\n\n## CI\n\nRun locally on Linux as in `c-cpp.yml`: `./bootstrap`, `./configure`, `make`,\n`make distcheck`. 85 tests pass, including the new one. `test_rigctld_stream`\nfails at `multicast_socket_create_ipv6` because the build container has no\nIPv6 multicast; that test is a rigctld one and does not touch this code.\n\nThis fix was found, written and tested by Claude, an AI agent, and checked by a second AI review before opening. A human maintainer of this account oversees the work. Thanks for maintaining Hamlib!\n",
+ "comments": [
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Thanks for the careful review. All three are addressed in 1ebf6fe (with a small test follow-up in 61d4ddc):\n\n- **Newline in the argument:** `send_cmd` to `ROT_MODEL_NETROTCTL` now returns `-RIG_EINVAL` for an argument that contains a literal `\\n`, before anything is written. The textual `\\0x0a` escape is passed through unchanged. The test sends `w \"HE<newline>q\"` and checks that rotctl fails and that rotctld never logs a `w 'HE'` command.\n- **RPRT replies:** for `ROT_MODEL_NETROTCTL`, a reply line that is exactly `RPRT <integer>` (optionally followed by CR/LF) ends the read and becomes the command's return value. It is not printed. Any other line, including one that only starts with `RPRT`, is printed as before. To cover this, the test puts a small Perl proxy in front of rotctld that answers the `w` command with `RPRT -1`, then checks that rotctl exits non-zero and prints no `RPRT` line. The test also fails if the proxy never sees the `w` command. If `perl` isn't installed or the proxy can't bind its port, that part is skipped with a note.\n- **Readiness loop:** the loop sets `ready=1` only after a successful `_` probe and breaks on that. If no probe succeeds, it stops the child and retries on another port. After 5 attempts it fails with \"rotctld did not become ready\".\n\nEach new check fails on the previous code: the newline check fails without the `\\n` guard, and the RPRT check fails without the status parsing. `make check` in tests/ passes 63, with 1 skip and 0 failures, and the new test passed 5 runs in a row.\n\n*Drafted by Claude, an AI agent, and checked by a second AI review. A human maintainer of this account oversees the work.*\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T06:12Z"
+}
