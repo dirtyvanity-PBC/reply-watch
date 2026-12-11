@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/googleapis/google-cloud-python/issues/19468",
+ "repo": "googleapis/google-cloud-python",
+ "number": 19468,
+ "title": "gapic-generator: sample_from_path_template crashes on shorthand '{key}' path_template",
+ "state": "open",
+ "author": "coryan",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "coryan"
+  },
+  {
+   "name": "priority: p2",
+   "by": "coryan"
+  }
+ ],
+ "assignees": [],
+ "body": "# `gapic-generator`: `sample_from_path_template` crashes on shorthand `'{key}'` `path_template`\n\n**Repository:** `googleapis/google-cloud-python` (`packages/gapic-generator`)  \n**Specification:** [AIP-4222: Routing headers (`google.api.routing`)](https://google.aip.dev/client-libraries/4222)\n\n## Summary\n\nAIP-4222 explicitly allows omitting `=template` in a variable segment (`{parent}` is equivalent to `{parent=*}` and **should** be used). While [`RoutingParameter.to_regex()`](https://github.com/googleapis/google-cloud-python/blob/5a9db319d4287be067d1c8e04f6b38a9dbd2ea5e/packages/gapic-generator/gapic/schema/wrappers.py#L1229-L1241) handles `{key}`, [`sample_from_path_template`](https://github.com/googleapis/google-cloud-python/blob/5a9db319d4287be067d1c8e04f6b38a9dbd2ea5e/packages/gapic-generator/gapic/utils/uri_sample.py#L80-L95) unconditionally calls `seg.index(\"=\")` on line 93. Generating unit tests via [`routing_parameter_test`](https://github.com/googleapis/google-cloud-python/blob/5a9db319d4287be067d1c8e04f6b38a9dbd2ea5e/packages/gapic-generator/gapic/templates/tests/unit/gapic/%25name_%25version/%25sub/test_macros.j2#L2346-L2357) (which evaluates [`RoutingParameter.sample_request`](https://github.com/googleapis/google-cloud-python/blob/5a9db319d4287be067d1c8e04f6b38a9dbd2ea5e/packages/gapic-generator/gapic/schema/wrappers.py#L1307-L1311)) crashes with `ValueError: substring not found`.\n\n---\n\n## Relevant AIP-4222 Specification\n\nFrom **Explicit Routing Headers (`google.api.routing`)** ([AIP-4222](https://google.aip.dev/client-libraries/4222)):\n\n> **Note:** It is acceptable to omit the pattern in the resource ID segment, `{parent}`\n> for example, is equivalent to `{parent=*}` and **must** be parsed, e.g.:\n> ```proto\n> routing_parameters {\n>   field: \"parent\"\n>   path_template: \"projects/{parent}\"\n> }\n> ```\n>\n> is the same as\n>\n> ```proto\n> routing_parameters {\n>   field: \"parent\"\n>   path_template: \"projects/{parent=*}\"\n> }\n> ```\n\nFrom **`path_template` syntax** ([AIP-4222](https://google.aip.dev/client-libraries/4222#path_template-syntax)):\n\n>     - A variable segment of just `{key}` defaults to a template of `*` which\n>       matches 1 or more non-`/` symbols.\n>       - While `{key=*}` is technically valid syntax, the simpler syntax of\n>         `{key}` **should** be used.\n\n---\n\n## Root Cause\n\nIn [`packages/gapic-generator/gapic/utils/uri_sample.py#L88-L95`](https://github.com/googleapis/google-cloud-python/blob/5a9db319d4287be067d1c8e04f6b38a9dbd2ea5e/packages/gapic-generator/gapic/utils/uri_sample.py#L88-L95):\n\n```python\n    if \"{\" in path_template:\n        i = path_template.index(\"{\")\n        j = path_template.index(\"}\")\n        seg = path_template[i : j + 1]\n        # Skip \"}\"\n        seg = seg[seg.index(\"=\") + 1 : -1]\n        path_template = path_template[:i] + seg + path_template[j + 1 :]\n    return sample_from_path_fields([(field, path_template)])\n```\n\nWhen `seg` is `\"{parent}\"`, `seg.index(\"=\")` raises `ValueError: substring not found`.\n\n---\n\n## Minimal Repro\n\n```python\nfrom gapic.schema import wrappers\nfrom gapic.utils import uri_sample\n\n# Regex compilation works for shorthand {parent}:\nparam = wrappers.RoutingParameter(\"parent\", \"projects/{parent}\")\nassert param.to_regex().pattern == \"^projects/(?P<parent>[^/]+)$\"\n\n# Actual:   raises ValueError: substring not found\n# Expected: '{\"parent\": \"projects/sample1\"}'\n_ = param.sample_request\n\n# Direct utility repro:\n# Expected: {'parent': 'projects/sample1'}\nuri_sample.sample_from_path_template(\"parent\", \"projects/{parent}\")\n```\n\n---\n\n## Expected Behavior / Fix Direction\n\nDefault `seg` to `\"*\"` in [`sample_from_path_template`](https://github.com/googleapis/google-cloud-python/blob/5a9db319d4287be067d1c8e04f6b38a9dbd2ea5e/packages/gapic-generator/gapic/utils/uri_sample.py#L88-L95) when `\"=\"` is not in `seg`:\n\n```python\nseg = seg[seg.index(\"=\") + 1 : -1] if \"=\" in seg else \"*\"\n```\n",
+ "comments": [
+  {
+   "author": "AloysJehwin",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Hey @coryan, I've got small fixes ready for this one and for #19467 (each with unit tests, one PR per issue), and I opened https://github.com/googleapis/google-cloud-python/pull/19475 for #19470. Happy to open the other two unless someone on your side is already on them. Heads-up that the fixes for this one and #19467 touch the same function a few lines apart, so whichever lands second needs a quick rebase.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/googleapis/gapic-showcase/pull/1718",
+   "title": "feat: add Echo.EchoRoutingTemplates RPC",
+   "state": "open",
+   "author": "coryan",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:53Z"
+}

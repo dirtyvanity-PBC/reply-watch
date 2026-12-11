@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/xCDAT/xcdat/issues/863",
+ "repo": "xCDAT/xcdat",
+ "number": 863,
+ "title": "[Bug]: Seasonal departures shift December twice",
+ "state": "open",
+ "author": "tomvothecoder",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "tomvothecoder"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\n`temporal.departures()` shifts December forward twice for DJF. This can pair December with January and February two years later, drop a complete season, and change the anomalies. It also affects year-crossing custom seasons.\n\n### What did you expect to happen? Are there are possible answers you came across?\n\nDecember should shift once. The example has two complete DJFs, with means `12` and `24` and a climatology of `18`. Expected `(year, anomaly)` pairs: `[(2001, -6.0), (2002, 6.0)]`.\n\n### Minimal Complete Verifiable Example (MVCE)\n\n```python\nimport numpy as np\nimport pandas as pd\nimport xarray as xr\nimport xcdat\n\ntime = pd.date_range(\"2000-01-01\", periods=36, freq=\"MS\")\nds = xr.Dataset(\n    {\"ts\": (\"time\", np.arange(36.0))},\n    coords={\"time\": (\"time\", time, {\"axis\": \"T\"})},\n)\nds.time.encoding[\"calendar\"] = \"standard\"\nresult = ds.temporal.departures(\n    \"ts\", \"season\", weighted=False,\n    season_config={\"dec_mode\": \"DJF\", \"drop_incomplete_seasons\": True},\n)\ndjf = result.ts.where(result.time.dt.month == 1, drop=True)\nprint(list(zip(djf.time.dt.year.values.tolist(), djf.values.tolist())))\n```\n\n### Relevant log output\n\n```text\n[(2002, 0.0)]\n```\n\n### Anything else we need to know?\n\n- [`xcdat/temporal.py:869`](https://github.com/xCDAT/xcdat/blob/3f5e74a00ad4755cd4441fff1c690de8b03cae3d/xcdat/temporal.py#L869) preprocesses the data before passing it to [`group_average()` and `climatology()`](https://github.com/xCDAT/xcdat/blob/3f5e74a00ad4755cd4441fff1c690de8b03cae3d/xcdat/temporal.py#L881-L905).\n- [Line 936](https://github.com/xCDAT/xcdat/blob/3f5e74a00ad4755cd4441fff1c690de8b03cae3d/xcdat/temporal.py#L936) preprocesses it again. Both passes call the [seasonal year-shift code at lines 1213–1219](https://github.com/xCDAT/xcdat/blob/3f5e74a00ad4755cd4441fff1c690de8b03cae3d/xcdat/temporal.py#L1213-L1219).\n- Reproduced with built-in DJF before and after #862. This is separate from the custom-season ordering bug in #642.\n\n### Environment\n\nxCDAT 0.11.6, tested on `111e33d` and `3f5e74a`.\n\n<details>\n<summary><code>xr.show_versions()</code></summary>\n\n```text\nINSTALLED VERSIONS\n------------------\ncommit: None\npython: 3.14.6 | packaged by conda-forge | (main, Aug 11 2026, 10:24:52) [Clang 20.1.8 ]\npython-bits: 64\nOS: Darwin\nOS-release: 25.6.0\nmachine: arm64\nprocessor: arm\nbyteorder: little\nLC_ALL: None\nLANG: en_US.UTF-8\nLOCALE: ('en_US', 'UTF-8')\nlibhdf5: 2.1.0\nlibnetcdf: 4.10.1\n\nxarray: 2026.7.0\npandas: 3.0.5\nnumpy: 2.4.6\nscipy: 1.18.0\nnetCDF4: 1.7.4\npydap: None\nh5netcdf: None\nh5py: None\nzarr: None\ncftime: 1.6.5\nnc_time_axis: 1.4.1\niris: None\nbottleneck: None\ndask: 2026.7.1\ndistributed: 2026.7.1\nmatplotlib: 3.11.1\ncartopy: None\nseaborn: None\nnumbagg: None\nfsspec: 2026.7.0\ncupy: None\npint: None\nsparse: 0.19.2\nflox: None\nnumpy_groupies: None\nsetuptools: 84.0.0\npip: 26.2.1\nconda: None\npytest: 9.1.1\nmypy: None\nIPython: 9.16.1\nsphinx: 8.2.3\n```\n\n</details>\n",
+ "comments": [
+  {
+   "author": "tomvothecoder",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "@lee1043 @pochedls have either of you noticed this issue when calculating seasonal departures? AI found this separate issue and reproduced it on the latest `main` while I was working on #862.\n\nDepartures runs preprocessing twice, which both call the seasonal year-shift code (bug, my doing). More info in the description under \"Anything else we need to know?\"."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/xCDAT/xcdat/pull/864",
+   "title": "Fix double year shifts in seasonal departures",
+   "state": "open",
+   "author": "tomvothecoder",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:53Z"
+}
