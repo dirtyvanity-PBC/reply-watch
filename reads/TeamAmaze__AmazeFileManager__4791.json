@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/TeamAmaze/AmazeFileManager/issues/4791",
+ "repo": "TeamAmaze/AmazeFileManager",
+ "number": 4791,
+ "title": "Amaze Encryption Format can reject the password set for a newly encrypted file",
+ "state": "open",
+ "author": "PropertyGen",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "Issue-Bug",
+   "by": "EmmanuelMess"
+  },
+  {
+   "name": "Issue-Severe (high)",
+   "by": "EmmanuelMess"
+  },
+  {
+   "name": "Area-Cryptography",
+   "by": "EmmanuelMess"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nIn two test runs, Amaze rejected the password I had just set for a newly encrypted `.aze` file. The decrypt dialog showed “Wrong password!” even though I entered the same password I used when encrypting the file.\n\n**To Reproduce**\nSteps to reproduce the behavior:\n1. Create `/sdcard/Vault/note.txt` (\"first secret\"). ⋮ on `note.txt` → \"Encrypt\", password `old1` twice, tick \"Use Amaze Encryption Format\", OK. `note.txt.aze` is created.\n2. ⋮ on the folder `Vault` → \"Delete\", tick \"Delete Permanently\", DELETE. The folder is gone.\n3. Create `/sdcard/Vault/note.txt` again with other content (\"second secret\") and encrypt it the same way with password `new2`. Delete the plain `note.txt`.\n4. Tap `note.txt.aze`, enter `new2` → \"Wrong password!\".\n5. Tap `note.txt.aze`, enter `old1` → accepted. The decrypted file opens and shows \"second secret\".\n\n**Expected behavior**\nA newly encrypted file opens with the password set during encryption.\n\n**Actual behavior**\nThe decrypt dialog rejects that password and the file does not open.\n\n**Environment**\n- Amaze File Manager 3.11.5 (versionCode 127), GitHub release APK\n- Android 11 (API 30), x86 emulator\n- Encryption option: Use Amaze Encryption Format",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lincomax/BSFileManager",
+   "pushed": "2026-12-10",
+   "commits": 86,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T13:07Z"
+}

@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/storytold/craft-libs/issues/7489",
+ "repo": "storytold/craft-libs",
+ "number": 7489,
+ "title": "print: the dialog drops the Page driver controls' Portrait/Landscape press",
+ "state": "open",
+ "author": "davidmann4",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bugfix",
+   "by": "autocraft-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "TL;DR: In `PrintDialog`, the Portrait / Landscape buttons of `DriverControls::Page` do nothing: the dialog drops the panel's `turned` output and never gives the panel the page.\n\n## What happens today (main 183b5e2a48 and the rev PhotoCraft pins, 16bddc30a9)\n- `PrintPanel` with `DriverControls::Page` shows Print Settings…, Portrait / Landscape and the page line. A press of Portrait or Landscape is reported in `PrintPanelOutput::turned` (`crates/print/src/ui/panel.rs`).\n- `PrintDialog::show` builds the panel with `.driver(driver)` for `PrintLayout::Image` and `PrintLayout::Document` (and for `Panes` from #7411). It reads `refresh`, `settings_clicked` and `printer_chosen` from the output, but not `turned`. It also never calls `.page(..)`, so `wide` is always false and Landscape stays enabled.\n- So a host that opens the dialog with `DriverControls::Page` shows buttons that change nothing.\n\n## Wanted\n- The dialog takes the driver's page from the host (for example `HostedPrint::set_page`), passes it to the panel, and reports `turned` (`PrintDialogOutput` and a `HostedPrint::take_turned`), as the standalone panel already does.\n- Or, until a host needs it, the dialog leaves the orientation buttons out and keeps only Print Settings….\n\nFound while answering a review comment on #7411; that PR does not change this behaviour.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "arosl/craft-libs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "OpenW4/W4Craft-Libs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T13:08Z"
+}

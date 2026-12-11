@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/storytold/craft-libs/issues/7435",
+ "repo": "storytold/craft-libs",
+ "number": 7435,
+ "title": "Toast bullet lines are unreadable: muted text on the inverse card",
+ "state": "closed",
+ "author": "crastinator",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bugfix",
+   "by": "autocraft-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "From storytold/photocraft#22753.\n\nA toast's bullet lines (and the \"…and n more\" line) are painted in `text.muted` / `text.faint`, the colours for ordinary surfaces. A toast sits on `surface.inverse`, so in a dark theme the lines come out light grey on a light card and can't be read. The toast's title and message already use `text.on_inverse`.\n\nWhere: `crates/ui-widgets/src/notices/notice.rs`, `NoticeStyle` for `NoticeLayout::Toast` (`line` and `more` fall back to `muted` / `faint`).\n\nExpected: the lines read at 4.5:1 on the toast card in light and dark themes.\n",
+ "comments": [
+  {
+   "author": "crastinator",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "I'm taking this one. Plan: paint a toast's bullet and \"more\" lines in the card's own ink (`text.on_inverse`), and add a trial that checks they read at 4.5:1 on the card in both modes."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/storytold/craft-libs/pull/7441",
+   "title": "ui-widgets: a toast's bullet lines read in the card's ink",
+   "state": "closed",
+   "author": "crastinator",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "crastinator"
+ ],
+ "commits": [
+  {
+   "sha": "51b612381fb3b90ffeb784af72981bc772a186dd",
+   "repo": "arnav-hiwarkar/craft-libs",
+   "by": "arnav-hiwarkar",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "arosl/craft-libs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "OpenW4/W4Craft-Libs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T13:09Z"
+}

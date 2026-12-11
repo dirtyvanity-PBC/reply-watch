@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/THU-MAIC/OpenMAIC/issues/2502",
+ "repo": "THU-MAIC/OpenMAIC",
+ "number": 2502,
+ "title": "[Bug]: OpenAI TTS provider stops working on January 6, 2027: `gpt-4o-mini-tts`, `tts-1` and `tts-1-hd` retire",
+ "state": "open",
+ "author": "NabilEarly",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area:providers",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug Description\n\nOpenAI retires all three models of the built-in OpenAI TTS provider on January 6, 2027 (https://developers.openai.com/api/docs/deprecations): `gpt-4o-mini-tts`, `tts-1` and `tts-1-hd`. After that date, requests that name them fail, so narration through the OpenAI provider stops.\n\nThis repo uses them in:\n- https://github.com/THU-MAIC/OpenMAIC/blob/eea56ba2f28e1faa6ac280b0d48634ed093e1389/lib/audio/constants.ts#L219 (`defaultModelId: 'gpt-4o-mini-tts'`, the provider's default model)\n- https://github.com/THU-MAIC/OpenMAIC/blob/eea56ba2f28e1faa6ac280b0d48634ed093e1389/lib/audio/constants.ts#L215-L217 (the only three models the provider offers)\n\nOpenAI's replacement is `gpt-realtime-2.1-mini`, but it is not supported on `/v1/audio/speech` (https://developers.openai.com/api/docs/guides/text-to-speech). Speech through OpenAI moves to the Realtime API rather than taking a new id, so the provider's `endpointPath: '/audio/speech'` needs a decision too. The Marin and Cedar voices are tied to `gpt-4o-mini-tts` in `compatibleModels`.\n\n### Steps to Reproduce\n\n1. Configure the OpenAI TTS provider with an OpenAI key and keep the default model.\n2. Generate a classroom with narration on or after January 6, 2027.\n\n### Expected Behavior\n\nNarration audio is generated.\n\n### Actual Behavior\n\nThe request names `gpt-4o-mini-tts` (or `tts-1` / `tts-1-hd`), which OpenAI no longer serves, so the call fails.\n\n### Deployment Method\n\nOther\n\n### OpenMAIC Version\n\neea56ba (main)\n\n### Affected Area\n\nModel / provider integration\n\n### Browser\n\nNot applicable\n\n### Operating System\n\nNot applicable\n\n### Additional Context\n\nNot environment-specific: found by reading the code at commit eea56ba.\n\n---\nFound by [Since](https://since.dev), which watches code for model, API and runtime retirements and opens the fix before the date. It's free for open source, and I work on it. Full scan of this repo: https://since.dev/scan/THU-MAIC/OpenMAIC\n\nHappy to open a PR if that helps.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/THU-MAIC/OpenMAIC/pull/2548",
+   "title": "feat(audio): add Lokutor TTS and ASR providers",
+   "state": "open",
+   "author": "danivs10",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ahmedraop326-crypto/OpenMAIC",
+   "pushed": "2026-12-11",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-image.yml",
+    "Dockerfile",
+    "lib/ai/providers.ts",
+    "lib/types/provider.ts",
+    "next.config.ts"
+   ]
+  },
+  {
+   "fork": "albanobattistella/OpenMAIC",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "lib/i18n/locales/it-IT.json"
+   ]
+  },
+  {
+   "fork": "MaxDiaz21/OpenMAIC",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "Dockerfile"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T13:07Z"
+}
