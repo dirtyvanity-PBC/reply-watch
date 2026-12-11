@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/mastra-ai/mastra/issues/32990",
+ "repo": "mastra-ai/mastra",
+ "number": 32990,
+ "title": "[BUG] RAG markdown chunking: heading-only chunk carries the previous section's header metadata",
+ "state": "open",
+ "author": "LekoArts",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LekoArts"
+  },
+  {
+   "name": "RAG",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "status: auto-triaged",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "effort: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "impact: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "severity: medium",
+   "by": "dane-mastra-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nChunking a markdown document with `strategy: 'markdown'` emits a top-level heading (`# Expenses`) as its own heading-only chunk, and that chunk's metadata still has `h2: \"Sick Leave\"` from the previous section. `packages/rag/src/document/transformers/markdown.ts:173` spreads the stale `currentMetadata` over the header metadata. With `stripHeaders: true` the empty chunk is dropped, so only the default is affected. #31854 fixed this for `semantic-markdown`, not for `markdown`.\n\n### Steps To Reproduce\n\n1. Save `time-off.md` and `repro.mjs` below in one folder.\n2. Run `node repro.mjs`.\n3. With `stripHeaders: false`, one chunk is just `# Expenses`, with metadata `{\"h1\":\"Expenses\",\"h2\":\"Sick Leave\"}`.\n\n`time-off.md`\n\n````markdown\n# Time Off\n\n## Vacation\nFull-time employees accrue 1.5 days of paid vacation per month. Requests of more than three days should be submitted in the HR portal at least two weeks ahead. Unused days roll over up to a maximum of 10.\n\n## Sick Leave\nEmployees get 8 paid sick days per year. Notify your manager before your shift starts. A doctor's note is required after three consecutive days.\n\n# Expenses\n\n## Travel\nBook flights through the corporate travel portal. Economy class is required for flights under six hours. Hotels are capped at $220 per night.\n````\n\n`repro.mjs`\n\n```js\nimport { MDocument } from '@mastra/rag'\nimport { readFileSync } from 'fs'\nfor (const stripHeaders of [false, true]) {\n  const doc = MDocument.fromMarkdown(readFileSync('time-off.md','utf8'))\n  const cs = await doc.chunk({ strategy:'markdown', headers:[['#','h1'],['##','h2'],['###','h3']], stripHeaders, maxSize:1000, overlap:0 })\n  console.log('stripHeaders', stripHeaders)\n  for (const c of cs) console.log(' ', JSON.stringify(c.text.slice(0,40)), JSON.stringify({h1:c.metadata.h1,h2:c.metadata.h2}))\n}\n```\n\n### Link to Minimal Reproducible Example\n\nNo hosted repo: the code under Steps To Reproduce is a complete repro. Install the packages listed under Environment Information and run it.\n\n### Expected Behavior\n\nNo heading-only chunk, and each chunk's metadata only has the headers it sits under (`# Expenses` content gets `h1: \"Expenses\"` and no `h2`).\n\n### Environment Information\n\n```shell\nSystem: macOS 27.2.1, arm64 (Apple M4 Pro)\nBinaries: Node 24.21.0, npm 11.19.0\nnpmPackages:\n  @mastra/rag 2.8.3\n```\n\nLLM Provider: n/a (not model-dependent)\n\n### Verification\n\n- [x] I have searched the existing issues to make sure this is not a duplicate\n- [x] I have included sufficient information for the team to reproduce and understand the issue\n",
+ "comments": [
+  {
+   "author": "dane-ai-mastra[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "<!-- mastra-needs-triage-notice -->\nThanks for your issue. Mastra's bot will soon triage it. If you disagree with any of its findings, please leave a comment.\n\nPull requests are limited to contributors only. If your issue is valid a PR will be opened by the team."
+  },
+  {
+   "author": "mastra-platform[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "> Opened by @461d280b-dccd-4c2a-9dc6-ff26c4030531\n\n<!-- mastra-factory-triage -->\n**Triage: confirmed bug**\n\n- **Component:** `@mastra/rag`, `MarkdownHeaderTransformer.splitText` (`packages/rag/src/document/transformers/markdown.ts:170-175`), used by `strategy: 'markdown'`.\n- **Reproduced** on current `main` using the issue's document. With `stripHeaders: false`, `\"# Expenses\"` comes out as its own chunk with `{ h1: \"Expenses\", h2: \"Sick Leave\" }`. With `stripHeaders: true` the output is correct.\n- **Root cause:** A header line's metadata is built as `{ ...currentMetadata, ...initialMetadata }`. `currentMetadata` still holds the previous section's headers (`h2: \"Sick Leave\"`), and the new `initialMetadata` has already popped that header. So the stale `h2` survives. That extra key also stops `aggregateLinesToChunks` from folding the heading into the following `## Travel` chunk, because it only merges when the next line has more metadata keys. This is why the heading-only chunk appears.\n- **Fix direction:** Give header lines only the current header stack (`{ ...initialMetadata }`). `# Expenses` then has just `h1` and merges into the `## Travel` chunk, the same way `# Time Off` already merges into `## Vacation`. Add a regression test in the markdown chunking tests for both `stripHeaders` values. #31854 fixed the same symptom for `semantic-markdown` only.\n- **Effort:** low\n- **Route:** Plan fix\n\n<!-- mastra-factory-session -->\n<sub>[Factory session](https://shipyard.factory.mastra.cloud/factories/7d5175c3-3a20-42ac-aba9-756f183136f4/workspaces/9cbb61b5-07e1-4c4e-a0fe-2df8faa8b83c/threads/9cbb61b5-07e1-4c4e-a0fe-2df8faa8b83c)</sub>\n"
+  },
+  {
+   "author": "dane-mastra-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "From Dane:\n<!-- dane-triage -->\n\n| Type | Severity | Confidence | Effort | Impact | Route |\n| ---- | -------- | ---------- | ------ | ------ | ----- |\n| Bug | ●●○○ medium | ●●● high | ●○○ low | ●○○ low | Plan fix |\n\n### Summary\n\nWhen Markdown headings are retained in chunk text, moving from a nested section to a new parent section leaves the old child heading in metadata. This also prevents the new parent heading from joining its following section, producing an extra heading-only chunk and misleading retrieval context. Building that heading's metadata only from the current header stack fixes both symptoms.\n\n**Next step:** Plan the localized metadata fix and focused regression coverage below.\n\n<details>\n<summary><strong>Details</strong></summary>\n\n**Why these ratings**\n\n- **Confidence**: Reproduced on latest npm; source and history confirm mechanism.\n- **Effort**: One metadata expression plus focused transformer regressions.\n- **Impact**: Optional retained-header path; default stripping remains correct.\n\n**Root cause**\n\n[`MarkdownHeaderTransformer.splitText`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/rag/src/document/transformers/markdown.ts#L143-L173) correctly pops same-level and deeper headings from `initialMetadata`, but then emits the new heading with `{ ...currentMetadata, ...initialMetadata }`. `currentMetadata` is the previous line's snapshot, so it reintroduces a descendant that was just popped: `# Expenses` receives both `h1: \"Expenses\"` and stale `h2: \"Sick Leave\"`.\n\nThe stale key also changes [`aggregateLinesToChunks`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/rag/src/document/transformers/markdown.ts#L53-L89): its nested-heading merge requires the following line to have more metadata keys. The stale `h2` makes the key counts equal, so `# Expenses` remains standalone instead of folding into `## Travel`.\n\nAffected surface: any upward configured-heading transition when `stripHeaders: false`, including deeper transitions such as `h3` to `h2`. Both normal aggregation and `returnEachLine` carry stale heading metadata, although separate lines are intentional in the latter mode. [`MDocument.chunkMarkdown`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/rag/src/document/document.ts#L317-L328) reaches this transformer whenever `headers` is configured. `stripHeaders: true` and the omitted-option default are unaffected.\n\nThe spread dates to the transformer's introduction in [`0c210579`](https://github.com/mastra-ai/mastra/commit/0c210579afd859012bccb50488e2d4cfd9dba4fd) (PR [#959](https://github.com/mastra-ai/mastra/pull/959)); this is not a recent regression. PR [#4385](https://github.com/mastra-ai/mastra/pull/4385) later guarded header emission for `stripHeaders`, but did not create the stale spread. PR [#31854](https://github.com/mastra-ai/mastra/pull/31854) changed only `semantic-markdown.ts` and its tests, so it does not cover this strategy. No open PR referenced this issue during triage.\n\nSmallest fix: emit heading-line metadata with `{ ...initialMetadata }` only. Leave header-stack handling, aggregation, `returnEachLine`, and size-based splitting unchanged. Add fail-first regressions for an `h1` after an `h2` and an `h2` after an `h3` with retained headers, plus default-stripping and `returnEachLine` metadata controls. Existing tests cover [nested metadata with stripping and simple retained headers](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/rag/src/document/document.test.ts#L3495-L3523), but not an upward transition with retained headers. This removes a stale-state merge without adding API or architectural complexity.\n\n**Reproduction**\n\nIn a clean scratch directory, installed `@mastra/rag@2.8.3` from npm; `2.8.3` is both the latest published release and the reporter's version. Ran independently written Node ESM probes through `MDocument.fromMarkdown(...).chunk(...)` with the report's heading sequence and these options:\n\n```js\n{\n  strategy: 'markdown',\n  headers: [['#', 'h1'], ['##', 'h2'], ['###', 'h3']],\n  stripHeaders: false,\n  maxSize: 1000,\n  overlap: 0,\n}\n```\n\n- `stripHeaders: false`: four chunks, including standalone `# Expenses` with `{ h1: \"Expenses\", h2: \"Sick Leave\" }`; `## Travel` remained separate. Assertions against both symptoms failed.\n- `stripHeaders: true`: three correctly labelled body chunks; all assertions passed.\n- Option omitted: same three correct chunks, confirming the constructor default is `true`; all assertions passed.\n- Additional focused probes reproduced stale `h3` metadata on an upward `h2` transition and stale `h2` metadata with `returnEachLine: true`.\n\nCurrent `main` was checked at [`50da8449`](https://github.com/mastra-ai/mastra/commit/50da84491b8be7d3d5cb7d0cae88f933155fdd91); the relevant RAG files match the inspected checkout. Verification was limited to these fail-first published-package probes; no repository suite was run.\n\n**Workaround**\n\nUse `stripHeaders: true`, or omit the option, if retaining heading text inside chunks is not required. Body chunks retain the correct heading metadata. There is no equivalent workaround when heading text must be retained.\n\n**Assumptions**\n\nA parent heading immediately followed by a nested section should fold into that section; intentionally empty or terminal sections are outside this fix. `returnEachLine` should continue emitting separate lines, but each heading's metadata should contain only the active hierarchy. No product decision is needed.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "guohui666/mastra",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:53Z"
+}

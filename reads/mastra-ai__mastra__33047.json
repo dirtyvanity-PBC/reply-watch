@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/mastra-ai/mastra/issues/33047",
+ "repo": "mastra-ai/mastra",
+ "number": 33047,
+ "title": "[BUG] Evented getState() retains a key deleted by updateState() in the same step",
+ "state": "open",
+ "author": "W2000ds",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "W2000ds"
+  },
+  {
+   "name": "Workflows",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "status: auto-triaged",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "@mastra/core",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "impact: medium",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "effort: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "severity: medium",
+   "by": "dane-mastra-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\n**Observed:** In an evented workflow, `getState()` still has an own `removable` property immediately after `await updateState({ removable: undefined })`. The step succeeds and returns `{ count: 5, removablePresent: true }`.\n\n**Scope:** The next step and the final storage-v2 state omit the key; the storage-v1 final state retains an own undefined-valued property. Both default-engine controls pass, while evented v1 and v2 fail the immediate-state assertion. Verified with core 1.89.0 and source commit 73f7a65043848a50298f55a0405648cc8985ac84.\n\nRelated: #29835 addresses parallel writes and #30547 time-travel reconstruction.\n\n### Steps To Reproduce\n\n1. Use the standalone reproduction linked below (Node 22.19.0 / pnpm 11.21.0).\n2. Install with `pnpm install --frozen-lockfile --ignore-scripts`; run `pnpm test`.\n3. The test initializes `{ count: 5, removable: \"remove-me\" }`, sets the optional key to `undefined`, then checks `Object.hasOwn(await getState(), \"removable\")` within the same step.\n4. Compare default and evented runs across storage v1 and v2. No provider or API key is required.\n\n### Link to Minimal Reproducible Example\n\nhttps://github.com/W2000ds/mastra-functional-reproductions/tree/cee95c3e44d45c73d1c2339b2e0f582a4612af81/01-evented-state-key-deletion\n\n### Expected Behavior\n\nAfter the awaited update, `Object.hasOwn(await getState(), \"removable\")` should be false, and the step should return `{ count: 5, removablePresent: false }`. The documented updateState behavior removes a key set to undefined: https://github.com/mastra-ai/mastra/blob/73f7a65043848a50298f55a0405648cc8985ac84/docs/src/content/en/docs/workflows/workflow-state.mdx\n\n### Environment Information\n\n```shell\nClean-install environment: Ubuntu 22.04.5 LTS, Linux 6.8 x64; Node 22.19.0; npm 10.9.3; pnpm 11.21.0; @mastra/core 1.89.0; vitest 5.1.0; zod 4.6.7. Provider and browser: not applicable. Full envinfo is in the linked reproduction.\n```\n\n### Verification\n\n- [x] I have searched the existing issues to make sure this is not a duplicate\n- [x] I have included sufficient information for the team to reproduce and understand the issue",
+ "comments": [
+  {
+   "author": "dane-ai-mastra[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "<!-- mastra-needs-triage-notice -->\nThanks for your issue. Mastra's bot will soon triage it. If you disagree with any of its findings, please leave a comment.\n\nPull requests are limited to contributors only. If your issue is valid a PR will be opened by the team."
+  },
+  {
+   "author": "dane-mastra-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "From Dane:\n<!-- dane-triage - issue-33047 -->\n\n| Type | Severity | Confidence | Effort | Impact | Route |\n| --- | --- | --- | --- | --- | --- |\n| Bug | ●●○○ Medium | ●●● High | ●○○ Low | ●●○ Medium | Plan fix |\n\n## Summary\n\nConfirmed on the latest stable `@mastra/core@1.89.0`: the evented engine validates a state copy with the key deleted, but then spreads the `undefined` deletion marker back into the state view returned by `getState()`. The same step therefore still has an own `removable` property. The default engine passes, and the relevant state code is unchanged on `main` at `50da844` (`1.90.0-alpha.2`).\n\n## Next step\n\nPlan a focused `@mastra/core` fix: preserve `stateDelta` as the branch/storage deletion marker, but apply `written` to the step-local `stateUpdate` with the existing delete-aware `applyStateDelta` helper rather than object spread. Also make the parallel/conditional completion and restart reconstruction merges delete-aware. Extend the existing evented state-writer tests with undefined-key deletion on both storage versions; cover sequential steps and parallel/conditional branch aggregation, including declaration-order cases that also exercise restart reconstruction.\n\n<details>\n<summary>Details</summary>\n\n### Why these ratings\n\nMedium severity: this breaks the documented same-step state contract and can change application decisions based on key presence, but it requires evented workflows plus an undefined-key deletion and does not lose other state values. Low effort: the primary path already has the correct helper and a focused regression-test home; the sibling merge sites are small. Medium impact: it affects both evented storage versions and every executable entry using this step executor, while storage v2 removes the key for downstream steps. High confidence: the published-package reproduction fails only on evented, and independent parallel probes agree with the source trace.\n\n### Root cause\n\n[`applyStateDelta`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/utils.ts#L364-L370) correctly deletes keys whose value is `undefined`. In the evented [`updateState`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/evented/step-executor.ts#L340-L359), `merged` is corrected and validated, but `written[key] = undefined` is then spread into `stateUpdate`. Spread creates an own undefined-valued property instead of deleting it. [`getState()` reads that same `stateUpdate` view](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/evented/step-executor.ts#L400-L422), so `Object.hasOwn(state, 'removable')` remains true.\n\nThe `stateDelta` tombstone must remain: branch aggregation and storage v2 need it to communicate deletion. The minimal correction is therefore at how `written` updates `stateUpdate`, not a removal of the tombstone or a change to the default engine.\n\nTwo sibling paths consume that delta with plain `Object.assign`, which has the same wrong semantics for undefined-valued keys: [`aggregateBranchResults`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/evented/workflow-event-processor/index.ts#L4660-L4711) and [completed parallel/conditional restart reconstruction](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/evented/workflow-event-processor/restart.ts#L22-L41). The independent parallel probe confirms the first path on storage v1; the restart site was source-traced but not run end to end.\n\n### Reproduction\n\nIn an isolated Node 24.22.2 / pnpm 11.21.0 install of the reporter's exact `@mastra/core@1.89.0` reproduction, `pnpm exec vitest run --reporter=verbose` gave 2 passed and 2 failed: default v1/v2 returned `removablePresent: false`; evented v1/v2 returned `true`.\n\nMy additional fail-first probe used two parallel branches, one deleting `removable` and one writing `sibling`, followed by a reading step. Both v1/v2 failed immediately inside the deleting branch. On v1, the reading step and final in-memory state also retained `removable`; on v2 they correctly contained only `count` and `sibling`.\n\nThe existing [default-engine deletion test](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/step-state-writers.test.ts#L158-L175) already asserts the immediate `getState()` behavior on both storage versions. The [evented update-state tests](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/workflows/evented/update-state.test.ts#L35-L126) cover ordinary writes, validation, and `setState`, but no undefined-key deletion.\n\n### Blast radius\n\nThe main executor path covers steps and other executable entries, including agents, tools, mappings, and nested workflows. Its immediate-view bug affects v1 and v2. Parallel and conditional aggregation shares the delta-merge defect; restart reconstruction uses the same merge and must be included so a fix does not correct live aggregation only. Sequential v1 clears the key on the next persisted/reloaded state, but its final in-memory state retains the own undefined key; v2 clears it downstream and finally. `sleep`/`sleepUntil` apply `applyStateDelta` directly and are not affected by this spread-back.\n\n### History and related work\n\nThe same logic is present at the report's source commit and current `main`; no fix PR or duplicate issue was found. The behavior originated on the evented storage-v2 path in [#29370](https://github.com/mastra-ai/mastra/pull/29370). [#30547](https://github.com/mastra-ai/mastra/pull/30547) addressed time-travel reconstruction, and closed unmerged [#29835](https://github.com/mastra-ai/mastra/pull/29835) addressed nested parallel writes; neither fixes this deletion path.\n\n### Workaround\n\nUntil fixed, do not rely on same-step `getState()` to forget a deleted key: track that deletion locally, or use an explicit sentinel and test values rather than `Object.hasOwn`/`in`. This is only a workaround; the code and existing default-engine test establish that key deletion is the intended contract.\n\n### Assumptions\n\nThe reported storage-v1 final-state observation refers to `result.state`; JSON persistence drops undefined-valued properties. The suggested scope treats live branch aggregation and restart reconstruction as one deletion-semantics problem, without broadening into the separate nested-workflow or time-travel issues above.\n\n</details>\n\n## Open questions\n\nNone.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "guohui666/mastra",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:53Z"
+}

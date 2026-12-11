@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/mastra-ai/mastra/issues/32979",
+ "repo": "mastra-ai/mastra",
+ "number": 32979,
+ "title": "[BUG] OpenAIVoice configured for speech only throws \"No API key provided for listening model\"",
+ "state": "open",
+ "author": "LekoArts",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LekoArts"
+  },
+  {
+   "name": "Voice",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "status: auto-triaged",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "impact: medium",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "effort: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "severity: medium",
+   "by": "dane-mastra-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nAn `OpenAIVoice` that's only used for speech output (for example as the `output` of a `CompositeVoice`) can't be created with just `speechModel.apiKey`. The constructor always resolves a listening key and throws when there isn't one, so you have to configure an unused listening model or set `OPENAI_API_KEY`.\n\nCode: `voice/openai/src/index.ts:83-85` (unchanged on main).\n\n### Steps To Reproduce\n\n```ts\nimport { OpenAIVoice } from '@mastra/voice-openai'\n\n// OPENAI_API_KEY is not set\nnew OpenAIVoice({ speechModel: { name: 'tts-1', apiKey: 'sk-...' } })\n// Error: No API key provided for listening model\n```\n\n### Link to Minimal Reproducible Example\n\nNo hosted repo: the code under Steps To Reproduce is a complete repro. Install the packages listed under Environment Information and run it.\n\n### Expected Behavior\n\nSpeech-only setup works, and `listen()` fails at call time if no listening key is available. ElevenLabs and Sarvam already behave this way: each direction gets its own key, and the constructor only throws when neither key resolves.\n\n### Environment Information\n\n```shell\nSystem: macOS 27.2.1, arm64 (Apple M4 Pro)\nBinaries: Node 24.21.0, npm 11.19.0\nnpmPackages:\n  @mastra/voice-openai 0.13.5\n```\n\nLLM Provider: n/a (not model-dependent)\n\n### Verification\n\n- [x] I have searched the existing issues to make sure this is not a duplicate\n- [x] I have included sufficient information for the team to reproduce and understand the issue\n",
+ "comments": [
+  {
+   "author": "dane-ai-mastra[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "<!-- mastra-needs-triage-notice -->\nThanks for your issue. Mastra's bot will soon triage it. If you disagree with any of its findings, please leave a comment.\n\nPull requests are limited to contributors only. If your issue is valid a PR will be opened by the team."
+  },
+  {
+   "author": "mastra-platform[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "> Opened by @461d280b-dccd-4c2a-9dc6-ff26c4030531\n\n<!-- mastra-factory-triage -->\n**Triage: confirmed bug** — Route: Plan fix · Effort: low\n\n**Verified on main:** `voice/openai/src/index.ts` constructor resolves both keys unconditionally. Lines 83-85 throw `No API key provided for listening model` when neither `listeningModel.apiKey` nor `OPENAI_API_KEY` is set, even if `speechModel.apiKey` is provided. The speech side (lines 74-77) has the same problem in reverse, so a listen-only setup fails too. The final \"at least one must be set\" check (line 92) can never run.\n\n**Fix direction:** Do what ElevenLabs already does (`voice/elevenlabs/src/index.ts`). Create each client only when its key resolves, and throw in the constructor only when neither key resolves. `speak()` and `listen()` already throw `... model not configured` when their client is missing, so the missing key is reported when that method is called. Add regression tests in `voice/openai/src/index.test.ts` for speech-only and listen-only construction with `OPENAI_API_KEY` unset, and for `listen()` failing on a speech-only instance. Add a patch changeset for `@mastra/voice-openai`.\n\n<!-- mastra-factory-session -->\n<sub>[Factory session](https://shipyard.factory.mastra.cloud/factories/7d5175c3-3a20-42ac-aba9-756f183136f4/workspaces/d14df0cc-ee6b-4234-b64a-569aadd91806/threads/d14df0cc-ee6b-4234-b64a-569aadd91806)</sub>\n"
+  },
+  {
+   "author": "dane-mastra-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "From Dane:\n<!-- dane-triage -->\n\n| Type | Severity | Confidence | Effort | Impact | Route |\n| ---- | -------- | ---------- | ------ | ------ | ----- |\n| Bug | ●●○○ medium | ●●● high | ●○○ low | ●●○ medium | Plan fix |\n\n### Summary\n\nConfiguring OpenAI voice for only speech or only listening fails during construction unless the other direction also has a credential. This blocks documented single-direction setups, including use as one direction of a composite voice. Allow each direction to be configured independently and leave unavailable operations to fail when called.\n\n**Next step:** Plan the localized constructor fix and network-free regression tests.\n\n<details>\n<summary><strong>Details</strong></summary>\n\n**Why these ratings**\n\n- **Confidence**: Published package reproduced both failures; current source and README agree.\n- **Effort**: One constructor, focused unit tests, and a patch changeset.\n- **Impact**: Documented single-direction voice setups need an extra credential.\n\n**Root cause**: Both model configs are optional, and the README explicitly shows [speech-only and listening-only construction](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/README.md#L29-L44). The constructor nevertheless throws when the speech key is absent ([`index.ts:68-77`](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/src/index.ts#L68-L77)), then throws when the listening key is absent ([`index.ts:81-86`](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/src/index.ts#L81-L86)), making both clients mandatory. Its later at-least-one-key guard ([`index.ts:92-94`](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/src/index.ts#L92-L94)) is unreachable. These checks existed when the provider was introduced in [#1989](https://github.com/mastra-ai/mastra/pull/1989), so this is not a recent regression. Searches found no duplicate or existing fix PR.\n\nEvery direct, single-direction, and composite input/output construction goes through this constructor; dual-key and `OPENAI_API_KEY` configurations are unaffected. The existing [`speak()`](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/src/index.ts#L140-L142), [`listen()`](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/src/index.ts#L206-L208), and [`getListener()`](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/openai/src/index.ts#L182-L186) guards already handle a missing client. The smallest fix is therefore to throw only when neither key resolves and instantiate each client conditionally. Add network-free tests modeled on [ElevenLabs' per-model-key tests](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/voice/elevenlabs/src/listen-config.test.ts#L22-L69) for both single-direction forms, separate keys, environment fallback, no-key rejection, and wrong-direction calls, plus a patch changeset. Leave composite voice, model defaults, environment fallback, public API, and docs unchanged; the docs already describe the intended behavior.\n\n**Reproduction**: Ran `npm install @mastra/voice-openai@0.13.5` (npm `latest`, matching the report) in an isolated directory, then ran a five-case Node 24 probe with dummy keys and no network. With `OPENAI_API_KEY` unset, speech-only construction threw `No API key provided for listening model`; listen-only construction threw `No API key provided for speech model`. Separate-key and environment-key controls constructed successfully, and the no-credential control was rejected: 2 of 5 cases failed. Current main at [`f91dc61`](https://github.com/mastra-ai/mastra/commit/f91dc61c1de0cf4685e1918085c78007af2a431b) still has the same unconditional checks.\n\n**Workaround**: Set `OPENAI_API_KEY` or pass the same credential to both model configs; this also initializes both clients.\n\n**Assumptions**: Independent direction configuration is intended because the README promises it and the method guards already support it. The shared environment key should continue enabling both directions.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "guohui666/mastra",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:53Z"
+}

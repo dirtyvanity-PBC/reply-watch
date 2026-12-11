@@ -1,0 +1,82 @@
+{
+ "url": "https://github.com/mastra-ai/mastra/issues/32987",
+ "repo": "mastra-ai/mastra",
+ "number": 32987,
+ "title": "[BUG] Model API errors are logged as a ~45-line object dump, even when the app handles the error",
+ "state": "open",
+ "author": "LekoArts",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LekoArts"
+  },
+  {
+   "name": "Agents",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "Observability (AI Telemetry)",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "status: auto-triaged",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "@mastra/core",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "severity: high",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "effort: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "impact: high",
+   "by": "dane-mastra-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nWhen a model call fails with an AI SDK `APICallError` (429, 401, quota), Mastra logs the entire error object at ERROR before rethrowing: `packages/core/src/loop/workflows/agentic-execution/llm-execution-step.ts:2882` and `packages/core/src/agent/workflows/prepare-stream/map-results-step.ts:411` pass `{ error }` to `logger.error`.\n\nThe output is about 45 lines: stack trace, `requestBodyValues` (the outgoing request including the messages array), every response header (`set-cookie`, `openai-organization`, `openai-project`, rate-limit headers), and the raw response body. The useful part (`insufficient_quota: You have no credits remaining.`) is buried in it, and it prints even when the app catches the error. With a logger that serializes objects in full (JSON transports), the user's prompt messages likely end up in logs too. The API key and `Authorization` header are not included.\n\n### Steps To Reproduce\n\n```js\nimport http from 'node:http';\nimport { Agent } from '@mastra/core/agent';\n\nhttp.createServer((req, res) => {\n  req.resume();\n  res.writeHead(429, { 'content-type': 'application/json', 'set-cookie': '__cf_bm=X; HttpOnly', 'openai-project': 'proj_X' });\n  res.end(JSON.stringify({ error: { message: 'You have no credits remaining.', type: 'insufficient_quota', code: 'credit_balance_exhausted' } }));\n}).listen(4321);\n\nconst agent = new Agent({\n  id: 'a', name: 'a', instructions: 'You are helpful.',\n  model: { providerId: 'openai', modelId: 'gpt-6-luna', url: 'http://localhost:4321/v1', apiKey: 'sk-test' },\n});\ntry { await agent.generate('hello'); } catch (e) { console.log('caught by the app:', e.message); }\n```\n\nOutput: 47 lines of `Upstream LLM API error { error: APICallError [AI_APICallError] ... requestBodyValues ... responseHeaders ... }`, then `caught by the app: You have no credits remaining.`\n\n### Link to Minimal Reproducible Example\n\nThe script above is the whole reproduction.\n\n### Expected Behavior\n\nOne ERROR line with provider, model, status and the provider's error type and message, e.g. `Upstream LLM API error from openai (model: gpt-6-luna): 429 insufficient_quota: You have no credits remaining.`, and the full error object at DEBUG.\n\n### Environment Information\n\n@mastra/core 1.89.0, Node 24.21.0, macOS. Reproduced on main `cec8a1e7ffa`.\n",
+ "comments": [
+  {
+   "author": "dane-ai-mastra[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "<!-- mastra-needs-triage-notice -->\nThanks for your issue. Mastra's bot will soon triage it. If you disagree with any of its findings, please leave a comment.\n\nPull requests are limited to contributors only. If your issue is valid a PR will be opened by the team."
+  },
+  {
+   "author": "mastra-platform[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "> Opened by @461d280b-dccd-4c2a-9dc6-ff26c4030531\n\n<!-- mastra-factory-triage -->\n**Triage: confirmed bug, @mastra/core**\n\nReproduced against `main` (`cec8a1e7`) by reading the code. On a terminal model failure that is an AI SDK `APICallError`, two places pass the whole error object to `logger.error`:\n\n- `packages/core/src/loop/workflows/agentic-execution/llm-execution-step.ts:2882` (`Upstream LLM API error${providerInfo}${modelInfo}`, `{ error, runId, provider, modelId }`)\n- `packages/core/src/agent/workflows/prepare-stream/map-results-step.ts:411` (`Upstream LLM API error`, `{ error, ... }`, without provider or model in the message)\n\n`APICallError` carries `requestBodyValues` (the outgoing messages), `responseHeaders` (including `set-cookie` and the org and project IDs) and `responseBody`, so the log line grows to about 45 lines. It can also leak prompt content into JSON log transports. The log is written even when the app catches the rethrown error.\n\n**Fix direction:** at both sites, write one ERROR line with provider, model, `statusCode` and the provider's error type and message, taken from `responseBody` or `data` and falling back to `error.message`. Log the full error object at DEBUG only. The non-`APICallError` branches (\"Error in LLM execution\" / \"Error in agent stream\") can keep their current shape. Add a regression test that uses a mocked `APICallError` and checks the ERROR payload has no `requestBodyValues` or `responseHeaders`. Existing tests in `agent-run-span-errors.test.ts` and `structured-output.test.ts` touch these messages and may need updating.\n\n- Effort: low\n- Route: Plan fix\n\n<!-- mastra-factory-session -->\n<sub>[Factory session](https://shipyard.factory.mastra.cloud/factories/7d5175c3-3a20-42ac-aba9-756f183136f4/workspaces/a27a3d3d-a0e3-4576-8a0e-6bb0c01c56da/threads/a27a3d3d-a0e3-4576-8a0e-6bb0c01c56da)</sub>\n"
+  },
+  {
+   "author": "dane-mastra-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "From Dane:\n<!-- dane-triage -->\n\n| Type | Severity | Confidence | Effort | Impact | Route |\n| ------ | ----------------- | -------------- | -------------- | -------------- | ------- |\n| Bug | ●●●○ high | ●●● high | ●○○ low | ●●● high | Plan fix |\n\n### Summary\n\nWhen an upstream model call fails, Mastra logs the complete provider error at ERROR before the caller can handle it. Besides the roughly 45-line noise, routine 401/429 responses can put prompt messages, response headers/cookies, and raw provider bodies into application log pipelines. Emit an allowlisted provider/model/status/message summary instead; retain detailed diagnostics only behind explicit DEBUG logging.\n\n**Next step:** Plan a small shared sanitization fix for both terminal agent paths, with fail-first regression tests.\n\n<details>\n<summary><strong>Details</strong></summary>\n\n**Why these ratings**\n\n- **Confidence**: Published-package probe plus direct source and history trace.\n- **Effort**: Two nearby call sites, one projection, focused tests.\n- **Impact**: Routine provider failures can persist prompts and response metadata.\n\n**Root cause**: Both upstream-error branches select a useful message but pass the original `APICallError` as `error` to the logger: [map-results-step.ts:408-416](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/packages/core/src/agent/workflows/prepare-stream/map-results-step.ts#L408-L416) and [llm-execution-step.ts:2875-2887](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/packages/core/src/loop/workflows/agentic-execution/llm-execution-step.ts#L2875-L2887). That SDK object retains `requestBodyValues`, `responseHeaders`, and `responseBody`; crossing the logging boundary with the original object causes both the noise and data exposure. Catching the rethrown error cannot undo this logger side effect.\n\nThe production blast radius is these two core emitters; the only other match is a test. [#12022](https://github.com/mastra-ai/mastra/pull/12022) introduced the upstream-specific messages while retaining the full object. [#25489](https://github.com/mastra-ai/mastra/pull/25489) reduced duplicate fallback-attempt logs only. [#27906](https://github.com/mastra-ai/mastra/pull/27906) added bounded provider details for persisted/channel errors, not these log calls. [#25672](https://github.com/mastra-ai/mastra/pull/25672) previously targeted the same two sites with a safe projection but was closed unmerged.\n\nUse one small allowlisted projection for both ERROR payloads: provider, model, status code, and parsed provider error type/message, with an optional request ID. Reuse the existing [provider-error parsing](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/packages/core/src/loop/shared/provider-error-details.ts#L73-L123) where practical, but do not log its raw/bounded `responseBody`. Leave thrown errors, persisted error details, and non-`APICallError` branches unchanged. Tests should cover both upstream sites and assert that ERROR payloads omit `requestBodyValues`, `responseHeaders`, and `responseBody` while retaining the concise diagnostic.\n\n**Reproduction**: The latest npm dist-tag is `@mastra/core@1.89.0`, exactly the reporter's version. In an isolated directory I installed that package, started a local Node HTTP stub returning 429 with synthetic `set-cookie` and `openai-project` headers plus an `insufficient_quota` JSON body, pointed an OpenAI-compatible agent model at it, captured the default console logger, and ran `agent.generate`. The caller caught `APICallError`; one `Upstream LLM API error` ERROR call contained the system and user messages, both synthetic headers, and the raw response body. Assertions confirmed all three field groups were present. Current main at [f91dc61c1d](https://github.com/mastra-ai/mastra/commit/f91dc61c1de0cf4685e1918085c78007af2a431b) retains both calls. The live probe exercised the map-results path; the sibling path was verified by direct source inspection, not a second live run. No broad suite was run.\n\n**Workaround**: Install a custom logger or log filter that sanitizes these upstream-error payloads before they reach transports. Catching the model error alone does not suppress the internal ERROR log.\n\n**Assumptions**: High severity/impact assumes normal ERROR logs may be retained or exported; the probe proved payload exposure to the logger, not external exfiltration or API-key/`Authorization` leakage. Both cited paths are included in the fix surface because they share the same logging input, although only one was exercised live.\n\n</details>"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "guohui666/mastra",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:53Z"
+}

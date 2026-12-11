@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/mastra-ai/mastra/issues/32994",
+ "repo": "mastra-ai/mastra",
+ "number": 32994,
+ "title": "[BUG] Browser \"Execution context was destroyed\" error is reported as not retryable",
+ "state": "open",
+ "author": "LekoArts",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LekoArts"
+  },
+  {
+   "name": "Tools",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "@mastra/core",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "impact: medium",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "effort: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "severity: medium",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "status: triaged",
+   "by": "dane-mastra-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nWhen a page navigates while a browser tool runs (for example `browser_snapshot` right after `browser_goto` on a page that redirects), Playwright throws `Execution context was destroyed, most likely because of a navigation`. `createErrorFromException` (`packages/core/src/browser/browser.ts`) has no case for it, so it becomes a generic `browser_error` with `canRetry: false`. Only `timeout` and `element_blocked` are retryable (`packages/core/src/browser/errors.ts:45`). The error is transient and retrying the same call works, so the agent is told not to retry something that would succeed.\n\nThis report is only about the classification. I couldn't reproduce the navigation race itself on demand (0 of 16 tries); it was seen in a coding-agent eval run, where the next identical call succeeded.\n\n### Steps To Reproduce\n\n1. Save `repro.mjs` below.\n2. Run `node repro.mjs`.\n3. Output: `{ code: 'browser_error', recoveryHint: 'Check the browser state and try again.', canRetry: false }`.\n\n```js\nimport { AgentBrowser } from '@mastra/agent-browser'\nconst b = new AgentBrowser({ headless: true })\nconst err = new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation')\nconsole.log(b.createErrorFromException(err, 'Snapshot'))\n```\n\n### Link to Minimal Reproducible Example\n\nNo hosted repo: the code under Steps To Reproduce is a complete repro. Install the packages listed under Environment Information and run it.\n\n### Expected Behavior\n\nNavigation-related transient errors (`Execution context was destroyed`) are classified as retryable, with a hint to retry once the page has settled.\n\n### Environment Information\n\n```shell\nSystem: macOS 27.2.1, arm64 (Apple M4 Pro)\nBinaries: Node 24.21.0, npm 11.19.0\nnpmPackages:\n  @mastra/agent-browser 0.8.0\n  @mastra/core 1.89.0\n```\n\nLLM Provider: n/a (not model-dependent)\n\n### Verification\n\n- [x] I have searched the existing issues to make sure this is not a duplicate\n- [x] I have included sufficient information for the team to reproduce and understand the issue\n",
+ "comments": [
+  {
+   "author": "dane-ai-mastra[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "<!-- mastra-needs-triage-notice -->\nThanks for your issue. Mastra's bot will soon triage it. If you disagree with any of its findings, please leave a comment.\n\nPull requests are limited to contributors only. If your issue is valid a PR will be opened by the team."
+  },
+  {
+   "author": "mastra-platform[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "> Opened by @461d280b-dccd-4c2a-9dc6-ff26c4030531\n\n<!-- mastra-factory-triage -->\n## Factory triage handoff\n\n| Field | Assessment |\n|---|---|\n| **Type** | bug |\n| **Route** | Plan fix |\n| **Severity** | 🟡 low |\n| **Confidence** | high |\n| **Effort** | low |\n| **Impact** | medium (browser agents are told not to retry a transient navigation race) |\n| **Next step** | Classify navigation-race messages as a retryable code in the base `createErrorFromException`, and add a regression test. |\n\n### Understanding\n\nConfirmed on `main` (cec8a1e7). `MastraBrowser.createErrorFromException` (`packages/core/src/browser/browser.ts:1341-1370`) only special-cases disconnection, timeout/aborted, and \"not launched\" messages; anything else, including Playwright's `Execution context was destroyed, most likely because of a navigation`, falls through to `createError('browser_error', ...)`. `createError` (`packages/core/src/browser/errors.ts:45-64`) sets `canRetry` only for `timeout` and `element_blocked`, so this error is returned with `canRetry: false`.\n\nBoth providers delegate to the base for this message: `AgentBrowser.createErrorFromException` (`browser/agent-browser/src/agent-browser.ts:559-582`) handles only stale/not-found, and `StagehandBrowser.createErrorFromException` (`browser/stagehand/src/stagehand-browser.ts:472-486`) handles only \"No actions found\"/\"Could not find\". So the wrong hint affects snapshot, click, type, evaluate, etc. on both.\n\n### Suggested fix direction\n\nIn the base `createErrorFromException`, before the generic fallback, detect navigation races (`Execution context was destroyed`, and plausibly the sibling `Cannot find context with specified id` / `frame was detached`) and return a retryable result with a hint like \"The page navigated during the operation. Retry; take a fresh snapshot if refs changed.\" Options: map to `stale_ref` (already exists, semantically \"page changed\", but is not in `RETRYABLE_CODES`) or to `timeout`-style retryable code; the least surprising is a dedicated branch that returns a retryable code without changing `RETRYABLE_CODES` semantics for other codes. Planning should pick one; avoid widening `browser_error` to retryable globally.\n\nRegression test: unit test on the base class (or `browser/agent-browser/src/__tests__/errors.test.ts`) that feeds an `Error('Execution context was destroyed, most likely because of a navigation')` and asserts `canRetry: true`. Add a changeset for `@mastra/core`.\n\n### Assumptions\n\n- The race itself isn't reproducible on demand (reporter: 0/16 locally); the fix targets the classification, which is deterministic and testable.\n\n<!-- mastra-factory-session -->\n<sub>[Factory session](https://shipyard.factory.mastra.cloud/factories/7d5175c3-3a20-42ac-aba9-756f183136f4/workspaces/22bb91f3-59c3-4db4-b11e-3a3449e390a1/threads/22bb91f3-59c3-4db4-b11e-3a3449e390a1)</sub>\n"
+  },
+  {
+   "author": "dane-mastra-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "From Dane:\n<!-- dane-triage -->\n## Triage: confirmed bug — Plan fix\n\n| Rating | Value |\n| --- | --- |\n| Type | Bug |\n| Severity | Medium |\n| Route | Plan fix |\n| Effort | Low |\n| Confidence | High |\n| Impact | Medium |\n\nThis is a deterministic error-classification bug. A navigation race is transient, but the structured tool result tells the agent not to retry, which can unnecessarily abort an otherwise recoverable browser workflow.\n\n### Root cause\n\nThe reported Playwright message does not match the `stale` or `not found` branches in [`AgentBrowser.createErrorFromException`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/browser/agent-browser/src/agent-browser.ts#L559-L582), so it reaches the shared [`MastraBrowser.createErrorFromException`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/browser/browser.ts#L1341-L1370). The base handles disconnection, timeout/aborted, and not-launched errors only; this message falls through to generic `browser_error`.\n\n[`RETRYABLE_CODES`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/core/src/browser/errors.ts#L42-L64) contains only `timeout` and `element_blocked`, and `createError` derives `canRetry` solely from that set. Consequently `browser_error` always returns `canRetry: false`.\n\n### Reproduction\n\nI verified that the reporter's versions are the latest stable releases: `@mastra/core@1.89.0` and `@mastra/agent-browser@0.8.0`. In an isolated npm install of those exact versions, this JavaScript probe invokes the protected-at-compile-time method without launching a browser:\n\n```js\nconst browser = new AgentBrowser({ headless: true });\nconst result = browser.createErrorFromException(\n  new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation'),\n  'Snapshot',\n);\nassert.equal(result.canRetry, true);\n```\n\nActual result:\n\n```json\n{\n  \"success\": false,\n  \"code\": \"browser_error\",\n  \"message\": \"Snapshot failed: page.evaluate: Execution context was destroyed, most likely because of a navigation\",\n  \"recoveryHint\": \"Check the browser state and try again.\",\n  \"canRetry\": false\n}\n```\n\nThe assertion fails with `false !== true`. Current `main` at `50da84491b8be7d3d5cb7d0cae88f933155fdd91` has the same classifiers and retryable set. Reproducing the timing-sensitive navigation itself is not necessary to confirm this classification bug.\n\n### Blast radius\n\n- All 16 `AgentBrowser` tool operations use this classifier: Goto, Snapshot, Screenshot, Click, Type, Press, Select, Scroll, Hover, Back, Dialog, Wait, Tabs, Drag, Evaluate, and Close.\n- Six [`StagehandBrowser`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/browser/stagehand/src/stagehand-browser.ts#L472-L486) operations delegate to the same base after their element-not-found checks: Act, Extract, Observe, Navigate, Screenshot, and Tabs.\n- `FirecrawlBrowser` and `PlatformBrowser` extend `AgentBrowser` without overriding the classifier, so they inherit the same behavior.\n- `BrowserViewer` is excluded: it extends `MastraBrowser` but has no `createErrorFromException` call path.\n\n### Smallest correct fix\n\nAdd a navigation-specific error code to `ErrorCode` and `RETRYABLE_CODES`, then classify Playwright's navigation/context-invalidation messages in the shared base method. The recovery hint should tell the agent to wait for navigation to settle and retry, taking a fresh snapshot before reusing element refs. Cover the exact reported message and the related `Cannot find context with specified id` / detached-frame forms with focused fixtures.\n\nKeep generic `browser_error` and existing `stale_ref` behavior unchanged; making either broadly retryable would change unrelated failure semantics. One shared-base fix avoids editing all 22 call sites or adding provider-specific forks. Add a focused `AgentBrowser` regression test, a `StagehandBrowser` delegation test, and an `@mastra/core` patch changeset. This adds one small classification branch rather than new architecture.\n\n### Related work\n\n- [#14938](https://github.com/mastra-ai/mastra/pull/14938) introduced the browser SDK providers and this error model.\n- [#17426](https://github.com/mastra-ai/mastra/pull/17426) added post-action navigation waits, and [#18870](https://github.com/mastra-ai/mastra/pull/18870) fixed dangling-navigation rejections. Neither changed retry classification.\n- Exact-message and issue-reference searches found no duplicate report, merged fix, or open fixing PR.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "guohui666/mastra",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:53Z"
+}

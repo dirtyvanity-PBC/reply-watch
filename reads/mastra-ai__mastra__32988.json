@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/mastra-ai/mastra/issues/32988",
+ "repo": "mastra-ai/mastra",
+ "number": 32988,
+ "title": "[BUG] mastra deploy trusts a stale .mastra-project.json and fails with a bare \"Project not found\"",
+ "state": "open",
+ "author": "LekoArts",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LekoArts"
+  },
+  {
+   "name": "CLI",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "status: auto-triaged",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "effort: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "impact: low",
+   "by": "dane-mastra-bot[bot]"
+  },
+  {
+   "name": "severity: medium",
+   "by": "dane-mastra-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\n`resolveProject` (`packages/cli/src/commands/deploy/index.ts:917-924`) uses the `projectId` saved in `.mastra-project.json` without checking the project still exists, although the CLI fetches the org's project list just before. After the project is deleted (from the dashboard or by another tool), the next `mastra deploy` in that folder fails on its first project call with only the platform's message, and nothing points at the local file.\n\n### Steps To Reproduce\n\n1. Deploy a project, so `.mastra-project.json` is written with its `projectId`.\n2. Delete that project on the platform.\n3. Run `mastra deploy` again in the same folder (browser-login credentials).\n\nOutput with mastra 1.43.0 (against a mock platform; requests in order):\n```\nGET /v1/auth/verify\nGET /v1/auth/orgs\nGET /v1/projects                         # the saved project is not in this list\nGET /v1/projects/proj_deleted/environments\n┌  mastra deploy → production\nError: Project not found\n```\n\n### Link to Minimal Reproducible Example\n\nN/A (CLI against the platform API; steps above).\n\n### Expected Behavior\n\nDetect that the saved project no longer exists and say so, e.g. \"The project saved in .mastra-project.json (proj_…) no longer exists. Delete the file or pass --project to deploy to another project.\", or fall through to project resolution as if no config were saved.\n\n### Environment Information\n\nmastra 1.43.0, Node 24.21.0, macOS. Source checked on main `cec8a1e7ffa`.\n",
+ "comments": [
+  {
+   "author": "dane-ai-mastra[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "<!-- mastra-needs-triage-notice -->\nThanks for your issue. Mastra's bot will soon triage it. If you disagree with any of its findings, please leave a comment.\n\nPull requests are limited to contributors only. If your issue is valid a PR will be opened by the team."
+  },
+  {
+   "author": "mastra-platform[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "> Opened by @461d280b-dccd-4c2a-9dc6-ff26c4030531\n\n<!-- mastra-factory-triage -->\n**Triage: confirmed bug** in `mastra` CLI (`packages/cli`), on `main` at `cec8a1e7ffa`.\n\n**Cause.** In `resolveProject` (`packages/cli/src/commands/deploy/index.ts:918-925`), when `.mastra-project.json` has a `projectId` for the current org, the CLI uses it without checking that the project still exists. The `GET /v1/projects` in your request log comes from `warnOnProjectNameMismatch` (`packages/cli/src/commands/project/name-mismatch.ts`). That check only warns about a renamed project, so it quietly ignores a project that's missing from the list. The deploy then calls the environments endpoint and fails with the platform's bare `Project not found`.\n\n**Fix direction.** In the saved-config branch of `resolveProject`, look the saved `projectId` up in `fetchProjects(token, orgId)`:\n- If the list loads and the project isn't in it, stop with a clear error. The error should name the config file and the stale id, and say to delete the file or pass `--project`. Under `--yes` it must not silently create or pick another project.\n- If the list can't load, keep today's behavior and use the saved id, the same fallback the `MASTRA_PROJECT_ID` branch uses.\n- Add regression tests next to the existing `resolveProject` tests in `index.test.ts`.\n\n**Effort:** low. **Route:** Plan fix.\n\n<!-- mastra-factory-session -->\n<sub>[Factory session](https://shipyard.factory.mastra.cloud/factories/7d5175c3-3a20-42ac-aba9-756f183136f4/workspaces/4f4bd91b-2f9a-4bd7-b18e-0f21544edc28/threads/4f4bd91b-2f9a-4bd7-b18e-0f21544edc28)</sub>\n"
+  },
+  {
+   "author": "dane-mastra-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "From Dane:\n<!-- dane-triage - issue-32988 -->\n\n| Type | Severity | Confidence | Effort | Impact | Route |\n| ---- | -------- | ---------- | ------ | ------ | ----- |\n| Bug | ●●○○ medium | ●●● high | ●○○ low | ●○○ low | Plan fix |\n\n### Summary\n\nAfter a linked platform project is deleted, deploying again from the same directory reuses its stale ID and stops with only `Project not found`. The CLI already obtains a project list that shows the ID is missing, but does not use that information to explain the stale local link. Validate the saved link before environment lookup and tell the user how to select a valid project.\n\n**Next step:** Plan a focused saved-config validation fix and resolver regressions; leave explicit project-selection contracts unchanged.\n\n<details>\n<summary><strong>Details</strong></summary>\n\n**Why these ratings**\n\n- **Confidence**: Published-CLI probe and current-main code both confirm it.\n- **Effort**: One resolver branch plus focused regression tests.\n- **Impact**: Deleted-project edge case; an explicit project selection unblocks deploys.\n\n**Root cause**: When the saved organization matches, [`resolveProject` returns `existing: true` directly from `.mastra-project.json`](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/cli/src/commands/deploy/index.ts#L918-L925), without checking that its project ID still exists. The later [name-mismatch lookup](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/cli/src/commands/project/name-mismatch.ts#L51-L68) fetches the project list but treats a missing ID the same as no warning. Deploy therefore reaches [`fetchEnvironments` with the deleted ID](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/cli/src/commands/deploy/index.ts#L1110-L1125) and exposes the platform's bare 404 detail.\n\nThe report is on `mastra@1.43.0`, currently the latest stable release. The same branch is present on current main at [50da844](https://github.com/mastra-ai/mastra/commit/50da84491b8be7d3d5cb7d0cae88f933155fdd91). [#32152](https://github.com/mastra-ai/mastra/pull/32152) added the later lookup specifically as a non-blocking name warning; a failed lookup should remain non-blocking, but a successful list without the saved ID is actionable evidence of a stale link. No duplicate issue or open fix PR was found.\n\nThe smallest safe fix is to validate the saved-config branch before returning `existing: true`. When the list request succeeds and the saved ID is absent, throw an error naming the config file and stale ID, with remediation to remove the link or pass `--project`; do not silently select or create another project under `--yes`. Preserve the existing fallback when the list cannot be loaded, preserve valid links and stale-name handling, and add focused cases beside the [existing project-resolution tests](https://github.com/mastra-ai/mastra/blob/f91dc61c1de0cf4685e1918085c78007af2a431b/packages/cli/src/commands/deploy/index.test.ts#L79-L157). Reuse the later name lookup if practical, but do not broaden the patch for that optimization.\n\nBlast radius: `--project` deliberately [creates on a miss](https://github.com/mastra-ai/mastra/pull/16569), so it must not inherit stale-config behavior. The [`MASTRA_PROJECT_ID` branch](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/cli/src/commands/deploy/index.ts#L888-L898) is an explicit CI override with a deliberate metadata-failure fallback; its missing-ID behavior is excluded from this saved-state fix. The sibling [env/db resolver already checks saved IDs against the project list](https://github.com/mastra-ai/mastra/blob/50da84491b8be7d3d5cb7d0cae88f933155fdd91/packages/cli/src/commands/env/resolve-project.ts#L12-L32).\n\n**Reproduction**: Independently ran the published `mastra@1.43.0` CLI with an isolated browser-login fixture, a saved `proj_deleted`, and a local mock platform. The mock returned an empty current project list and `404 {detail: \"Project not found\"}` for that project's environments. The CLI made `GET /v1/auth/verify`, `GET /v1/auth/orgs`, `GET /v1/projects`, then `GET /v1/projects/proj_deleted/environments`, and printed only `Error: Project not found`. The fail-first assertion requiring `.mastra-project.json` in the error failed as expected. No build, upload, or full test suite was run.\n\n**Workaround**: Pass `--project <existing-id-or-slug>` to bypass the saved link, or delete `.mastra-project.json` and select the project interactively. A nonexistent `--project` value can create a new project by design, so use an existing ID or slug.\n\n**Assumptions**:\n\n- A successful project-list response is authoritative; a failed or timed-out lookup is not.\n- A deleted saved link should stop rather than silently selecting or creating a project.\n- This fix targets saved browser-login state, not explicit flag or environment overrides.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "guohui666/mastra",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:53Z"
+}
