@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/masaccio/numbers-parser/issues/283",
+ "repo": "masaccio/numbers-parser",
+ "number": 283,
+ "title": "Comments by the same new author on two tables crash Numbers on open (missing component reference to the author)",
+ "state": "open",
+ "author": "victain",
+ "assoc": "NONE",
+ "created": "2026-11-06",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "masaccio"
+  },
+  {
+   "name": "confirmed",
+   "by": "masaccio"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nWhen `Table.add_comment()` is used with a **new** author name on two or more tables in one document, the saved file makes Numbers abort while opening it. Numbers crashes immediately, with no error dialog. A comment on only one table, or comments on several cells of the same table, open fine.\n\n### Environment\n\n- numbers-parser 4.22.2 (Python 3.12, Linux)\n- Numbers 15.4 (7051.0.79) on macOS 27.0.1, Apple silicon (crash seen on two different Macs)\n- The source documents were created and saved by Numbers (one comment-storage DataList per table)\n\n### Crash\n\n```\nException Type:    EXC_CRASH (SIGABRT)\nTermination Reason: Namespace SIGNAL, Code 6, Abort trap: 6\nTriggered by Thread: 14, Dispatch Queue: NSDocumentController Opening\n\nThread 14 Crashed:: Dispatch queue: NSDocumentController Opening\n2   libsystem_c.dylib   abort + 148\n3   TSTables            0x10ea14000 + 11906864\n4   TSTables            0x10ea14000 + 15250400\n...\n18  AppKit              -[NSDocumentController makeDocumentWithContentsOfURL:ofType:error:] + 216\n```\n\n### Steps to reproduce\n\n1. In Numbers, create a document with **two sheets**, each with its own table, and save it (`two-sheets.numbers`).\n2. Run:\n\n```python\nfrom numbers_parser import Document\n\ndoc = Document(\"two-sheets.numbers\")\ndoc.sheets[0].tables[0].add_comment(0, 0, \"comment on table 1\", author=\"Bot\")\ndoc.sheets[1].tables[0].add_comment(0, 0, \"comment on table 2\", author=\"Bot\")\ndoc.save(\"crashes.numbers\")\n```\n\n3. Open `crashes.numbers` in Numbers. It aborts.\n\nThe script does **not** reproduce the crash with a document created by `Document()` plus `add_sheet()`. In that case both tables share one comment-storage DataList (`Index/Tables/DataList.iwa`), so the missing reference below doesn't matter. Documents saved by Numbers have a separate comment-storage DataList per table.\n\n### Cause\n\n`_NumbersModel.author_id()` (model.py, around line 2154) creates the `AnnotationAuthorArchive` the first time an author name is used. It calls `add_component_reference()` only for **that** table's `commentStorageTable`:\n\n```python\nbds = self.objects[table_id].base_data_store\nself.add_component_reference(\n    object_id=new_author_id,\n    location=bds.commentStorageTable.identifier,\n    component_id=storage_id,\n)\n```\n\nWhen the same author is used later on a different table, the early `return author_ref.identifier` skips this step. The second table's comment-storage component then contains a `CommentStorageArchive` whose author has no `ComponentExternalReference` in that component. Numbers aborts while loading it.\n\nDocuments saved by Numbers itself have the external reference to the author in **every** table's comment-storage component that uses that author. We checked this on a document with 17 commented tables.\n\n### Suggested fix\n\nIn `author_id()`, add the component reference for the current table whenever that table's comment-storage component doesn't already reference the author. This applies to existing authors as well as new ones:\n\n```python\ndef author_id(self, author_name: str, table_id: int) -> int:\n    storage_id = self.find_refs(\"AnnotationAuthorStorageArchive\")[0]\n    storage = self.objects[storage_id]\n    author_id = next((ref.identifier for ref in storage.annotation_author\n                      if self.objects[ref.identifier].name == author_name), None)\n    if author_id is None:\n        author_id, _ = self.objects.create_object_from_dict(...)  # as now\n        storage.annotation_author.append(TSPMessages.Reference(identifier=author_id))\n    location = self.objects[table_id].base_data_store.commentStorageTable.identifier\n    component = self.metadata_component(location)\n    if not any(ref.object_identifier == author_id for ref in component.external_references):\n        self.add_component_reference(object_id=author_id, location=location, component_id=storage_id)\n    return author_id\n```\n\n### Workaround we use\n\nBefore every `save()`, we add any missing author references for every table that has comments. A file that already crashes can be repaired the same way; nothing else in it changes.\n\n```python\ndef add_missing_author_links(doc):\n    m = doc._model\n    sid = m.find_refs(\"AnnotationAuthorStorageArchive\")[0]\n    by_name = {m.objects[r.identifier].name: r.identifier for r in m.objects[sid].annotation_author}\n    for sheet in doc.sheets:\n        for table in sheet.tables:\n            used = {c.author for row in table.rows() for cell in row for c in (cell.comments or [])}\n            if not used:\n                continue\n            loc = m.objects[table._table_id].base_data_store.commentStorageTable.identifier\n            comp = m.metadata_component(loc)\n            linked = {r.object_identifier for r in comp.external_references}\n            for name in used:\n                if by_name.get(name) not in linked:\n                    m.add_component_reference(object_id=by_name[name], location=loc, component_id=sid)\n```\n\nWe confirmed this on Numbers 15.4. Files that crashed before open after the references are added, and so do new files written with the workaround.\n\nThanks for numbers-parser. It's otherwise been very reliable for us.\n",
+ "comments": [
+  {
+   "author": "masaccio",
+   "assoc": "OWNER",
+   "date": "2026-11-07",
+   "body": "Many thanks for the report and it's the component reference that is missing. Numbers logs `Object [TSKAnnotationAuthor-1000001] was not unarchived.` just before it crashes indicating that it cannot join up the references to the table's comment storage.\n\nYou should be able to test this on your own documents using:\n\n```\npython3 -mvenv numbers-parser-venv\nsource numbers-parser-venv/bin/activate\npip install git+https://github.com/masaccio/numbers-parser.git@fix/comments-multiple-tables\n```\n\nI'll try out a few more combinations too to see if there's anything else I have missed.\n\nIf all is well, I will merge in the branch and publish as 4.22.3."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/masaccio/numbers-parser/pull/304",
+   "title": "Fix for #283",
+   "state": "closed",
+   "author": "masaccio",
+   "merged": true,
+   "updated": "2026-11-20",
+   "head": "masaccio:fix/comments-multiple-tables"
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "8da5796cea320121332c205750e02270e36b940e",
+   "repo": "masaccio/numbers-parser",
+   "by": "masaccio",
+   "date": "2026-11-07"
+  },
+  {
+   "sha": "4dcbd846233a55c0c5caa0750a794cc5eb5c4ff1",
+   "repo": "masaccio/numbers-parser",
+   "by": "masaccio",
+   "date": "2026-11-20"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T08:45Z"
+}

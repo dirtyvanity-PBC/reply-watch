@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/sibson/redbeat/issues/349",
+ "repo": "sibson/redbeat",
+ "number": 349,
+ "title": "due_at is one hour late on the autumn DST change day (real-time delta added to a zoneinfo datetime)",
+ "state": "open",
+ "author": "yoch",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sibson"
+  },
+  {
+   "name": "confirmed",
+   "by": "sibson"
+  },
+  {
+   "name": "has-repro",
+   "by": "sibson"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`RedBeatSchedulerEntry.due_at` is **one hour late on the day the clocks go back** (autumn DST change). A daily crontab entry is only selected from the ZSET one hour after its real due time, so it runs one hour late. This is independent of #210 / #307 / #332 (see \"Relation to #332\" below).\n\n## Cause\n\n`remaining_estimate()` returns a **real elapsed time**: `celery.utils.time.remaining` subtracts in UTC on purpose (\"Python by default uses wall time in arithmetic between datetimes with equal non-UTC timezones\"). On the autumn change day that is 25 hours. `due_at` then adds it to a datetime in the app timezone:\n\n```python\nreturn self.last_run_at + delta\n```\n\nWith `zoneinfo`, `aware_datetime + timedelta` is wall-clock arithmetic, so \"+25 h\" on a Paris datetime lands 25 clock-hours later, one real hour after the right instant. The ZSET score is derived from `due_at`, so the entry is not even looked at by `is_due()` until then.\n\n## Reproduction\n\nOnly needs `celery`, `celery-redbeat` and `freezegun` (Redis is never contacted):\n\n```python\nfrom datetime import timezone\nfrom freezegun import freeze_time\nfrom celery import Celery\nfrom celery.schedules import crontab\nfrom redbeat import RedBeatSchedulerEntry\n\napp = Celery('repro', broker='memory://')\napp.conf.timezone = 'Europe/Paris'\napp.conf.redbeat_redis_url = 'redis://localhost:6379/0'\napp.set_current()\n\n# 2027-10-31: Paris goes back from CEST (UTC+2) to CET (UTC+1), the day lasts 25 hours.\n# A daily 10:00 task ran at 10:00 on 2027-10-30; next run is 10:00 CET = 09:00 UTC on 2027-10-31.\nwith freeze_time('2027-10-30 08:00:01'):          # 10:00:01 CEST, just after the run\n    entry = RedBeatSchedulerEntry('daily-10h', 'x', crontab(hour=10, minute=0), app=app)\n    entry.last_run_at = app.now()\n    delta = entry.schedule.remaining_estimate(entry.last_run_at)\n    due = entry.due_at\nprint('remaining_estimate :', delta)\nprint('due_at             :', due.astimezone(timezone.utc).isoformat(), '| expected 2027-10-31T09:00:00+00:00')\n```\n\nOutput (celery 5.7.0, celery-redbeat 2.4.2, Python 3.12):\n\n```\nremaining_estimate : 1 day, 0:59:59\ndue_at             : 2027-10-31T10:00:00+00:00 | expected 2027-10-31T09:00:00+00:00\n```\n\n## Effect on the real scheduler\n\nI replayed an actual `RedBeatScheduler` (ticks of at most 5 s, frozen clock, throwaway Redis) around 2027-10-31 with `timezone = 'Europe/Paris'`. Every daily crontab whose previous run was before the change fires one hour late on that day:\n\n| entry | fired on 2027-10-31 |\n|---|---|\n| `crontab(hour=10, minute=0)` | 10:59:55 CET (expected 10:00) |\n| `crontab(hour=3, minute=0)` | 03:59:55 CET (expected 03:00) |\n| `celery.backend_cleanup` (04:00) | 04:59:55 CET (expected 04:00) |\n\nAt the spring change the score is one hour *early* instead, which is harmless because `is_due()` is checked again with the real clock.\n\n## Relation to #332\n\nThis is not the \"delta added to `last_run_at` instead of now\" problem of #210 / #307. I tested the change proposed in #332 (`self._default_now() + delta`) in the same replay: the entries still fire one hour late on 2027-10-31, because `_default_now()` is also a datetime in the app timezone, so the addition is still wall-clock. Adding in UTC fixes it, with or without #332:\n\n```python\nreturn self._default_now().astimezone(timezone.utc) + delta   # on top of #332\n# or, on current main:\nreturn self.last_run_at.astimezone(timezone.utc) + delta\n```\n\nWith the UTC addition, the same replay fires every entry at its expected time on both change days, and `to_timestamp()` (used for the ZSET score) accepts the aware UTC datetime unchanged.\n\nI can send a PR for the UTC addition, rebased on #332 if it lands first. Happy to follow whatever you prefer.\n",
+ "comments": [
+  {
+   "author": "yoch",
+   "assoc": "NONE",
+   "date": "2026-11-19",
+   "body": "A note on how this relates to celery's own DST handling, from the same replay (celery 5.7.0, `Europe/Paris`, a crontab every 5 minutes around 2027-10-31):\n\n| | repeated hour 02:00-02:59 CET |\n|---|---|\n| celery alone (`is_due`) | skipped (1 hour) |\n| RedBeat without this fix | skipped, and the score is also one hour late: 2 hours without runs |\n| RedBeat with #350 | skipped (1 hour), same as celery alone |\n\nSo #350 removes the extra hour that comes from RedBeat's own addition in `due_at`. The remaining hour is celery's: `crontab` only compares wall-clock fields (see celery/celery#10107, with #10608 open for it). `schedule(run_every=...)` had a similar wall-clock addition in `remaining()`, fixed on celery `main` by celery/celery#10769, which is not released yet; RedBeat's `due_at` still needs the UTC addition from #350 on top of it.\n"
+  },
+  {
+   "author": "sibson",
+   "assoc": "OWNER",
+   "date": "2026-11-26",
+   "body": "Confirmed on `main` ([`3959165`](https://github.com/sibson/redbeat/commit/3959165eb8967e2ab4e71ef6a067c0692ca0ae60)). The cause is in [`redbeat/schedulers.py:415`](https://github.com/sibson/redbeat/blob/3959165eb8967e2ab4e71ef6a067c0692ca0ae60/redbeat/schedulers.py#L415): `remaining_estimate()` returns real elapsed time (25 hours on the autumn change day), and `self.last_run_at + delta` adds it to a `zoneinfo` datetime, which is wall-clock arithmetic, so the result lands one real hour late.\n\nI ran the reproduction from this report against that commit (celery from `uv.lock`, freezegun 1.5.5):\n\n```\nremaining_estimate : 1 day, 0:59:59\ndue_at             : 2027-10-31T10:00:00+00:00 | expected 2027-10-31T09:00:00+00:00\n```\n\nThere's an open PR for this: #350 (`due_at: add the remaining time to last_run_at in UTC`, opened 2026-11-19, unreviewed). It converts `last_run_at` to UTC before adding the delta, which addresses the mechanism above, and it adds tests for both change days to `tests/test_entry.py`. I only reproduced the bug; I haven't run the PR's tests. The draft #332 (`due_at` from now rather than `last_run_at`) touches the same line, so whichever lands second will need a rebase, and per your replay #332 alone does not fix this.\n\nI haven't opened a competing PR.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/sibson/redbeat/pull/350",
+   "title": "due_at: add the remaining time to last_run_at in UTC (one hour late when the clocks go back)",
+   "state": "open",
+   "author": "yoch",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "splunk/redbeat",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T08:45Z"
+}
