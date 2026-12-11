@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T19:16:10Z",
+ "generated": "2026-12-11T19:40:52Z",
  "graphql_cost": 10,
  "items": [
   {
@@ -1003,7 +1003,7 @@
    },
    "n": 20445,
    "opened": "2026-12-08T14:25:14Z",
-   "quiet_days": 0,
+   "quiet_days": 1,
    "repo": "OrchardCMS/OrchardCore",
    "title": "Show a renamed TitlePart's display name as its editor label",
    "url": "https://github.com/OrchardCMS/OrchardCore/pull/20445"
@@ -1430,12 +1430,14 @@
   },
   {
    "draft": false,
-   "flags": [],
+   "flags": [
+    "waiting"
+   ],
    "last_human": {
-    "at": "2026-12-10T20:01:05Z",
+    "at": "2026-12-11T19:17:41Z",
     "by": "dzarukin",
-    "text": "- Could the K=0 semantics refer to an existing, officially documented practice (e.g. the NumPy or BLAS specification), linked here? If there is no such documented practice, what is the reason for the change beyond the reported issue?\n- If the practice exists, the behaviour should be documented in oneDNN as well, e.g. a note in the \"General\" section of doc/functional_api/primitives/matmul.md, or a common paragraph on empty reduction dimensions in doc/functional_api/programming_model/basic_concepts.md referenced from each primitive.\n- The behaviour should be consistent across the library: convol \u2026",
-    "url": "https://github.com/uxlfoundation/oneDNN/pull/6774#issuecomment-7598734879"
+    "text": "- Thanks, the semantics source, the matmul.md note and the gtest cover the points.\n- CPU runtime K: since the doc note now states the result for every implementation and `Fixes #6571` closes the issue, could the runtime-K path be fixed in this PR? Dropping the early return in src/cpu/matmul/gemm_f32_matmul.cpp:220 (also bf16 and x8s8s32x) is not enough: the gemm layer returns on `K == 0` without writing C (src/cpu/gemm/gemm.cpp:211, :251), so dst needs an explicit zero accumulator before post-processing.\n- Convolution, deconvolution, inner product: follow-up PRs are fine since they reject IC=0 \u2026",
+    "url": "https://github.com/uxlfoundation/oneDNN/pull/6774#issuecomment-7631886301"
    },
    "n": 6774,
    "opened": "2026-12-10T12:15:06Z",
