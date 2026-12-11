@@ -133,42 +133,116 @@ class RedOnBase(unittest.TestCase):
         i["head"] = head
         return i
 
-    def rest(self, base_failing, fail=False):
+    def rest(self, base_failing, fail=False, commits=None):
+        """commits: [(sha, {check_key or status context: conclusion})] newest first; default one commit failing base_failing."""
+        commits = commits or [("s1", {n: "failure" for n in base_failing})]
         calls = []
         def rest(path):
             calls.append(path)
             if fail:
                 raise RuntimeError("HTTP 500")
+            if "/commits?sha=" in path:
+                return [{"sha": sha} for sha, _ in commits]
+            sha = path.split("/commits/")[1].split("/")[0]
+            res = dict(commits)[sha]
             if path.endswith("/status"):
-                return {"statuses": [{"context": "ci/legacy", "state": "failure"}] if "ci/legacy" in base_failing else []}
-            return {"check_runs": [{"name": n, "conclusion": "failure"} for n in base_failing if n != "ci/legacy"]}
+                return {"statuses": [{"context": n, "state": v} for n, v in res.items() if "/" in n]}
+            if "/annotations" in path:
+                return []
+            return {"check_runs": [{"name": n, "status": "completed", "conclusion": v} for n, v in res.items() if "/" not in n]}
         return rest, calls
 
     def test_red_also_on_base_is_not_ours(self):
         i = self.red_item("build")
         rest, calls = self.rest({"build", "ci/legacy"})
-        ms.mark_base([i], rest)
+        ms.mark_base([i], rest, read_job=lambda r, u: "")
         self.assertEqual(i["flags"], ["red-base"])
         self.assertTrue(i["red"][0]["on_base"])
-        self.assertIn("repos/o/r/commits/main/check-runs?per_page=100", calls)
+        self.assertIn("repos/o/r/commits?sha=main&per_page=8", calls)
 
     def test_red_only_on_our_head_stays_red(self):
         i = self.red_item("build", "format")
-        ms.mark_base([i], self.rest({"build"})[0])
+        ms.mark_base([i], self.rest({"build"})[0], read_job=lambda r, u: "")
         self.assertIn("red", i["flags"])
         self.assertEqual([c["on_base"] for c in i["red"]], [True, False])
 
     def test_unreadable_base_keeps_it_red(self):
         i = self.red_item("build")
-        ms.mark_base([i], self.rest(set(), fail=True)[0])
+        ms.mark_base([i], self.rest(set(), fail=True)[0], read_job=lambda r, u: "")
         self.assertIn("red", i["flags"])
         self.assertTrue(i["base_unknown"])
 
     def test_one_base_read_per_repo(self):
         a, b = self.red_item("x"), self.red_item("y")
         rest, calls = self.rest(set())
-        ms.mark_base([a, b], rest)
-        self.assertEqual(len(calls), 2)
+        ms.mark_base([a, b], rest, read_job=lambda r, u: "")
+        self.assertEqual(len(calls), 3)  # one commits list, one commit's check runs and statuses
+
+    def test_sqlserverdsc_external_ci_on_older_base_commits_and_renamed_statuses(self):
+        # 2026-12-11: SqlServerDsc 2494/2495/2498 flagged ours; main's Azure Pipelines and AppVeyor had failed the
+        # same jobs since 12-07, on base commits behind the tip, and AppVeyor names its status /pr vs /branch.
+        azure = "dsccommunity.SqlServerDsc (Integration Test Resources - SQL Server Integration SQL2019_WIN2022)"
+        i = self.red_item("continuous-integration/appveyor/pr", "dsccommunity.SqlServerDsc", azure)
+        commits = [("tip", {"build": "success"}),                       # Azure hasn't reported on the tip yet
+                   ("c2", {"dsccommunity.SqlServerDsc": "failure", azure: "failure", "build": "success",
+                           "continuous-integration/appveyor/branch": "failure"}),
+                   ("c3", {"dsccommunity.SqlServerDsc": "success"})]   # older green: the newest result wins
+        ms.mark_base([i], self.rest(set(), commits=commits)[0], read_job=lambda r, u: "")
+        self.assertEqual(i["flags"], ["red-base"])
+
+    def test_fixed_on_base_since_means_ours(self):
+        i = self.red_item("lint")
+        commits = [("tip", {"lint": "success"}), ("old", {"lint": "failure"})]
+        ms.mark_base([i], self.rest(set(), commits=commits)[0], read_job=lambda r, u: "")
+        self.assertEqual(i["flags"], ["red"])
+
+    def test_cancelled_on_base_is_no_answer(self):
+        i = self.red_item("lint")
+        ms.mark_base([i], self.rest(set(), commits=[("tip", {"lint": "cancelled"})])[0], read_job=lambda r, u: "")
+        self.assertEqual(i["flags"], ["red"])
+
+    def test_transient_download_failure_is_a_rerun_not_a_fix(self):
+        i = self.red_item("build")
+        log = "Install-Module : Response status code does not indicate success: 502 (Bad Gateway).\nPSGallery"
+        ms.mark_base([i], self.rest(set())[0], read_job=lambda r, u: log)
+        self.assertEqual(i["flags"], ["red-transient"])
+        self.assertEqual(ms.plan(i, [], set())[0][0], "rerun?")
+        j = self.red_item("build")
+        ms.mark_base([j], self.rest(set())[0], read_job=lambda r, u: "AssertionError: expected 502 tests to pass")
+        self.assertEqual(j["flags"], ["red"])
+
+    def test_base_walk_stops_once_every_red_check_has_an_answer(self):
+        i = self.red_item("lint")
+        rest, calls = self.rest(set(), commits=[("tip", {"lint": "failure"}), ("c2", {"lint": "success"})])
+        ms.mark_base([i], rest, read_job=lambda r, u: "")
+        self.assertEqual(i["flags"], ["red-base"])
+        self.assertFalse([c for c in calls if "/c2/" in c])
+
+    def test_refused_local_service_is_ours_and_a_known_transient_job_is_not_read_again(self):
+        i = self.red_item("build")
+        ms.mark_base([i], self.rest(set())[0], read_job=lambda r, u: "connect ECONNREFUSED 127.0.0.1:1433\n1 failed")
+        self.assertEqual(i["flags"], ["red"])
+        self.assertTrue(ms.is_transient("npm ERR! connect ECONNRESET registry.npmjs.org"))
+        j = self.red_item("build")
+        j["red"][0]["url"] = "https://github.com/o/r/actions/runs/1/job/2"
+        old = {"items": [{"red": [{"url": j["red"][0]["url"], "transient": True}]}]}
+        def boom(r, u):
+            raise AssertionError("read again")
+        ms.mark_base([j], self.rest(set())[0], read_job=boom, old=old)
+        self.assertEqual(j["flags"], ["red-transient"])
+
+    def test_unreadable_base_keeps_last_answer_at_same_head(self):
+        i = self.red_item("build")
+        old = {"items": [{"url": i["url"], "head": "h1", "red": [{"name": "build", "on_base": True}]}]}
+        ms.mark_base([i], self.rest(set(), fail=True)[0], read_job=lambda r, u: "", old=old)
+        self.assertEqual(i["flags"], ["red-base"])
+        j = self.red_item("build", head="h2")
+        ms.mark_base([j], self.rest(set(), fail=True)[0], read_job=lambda r, u: "", old=old)
+        self.assertEqual(j["flags"], ["red"])
+
+    def test_check_key(self):
+        self.assertEqual(ms.check_key("Build (pull_request)"), ms.check_key("build (push)"))
+        self.assertEqual(ms.check_key("ci/appveyor/pr"), ms.check_key("ci/appveyor/branch"))
 
     def test_red_since_kept_for_same_head_reset_for_a_new_push(self):
         i = self.red_item("format")
