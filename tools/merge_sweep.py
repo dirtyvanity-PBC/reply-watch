@@ -10,8 +10,12 @@ the ledger here (tracking/sweep-ledger.tsv) and prints one line per blocked PR w
 Flags per PR (all from one query):
   changes     a reviewer's latest review requests changes
   waiting     a person (not us, not a bot) had the last word after our last commit or comment
-  red         a check failed (names and details URLs listed; CLA checks go to `cla` instead, and maintainer
-              gates such as milestone, label or approver checks are listed under `gates` without a flag)
+  red         a check failed on our head commit that is not also failing on the base branch's tip (names and
+              details URLs listed; CLA checks go to `cla` instead, and maintainer gates such as milestone, label or
+              approver checks are listed under `gates` without a flag). `red_since` is when this run first saw it
+              red at this head commit: tools/owed.py turns it into a claim block and an escalation (EFCorePowerTools
+              3586, 2026-12-11: a format check sat red about 2 hours until John saw it on his phone)
+  red-base    every failing check also fails on the base branch's tip: not ours to fix, listed only
   ci-approval checks wait for a maintainer to approve running them (first-time contributor)
   conflict    GitHub says the branch conflicts with its base
   behind      the base moved and the repo requires an up-to-date branch
@@ -26,7 +30,7 @@ Flags per PR (all from one query):
 The ledger keeps a nudge or rerun ask from repeating (one each per PR, ever) and says which builder owns a PR.
 Standard library and `gh` only.
 """
-import argparse, csv, datetime as dt, json, pathlib, re, subprocess, sys, time
+import argparse, csv, datetime as dt, json, pathlib, re, subprocess, sys, time, urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "tracking" / "sweep-ledger.tsv"
@@ -53,9 +57,9 @@ query($q: String!, $after: String, $first: Int!) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest {
-      url number title isDraft createdAt updatedAt mergeable mergeStateStatus reviewDecision
+      url number title isDraft createdAt updatedAt mergeable mergeStateStatus reviewDecision baseRefName
       repository { nameWithOwner }
-      commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state
+      commits(last: 1) { nodes { commit { oid committedDate statusCheckRollup { state
         contexts(first: 40) { nodes { __typename
           ... on CheckRun { name conclusion status detailsUrl title }
           ... on StatusContext { context state targetUrl description } } } } } } }
@@ -123,6 +127,11 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
     """One sweep item: flags and what a builder needs to act without reading GitHub."""
     flags, item = [], {"url": pr["url"], "repo": pr["repository"]["nameWithOwner"], "n": pr["number"],
                         "title": pr["title"], "draft": bool(pr.get("isDraft")), "opened": pr.get("createdAt")}
+    head = ((pr.get("commits") or {}).get("nodes") or [{}])[0].get("commit", {}).get("oid")
+    if head:
+        item["head"] = head
+    if pr.get("baseRefName"):
+        item["base"] = pr["baseRefName"]
     committed, ctxs = contexts(pr)
     red, cla, approval, gates = [], [], [], []
     for c in ctxs:
@@ -216,7 +225,58 @@ def gh_graphql(query, variables, retries=4):
         raise RuntimeError(r.stderr.strip()[:300])
 
 
-def collect(fetch=gh_graphql, now=None):
+def gh_rest(path):
+    r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(f"{path}: {r.stderr.strip()[:200]}")
+    return json.loads(r.stdout)
+
+
+def base_failures(repo, base, rest=gh_rest):
+    """Names of the checks failing on the base branch's tip (check runs and commit statuses). None if unreadable."""
+    ref = urllib.parse.quote(base, safe="")
+    try:
+        runs = rest(f"repos/{repo}/commits/{ref}/check-runs?per_page=100").get("check_runs", [])
+        statuses = rest(f"repos/{repo}/commits/{ref}/status").get("statuses", [])
+    except (RuntimeError, ValueError):
+        return None
+    names = {c.get("name") for c in runs if (c.get("conclusion") or "").upper() in FAILED}
+    names |= {s.get("context") for s in statuses if (s.get("state") or "").upper() in FAILED}
+    return names - {None}
+
+
+def mark_base(items, rest=gh_rest):
+    """A red check also failing on the base tip is not ours: mark it, and drop `red` when every one is (red-base).
+    One REST pair per red repo and base; an unreadable base keeps the PR red (we look rather than miss one)."""
+    cache = {}
+    for item in items:
+        if "red" not in item["flags"] or not item.get("base"):
+            continue
+        key = (item["repo"], item["base"])
+        if key not in cache:
+            cache[key] = base_failures(*key, rest=rest)
+        failing = cache[key]
+        if failing is None:
+            item["base_unknown"] = True
+            continue
+        for c in item["red"]:
+            c["on_base"] = c["name"] in failing
+        if all(c["on_base"] for c in item["red"]):
+            item["flags"] = ["red-base" if f == "red" else f for f in item["flags"]]
+
+
+def carry_red_since(items, old, now):
+    """`red_since`: when a sweep first saw this PR red at this head commit (kept from the previous sweep.json)."""
+    before = {i["url"]: i for i in (old or {}).get("items", [])}
+    for item in items:
+        if "red" not in item["flags"]:
+            continue
+        prev = before.get(item["url"]) or {}
+        same = prev.get("red_since") and prev.get("head") == item.get("head") and "red" in prev.get("flags", [])
+        item["red_since"] = prev["red_since"] if same else iso(now)
+
+
+def collect(fetch=gh_graphql, now=None, rest=gh_rest, old=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     items, after, cost, first = [], None, 0, 10
     for _ in range(60):
@@ -236,6 +296,8 @@ def collect(fetch=gh_graphql, now=None):
             break
         after = page["endCursor"]
     items.sort(key=lambda i: (i["repo"].lower(), i["n"]))
+    mark_base(items, rest)
+    carry_red_since(items, old, now)
     return {"generated": iso(now), "query": QUERY_TERMS, "open": len(items), "graphql_cost": cost, "items": items}
 
 
@@ -361,7 +423,11 @@ def main(argv=None):
     rc.add_argument("note", nargs="?", default="")
     a = p.parse_args(argv)
     if a.cmd == "collect":
-        sweep = collect()
+        try:
+            old = json.loads(pathlib.Path(a.out).read_text())
+        except (OSError, ValueError):
+            old = None
+        sweep = collect(old=old)
         changed = write_if_changed(sweep, a.out)
         flagged = sum(1 for i in sweep["items"] if i["flags"])
         print(f"sweep: {sweep['open']} open, {flagged} flagged, cost {sweep['graphql_cost']}, "

@@ -126,6 +126,72 @@ class Collect(unittest.TestCase):
             self.assertTrue(ms.write_if_changed(dict(s, generated="2026-12-12T13:00:00Z"), out))
 
 
+class RedOnBase(unittest.TestCase):
+    """EFCorePowerTools 3586 (2026-12-11): our red check sat 2 hours unseen. Only a red that is ours counts."""
+    def red_item(self, *names, head="h1"):
+        i = ms.assess(pr(baseRefName="main", commits=with_checks(*(run(n, "FAILURE") for n in names))), NOW)
+        i["head"] = head
+        return i
+
+    def rest(self, base_failing, fail=False):
+        calls = []
+        def rest(path):
+            calls.append(path)
+            if fail:
+                raise RuntimeError("HTTP 500")
+            if path.endswith("/status"):
+                return {"statuses": [{"context": "ci/legacy", "state": "failure"}] if "ci/legacy" in base_failing else []}
+            return {"check_runs": [{"name": n, "conclusion": "failure"} for n in base_failing if n != "ci/legacy"]}
+        return rest, calls
+
+    def test_red_also_on_base_is_not_ours(self):
+        i = self.red_item("build")
+        rest, calls = self.rest({"build", "ci/legacy"})
+        ms.mark_base([i], rest)
+        self.assertEqual(i["flags"], ["red-base"])
+        self.assertTrue(i["red"][0]["on_base"])
+        self.assertIn("repos/o/r/commits/main/check-runs?per_page=100", calls)
+
+    def test_red_only_on_our_head_stays_red(self):
+        i = self.red_item("build", "format")
+        ms.mark_base([i], self.rest({"build"})[0])
+        self.assertIn("red", i["flags"])
+        self.assertEqual([c["on_base"] for c in i["red"]], [True, False])
+
+    def test_unreadable_base_keeps_it_red(self):
+        i = self.red_item("build")
+        ms.mark_base([i], self.rest(set(), fail=True)[0])
+        self.assertIn("red", i["flags"])
+        self.assertTrue(i["base_unknown"])
+
+    def test_one_base_read_per_repo(self):
+        a, b = self.red_item("x"), self.red_item("y")
+        rest, calls = self.rest(set())
+        ms.mark_base([a, b], rest)
+        self.assertEqual(len(calls), 2)
+
+    def test_red_since_kept_for_same_head_reset_for_a_new_push(self):
+        i = self.red_item("format")
+        old = {"items": [dict(i, red_since="2026-12-11T10:00:00Z")]}
+        ms.carry_red_since([i], old, NOW)
+        self.assertEqual(i["red_since"], "2026-12-11T10:00:00Z")
+        j = self.red_item("format", head="h2")
+        ms.carry_red_since([j], old, NOW)
+        self.assertEqual(j["red_since"], "2026-12-11T12:00:00Z")
+        k = self.red_item("format")
+        ms.carry_red_since([k], None, NOW)
+        self.assertEqual(k["red_since"], "2026-12-11T12:00:00Z")
+
+    def test_collect_marks_base_and_carries_red_since(self):
+        node = pr(baseRefName="main", commits={"nodes": [{"commit": {
+            "oid": "h1", "committedDate": "2026-12-10T00:00:00Z",
+            "statusCheckRollup": {"contexts": {"nodes": [run("format", "FAILURE")]}}}}]})
+        fetch = lambda q, v: {"data": {"search": {"pageInfo": {"hasNextPage": False}, "nodes": [node]}}}
+        old = {"items": [{"url": node["url"], "head": "h1", "flags": ["red"], "red_since": "2026-12-11T11:00:00Z"}]}
+        s = ms.collect(fetch, NOW, rest=self.rest(set())[0], old=old)
+        self.assertEqual((s["items"][0]["head"], s["items"][0]["red_since"]), ("h1", "2026-12-11T11:00:00Z"))
+
+
 class Plan(unittest.TestCase):
     def item(self, *flags, **kw):
         return dict({"url": "u", "repo": "o/r", "flags": list(flags), "quiet_days": 9, "draft": False}, **kw)
