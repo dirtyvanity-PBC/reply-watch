@@ -1,0 +1,91 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40611",
+ "repo": "go-gitea/gitea",
+ "number": 40611,
+ "title": "`.just` isn’t recognized as a justfile in the preview.",
+ "state": "open",
+ "author": "lutinglt",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "lutinglt"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\n28.4.0\n\n### What happened?\n\nThe Justfile is correctly recognized as Just in the language statistics, but in the preview it’s highlighted as Makefile.  \nHowever, `.just` is different: it’s also correctly recognized as Just in the language statistics, but in the preview it’s highlighted as plain text.  \nAlso, neither of them has highlighting in the editor — both appear as plain text.\n\nIn `.gitattributes`, marking `.just` as Justfile makes the language statistics correct (it’s also correct without marking — this was just an experiment to see whether it would make the preview highlight as Makefile), but the preview still shows plain text. This behavior feels inconsistent: it seems only Justfile is special in that it is both correctly counted and correctly rendered.\n\nExpected:\n- `.just` should be correctly highlighted in the preview.\n- Justfile highlighting should be supported in the editor.\n- Marking it as Justfile in `.gitattributes` should result in both correct statistics and correct highlighting.\n\nJustfile:\n\n<img width=\"500\" height=\"290\" alt=\"image\" src=\"https://github.com/user-attachments/assets/f4191df0-1672-49e1-a063-6a90b53bd981\" />\n\n`.just`:\n\n<img width=\"460\" height=\"345\" alt=\"image\" src=\"https://github.com/user-attachments/assets/2e539e92-7df0-4a56-a90d-d1d32ccaaca9\" />\n\n<img width=\"425\" height=\"320\" alt=\"image\" src=\"https://github.com/user-attachments/assets/e7191a29-0f0d-46cd-a03d-66200d7c5cbb\" />\n\n### How are you running Gitea?\n\ndocker",
+ "comments": [
+  {
+   "author": "gomitrah",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi, I'd like to work on this issue. I'll investigate the Just language detection and Chroma highlighting integration, fix the inconsistent preview and editor highlighting for Justfile and .just files, and add regression tests."
+  },
+  {
+   "author": "delvh",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Isn't this an upstream feature request for Chroma?"
+  },
+  {
+   "author": "lutinglt",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "> Isn't this an upstream feature request for Chroma?\n\nAlright, I found the related issue on chroma (https://github.com/alecthomas/chroma/issues/847) and looked at the related PR. It doesn’t look difficult, so I’ll try submitting a PR to chroma (https://github.com/alecthomas/chroma/pull/1573). That said, the highlighting issue in the editor is probably unrelated to chroma.\n\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40616",
+   "title": "fix(highlight): recognize .just and justfile for syntax highlighting",
+   "state": "open",
+   "author": "gomitrah",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "gomitrah"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:22Z"
+}

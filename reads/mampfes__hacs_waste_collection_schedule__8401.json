@@ -1,0 +1,34 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8401",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8401,
+ "title": "[Source Defect]: Reloading/restarting in December wipes already-known future dates when the source only offers next year's data (aw_harburg_de, but generic)",
+ "state": "open",
+ "author": "jabbaaar",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "jabbaaar"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\naw_harburg_de (Landkreis Harburg, Germany)\n\n### What's happening?\n\n**What happens**\nAround the turn of the year the provider's website only offers next year's dates (it currently only lists 2027; 2026 is available only as PDF). On Dec 9, 2026 I reloaded the integration. The source returned only 2027 dates, so all remaining Dec 2026 collections disappeared from sensors and calendar. This happened last year as well.\n\n**Cause**\nFetched dates are kept only in memory and every successful fetch replaces the previous data. If the source drops the current year early, a reload or HA restart loses the still-valid future dates.\n\n**Proposal (general, not source-specific)**\n1. On a successful fetch, merge instead of replace: keep entries from the previous fetch that are still in the future and not covered by the new data. Drop only past entries.\n2. Optional: persist the last successful result (e.g. in .storage) so a restart in this situation does not lose it.\n3. If a fetch returns far fewer future entries than before (e.g. the last known date is earlier than before), log a warning or raise a repair issue so users notice.\n\nCaveat: collection tours may change in the new year, so new data should win where it overlaps; old data should only fill the gap before the first new date.\n\n**Workaround**\nLocal ICS or static source with the remaining dates, read in parallel.\n\nHappy to help with a PR if the approach is acceptable.\n\n### Error Logs\n\n```Shell\nNo error in the log. Not a crash: the source works, but after a reload on 2026-12-09 14:08 it returns only 2027 dates (the website currently offers only next year's data), so the remaining December 2026 dates are gone from sensors and calendar.\n```\n\n### Source Configuration\n\n```YAML\naw_harburg_de\nlevel_1: Buchholz\nlevel_2: Buchholz mit Steinbeck (ohne Reindorf)\nlevel_3: Rehkamp\n```\n\n### Integration Version\n\n2.36.0\n\n### Home Assistant Version\n\n2026.11.3\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [ ] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [
+  {
+   "author": "kladderadeng",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "I have the same for this source: https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/rv_de.md\nHad this last year, but was not sure if it was on my end.\n\nThis is really disruptive for all the Automations depending on the Schedule. I am aware, that this Plugin is not at fault here.\n\nYour proposal looks good to me and might be a good and sane fix."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:20Z"
+}

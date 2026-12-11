@@ -1,0 +1,115 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40403",
+ "repo": "go-gitea/gitea",
+ "number": 40403,
+ "title": "API ListIssues ignores organization labels in the `labels` filter and returns unfiltered results",
+ "state": "open",
+ "author": "illmouse",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "illmouse"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\n28.4.0\n\n### What happened?\n\n### Description\n\n`GET /api/v1/repos/{owner}/{repo}/issues?labels=...` does not resolve organization-level labels. When none of the requested names match a repository-level label, the label filter is silently dropped and **all** issues of the repository are returned.\n\n`ListIssues` resolves names only with:\n\n```go\nissues_model.GetLabelIDsInRepoByNames(ctx, ctx.Repo.Repository.ID, strings.Split(labelsParam, \",\"))\n```\n\n`GetLabelIDsInRepoByNames` filters by `repo_id` only. For organization-owned repositories, organization labels are therefore treated as non-existent (\"Non existent labels are discarded\" in the swagger description). If the resulting ID list is empty, `SearchOptions.IncludedLabelIDs` stays empty and no label condition is applied.\n\n### Steps to reproduce\n\n1. Create an organization-level label `org-label` and attach it to one issue in an organization-owned repository that has several other issues.\n2. `GET /api/v1/repos/{owner}/{repo}/issues?state=all&labels=org-label`\n3. The response contains all issues of the repository, not only the labelled one.\n\nAn unknown name (`labels=does-not-exist`) behaves identically, so an organization label is indistinguishable from a typo, and both return an unfiltered list.\n\nIf the request mixes repository and organization labels, the organization ones are silently ignored.\n\n### Expected behavior\n\nNames should be resolved against both scopes available to the repository (repository labels and the owning organization's labels), like the add-labels endpoints already do (`prepareForReplaceOrAdd` in `routers/api/v1/repo/issue_label.go`, see #32988).\n\nIf the names resolve to nothing, the result should not become an unfiltered issue list. Either return an empty list or a 422.\n\n### Related\n\n- #31119: other `labels` semantics problems in the same endpoint (AND instead of OR, no exclusion). Different bug, same code path.\n- #39651: discusses what to do when a repo label and an org label share a name (repo wins / org wins / reject). The same decision is needed here.\n- #10814: organization-wide labels; it states API integration, but `ListIssues` was not covered.\n\n### Additional context\n\n`GET /api/v1/repos/issues/search?labels=...` resolves names with `GetLabelIDsByNames` (no scope restriction) and can find organization labels. It is not a drop-in replacement: it has `owner` but no `repo` parameter, so clients must filter by repository themselves and handle pagination. It also appears to share the \"empty ID list means no filter\" behavior.\n\n### Possible fix\n\nFor repositories owned by an organization, resolve names against the repository and the organization (`GetLabelIDsInOrgByNames` already exists), then pass the IDs to the issue indexer. Define the same-name precedence consistently with #39651. Add an integration test for an organization-only label in `ListIssues`.\n\n### How are you running Gitea?\n\n_No response_",
+ "comments": [
+  {
+   "author": "theamitmehra",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "I’d like to work on this issue. i have prepared one fix with a regression test. pls check it. \nhttps://github.com/go-gitea/gitea/pull/40411"
+  },
+  {
+   "author": "illmouse",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "@theamitmehra \n\nThanks for the fix! Adding some data from our side, since we hit this independently via the Gitea MCP server.\n\nReproduction (confirms the report). On an org-owned repo (Gitea <version>), GET /api/v1/repos/{owner}/{repo}/issues?state=all&labels=<name> returned the full, unfiltered issue list. It did so both for a real label name and for a name matching nothing (labels=1 behaved the same). GET /api/v1/repos/issues/search?owner=<owner>&repo=<repo>&labels=<name>&state=all filtered correctly for us, so that's what we use as a workaround.\n\nReview of #40411 (diff only, I haven't built or run it yet):\n\n    The approach looks right to me: repo labels first, then org labels, repo wins on same-name conflicts, and an empty result no longer turns into \"no filter\".\n    Mixed input such as labels=real-label,typo still silently drops the unknown name and filters by the known one only. That's probably acceptable and matches the swagger text, but it may be worth documenting or covering in a test.\n    /repos/issues/search isn't touched. If it also treats an empty ID list as \"no filter\", as noted in the issue description, it would be good to either fix it here or track it separately.\n\nHappy to test the branch against a real org-owned repo and report back if that helps."
+  },
+  {
+   "author": "theamitmehra",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Hi @illmouse, thanks for the additional reproduction. \nMixed known and unknown names are currently handled by discarding unknown names, as the endpoint documentation describes; I’ll add a regression assertion for that. \n\nYou’re also right about the potential empty-resolution behavior in /repos/issues/search. I’ll track that separately to keep this PR focused. A real-org test of this branch would be helpful if you’re still able to run one."
+  },
+  {
+   "author": "theamitmehra",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "I added the regression assertion for labels=orglabel4,does-not-exist. It confirms that the known organization label still filters results and the unknown name is discarded. The focused integration test passes, and the test change is pushed in commit 7e0fee8f5d"
+  },
+  {
+   "author": "illmouse",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "@theamitmehra\n\nTested #40411 against a real org-owned repo: our production Gitea 28.4.0 (SQLite, copy of prod DB), PR diff applied on top of the v28.4.0 tag (both commits, bindata sqlite build), compared against the stock 28.4.0 binary on the same data. Repo home/argocd has 46 issues and org-level labels only.\n\nGET /repos/{o}/{r}/issues?state=all&type=issues&labels=…\n\n    stock 28.4.0: every query (real org label, does-not-exist, labels=1, mixed) returns all 46 issues\n    with PR: app-immich → 4 issues, app-k3s → 5 issues, does-not-exist → [], labels=1 → [], app-immich,typo → same 4 issues (unknown name discarded)\n\nLGTM from a behavior standpoint."
+  },
+  {
+   "author": "theamitmehra",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Thanks for taking the time to build both versions and test them against a copy of your production data. That’s a really thorough check. I’m glad the organization-label and mixed-label cases are behaving as expected. I appreciate you confirming it!"
+  },
+  {
+   "author": "illmouse",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "@theamitmehra likewise, thank you for diving in to a problem! Hope PR will come through eventually :)"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40482",
+   "title": "fix(api): do not drop the labels filter in issues search when no label name matches",
+   "state": "closed",
+   "author": "Inf1mum",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "AGENTS.md"
+   ]
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:22Z"
+}

@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8251",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8251,
+ "title": "[Source Defect]: zakb_de only returns 2027 dates – ZAKB form now preselects \"Jahresübersicht 2027\"",
+ "state": "open",
+ "author": "rom-1",
+ "assoc": "NONE",
+ "created": "2026-11-21",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "rom-1"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\nzakb_de\n\n### What's happening?\n\n### Source Name\nzakb_de (Zweckverband Abfallwirtschaft Kreis Bergstraße)\n\n### What's happening?\nSince recently, the zakb_de source only returns collection dates for 2027.\nAll remaining dates for 2026 (late November / December) are missing, so the\nnext collection shown is 40+ days in the future.\n\nNo errors or warnings are logged – the fetch itself succeeds.\n\n### Root cause (as far as I can tell)\nThe source doesn't select a year itself; it submits the address form on\nhttps://www.zakb.de/abfallkalender and downloads the iCal file via\n`submitAction=filedownload_ICAL` on the `Terminliste` page.\n\nZAKB has published the 2027 calendar, and the form on their website now\npreselects **\"Jahresübersicht 2027\"** by default. As a result, the\ndownloaded iCal only contains 2027 dates.\n\nThis looks like the same pattern as #8125 (zke_sb_de), where the servlet\nalso offers a year selection.\n\n### Suggested fix\nExplicitly request the year in the form submission instead of relying on\nthe server's default – ideally fetch both the current year and the next\nyear (if available) and merge the results, so the transition around the\nturn of the year works without gaps.\n\n### Versions\n- Waste Collection Schedule: 2.36.0\n- Home Assistant: 2026.11.2\n\n### Logs\nNo relevant log entries (fetch succeeds, just returns the wrong year).\n\n### Relevant Configuration\nConfigured via UI, source `zakb_de` with city/street/house number\n(address details omitted).\n\n### Checklist\n- [x] I checked existing issues – no open issue for zakb_de found\n- [x] I verified on the provider's website that the form now defaults to 2027\n\n### Error Logs\n\n```Shell\nnone\n```\n\n### Source Configuration\n\n```YAML\nCity: Lorsch\nStreet: Elsterweg\nHouse Number: 2\n```\n\n### Integration Version\n\n2.36.0\n\n### Home Assistant Version\n\n2026.11.2\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [
+  {
+   "author": "sephdoto",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "Replace the code in the file with this and it works.\n\n[zakb_de.py](https://github.com/user-attachments/files/35223961/zakb_de.py)"
+  },
+  {
+   "author": "rom-1",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "thanks, works like a charm! \nThis is the first time I changed code on file level, so silly question: won't the modified file get overwritten with the next update from marketplace? Should I refrain from installing updates for the waste_colleciton_schedule from now on as long as this is not fixed in the repository?\n\nEdit: nevermind, did not see the pull request https://github.com/mampfes/hacs_waste_collection_schedule/pull/8252\nThanks so much!"
+  },
+  {
+   "author": "sephdoto",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "Yes. Don't update until the fix is merged!\r\n\r\nOn Sun, Nov 22, 2026, 12:31 rom-1 ***@***.***> wrote:\r\n\r\n> *rom-1* left a comment (mampfes/hacs_waste_collection_schedule#8251)\r\n> <https://github.com/mampfes/hacs_waste_collection_schedule/issues/8251#issuecomment-7078498877>\r\n>\r\n> thanks, works like a charm!\r\n> This is the first time I changed code on file level, so silly question:\r\n> won't the modified file get overwritten with the next update from\r\n> marketplace? Should I refrain from installing updates for the\r\n> waste_colleciton_schedule from now on as long as this is not fixed in the\r\n> repository?\r\n>\r\n> —\r\n> Reply to this email directly, view it on GitHub\r\n> <https://github.com/mampfes/hacs_waste_collection_schedule/issues/8251?email_source=notifications&email_token=A3ZJWHXBPTYGA2VJWZ5GCHD52LFCTA5CNFSNUABFM5UWIORPF5TWS5BNNB2WEL2JONZXKZKDN5WW2ZLOOQXTOMBXHA2DSOBYG432M4TFMFZW63VHMNXW23LFNZ2KKZLWMVXHJLDGN5XXIZLSL5RWY2LDNM#issuecomment-7078498877>,\r\n> or unsubscribe\r\n> <https://github.com/notifications/unsubscribe-auth/A3ZJWHS2R36UPJ3QU7UKTR352LFCTAVCNFSNUABFKJSXA33TNF2G64TZHMZDKNBTGQ3TIMZWHNEXG43VMU5TMNJTGA3DGOJVGA22C5QC>\r\n> .\r\n> Triage notifications, keep track of coding agent tasks and review pull\r\n> requests on the go with GitHub Mobile for iOS\r\n> <https://github.com/notifications/mobile/ios/A3ZJWHWFN7QQVIPJZQYMEAD52LFCTA5CNFSNUABFM5UWIORPF5TWS5BNNB2WEL2JONZXKZKDN5WW2ZLOOQXTOMBXHA2DSOBYG432M4TFMFZW63VHMNXW23LFNZ2KKZLWMVXHJKTGN5XXIZLSL5UW64Y>\r\n> and Android\r\n> <https://github.com/notifications/mobile/android/A3ZJWHTQDAZ6DKFQ57IGWID52LFCTA5CNFSNUABFM5UWIORPF5TWS5BNNB2WEL2JONZXKZKDN5WW2ZLOOQXTOMBXHA2DSOBYG432M4TFMFZW63VHMNXW23LFNZ2KKZLWMVXHJLTGN5XXIZLSL5QW4ZDSN5UWI>.\r\n> Download it today!\r\n> You are receiving this because you commented.Message ID:\r\n> ***@***.***>\r\n>\r\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8252",
+   "title": "zakb_de: request the calendar year explicitly",
+   "state": "open",
+   "author": "costajohnt",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8254",
+   "title": "zakb_de: fetch all offered year overviews (fixes missing dates late in the year)",
+   "state": "closed",
+   "author": "JoeGhost-22",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:21Z"
+}

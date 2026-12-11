@@ -1,0 +1,92 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40250",
+ "repo": "go-gitea/gitea",
+ "number": 40250,
+ "title": "REQUIRE_SIGNIN_VIEW = expensive breaks anonymous source archive download",
+ "state": "open",
+ "author": "RTAkland",
+ "assoc": "NONE",
+ "created": "2026-11-06",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "RTAkland"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\nv28.3.0\n\n### What happened?\n\nWhen `[service] REQUIRE_SIGNIN_VIEW` is set to `expensive`, anonymous users cannot download source code archives (zip/tar.gz) via the web UI. Clicking the download button shows an error toast. The frontend JavaScript expects a JSON response to parse the archive download URL, but the server returns an HTML page (the login page) instead. This differs from the behavior on gitea.com, where anonymous archive downloads work correctly\n\n### How are you running Gitea?\n\nlinux amd64 with binary & sqlite database",
+ "comments": [
+  {
+   "author": "bircni",
+   "assoc": "MEMBER",
+   "date": "2026-11-06",
+   "body": "ist this a wanted behaviour @go-gitea/technical-oversight-committee "
+  },
+  {
+   "author": "Zettat123",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "Should we make [`expensivePaths`](https://github.com/go-gitea/gitea/blob/24700dca2a79eb4693dc5edda8ceabbc7bc121d5/routers/common/blockexpensive.go#L42) configurable ?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40251",
+   "title": "fix(repo): go to login page when anonymous archive download is blocked",
+   "state": "closed",
+   "author": "lazerg",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40483",
+   "title": "fix(repo): only support streaming download for repo archives",
+   "state": "closed",
+   "author": "Inf1mum",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "AGENTS.md"
+   ]
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:22Z"
+}

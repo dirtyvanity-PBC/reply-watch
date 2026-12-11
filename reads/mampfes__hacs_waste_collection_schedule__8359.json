@@ -1,0 +1,34 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8359",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8359,
+ "title": "[Source Defect]: landkreis_helmstedt_de: Fetch fails for 2027 PDF calendar (missing \"Gelber Sack\" / SourceArgumentException)",
+ "state": "open",
+ "author": "hamtob85",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "hamtob85"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\nlandkreis_helmstedt_de\n\n### What's happening?\n\n### Description of the problem\nSince December 4, 2026, fetching the waste collection schedule for **Landkreis Helmstedt (`landkreis_helmstedt_de`)** fails with a `SourceArgumentException`.\n\nOn December 3, 2026, Landkreis Helmstedt published the new waste collection calendars for 2027. Starting in 2027, the collection of lightweight packaging (\"Gelber Sack\" -> \"Gelbe Tonne\") is taken over by a private contractor (PreZero) and is **no longer included in the official PDF calendar** of Landkreis Helmstedt.\n\nBecause `landkreis_helmstedt_de.py` checks for all four waste types (`Altpapier`, `Bioabfall`, `Gelber Sack`, `Restabfall`) in `abort_when_missing_collection_types()`, the parser fails because `Gelber Sack` is missing from the 2027 PDF.\n\nAdditionally, please note that Landkreis Helmstedt updated/reassigned several collection areas/districts for 2027.\n\n### Official Information & Links\n* Official waste calendar page: https://landkreis-helmstedt.de\n* Info on Gelbe Tonne 2027: https://landkreis-helmstedt.de\n\n### Suggested Fix\nMake `gelber_sack` optional (or remove it for 2027+) in `landkreis_helmstedt_de.py` so the remaining waste types (`Altpapier`, `Bioabfall`, `Restabfall`) can still be parsed from the official PDF without throwing a `SourceArgumentException`.\n\n\n### Error Logs\n\n```Shell\nDieser Protokolleintrag stammt von einer benutzerdefinierten Integration.\n\nLogger: custom_components.waste_collection_schedule.waste_collection_schedule.source_shell\nQuelle: custom_components/waste_collection_schedule/waste_collection_schedule/source_shell.py:189\nIntegration: Waste Collection Schedule (Dokumentation)\nErstmals aufgetreten: 4. Dezember 2026 um 11:20:33 (169 Vorkommnisse)\nZuletzt protokolliert: 5. Dezember 2026 um 14:23:22\n\nfetch failed for source Landkreis Helmstedt: Traceback (most recent call last): File \"/config/custom_components/waste_collection_schedule/waste_collection_schedule/source_shell.py\", line 187, in fetch entries: Iterable[Collection] = self._source.fetch() ~~~~~~~~~~~~~~~~~~^^ File \"/config/custom_components/waste_collection_schedule/waste_collection_schedule/source/landkreis_helmstedt_de.py\", line 215, in fetch self.abort_when_missing_collection_types( ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^ missingAltpapier, missingBioabfall, missingGelberSack, missingRestabfall ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ) ^ File \"/config/custom_components/waste_collection_schedule/waste_collection_schedule/source/landkreis_helmstedt_de.py\", line 225, in abort_when_missing_collection_types raise SourceArgumentException( ...<2 lines>... ) waste_collection_schedule.exceptions.SourceArgumentException: Check PDF calendar for valid collection areas.\n```\n\n### Source Configuration\n\n```YAML\nAltpapier: 2\nBioabfall: 1\nRestabfall: 1\nGelber Sack: 1\n```\n\n### Integration Version\n\nv2.36.0\n\n### Home Assistant Version\n\n2026.12.0\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [ ] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [
+  {
+   "author": "hansblafoo",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I second that.\nThere is also a separat issue [https://github.com/mampfes/hacs_waste_collection_schedule/issues/8327](url) which addresses the new source for the Gelbe Tonne. It would be fantastic to include this source as well so that a full coverage of all waste bins in Landkreis Helmstedt is possible again."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:21Z"
+}

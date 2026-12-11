@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/unionai-oss/pandera/issues/2640",
+ "repo": "unionai-oss/pandera",
+ "number": 2640,
+ "title": "polars add_missing_columns raises AttributeError for a column with a default and no dtype",
+ "state": "open",
+ "author": "shashank11yadav",
+ "assoc": "NONE",
+ "created": "2026-11-03",
+ "updated": "2026-11-07",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nWith `pandera.polars`, `add_missing_columns=True` and a missing column defined as `Column(default=1)` (no dtype), `validate` raises `AttributeError: 'NoneType' object has no attribute 'type'` instead of adding the column. The pandas backend handles this case since #2609.\n\n- [x] I have checked that this issue has not already been reported.\n- [x] I have confirmed this bug exists on the latest version of pandera.\n- [x] (optional) I have confirmed this bug exists on the main branch of pandera.\n\n#### Code Sample, a copy-pastable example\n\n```python\nimport sys\n\nimport polars as pl\nimport pandera.polars as pa\n\nschema = pa.DataFrameSchema(\n    {\"a\": pa.Column(int), \"u\": pa.Column(default=1)},\n    add_missing_columns=True,\n)\nprint(\"EXPECTED: column 'u' added with default 1 (untyped column, dtype None)\")\ntry:\n    out = schema.validate(pl.LazyFrame({\"a\": [1]})).collect()\n    print(\"ACTUAL:\", out.to_dicts())\n    sys.exit(0 if \"u\" in out.columns else 1)\nexcept Exception as e:\n    print(f\"ACTUAL: {type(e).__name__}: {e}\")\n    sys.exit(1)\n```\n\nOutput on `main` (7ad5f39) and on 0.35.0:\n\n```\nEXPECTED: column 'u' added with default 1 (untyped column, dtype None)\nACTUAL: AttributeError: 'NoneType' object has no attribute 'type'\n```\n\n#### Expected behavior\n\nColumn `u` is added with value 1, as the pandas backend does for an untyped column (`pandera/backends/pandas/container.py:658` skips the cast when `dtype is None`).\n\n#### Desktop (please complete the following information):\n\n - OS: Linux\n - Version: pandera 0.35.0 and main @ 7ad5f39, Python 3.12, polars 2.1.0\n\n#### Additional context\n\n`pandera/backends/polars/container.py:490` casts with `v.dtype.type` for every added column without checking for `None`. Only casting columns whose dtype is set, as the pandas backend does, would avoid the error. Happy to send a PR.\n",
+ "comments": [
+  {
+   "author": "lss680455-create",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-07",
+   "body": "I'd like to fix this. The polars backend should mirror the pandas-backend fix in #2609: skip the per-column cast when `Column.dtype is None` so polars can infer the default's dtype. I'll send a PR that applies the same guard and adds a regression test covering missing untyped columns (with and without defaults/nullables, eager and lazy).\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2646",
+   "title": "fix(polars): add missing columns without an explicit dtype",
+   "state": "open",
+   "author": "remsky",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2650",
+   "title": "fix(polars): add missing columns without an explicit dtype",
+   "state": "open",
+   "author": "lss680455-create",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "lss680455-create"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:23Z"
+}
