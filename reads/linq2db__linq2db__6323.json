@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/linq2db/linq2db/issues/6323",
+ "repo": "linq2db/linq2db",
+ "number": 6323,
+ "title": "New Window apis only support numeric types",
+ "state": "open",
+ "author": "jods4",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [],
+ "assignees": [],
+ "body": "### Description\n\nlinq2db 6 introduces new apis `Sql.Window` to replace existing `Sql.Ext` functions as well as an analyzer to suggest the change as `Sql.Ext` could be deprecated and removed in the future.\n\nThe issue is that `Sql.Window` only proposes numeric overloads (`int`, `double`, etc.).\nThese functions should support all types, incl. `string`, `DateTime`, `DateTimeOffset`, `DateOnly`, `bool`, enums ...\n\nFor example in my project I have a `FirstValue` on a string column that I cannot migrate to `Sql.Window`:\n```cs\nDate = Sql.Ext.FirstValue(/* This is a DateTime: */ s.TAG_60_DT, Sql.Nulls.Ignore)\n  .Over().PartitionBy(s.TRANS_SEQ, s.TAG_25).OrderBy(s.TAG_28_SEQ)\n  .ToValue()\n```\n\n### New API\n\nAll the same existing `Sql.Window.Max(..)` and co. but on any type.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/linq2db/linq2db/pull/6623",
+   "title": "Sql.Window.Min/Max: accept arguments of any type",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T05:53Z"
+}

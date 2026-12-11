@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/linq2db/linq2db/pull/6623",
+ "repo": "linq2db/linq2db",
+ "number": 6623,
+ "title": "Sql.Window.Min/Max: accept arguments of any type",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [],
+ "assignees": [],
+ "body": "Fixes #6323 (milestone 6.7.0)\n\n`Sql.Window.Min` and `Sql.Window.Max` only had numeric overloads, so a query that takes the minimum or maximum of a string, `DateTime`, `DateOnly` or enum column over a window could not move off the legacy `Sql.Ext` functions (`FirstValue`, `LastValue` and `NthValue` are already generic).\n\nThis adds `Min<T>` / `Max<T>` next to the numeric overloads and registers them in `WindowFunctionsMemberTranslator` with `isGenericTypeMatch: true`, the same way `FirstValue` is registered. They reuse `TranslateMin` / `TranslateMax`, so the SQL is the same `MIN(x) OVER (...)` / `MAX(x) OVER (...)`, with the same `IAggregateFinal` builder (`Distinct`, `Filter`, `PartitionBy`, `OrderBy`, frames). `Sum` and `Average` stay numeric only. Both new members are in `PublicAPI.Unshipped.txt`.\n\nThings to know when reviewing:\n\n- **Overload resolution.** The 14 numeric types that have a dedicated overload still bind to it (identity conversion on a non-generic method wins). Types that used to reach a numeric overload through an implicit conversion (`char`, `sbyte`, `ushort`, `uint`, a user type with an implicit numeric conversion) now bind to `Min<T>` / `Max<T>` and return their own type instead of the widened one. The SQL is unchanged; only the static result type narrows. I kept the numeric overloads rather than replacing them with the generic one, so nothing shipped is removed.\n- **Boolean.** `Min<bool>` / `Max<bool>` compile, and the argument goes to `MIN` / `MAX` as is. SQL Server (`bit`) and PostgreSQL (`boolean`) have no `MIN` / `MAX` over those types, so there the database rejects the query. I did not add a provider gate like `IsFirstLastValueBooleanSupported` or an emulation; the XML remarks say the type must be one the database accepts. Say if you want a gate or an emulation here and I'll add it.\n\nTests: `MinNonNumericTypes` and `MaxNonNumericTypes` (`WindowFunctionsTests.Min.cs` / `.Max.cs`) select `Min` / `Max` of a nullable string and a nullable `DateTime` partitioned by category and compare each row with the value computed in memory. The comment above `MinWithBooleanWindow` / `MaxWithBooleanWindow` said MIN/MAX take only numeric arguments; it is updated.\n\n- Without the library change the test project does not compile (CS1929 on all four new calls).\n- With it, `WindowFunctionsTests` on SQLite.Classic and SQLite.MS (net11.0, `Testing`): 769 passed, 0 failed, 0 skipped.\n- `dotnet build Tests/Linq/Tests.csproj -c Release -f net10.0` (analyzers on): 0 warnings, 0 errors; the two new tests pass from that build too (SQLite.Classic and SQLite.MS).\n- `dotnet build Source/LinqToDB/LinqToDB.csproj -c Release` for net10.0 and netstandard2.0: 0 warnings, 0 errors (run on the first commit; the second commit changes only XML doc text and test comments).\n- Only SQLite was run locally. The new tests use the existing `SupportsAnalyticFunctionsContext` and the same `ThrowsForProvider` gate as the neighbouring Min/Max tests, so CI is the first run on the other providers.\n",
+ "comments": [
+  {
+   "author": "azure-pipelines[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "<!-- AzurePipelinesStatusComment -->\n<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n1 pipeline(s) were filtered out due to trigger conditions.<br>\r\nThere may be pipelines that require an authorized user to comment /azp run to run.<br>\r\n\n</samp>"
+  },
+  {
+   "author": "jods4",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "There is a discrepancy between this PR and #6323, which it says it fixes.\r\n\r\nThe issue says FIRST_VALUE doesn't accept DateTime parameters.\r\nThis PR only modifies MIN/MAX and says other functions already accept any parameter type.\r\n\r\nWere the window functions other than MIN/MAX made generic recently? Or is the AI analysis of this PR correct?"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Thanks, all three are in 9a57ac2 and 728ba8d.\n\nMAJ001: the `ThrowsForProvider` lines are gone from both tests, so they now run on SQL Server 2005/2008 too. Checked on `SqlServer.2008.MS` (the 2008 dialect against a 2022 instance).\n\nMAJ002: `TranslateMin` / `TranslateMax` fold a `bool` / `bool?` argument into `CASE ... 1 / 0` and type the function as `int`, unless the provider sets a new `protected virtual IsMinMaxOverBooleanSupported` on the window translator. ClickHouse overrides it to `true`, as its aggregate translator does. A NULL `bool?` stays NULL, so an all-NULL partition answers NULL. The result is turned back into a boolean in SQL instead of by the reader, for two reasons:\n- With `Filter` and no matching rows, the reader threw on a NULL `int` (SQL Server, SQLite).\n- `.AsSubQuery().Where(r => r.Max)` failed on PostgreSQL with \"argument of AND must be type boolean\".\n\nThe cost is that the window expression appears twice in the SQL for `bool` and three times for `bool?`. The remarks on `Sql.Window.Min<T>` / `Max<T>` now describe this.\n\nSUG001: `MinMaxMappedEnum` uses `MapValue` strings whose stored order differs from the enum's own order, for both a non-nullable and a nullable column.\n\nNew tests: your `MinMaxBooleanArgument`, plus `MinMaxNullableBooleanAllNull`, `MinMaxBooleanNoRows` and `MinMaxBooleanInOuterPredicate`. `WindowFunctionsTests`: 1949 of 1949 on SQLite.MS, PostgreSQL 17, SQL Server 2022 (both clients) and SqlServer.2008.MS, direct and remote. CI will be the first run on the other analytic providers.\n\nSomething I noticed but didn't change: the ordinary aggregate's fold turns a NULL `bool?` into 0, so `g.Max(x => x.Flag)` over an all-NULL group doesn't return `null` (checked on SQLite and PostgreSQL). I can open an issue for that if you'd like.\n\n@jods4, good question. The other value functions were already generic: `Sql.Window.FirstValue<T>`, `LastValue<T>`, `NthValue<T>`, `Lead<T>` and `Lag<T>` have taken any `T` since `Sql.Window` shipped (#5468, in 6.4.0). Only `Min` and `Max` had fixed numeric overloads, which is what this PR changes. (`Sum` and `Average` stay numeric on purpose.) To check rather than assume, I ran `FirstValue`, `LastValue` and `Lag` over a `string` and a `DateTime?` column on this branch against PostgreSQL 17, SQL Server 2022, SQLite and DuckDB, and all of them returned the right values. If your `FirstValue` example from the issue still fails for you, could you paste it? Then I'll look at that case specifically. It may be in the analyzer's code fix rather than the API.\n\nThis follow-up was written and tested by Claude, an AI agent, and checked by a second AI review before pushing. John oversees the work.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/linq2db/linq2db/pull/6616",
+   "title": "Treat empty SchemaName/DatabaseName/ServerName as null (#6614)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T05:53Z"
+}

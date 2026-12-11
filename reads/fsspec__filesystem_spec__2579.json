@@ -1,0 +1,19 @@
+{
+ "url": "https://github.com/fsspec/filesystem_spec/pull/2579",
+ "repo": "fsspec/filesystem_spec",
+ "number": 2579,
+ "title": "Keep existing literal paths when a list entry's glob matches nothing",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [],
+ "assignees": [],
+ "body": "<!-- claude-projects-attribution: {\"github_login\":\"dirtyvanity\"} -->\n_Requested by **John** · [project thread](https://claude.ai/code/project/chan_01PtGvCBfAFqD77c7jzXjXhv?thread=cmsg_01PtGvCBfAFqD77c7jzXjXhv5nu8ZGSp6m66GX98jARv1e)_\n\nFixes #1439\n\nIn read mode, `expand_paths_if_needed` globs every list entry containing `*`, `?` or `[`, and drops the entry when the pattern matches nothing. The same path passed as a single string is used as written (that branch only globs on `*`), so the list form silently loses paths that are real:\n\n- an S3 object version, `s3://bucket/key?versionId=...` (the case in this issue: `dd.read_parquet([...])` returned an empty frame)\n- a local file named `file[1].csv`\n\n```python\nfsspec.get_fs_token_paths(\"/tmp/brk/file[1].csv\")[2]    # ['/tmp/brk/file[1].csv']\nfsspec.get_fs_token_paths([\"/tmp/brk/file[1].csv\"])[2]  # [] before, ['/tmp/brk/file[1].csv'] after\n```\n\nThe change: when the glob finds nothing and `fs.exists(path)` is true, keep the path itself. Patterns that match something expand exactly as before (`apath[1]` still gives `apath1` when that file exists), and a pattern that matches nothing and doesn't exist is still dropped. The extra `exists` call only happens on the empty-glob path.\n\nThe existing workaround, a one-element list with `expand=False`, doesn't reach Dask users: passing `expand=False` through Dask's `storage_options` raises from `AioSession` (reported on this issue on 2026-11-01). The fallback also fits the direction in #2080, where glob characters are treated as patterns and literal paths need opting out: it only fires when the pattern matches nothing. If #2080 merges and the single-string branch starts globbing `?` and `[`, the same fallback would apply there, and I'm happy to add it.\n\nTesting\n- Three new cases in `test_expand_paths_if_needed_in_read_mode`, including one that pins a non-matching, non-existent pattern being dropped; the `apath[1]` literal case fails on `master` (cbf3986) and passes with the change.\n- `pytest fsspec` with the `test` extras, Python 3.14: 3624 passed, 231 skipped, 2 xfailed (master: 3622 passed, same skips), before the third test case was added; `fsspec/tests/test_core.py` with it: 81 passed.\n- End to end against a local moto S3 server with s3fs 2026.9.0 and `version_aware=True`: `get_fs_token_paths([url_with_versionId])` returned `[]` on master and the versioned path with the change; `open_files` reads the old version's bytes.\n- `ruff check`, `ruff format --check` and `codespell` (pre-commit versions) clean.\n\nAI-assisted: written with an AI coding assistant; I reviewed and tested the change.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T05:53Z"
+}

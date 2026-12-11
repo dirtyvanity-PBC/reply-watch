@@ -1,0 +1,28 @@
+{
+ "url": "https://github.com/pylint-dev/astroid/pull/3519",
+ "repo": "pylint-dev/astroid",
+ "number": 3519,
+ "title": "Infer every value a `with` statement's context manager can be",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Bug 🪳",
+   "by": "Pierre-Sassoulas"
+  },
+  {
+   "name": "inference",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- claude-projects-attribution: {\"github_login\":\"dirtyvanity\"} -->\n_Requested by **John** · [project thread](https://claude.ai/code/project/chan_01PtGvCBfAFqD77c7jzXjXhv?thread=cmsg_01PtGvCBfAFqD77c7jzXjXhv5nu8ZGSp6m66GX98jARv1e)_\n\n## Type of Changes\n\n|     | Type                   |\n| --- | ---------------------- |\n| ✓   | :bug: Bug fix          |\n\n## Description\n\n`_infer_context_manager` only entered the first value that the context manager inferred to (`next(mgr.infer())`). `wave.open()` returns `Wave_read` or `Wave_write` depending on the mode. A plain assignment infers both, but `with wave.open(path, \"wb\") as w:` bound `w` to `Wave_read` only, so pylint reported `no-member` for `w.setnchannels()`, `w.writeframes()` and so on.\n\nThe fix enters every inferred value. If a value isn't a context manager (for example, a branch that returns `None`), it yields `Uninferable`, so the other values aren't taken as the complete answer. The error is still raised when no value is a context manager, so the existing failure tests keep their behavior.\n\nTuple targets get the same treatment. In `with f() as (p, q):`, where `f()` returns either a manager whose `__enter__` returns `(1, \"x\")` or another manager (or `None`), each alternative is unpacked on its own: `p` infers to `1` and `Uninferable`, `q` to `\"x\"` and `Uninferable`. Without this, entering every value would turn one alternative that can't be unpacked into an `InferenceError` for the whole target, where `main` infers `p = 1` and `q = \"x\"` from the first value. The error is still raised when no alternative can be unpacked.\n\nThis has a cost. Yielding `Uninferable` makes pylint quieter where `main` happened to pick a single value. For example, with `def get(mode): if mode: return A()` / `return None` and `with get(1) as x: x.missing()`, `main` reports `no-member` on `x.missing()` and this branch reports nothing, because `x` now infers to `A` and `Uninferable`. I think that's the right trade (`main`'s report there comes from ignoring the `None` branch, the same shortcut that causes the `wave` false positive), but it is one report fewer.\n\nThis fixes the cause instead of special-casing `wave`. It follows #3181, which proposed a `wave.open` brain and was closed for inactivity.\n\nNote: #3443 edits the `contextlib.contextmanager` branch of the same function, so whichever PR lands second will need a small rebase.\n\nTested (Python 3.12, Linux):\n- New `test_inferring_with_statement_every_context_manager` fails on `main` (`['Reader'] != ['Reader', 'Writer']`) and passes with the fix.\n- New `test_inferring_with_statement_every_context_manager_unpacking` fails without the second commit (`InferenceError` from the tuple unpacking) and passes with it. The new lines in `protocols.py` are covered by `tests/test_inference.py`, `tests/test_protocols.py` and `tests/test_regrtest.py` (632 passed, 3 skipped, 10 xfailed).\n- astroid `pytest` on Python 3.13: 2841 passed with the fix, 2839 on `main`. Both have the same 2 failures, which are environment-specific (`test_gi.py::test_star_import_from_gi_matches`, a broken system `gi`, and `test_dataclasses.py::test_pydantic_field`).\n- pylint `main`'s `tests/` against this astroid gives the same result as against astroid `main` (2455 passed; the same 2 environment-specific failures and the benchmark errors on both).\n- The issue's snippet now lints clean (`main`: 2 `no-member` for `setnchannels` and `writeframes`).\n- `pre-commit run` on the changed files passes.\n\nAI-assisted: written with an AI coding assistant; I reviewed and tested the change.\n\nRefs #3519\nCloses pylint-dev/pylint#10316\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T05:53Z"
+}
