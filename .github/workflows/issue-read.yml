@@ -40,7 +40,9 @@ jobs:
         run: |
           for u in $(printf '%s\n' $URLS | grep -E '/actions/runs/[0-9]+/job/[0-9]+$' || true); do
             o=$(echo "$u" | cut -d/ -f4); r=$(echo "$u" | cut -d/ -f5); job=${u##*/}
-            gh api "repos/$o/$r/actions/jobs/$job/logs" 2>&1 | tail -400 > "$RUNNER_TEMP/reads/${o}__${r}__job${job}.log" || true
+            # gh api refuses output with terminal escapes, and CI logs are full of them: fetch with curl, strip them.
+            curl -sSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$o/$r/actions/jobs/$job/logs" 2>&1 \
+              | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | tail -400 > "$RUNNER_TEMP/reads/${o}__${r}__job${job}.log" || true
           done
       - name: Save to the reads branch
         run: |
