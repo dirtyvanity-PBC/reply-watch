@@ -1,0 +1,88 @@
+{
+ "url": "https://github.com/mermaid-js/mermaid/issues/9133",
+ "repo": "mermaid-js/mermaid",
+ "number": 9133,
+ "title": "Arrays passed to mermaid.initialize() are appended to the default arrays instead of replacing them",
+ "state": "open",
+ "author": "ggrossetie",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Type: Bug / Error",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Graph: User journey",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Internals: Config",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Status: Reproduced",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Needs: Human",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Triage: AI Classified",
+   "by": "ashishjain0512"
+  }
+ ],
+ "assignees": [],
+ "body": "#### Description\n\nAn array passed to `mermaid.initialize()` does not replace the default array. Its items are appended to the default ones. With `journey.actorColours: ['#ff0000', '#00ff00']`, the resulting config holds the six default colours followed by the two custom ones, so a journey with fewer than seven actors is still drawn with the default colours.\n\nThe same happens with `journey.sectionFills` and `journey.sectionColours`. For instance, `sectionColours: ['#000000']` gives `['#fff', '#000000']`. I have not checked the three `timeline` keys of the same name, but they go through the same merge.\n\nThis is a different problem from #8574 (the journey renderer reads `sectionFills` and `sectionColours` too early) and from #8600 (array-valued keys are dropped from frontmatter and `%%{init}%%`). Once those two are fixed, a custom list of colours will still be appended to the defaults instead of replacing them.\n\n#### Steps to reproduce\n\n1. Open the HTML page from the code sample below in a browser.\n2. Read the output.\n\n```json\n{\n  \"config\": [\"#8FBC8F\", \"#7CFC00\", \"#00FFFF\", \"#20B2AA\", \"#B0E0E6\", \"#FFFFE0\", \"#ff0000\", \"#00ff00\"],\n  \"legend\": [\"#8FBC8F\", \"#7CFC00\"]\n}\n```\n\nExpected output.\n\n```json\n{\n  \"config\": [\"#ff0000\", \"#00ff00\"],\n  \"legend\": [\"#ff0000\", \"#00ff00\"]\n}\n```\n\n#### Code Sample\n\n```html\n<!doctype html>\n<html>\n  <body>\n    <pre id=\"out\"></pre>\n    <script type=\"module\">\n      import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs'\n\n      mermaid.initialize({\n        startOnLoad: false,\n        journey: { actorColours: ['#ff0000', '#00ff00'] }\n      })\n      const { svg } = await mermaid.render('j1', 'journey\\n  title Demo\\n  section One\\n    Task a: 5: Me, Cat')\n      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')\n      const result = {\n        config: mermaid.mermaidAPI.getConfig().journey.actorColours,\n        legend: [...new Set([...doc.querySelectorAll('circle.actor-0, circle.actor-1')].map((c) => c.getAttribute('fill')))]\n      }\n      document.getElementById('out').textContent = JSON.stringify(result, null, 2)\n    </script>\n  </body>\n</html>\n```\n\n#### Setup\n\n- Mermaid version: 12.4.1 (same result with 12.2.0)\n- Browser and Version: Chrome (headless)\n\n#### Suggested Solutions\n\nThe behaviour comes from the array branch of `assignWithDepth` ([assignWithDepth.ts#L40-L46](https://github.com/mermaid-js/mermaid/blob/mermaid%4012.4.1/packages/mermaid/src/assignWithDepth.ts#L40-L46)), which pushes every item of the source array that the destination array does not already contain.\n\n```ts\n} else if (Array.isArray(src) && Array.isArray(dst)) {\n  src.forEach((s) => {\n    if (!dst.includes(s)) {\n      dst.push(s);\n    }\n  });\n  return dst;\n}\n```\n\nAppending looks intended for `secure`, where the keys given by the site must be added to the default ones. For a list of colours, I would expect the array from the user to replace the default one. A possible fix is to replace arrays when merging a user config and to keep the additive merge for `secure` only.\n\n#### Additional Context\n\nFound while checking whether a custom `journey.actorColours` set through `mermaid.initialize()` reaches the rendered SVG.\n",
+ "comments": [
+  {
+   "author": "ashishjain0512",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "[sisyphus-bot] Confirmed on mermaid v12.3.0, the latest release.\n\n**What happens:** On 12.3.0 the actor circles still use the default colours (#​8FBC8F and #​7CFC00) instead of the configured #ff0000 and #​00ff00. The custom array is still not replacing the default one.\n\n**Expected:** The user's array replaces the default, so the actor circles use #ff0000 and #​00ff00.\n\n**Steps to reproduce**\n1. Render the sample below on v12.3.0, or open it in the live editor.\n2. Look for: Arrays passed to mermaid.initialize() are appended to the default arrays. With journey.actorColours ['#ff0000','#​00ff00'], the config holds the six default colours followed by the custom ones, so actors are drawn with default colours.\n\n<details><summary>Sample used</summary>\n\n```\njourney\n  title Demo\n  section One\n    Task a: 5: Me, Cat\n```\n\nWith `mermaid.initialize` config: `{\"journey\":{\"actorColours\":[\"#ff0000\",\"#​00ff00\"]}}`\n\n</details>\n\n[Open this sample in the live editor](https://mermaid.live/edit#pako:eNolyLEOwiAUBdBfebkzqwurXY2DjiwvcFW0gKGPoWn676ZxPGdDbInweLfRK9dQRSzbTJlY2qGF0XKrcq08KHLX5SPq5eTlQidnNTgU9qI5wWMLsBcLA3xA4kPHbAE7HHRYu601wlsfdBjfpMYp67Nr-ef-A2QUMCI)\n\n<sub>This check was run automatically.</sub>"
+  },
+  {
+   "author": "pbrolin47",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Tested on develop Dec 10 and there the actor colors are applied, so this issue will probably be resolve when v13 is out"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/yuzutech/kroki/pull/2323",
+   "title": "fix(mermaid): convert list and mixed-case boolean option values",
+   "state": "closed",
+   "author": "manch1915",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/mermaid-js/mermaid/pull/9137",
+   "title": "fix(journey): let colour lists from initialize() replace the defaults",
+   "state": "open",
+   "author": "erickmarcatoma",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "cb158a320cf75fc22f667103d1ad9d4d0f7d02cb",
+   "repo": "manch1915/kroki",
+   "by": "ggrossetie",
+   "date": "2026-12-09"
+  },
+  {
+   "sha": "f90ca5bca879a85755ba6aa356189da8c38765f4",
+   "repo": "yuzutech/kroki",
+   "by": "ggrossetie",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:18Z"
+}

@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/mermaid-js/mermaid/issues/9172",
+ "repo": "mermaid-js/mermaid",
+ "number": 9172,
+ "title": "Gantt: base theme with darkMode keeps light colours for excluded days, done and critical tasks, and section bands",
+ "state": "open",
+ "author": "jasonworden",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Type: Bug / Error",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Graph: Gantt",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Internals: Theming",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Status: Reproduced",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Needs: Human",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Triage: AI Classified",
+   "by": "ashishjain0512"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nWith `theme: 'base'` and `themeVariables.darkMode: true`, several Gantt colours ignore `darkMode` and keep their light values, so they look wrong on a dark page.\n\n**Still present in 13.0.0-beta.5:** excluded days and the alternate section band. Two other problems (done-task and critical-task text) are already fixed in 13.0.0-beta.5, but affect 11.x and 12.x.\n\n| Problem on a dark page | 11.17.2 | 12.4.1 | 13.0.0-beta.5 |\n| --- | --- | --- | --- |\n| Excluded days (`excludes weekends`) drawn as opaque `#eeeeee` blocks (`excludeBkgColor`): bright stripes across the chart | ❌ Broken | ❌ Broken | ❌ **Broken** |\n| Alternate section band is `white` (`altSectionBkgColor`), drawn at 0.2 opacity as a grey stripe | ❌ Broken | ❌ Broken | ❌ **Broken** |\n| Done task filled `lightgrey` (`doneTaskBkgColor`) under the light task text: 1.03:1, the label disappears | ❌ Broken | ❌ Broken | ✅ Fixed (dark fill) |\n| Critical task's light text on pure `red` (`critBkgColor`): 2.74:1, below WCAG AA | ❌ Broken | ❌ Broken | ✅ Fixed (black text; the fill is still pure red) |\n\nOther base-theme colours do follow `darkMode`, for example `rowOdd`/`rowEven` and `git0`–`git7`. In 12.4.1 these Gantt ones are literals in `packages/mermaid/src/themes/theme-base.js` (`altSectionBkgColor || 'white'`, `excludeBkgColor || '#eeeeee'`, `doneTaskBkgColor || 'lightgrey'`, `critBkgColor || 'red'`). On `develop` they are the same literals in the `light` rules of `packages/diagram-gantt/src/theme/table.ts`, and the `dark` rules override only `doneTaskBkgColor`.\n\nAll results are from rendering the diagram below with each version and reading the computed fills; contrast is against the `#d3d6db` task text or the `#1b1e24` page.\n\n### Steps to reproduce\n\n1. Render the Gantt chart below with the config below, on a dark page background.\n2. In every version the weekends show as bright blocks. In 11.x and 12.x the done task's label is also unreadable and the critical task's label fails contrast.\n\n### Screenshots\n\n(12.4.1 and 13.0.0-beta.5, attached)\n\n### Code Sample\n\n```js\nmermaid.initialize({\n  theme: 'base',\n  themeVariables: {\n    darkMode: true,\n    background: '#1b1e24',\n    primaryColor: '#2b2f37',\n    primaryTextColor: '#d3d6db',\n    primaryBorderColor: '#5dc49b',\n    lineColor: '#9aa4ac',\n    textColor: '#d3d6db',\n    secondaryColor: '#2f3a39',\n    tertiaryColor: '#262b33',\n  },\n});\n```\n\n```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  excludes weekends\n  section A\n  Plain task :a1, 2026-01-01, 4d\n  section B\n  Done task :done, d1, after a1, 4d\n  section C\n  Critical task :crit, c1, after d1, 3d\n  Active task :active, after c1, 3d\n```\n\n### Setup\n\n- Mermaid version: 11.17.2, 12.4.1 and 13.0.0-beta.5 (all affected; 13.0.0-beta.5 partly fixed, see the table)\n- Browser and Version: Chromium\n\n### Suggested Solutions\n\nWhen `darkMode` is true, derive these from the palette instead of using light literals, as the `dark` theme already does for some (`altSectionBkgColor = background`, `gridColor = mainContrastColor`). In v13's Gantt table, that would mean `dark` rules for `excludeBkgColor` and `altSectionBkgColor` (and optionally a darker `critBkgColor`) alongside the existing `doneTaskBkgColor` one. For example: excluded days as a step from `mainBkg`, and a darker red for critical tasks.\n\nWorkaround: set `excludeBkgColor`, `altSectionBkgColor`, `doneTaskBkgColor` and `critBkgColor` explicitly.\n\n### Additional Context\n\nRelated to #3691 (contrast in every theme, including `base` in dark mode). Not a duplicate as far as I can find.\n",
+ "comments": [
+  {
+   "author": "ashishjain0512",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "[sisyphus-bot] Confirmed on mermaid v12.3.0, the latest release.\n\n**What happens:** On mermaid 12.3.0, the base theme with darkMode still draws the excluded weekend days as light grey blocks and the alternate section bands as white and light grey, not as dark colours.\n\n**Expected:** With darkMode true, excluded days and alternate section bands use dark-appropriate colours derived from the palette.\n\n**Steps to reproduce**\n1. Render the sample below on v12.3.0, or open it in the live editor.\n2. Look for: With base theme and darkMode true, the Gantt chart's excluded weekend days are drawn as bright opaque #eeeeee blocks and the alternate section band is white (grey stripe), keeping light colours on a dark background.\n\n<details><summary>Sample used</summary>\n\n```\ngantt\n  dateFormat YYYY-MM-DD\n  excludes weekends\n  section A\n  Plain task :a1, 2026-01-01, 4d\n  section B\n  Done task :done, d1, after a1, 4d\n  section C\n  Critical task :crit, c1, after d1, 3d\n  Active task :active, after c1, 3d\n```\n\nWith `mermaid.initialize` config: `{\"theme\":\"base\",\"themeVariables\":{\"darkMode\":true,\"background\":\"#​1b1e24\",\"primaryColor\":\"#​2b2f37\",\"primaryTextColor\":\"#d3d6db\",\"primaryBorderColor\":\"#​5dc49b\",\"lineColor\":\"#​9aa4ac\",\"textColor\":\"#d3d6db\",\"secondaryColor\":\"#​2f3a39\",\"tertiaryColor\":\"#​262b33\"}}`\n\n</details>\n\n[Open this sample in the live editor](https://mermaid.live/edit#pako:eNplkD1rAzEMQP-K0OyDu7R08Jbm6BYodDrwImQlNTnbxSf3g5D_XnxNSqHjk97ToDNy9oIWj5RUXQLwpPKUSySFaZqmbr_vxrEt5JPn6mWBD5GTJL-04SKsISfYNnieKSRQWk5gaTCw6TcPXT90_WDg3v_VHxuMOcnV9jmJAT8YoINKAfpX7BrsStDANF8rLkEN8G_V-ru12rKG99txWuEm8SqhwSglUvBo8exQXyWKQ-vQy4HqrA4vaJCq5pevxGi1VDFY39p7xkDHQvFnePkGnihozw)\n\n<sub>This check was run automatically.</sub>"
+  },
+  {
+   "author": "moamen-ui",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I'd like to fix this on `develop`, but half of it runs into recorded decisions, so I'm asking first as AGENTS.md says.\n\nOn `develop`, with `theme: 'base'` and the darkMode config above, the resolved values are `altSectionBkgColor` `#ffffff` and `excludeBkgColor` `#eeeeee`. The built-in `dark`, `redux-dark`, `redux-dark-color` and `neo-dark` themes resolve to the same two light values.\n\n- `altSectionBkgColor`: D667, D730 and D889 keep the white alternate bands in the dark themes on purpose, so this one needs your decision.\n- `excludeBkgColor`: I found no decision about it. One line in the `dark` rules of `packages/diagram-gantt/src/theme/table.ts`, `excludeBkgColor: 'lightenHsl(background, 10%)'`, gives `#4d4d4d` in `dark`, `redux-dark`, `redux-dark-color` and `neo-dark`, `#313641` for the config above, and leaves every light theme at `#eeeeee` (I checked this locally). It does change the no-override value of the dark themes (v12 `dark` had `#9f9758`), so the `DIFFERS` table in `packages/conformance/src/gantt/theme.spec.ts` and the gantt notes in MIGRATION would change with it.\n\nWould you take a PR for `excludeBkgColor` only, and if so, with this derivation or another one? Or should both wait for a decision?\n\n(An AI coding assistant helped me read the theme code and run the check above.)\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "moamen-ui"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:17Z"
+}

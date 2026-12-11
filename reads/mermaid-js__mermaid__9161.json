@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/mermaid-js/mermaid/issues/9161",
+ "repo": "mermaid-js/mermaid",
+ "number": 9161,
+ "title": "overlapping entries in timeline TD",
+ "state": "open",
+ "author": "fbim-genosr",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Type: Bug / Error",
+   "by": "fbim-genosr"
+  },
+  {
+   "name": "Graph: Timeline",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Status: Reproduced",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Needs: Human",
+   "by": "ashishjain0512"
+  },
+  {
+   "name": "Triage: AI Classified",
+   "by": "ashishjain0512"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nI'd like to use the top down timeline diagram. In the rendered diagram the items tend to overlap.\n\n<img width=\"972\" height=\"583\" alt=\"grafik\" src=\"https://github.com/user-attachments/assets/d7c67fea-4044-4620-a2f4-dd3a07905ace\" />\n\n### Steps to reproduce\n\n\n```\ntimeline TD\n  title souveräner Arbeitsplatz\n    section 2026\n      strategisch : Kooperationsvereinbarung asdfasdf asdf asdf asd sdf asd f\n      organisatorisch : Messenger asdf asdf sd f\n\n    section 2025\n      organisatorisch : Cloud Plattform  asd fasdf asdf as\n\n    section 2024\n      organisatorisch : Videokonferenzsystem blub bkbuadsfsadf sdf assda f\n   \n```\n\n### Screenshots\n\n_No response_\n\n### Code Sample\n\n```text\n\n```\n\n### Setup\n\n- Mermaid version:\n- Browser and Version: [Chrome, Edge, Firefox]\n\n### Suggested Solutions\n\n_No response_\n\n### Additional Context\n\n_No response_",
+ "comments": [
+  {
+   "author": "xomnibot",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": " I could reproduce this on mermaid 12.4.1: later section headers overlap the\nlast event of the previous section.\n\nWith the same diagram on a local v13 dev build, it renders correctly with no\noverlap.\n\n<img width=\"1916\" height=\"1043\" alt=\"image\" src=\"https://github.com/user-attachments/assets/8a7eda97-e1ca-4761-a29e-1580023fc754\" />\n\n@fbim-genosr  which Mermaid version are you using? Could you try the v13 beta\nand check whether it fixes this for you?\n\nMaintainers: is a fix for the 12.x line wanted? If so, I'd like to look into\nit. Which branch should I target? @"
+  },
+  {
+   "author": "ashishjain0512",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "[sisyphus-bot] Confirmed on mermaid v12.3.0, the latest release.\n\n**What happens:** On mermaid 12.3.0, the 2025 and 2024 section headers still sit on top of the last event row of the section above them. This hides the 'Messenger...' and 'Cloud Plattform...' entries, just as reported.\n\n**Expected:** Each section header is placed below the previous section's last event with no overlap, and all events are fully visible.\n\n**Steps to reproduce**\n1. Render the sample below on v12.3.0, or open it in the live editor.\n2. Look for: In the top-down timeline (timeline TD), the 2025 and 2024 section headers overlap the last event row of the previous section, hiding the 'organisatorisch' / 'Messenger...' and 'Cloud Plattform...' entries.\n\n<details><summary>Sample used</summary>\n\n```\ntimeline TD\n  title souveräner Arbeitsplatz\n    section 2026\n      strategisch : Kooperationsvereinbarung asdfasdf asdf asdf asd sdf asd f\n      organisatorisch : Messenger asdf asdf sd f\n\n    section 2025\n      organisatorisch : Cloud Plattform  asd fasdf asdf as\n\n    section 2024\n      organisatorisch : Videokonferenzsystem blub bkbuadsfsadf sdf assda f\n```\n\n</details>\n\n[Open this sample in the live editor](https://mermaid.live/edit#pako:eNp1j81KA1EMhV8lZN2FFHUxO7E7EYSKq9lk5uZOL70_Q5JbaEvfxjfxxWScFiraRRI45Hw5OWJfHGODFhLHkBneV20GsGCRQUvdsXx9ZhZ4ko6D6RjJDtMGgHJvoWRY3i0fZwVATch4CNpvoIGXUkYWmrZ0x8IhdyQ1D0Dq_FTwq8Fl-guuyEA5KFmRM_KVVTkPLFfW2fEn1MNtynMs1cFbJDNfJMF89TrMP7z727yP4LhsS_YsnA-6V-MEXawddNuuklOv9BN0Qquj84e4wMSSKDhs8NiibThxi02Ljj3VaC2ecIFUraz3ucfGpPIC6-jIeBVoEEqzePoGe4GdsQ)\n\n<sub>This check was run automatically.</sub>"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:17Z"
+}
