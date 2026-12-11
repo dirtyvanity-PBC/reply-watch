@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3860",
+ "repo": "pytorch/tensordict",
+ "number": 3860,
+ "title": "[BUG] rename_, refine_names, and clear_device_ on a consolidated tensordict are lost by pickle and torch.save",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nAfter `consolidate()`, `rename_()` and `refine_names()` change the names of the tensordict, and `clear_device_()` sets its device to `None`. A `pickle` or `torch.save` round trip then gives back the names and the device from the time of `consolidate()`.\n\nThe same happens after `consolidate(inplace=True)`, for nested tensordicts renamed through their parent, and for tensorclasses. Setting `td.names = [...]` instead works, and so do all three methods on a tensordict that is not consolidated.\n\nAnyone who consolidates a tensordict to send it to another process or to save it, and renames its dims or clears its device afterwards, gets a copy that differs from the original.\n\nI found this while looking into #3702.\n\n## To Reproduce\n\n```python\nimport io\nimport pickle\n\nimport torch\nfrom tensordict import TensorDict\n\nfor name, op in [\n    (\"rename_\", lambda td: td.rename_(\"b\")),\n    (\"refine_names\", lambda td: td.refine_names(\"b\")),\n    (\"clear_device_\", lambda td: td.clear_device_()),\n    (\"names = [...]\", lambda td: setattr(td, \"names\", [\"b\"])),\n]:\n    td = TensorDict(x=torch.zeros(2, 3), batch_size=[2], device=\"cpu\").consolidate()\n    op(td)\n    p = pickle.loads(pickle.dumps(td))\n    buf = io.BytesIO()\n    torch.save(td, buf)\n    buf.seek(0)\n    s = torch.load(buf, weights_only=False)\n    print(f\"{name:13s} live: {td.names} {td.device} | pickle: {p.names} {p.device} | torch.save: {s.names} {s.device}\")\n```\n\nOn main (a8418e5b55), and the same on 0.15.7:\n\n```\nrename_       live: ['b'] cpu | pickle: [None] cpu | torch.save: [None] cpu\nrefine_names  live: ['b'] cpu | pickle: [None] cpu | torch.save: [None] cpu\nclear_device_ live: [None] None | pickle: [None] cpu | torch.save: [None] cpu\nnames = [...] live: ['b'] cpu | pickle: ['b'] cpu | torch.save: ['b'] cpu\n```\n\n## Expected behavior\n\nThe unpickled and the loaded tensordicts have the live names and device, as they do after `td.names = [...]` (last line) and after the same calls on a tensordict that is not consolidated.\n\n## Cause\n\n`_reduce_td` in `tensordict/_reductions.py` rebuilds a consolidated tensordict from the metadata in `_consolidated`, unless that record is marked stale. The `names` and `batch_size` setters in `tensordict/base.py` call `_update_consolidated_metadata()`, which writes the current batch sizes and names into the record.\n\n`rename_()` and `refine_names()` in `tensordict/base.py` call `_set_names()` directly, so the record keeps the old names. `clear_device_()` in `tensordict/_base/device.py` calls `_set_device(None)`, which neither updates the record nor marks it stale. `_update_consolidated_metadata` in `tensordict/_base/serialization.py` does not write the device either.\n\n## Workaround\n\nFor names, assign them after the call, `td.names = td.names`, which updates the record. I have not found a workaround for `clear_device_()`.\n\n## System info\n\ntensordict main (a8418e5b55), torch 2.15.0, Python 3.12, Linux, CPU. The output is the same with torch 2.11.0 and Python 3.11.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3853",
+   "title": "[BugFix] to(device, inplace=True) returns the lazy stack itself",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:57Z"
+}

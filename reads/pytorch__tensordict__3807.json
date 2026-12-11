@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3807",
+ "repo": "pytorch/tensordict",
+ "number": 3807,
+ "title": "[BUG] TensorDictParams raises a RuntimeError on memory-mapped float entries, as from memmap() or load_memmap()",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "nn",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "memmap",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\n`TensorDictParams(td)`, where `td` comes from `td.memmap(path)` or `TensorDict.load_memmap(path)`, raises `RuntimeError: Creating a Parameter from an instance of type MemoryMappedTensor requires that detach() returns an instance of the same type, but return type Tensor was found instead.` An in-memory copy of the same tensordict, `td.clone()`, builds, and its float entry becomes a parameter.\n\nThe constructor converts the leaves of the tensordict that it wraps in place, as its docstring warns, and it raises partway through. In the script, the integer entry `i`, which comes before `w`, is already a buffer, a plain tensor on the same storage, and the float entry `w` is still a `MemoryMappedTensor`.\n\nThe trigger is the default `no_convert=False` with a memory-mapped float16, float32, or float64 entry, the dtypes that become parameters. Assigning such a tensor to an existing `TensorDictParams`, as in `p[\"b\"] = MemoryMappedTensor.from_tensor(torch.zeros(2))`, raises the same error, and so do `set` and `update`. The docs show how to save parameters with `memmap` and load them with `load_memmap`, so I expect some users to wrap the loaded tensordict.\n\nI found this while looking into #3743.\n\n## To Reproduce\n\n```python\nimport tempfile\n\nimport torch\nfrom tensordict import TensorDict\nfrom tensordict.nn import TensorDictParams\n\npath = tempfile.mkdtemp()\ntd = TensorDict(i=torch.arange(3), w=torch.zeros(3)).memmap(path)\n\np = TensorDictParams(td.clone())\nprint(\"in-memory copy, parameters:\", [name for name, _ in p.named_parameters()])\n\ntry:\n    TensorDictParams(td)\nexcept RuntimeError as err:\n    print(\"memory-mapped:\", err)\nprint(\"leaves of td afterwards:\", {key: type(value).__name__ for key, value in td.items()})\n\np = TensorDictParams(TensorDict.load_memmap(path), no_convert=True)\nprint(\"no_convert=True, buffers:\", [name for name, _ in p.named_buffers()])\n```\n\nOn main (ca9a0f91eb), and the same on 0.15.6, 0.15.4, 0.15.0, 0.14.3, and on main with torch 2.15.0:\n\n```\nin-memory copy, parameters: ['w']\nmemory-mapped: Creating a Parameter from an instance of type MemoryMappedTensor requires that detach() returns an instance of the same type, but return type Tensor was found instead. To use the type as a Parameter, please correct the detach() semantics defined by its __torch_dispatch__() implementation.\nleaves of td afterwards: {'i': 'Tensor', 'w': 'MemoryMappedTensor'}\nno_convert=True, buffers: ['i', 'w']\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\n`TensorDictParams(td)` builds for a memory-mapped `td` as it does for the in-memory copy: `w` becomes a parameter and `i` a buffer, as the docstring of `no_convert` says for `False`. An assigned memory-mapped float tensor becomes a parameter in the same way. `to_module` already accepts a tensordict from `load_memmap` and gives the module `nn.Parameter` entries.\n\n## Cause\n\n`TensorDictParams.__init__` (`tensordict/nn/params.py`) calls `_maybe_make_param` on each leaf through `_apply_leaves`, which writes each converted leaf back into the wrapped tensordict. `_maybe_make_param` wraps a float16, float32, or float64 tensor in `nn.Parameter(tensor)`. Writes such as `__setitem__`, `set`, and `update` go through the `_unlock_and_set` decorator in the same file, which calls `_maybe_make_param` on the written values.\n\ntorch's `nn.Parameter` rejects a `MemoryMappedTensor`, because its `detach()` returns a plain `Tensor`. `nn.Parameter(MemoryMappedTensor.from_tensor(torch.zeros(2)))` raises the same error on torch 2.14.1.\n\n`to_module` avoids this with `_new_parameter` (`tensordict/base.py`), which wraps a plain `Tensor` view of the same storage. With `no_convert=True`, `_maybe_make_param_or_buffer` makes only buffers and does not call `nn.Parameter`.\n\n## Workaround\n\nIf the entries need not be trained, `TensorDictParams(td, no_convert=True)` builds, with every entry a buffer. `parameters()` is then empty, so an optimizer does not see them.\n\nTo get parameters, wrap an in-memory copy: `TensorDictParams(td.clone())`. This costs a copy of the data.\n\n## System info\n\ntensordict main (ca9a0f91eb), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (ce1da68acd). It stays open because of a side effect of the simple fix, converting memory-mapped float leaves in the constructor as `to_module` does. A memory-mapped tensordict with a float entry and a tensorclass would then build where it raises today, with the tensorclass's float tensors left as buffers (#3815). Converting assigned values too would run into #3446 and #3813.\n\nThe workarounds in the issue still work:\n\n```python\np = TensorDictParams(td.clone())  # parameters, on a copy of the data\nq = TensorDictParams(TensorDict.load_memmap(path), no_convert=True)  # buffers on the file\n```\n\nWith the copy, writes through `p` do not reach the file. With `no_convert=True`, in-place writes through `q`, such as `q.update_(...)`, reach the file, but `q.parameters()` is empty, so an optimizer does not see the entries.\n\nThe options:\n- Convert memory-mapped float leaves in the constructor only, with the tensorclass case as in #3815.\n- Fix #3815 together with the constructor conversion, since the simple fix of #3815 alone makes a memory-mapped tensorclass raise.\n- Also convert assigned values, once #3446 and #3813 are fixed.\n- Leave it as it is, with the workarounds.\n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3812",
+ "repo": "pytorch/tensordict",
+ "number": 3812,
+ "title": "[BUG] td.where(mask, other, pad=0) lists the keys that only other has in a different order on each run",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\n`td.where(mask, other, pad=0)` returns the keys of `td` in their order, followed by the keys that only `other` has, in an order that depends on Python's string hashing. Unless `PYTHONHASHSEED` is fixed, that order changes from one process to the next, so the same script lists the result's keys differently on each run. The values are right.\n\nCode that iterates the result or compares its key lists sees a different order on each run. The trigger needs `pad` and keys that only `other` has, which is uncommon.\n\nI found this while looking into #3635.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import TensorDict\n\ntd = TensorDict(x=torch.zeros(2), batch_size=[2])\nother = TensorDict({k: torch.ones(2) for k in (\"a\", \"b\", \"c\", \"d\", \"e\")}, batch_size=[2])\nmask = torch.tensor([True, False])\nprint(\"where, pad=0:\", list(td.where(mask, other, pad=0).keys()))\nprint(\"other's keys:\", list(other.keys()))\n```\n\nOn main (ce1da68acd), with `PYTHONHASHSEED=0` and then `PYTHONHASHSEED=1`, and the same on 0.15.5, 0.15.4, 0.15.0, and 0.14.3:\n\n```\nwhere, pad=0: ['x', 'd', 'b', 'c', 'a', 'e']\nother's keys: ['a', 'b', 'c', 'd', 'e']\n```\n\n```\nwhere, pad=0: ['x', 'd', 'e', 'a', 'b', 'c']\nother's keys: ['a', 'b', 'c', 'd', 'e']\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\nThe keys that only `other` has come in `other`'s order, `['x', 'a', 'b', 'c', 'd', 'e']`, on every run, as the keys of `td` come in `td`'s order.\n\n`LazyStackedTensorDict.where` already gives this order: `LazyStackedTensorDict(*td.unbind(0)).where(mask, other, pad=0)` lists `['x', 'a', 'b', 'c', 'd', 'e']` with both seeds, and so does `td.update(other)`.\n\n## Cause\n\n`_where` in `tensordict/_base/pointwise.py` puts the keys of `other` in a set (`other_keys = set(other.keys())`), removes the keys of `td` from it, and then writes the remaining keys in the set's iteration order, which follows the hashes of the strings.\n\n## Workaround\n\nReorder the result with `select`, which returns the same entries in the order given:\n\n```python\nkeys = [*td.keys(), *(k for k in other.keys() if k not in td.keys())]\nout = td.where(mask, other, pad=0).select(*keys)\n```\n\n`select` returns a new tensordict that holds the same tensors, so it copies no data. It reorders the top level only: the keys of a nested tensordict that only `other` has keep the hash order.\n\n## System info\n\ntensordict main (ce1da68acd), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3814",
+   "title": "[BugFix] Preserve other's key order in TensorDict.where with pad",
+   "state": "open",
+   "author": "TranHoaiPhu",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

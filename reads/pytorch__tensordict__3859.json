@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3859",
+ "repo": "pytorch/tensordict",
+ "number": 3859,
+ "title": "[BUG] pad(..., inplace=True) along the stack dim of a locked lazy stack adds rows instead of raising",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\n`pad(stack, ..., inplace=True)` on a locked lazy stack, with padding along its stack dim, adds the new rows and changes the batch size. It raises no error, and the stack stays locked. The same call on a locked `TensorDict` raises a `RuntimeError` that starts with `Cannot modify locked TensorDict`, and so does `append` on the locked lazy stack.\n\nThe stack that `consolidate()` returns is locked, and it hits this too. After the pad, a pickle or `torch.save` round trip of it gives the stack from before the pad, with no error. In the script below the live stack has the batch size `(4, 3)` and the unpickled one `(2, 3)`.\n\nIt takes a locked lazy stack, `inplace=True`, and padding along the stack dim. Padding along the other dims raises the lock error as expected, and `inplace=False` returns a new padded tensordict.\n\nI found this while looking into #3702.\n\n## To Reproduce\n\n```python\nimport pickle\n\nimport torch\nfrom tensordict import TensorDict, lazy_stack\nfrom tensordict.functional import pad\n\nstack = lazy_stack([TensorDict(x=torch.zeros(3), batch_size=[3]) for _ in range(2)]).lock_()\npad(stack, [1, 1, 0, 0], inplace=True)\nprint(\"locked lazy stack after pad:\", tuple(stack.batch_size), \"| locked:\", stack.is_locked)\ntry:\n    stack.append(TensorDict(x=torch.zeros(3), batch_size=[3]))\nexcept RuntimeError as err:\n    print(\"append to it: RuntimeError:\", str(err).split(\". \")[0])\n\ntd = TensorDict(x=torch.zeros(2, 3), batch_size=[2, 3]).lock_()\ntry:\n    pad(td, [1, 1, 0, 0], inplace=True)\n    print(\"locked TensorDict after pad:\", tuple(td.batch_size))\nexcept RuntimeError as err:\n    print(\"locked TensorDict: RuntimeError:\", str(err).split(\". \")[0])\n\nout = lazy_stack([TensorDict(x=torch.zeros(3), batch_size=[3]) for _ in range(2)]).consolidate()\npad(out, [1, 1, 0, 0], inplace=True)\nprint(\"consolidated stack after pad:\", tuple(out.batch_size))\nprint(\"after a pickle round trip:\", tuple(pickle.loads(pickle.dumps(out)).batch_size))\n```\n\nOn main (a8418e5b55), and the same on 0.15.7, 0.15.0, and 0.14.3:\n\n```\nlocked lazy stack after pad: (4, 3) | locked: True\nappend to it: RuntimeError: Cannot modify locked TensorDict\nlocked TensorDict: RuntimeError: Cannot modify locked TensorDict\nconsolidated stack after pad: (4, 3)\nafter a pickle round trip: (2, 3)\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\nThe pad raises the same `RuntimeError` and leaves the stack as it was, as it does for a locked `TensorDict` and as `append` does for the locked lazy stack.\n\n## Cause\n\n`pad` sends a lazy stack with `inplace=True` to `_pad_lazy_stack_inplace` in `tensordict/functional.py`. For the stack dim, that function calls `tensordict.tensordicts.extend(...)` and `tensordict.tensordicts[:0] = ...` on the list of members, then `_change_batch_size`. None of these checks `is_locked`. Along the other dims it pads each member in place, and the locked members raise.\n\n## System info\n\ntensordict main (a8418e5b55), torch 2.15.0, Python 3.12, Linux, CPU. The output is the same with torch 2.11.0 and Python 3.11.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3853",
+   "title": "[BugFix] to(device, inplace=True) returns the lazy stack itself",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:57Z"
+}

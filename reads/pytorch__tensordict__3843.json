@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3843",
+ "repo": "pytorch/tensordict",
+ "number": 3843,
+ "title": "[BUG] td[idx] = value and update_at_ raise AttributeError about maybe_to_stack for a string over a tensor",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nWhen `td[\"s\"]` is a tensor or a nested tensordict and `value[\"s\"]` is a `NonTensorData` (such as a string), `td[:] = value`, `td[0] = value[0]`, and `td.update_at_(value[0], 0)` raise `AttributeError: 'Tensor' object has no attribute 'maybe_to_stack'` (or `'TensorDict' object ...`). The message names a method the caller never used and does not say which key failed.\n\nThe same happens with `td[...]`, `td[0:2]`, an index tensor, a boolean mask, `td.set_at_(\"s\", \"w\", 0)`, a nested key, a plain dict such as `td[:] = {\"s\": \"w\"}`, a nested tensorclass entry, and a tensorclass that holds the tensor. The entries that `value` lists before `\"s\"` are already written when it raises, and the ones after it are not.\n\nThe trigger needs a key that holds a tensor or a tensordict in `td` and a string in the value written at an index. That is uncommon, and it is a mistake by the caller, but the error does not point to it.\n\nI found this while looking into #3842.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import LazyStackedTensorDict, NonTensorData, TensorDict\n\nvalue = TensorDict(s=NonTensorData(\"w\", batch_size=[3]), batch_size=[3])\nfor entry in [TensorDict(b=torch.zeros(3), batch_size=[3]), torch.zeros(3)]:\n    for call in [\"td[:] = value\", \"td[0] = value[0]\", \"td.update_at_(value[0], 0)\", \"lazy[:] = value\"]:\n        td = TensorDict(s=entry.clone(), batch_size=[3])\n        lazy = LazyStackedTensorDict(*td.unbind(0))\n        try:\n            if call == \"td[:] = value\":\n                td[:] = value\n            elif call == \"td[0] = value[0]\":\n                td[0] = value[0]\n            elif call == \"lazy[:] = value\":\n                lazy[:] = value\n            else:\n                td.update_at_(value[0], 0)\n            print(f\"{type(entry).__name__:10} {call:26} returns\")\n        except Exception as err:\n            print(f\"{type(entry).__name__:10} {call:26} {type(err).__name__}: {str(err).split(' in tensordict')[0]}\")\n```\n\nOn main (f527c3f6c0), and the same on 0.15.7, 0.15.5, and 0.15.4:\n\n```\nTensorDict td[:] = value              AttributeError: 'TensorDict' object has no attribute 'maybe_to_stack'\nTensorDict td[0] = value[0]           AttributeError: 'TensorDict' object has no attribute 'maybe_to_stack'\nTensorDict td.update_at_(value[0], 0) AttributeError: 'TensorDict' object has no attribute 'maybe_to_stack'\nTensorDict lazy[:] = value            returns\nTensor     td[:] = value              AttributeError: 'Tensor' object has no attribute 'maybe_to_stack'\nTensor     td[0] = value[0]           AttributeError: 'Tensor' object has no attribute 'maybe_to_stack'\nTensor     td.update_at_(value[0], 0) AttributeError: 'Tensor' object has no attribute 'maybe_to_stack'\nTensor     lazy[:] = value            _InplaceWriteError: Failed to update 's'\n```\n\nOn 0.15.0 and 0.14.3 the output is the same, except that the last line says `ValueError` in place of `_InplaceWriteError`. 0.14.3 is the oldest release I ran.\n\nThe fourth line, a lazy stack that returns without writing over a nested tensordict, is #3842.\n\n## Expected behavior\n\nThe dense writes should raise an error that names the key. For a tensor entry, `td.set_(\"s\", value[\"s\"])` on the same tensordict and the lazy stack both do (`_InplaceWriteError: Failed to update 's' ...`, the last line above).\n\n## Cause\n\n`TensorDict._set_at_str` takes a separate branch when the value is a non-tensor and the tensordict is neither shared nor memory-mapped. It compares `dest[idx].tolist()` with `value.tolist()`. When they differ, it calls `dest.maybe_to_stack()` unless `dest` is a stack of non-tensors without batch dims. It never checks that `dest` is a non-tensor. `maybe_to_stack` exists only on the non-tensor classes (`NonTensorData`, `MetaData`, and `NonTensorStack`), so a tensor, a tensordict, or a tensorclass `dest` raises `AttributeError`. The traceback of `td[:] = value` goes through `__setitem__`, `_setitem_index`, and `_set_at_str`, and that of `update_at_` through `_update_at_`, `_set_at_tuple`, and `_set_at_str`.\n\nA shared or memory-mapped tensordict skips this branch and raises `TypeError: Multiple dispatch failed for 'torch.Tensor.__setitem__'` for the same writes.\n\n## System info\n\ntensordict main (f527c3f6c0), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "This reproduces on `main` (fdab22f419), and it stays open for nested tensordict, tensorclass, and lazy-stack entries because their right result needs a decision. Over them, `td.set_(\"s\", value[\"s\"])` and `lazy[:] = value` return, and `td[:] = TensorDict(s=torch.ones(3), batch_size=[3])` writes the tensor into each leaf.\n\n#3849 makes the writes over a tensor entry raise the `ValueError` that `td.set_(\"s\", value[\"s\"])` raises, naming the key, with the entries before `\"s\"` written as now.\n\nThe workaround, with the script's names, replaces the entry before writing at an index:\n\n```python\ntd = TensorDict(s=entry.clone(), batch_size=[3])\ntd.set(\"s\", NonTensorData(\"o\", batch_size=[3]))  # replace the entry first\ntd[0] = value[0]\nprint(td[0][\"s\"], td[1][\"s\"])\n# w o\n```\n\n`td.update(value)` also works, replacing the whole entry. A locked, shared, or memory-mapped tensordict raises for both until `unlock_()`. Other references to the old entry keep its values.\n\nThe options for those entries:\n- Raise the same `ValueError`, which changes the error of every such call.\n- Write the string into each leaf of the nested entry, as a tensor is written.\n- Leave it as it is, with the workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3849",
+   "title": "[BugFix] Writing a string at an index over a tensor entry raises an error that names the key",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:57Z"
+}

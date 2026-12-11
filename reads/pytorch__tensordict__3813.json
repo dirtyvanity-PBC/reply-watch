@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3813",
+ "repo": "pytorch/tensordict",
+ "number": 3813,
+ "title": "[BUG] p[0:1] = TensorDict(b=...) adds b to a TensorDictParams as a buffer, where p[\"b\"] = value adds a parameter",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "nn",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nAn index write that adds a new float entry to a `TensorDictParams`, such as `p[0:1] = TensorDict(b=torch.ones(1), batch_size=[1])`, stores `b` as a plain `Tensor` that requires grad and registers it as a buffer. `b` is then missing from `parameters()`, so an optimizer built from them does not train it. Writing the entry by key, `p[\"b\"] = value`, makes it an `nn.Parameter`. Under `torch.no_grad()`, the index write makes `b` a buffer too, without grad.\n\nThe values are right: the new entry holds the written row and zeros elsewhere, as it does in a `TensorDict`. Adding a key through an index write is uncommon, as most code adds entries by key. #3446 reports the same result, a buffer instead of a parameter, for `update()` with nested values, through another code path.\n\nI found this while looking into #3807.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import TensorDict\nfrom tensordict.nn import TensorDictParams\n\np = TensorDictParams(TensorDict(a=torch.zeros(3), batch_size=[3]))\np[0:1] = TensorDict(b=torch.ones(1), batch_size=[1])\nprint(\"index write:  parameters\", [n for n, _ in p.named_parameters()], \"buffers\", [n for n, _ in p.named_buffers()])\nprint(\"  p['b']:\", type(p[\"b\"]).__name__, \"requires_grad\", p[\"b\"].requires_grad, p[\"b\"].tolist())\n\nq = TensorDictParams(TensorDict(a=torch.zeros(3), batch_size=[3]))\nq[\"b\"] = torch.tensor([1.0, 0.0, 0.0])\nprint(\"key write:    parameters\", [n for n, _ in q.named_parameters()], \"buffers\", [n for n, _ in q.named_buffers()])\n\ntd = TensorDict(a=torch.zeros(3), batch_size=[3])\ntd[0:1] = TensorDict(b=torch.ones(1), batch_size=[1])\nprint(\"TensorDict:  \", td[\"b\"].tolist())\n```\n\nOn main (ce1da68acd), and the same on 0.15.5, 0.15.4, 0.15.0, and 0.14.3:\n\n```\nindex write:  parameters ['a'] buffers ['b']\n  p['b']: Tensor requires_grad True [1.0, 0.0, 0.0]\nkey write:    parameters ['a', 'b'] buffers []\nTensorDict:   [1.0, 0.0, 0.0]\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\n`b` becomes an `nn.Parameter` and is listed by `named_parameters()`, as with the key write. The docstring of `no_convert` says: \"If ``False``, float16, float32 and float64 tensors become :class:`~torch.nn.Parameter`\".\n\n## Cause\n\n`_unlock_and_set` in `tensordict/nn/params.py` turns the float leaves of the written `TensorDict` into `nn.Parameter` with `_maybe_make_param`, and forwards `__setitem__` to the wrapped `TensorDict`.\n\nThe wrapped `TensorDict` does not have `b`, so `_SubTensorDict._set_str` in `tensordict/_td.py` creates a zero tensor of the full batch shape and writes the row into it in place.\n\nThe entry is therefore a plain tensor whose `grad_fn` is a `CopySlices` that leads to the one-element parameter made from the written value. `_reset_params` registers every leaf that is not an `nn.Parameter` as a buffer.\n\n## Workaround\n\nAdd the entry by key, then write the row without autograd. This works on a new `TensorDictParams`, and on `p` after the script, where the key write replaces the buffer:\n\n```python\np[\"b\"] = torch.zeros(3)\nwith torch.no_grad():\n    p[0:1] = TensorDict(b=torch.ones(1), batch_size=[1])\n```\n\n`b` is then an `nn.Parameter` with the values `[1.0, 0.0, 0.0]`. The `torch.no_grad()` is needed: without it, the write into the parameter raises `RuntimeError: a view of a leaf Variable that requires grad is being used in an in-place operation.`\n\n## System info\n\ntensordict main (ce1da68acd), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (ce1da68acd), and it stays open because the right result in grad mode is a design choice: a row write into an existing parameter raises there, while this write keeps a graph to the written value.\n\nThe issue's workaround works on `main`:\n\n```python\np[\"b\"] = torch.zeros(3)\nwith torch.no_grad():\n    p[0:1] = TensorDict(b=torch.ones(1), batch_size=[1])\n```\n\n`b` is then an `nn.Parameter` holding `[1.0, 0.0, 0.0]`. The `torch.no_grad()` is needed, so the write keeps no graph.\n\nIf `b` is already a buffer, `p[\"b\"] = p[\"b\"].detach().clone()` makes it a parameter and keeps its values.\n\nThe options:\n- Make a new float entry from an index write an `nn.Parameter` in grad mode too, without the graph, as `p[\"b\"] = value` does.\n- Make it an `nn.Parameter`, and raise in grad mode, as a row write into an existing parameter does.\n- Keep the buffer, and warn when an index write adds a float entry.\n\nThe first two change what `parameters()` returns, so an optimizer built from them starts training those entries.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

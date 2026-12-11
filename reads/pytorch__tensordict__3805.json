@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3805",
+ "repo": "pytorch/tensordict",
+ "number": 3805,
+ "title": "[BUG] module.double() skips a buffer or parameter registered on a TensorDictParams nested in another one",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "nn",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nA `TensorDictParams` nested in another one can hold a buffer or a parameter added with `register_buffer` or `register_parameter`, beside its leaves. `model.double()` on a module that holds the outer one converts the leaves of both, but keeps that buffer and that parameter in `float32`. Nothing raises.\n\n`half()` and `to(torch.float64)` skip them the same way, and `share_memory()` does not move them to shared memory. On the same layout built from plain `nn.Module` objects, `double()` converts them. A buffer registered on the outer `TensorDictParams` itself is converted too. `to(\"meta\")` and `to_empty(device=\"meta\")` drop the registration instead, as #3547 describes. I have not run this on a GPU.\n\nIt needs a buffer or parameter registered by hand on a `TensorDictParams` that sits inside another one, directly or under a plain `TensorDict`. I expect that is uncommon.\n\nI found this while looking into #3772.\n\n## To Reproduce\n\n```python\nimport torch\nfrom torch import nn\nfrom tensordict import TensorDict\nfrom tensordict.nn import TensorDictParams\n\nsub = TensorDictParams(TensorDict(v=torch.zeros(2)))\nsub.register_buffer(\"stats\", torch.zeros(2))\nsub.register_parameter(\"w\", nn.Parameter(torch.zeros(2)))\nparams = TensorDictParams(TensorDict(a=torch.zeros(3), sub=sub))\nmodel = nn.Module()\nmodel.params = params\nmodel.double()\nprint(\"TensorDictParams:\", params[\"a\"].dtype, params[\"sub\", \"v\"].dtype, sub.stats.dtype, sub.w.dtype)\nprint(\"modules:\", [name for name, _ in model.named_modules()])\n\n# the same layout with plain modules\ninner = nn.Module()\ninner.v = nn.Parameter(torch.zeros(2))\ninner.register_buffer(\"stats\", torch.zeros(2))\ninner.w = nn.Parameter(torch.zeros(2))\nouter = nn.Module()\nouter.a = nn.Parameter(torch.zeros(3))\nouter.sub = inner\nplain = nn.Module()\nplain.params = outer\nplain.double()\nprint(\"nn.Module:\", outer.a.dtype, inner.v.dtype, inner.stats.dtype, inner.w.dtype)\nprint(\"modules:\", [name for name, _ in plain.named_modules()])\n```\n\nOn main (ca9a0f91eb), and the same on 0.15.6, 0.15.5, 0.15.4, 0.15.0, and 0.14.3:\n\n```\nTensorDictParams: torch.float64 torch.float64 torch.float32 torch.float32\nmodules: ['', 'params']\nnn.Module: torch.float64 torch.float64 torch.float64 torch.float64\nmodules: ['', 'params', 'params.sub']\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\n`sub.stats` and `sub.w` are `float64` after `model.double()`, as `inner.stats` and `inner.w` are on the plain modules, and as a buffer registered on the outer `TensorDictParams` is.\n\n## Cause\n\n`nn.Module._apply` converts the tensors in a module's own `_parameters` and `_buffers`, then calls `_apply` on each child module. The outer `TensorDictParams` registers the leaves of the nested one under dotted names, such as `sub.v`, in its own `_parameters` and `_buffers`, so the leaves are converted. The nested `TensorDictParams` is a value of the tensordict, not a child module, as `named_modules()` shows, so nothing calls its `_apply`. `TensorDictParams._apply` in `tensordict/nn/params.py` converts only the registrations of the module it runs on. So the names that the nested one registered beside its leaves are never converted. #3650 discusses registering the nested ones as child modules, for another reason. The open pull request #3803, for #3772, keeps its error for this layout because the conversion would leave these registrations unconverted.\n\n## Workaround\n\nCall `nn.Module.double(sub)` after `model.double()`, once for each nested `TensorDictParams` that has such a registration. It converts `stats` and `w`, and keeps the leaves and `model.parameters()` the same tensors. It needs a reference to each nested one. `sub.double()` does not help: it calls the tensordict method `double`, and `stats` stays in `float32`.\n\n## System info\n\ntensordict main (ca9a0f91eb), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "This reproduces on `main` (ca9a0f91eb), and it stays open because `sub.stats` and `sub.w` are not part of `model` anywhere else either. `model.state_dict()` and `model.named_parameters()` list only `params.a` and `params.sub.v`, and `model.named_buffers()` is empty. Converting them in `double()` alone would change the dtype that the call leaves today without making them part of the model.\n\nThe workaround from the issue converts them on `main`:\n\n```python\nmodel.double()\nnn.Module.double(sub)  # once for each nested TensorDictParams with such a registration\n```\n\nIt prints `torch.float64` for all four entries and keeps `model.parameters()` the same tensors. It needs a reference to each nested one, and `sub.stats` and `sub.w` stay out of `model.state_dict()`.\n\nThe options:\n- Register each nested TensorDictParams as a child module, which also covers #3650 and changes `named_modules()`, `state_dict()`, and the conversions.\n- Convert these registrations in the conversions only.\n- Leave it, since the workaround works.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

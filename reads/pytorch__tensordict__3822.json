@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3822",
+ "repo": "pytorch/tensordict",
+ "number": 3822,
+ "title": "[BUG] copy_ on a lazy stack of tensorclasses from a reordered read of itself writes the wrong rows",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "tensorclass",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nOn a lazy stack of tensorclasses, `ls.copy_(ls[perm])` writes the wrong rows, with no error. With `perm = [3, 2, 1, 0]` on 4 rows, the result is rows `[3, 2, 2, 3]` instead of `[3, 2, 1, 0]`. `ls.update_(ls[perm])` on the same stack writes the right rows.\n\nThe same happens with `ls[::-1]`, a list index, and `lazy_stack(list(ls.unbind(0))[::-1])` as the source. A lazy stack of TensorDicts gives the right rows for all of them since #3493 fixed #3444. The open issue #3520 is about sources that hold the members' tensors in new TensorDict objects. Here the source holds the stack's own members, and only its type differs.\n\nShuffling a lazy stack of tensorclasses in place with `copy_` is not a common call. When it happens, the rows are wrong and nothing warns.\n\nI found this while looking into #3817.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import lazy_stack, tensorclass\n\n\n@tensorclass\nclass TC:\n    a: torch.Tensor\n\n\ndef make():\n    return lazy_stack([TC(a=torch.full((3,), float(i)), batch_size=[3]) for i in range(4)])\n\n\nperm = torch.tensor([3, 2, 1, 0])\n\nls = make()\nls.update_(ls[perm])\nprint(\"update_:\", ls.a[:, 0].tolist())\n\nls = make()\nls.copy_(ls[perm])\nprint(\"copy_:  \", ls.a[:, 0].tolist())\n```\n\nOn main (ce1da68acd), and the same on 0.15.7, 0.15.6, and 0.15.5, with torch 2.14.1, 2.15.0, and 2.11.0 on main:\n\n```\nupdate_: [3.0, 2.0, 1.0, 0.0]\ncopy_:   [3.0, 2.0, 2.0, 3.0]\n```\n\nOn 0.15.4, 0.15.0, and 0.14.3 both lines print `[3.0, 2.0, 2.0, 3.0]`, as both calls did before #3493. 0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\n`copy_:   [3.0, 2.0, 1.0, 0.0]`, as `update_` gives. The docstring of `TensorDictBase.copy_` says it is \"The same as `update_`\", and `copy_` on a lazy stack of TensorDicts gives these rows.\n\n## Cause\n\nA tensorclass gets `copy_` from `_wrap_td_method`, which forwards `copy_` to the wrapped `LazyStackedTensorDict` and passes the source on as it is, still a tensorclass. `TensorDictBase.copy_` calls `update_`, and so `LazyStackedTensorDict._update_` gets the tensorclass. Its reorder check from #3493 runs only when the source is a `LazyStackedTensorDict`, so with a tensorclass source the members are written one after another without first copying the source, and a row is overwritten before it is read. The tensorclass `update_` passes the source's `_tensordict` instead, which is the lazy stack, so the check runs. `ls.copy_(ls[perm]._tensordict)` gives the right rows. A `LazyStackedTensorDict` destination with a tensorclass source, `ls._tensordict.update_(ls[perm])`, gives the wrong rows too.\n\n## Workaround\n\nOn 0.15.5 and later, `ls.update_(ls[perm])` writes the right rows into the same tensors. On every release I ran, `ls.copy_(ls[perm].clone())` writes the right rows into the same tensors, at the cost of one copy of the source.\n\n## System info\n\ntensordict main (ce1da68acd), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (329b29ae94), and it stays open because the fix in draft #3828 makes `copy_` from one lazy stack of tensorclasses into another about 5% slower, a call that is right today. The draft leaves compiled graphs as they are: under `torch.compile`, a check of the source's members would make a compiled `copy_` from another stack recompile for each new stack.\n\nThe workaround from the issue, in two forms:\n\n```python\nls.update_(ls[perm])        # [3.0, 2.0, 1.0, 0.0]\nls.copy_(ls[perm].clone())  # [3.0, 2.0, 1.0, 0.0]\n```\n\nBoth write into the members' tensors in place. The second costs one copy of the source.\n\nThe options:\n- Merge #3828 in a minor release, with its cost, and leave compiled graphs as they are on `main`.\n- Do the same under `torch.compile` too, with a recompile for each new stack in a compiled `copy_` from another stack.\n- Leave it as it is, with the workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3825",
+   "title": "[BugFix] copy_ on a lazy stack of tensorclasses writes the rows of a reordered read of itself",
+   "state": "closed",
+   "author": "alex00010",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3828",
+   "title": "[BugFix] copy_ on a lazy stack of tensorclasses from a reordered read of itself writes the right rows",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

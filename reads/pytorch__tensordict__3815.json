@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3815",
+ "repo": "pytorch/tensordict",
+ "number": 3815,
+ "title": "[BUG] TensorDictParams keeps the float tensors of a tensorclass entry as buffers, so parameters() leaves them out",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "nn",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\n`TensorDictParams(td)`, where `td` holds a tensorclass `t` with a float tensor `w`, turns the other float tensors of `td` into `nn.Parameter`s but keeps `t.w` a plain tensor that does not require grad, registered as a buffer. `parameters()` then leaves `t.w` out, so an optimizer built from them does not train it. A nested `TensorDict` in the same place has its float tensor turned into a parameter. Wrapping a tensorclass itself, `TensorDictParams(TC(w=torch.zeros(3), batch_size=[3]))`, gives the same: `w` is a buffer.\n\nA tensorclass inside a `TensorDictParams` is uncommon.\n\nI found this while looking into #3807.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import TensorDict, tensorclass\nfrom tensordict.nn import TensorDictParams\n\n\n@tensorclass\nclass TC:\n    w: torch.Tensor\n\n\ntd = TensorDict(\n    a=torch.zeros(3),\n    t=TC(w=torch.zeros(3), batch_size=[3]),\n    n=TensorDict(w=torch.zeros(3), batch_size=[3]),\n    batch_size=[3],\n)\np = TensorDictParams(td)\nprint(\"parameters:\", [name for name, _ in p.named_parameters()])\nprint(\"buffers:   \", [name for name, _ in p.named_buffers()])\nprint(\"t.w:\", type(p[\"t\"].w).__name__, \"requires_grad\", p[\"t\"].w.requires_grad)\n```\n\nOn main (ce1da68acd), and the same on 0.15.5, 0.15.4, 0.15.0, and 0.14.3:\n\n```\nparameters: ['a', 'n.w']\nbuffers:    ['t.w']\nt.w: Tensor requires_grad False\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\n`t.w` becomes an `nn.Parameter`, as `n.w` does. Setting the same tensorclass after construction, `p[\"t\"] = TC(w=torch.zeros(3), batch_size=[3])`, already makes `t.w` a parameter. The docstring of `no_convert` says: \"If ``False``, float16, float32 and float64 tensors become :class:`~torch.nn.Parameter`\".\n\n## Cause\n\n`_apply_leaves` in `tensordict/nn/params.py` recurses into a nested `TensorDict` and passes any value that is not a tensordict to the conversion function whole. `_maybe_make_param` gets the tensorclass and returns it unchanged, because it is not a tensor. `_reset_params` then registers every leaf that is not an `nn.Parameter` as a buffer.\nA write such as `p[\"t\"] = ...` goes through `_unlock_and_set`, which calls `_maybe_make_param` through `tree_map`, and `tree_map` reaches the tensors inside a tensorclass.\n\n## Workaround\n\nPut `nn.Parameter`s in the tensorclass before wrapping it, such as `TC(w=torch.nn.Parameter(torch.zeros(3)), batch_size=[3])`. `t.w` is then listed by `named_parameters()`.\nOr set the tensorclass after construction, `p[\"t\"] = TC(w=torch.zeros(3), batch_size=[3])`, which makes `t.w` a parameter.\n\n## System info\n\ntensordict main (ce1da68acd), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (ce1da68acd), and it stays open because the fix changes `parameters()`, `buffers()`, and gradients for every such construction, and someone may rely on these float tensors staying buffers.\n\nRecursing into the tensorclass also makes three constructions that work today raise: a lazy-stacked tensorclass entry, a memory-mapped tensorclass (#3807), and building one whose only float tensors are in a tensorclass inside `torch.compile(fullgraph=True)` (#2791).\n\nThe workaround, with the issue's names:\n\n```python\np = TensorDictParams(td)\np[\"t\"] = p[\"t\"]  # its float tensors become parameters\ntc = TC(w=torch.zeros(3), batch_size=[3])\nq = TensorDictParams(tc.apply(lambda x: torch.nn.Parameter(x) if x.is_floating_point() else x))\n```\n\n`p` then lists `a`, `t.w`, and `n.w` as parameters, on the same storage. The last line converts bfloat16 tensors too, which `TensorDictParams` keeps as buffers.\n\nThe options:\n- Convert tensorclass entries like nested tensordicts, after #3807, and choose whether a lazy-stacked tensorclass entry keeps its buffers or raises.\n- The same, behind a warning first.\n- Leave it as it is, with the workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3833",
+ "repo": "pytorch/tensordict",
+ "number": 3833,
+ "title": "[BUG] td[:] = value stores a new UnbatchedTensor entry as a plain tensor, and may raise after a partial write",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\n`td[:] = value`, where `value` holds an `UnbatchedTensor` under a key that `td` does not have, raises `RuntimeError: The expanded size of the tensor (3) must match the existing size (4) at non-singleton dimension 0.` The same happens with `td[0:2]`, `td[...]`, and `td[None]`.\n\nThe keys are written in the order of `value`, so the entries before `u` are written before the error: here `a` holds the new values. `td` also keeps a new key `u` that is a plain tensor of zeros with the batch size, not an `UnbatchedTensor`. With an integer index, as in `td[0] = value[0]`, the call returns, and `u` is a plain tensor of shape `[3, 4]` whose first row is the payload. If the payload broadcasts to the batch, as one of shape `[3]` or `[1]` does for a batch of 3, `td[:] = value` returns and `u` is a plain tensor of shape `[3]` that holds it.\n\n`td.update(value)` writes `u` as an `UnbatchedTensor`, and so does `td[:] = value` when `td` holds `u` already. The trigger needs an indexed write of a tensordict with a new `UnbatchedTensor` entry, which is an experimental feature, so it is not common.\n\nI found this while looking into #3821.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import TensorDict, UnbatchedTensor\n\n\ndef show(td):\n    return {key: (type(x).__name__, x.tolist()) for key, x in td.items()}\n\n\nfor index, n in ((slice(None), 3), (slice(0, 2), 2), (Ellipsis, 3)):\n    td = TensorDict(a=torch.zeros(3), batch_size=[3])\n    value = TensorDict(a=torch.ones(n), u=UnbatchedTensor(torch.ones(4)), batch_size=[n])\n    try:\n        td[index] = value\n    except RuntimeError as err:\n        print(index, \"RuntimeError:\", err)\n    print(\"  td after:\", show(td))\n\n# an integer index does not raise, but u becomes a plain tensor of shape [3, 4]\ntd = TensorDict(a=torch.zeros(3), batch_size=[3])\ntd[0] = TensorDict(a=torch.ones(()), u=UnbatchedTensor(torch.ones(4)), batch_size=[])\nprint(\"0 no error, td after:\", show(td))\n\n# the same value, written by update, and by td[:] when td holds u already\nvalue = TensorDict(a=torch.ones(3), u=UnbatchedTensor(torch.ones(4)), batch_size=[3])\ntd = TensorDict(a=torch.zeros(3), batch_size=[3])\ntd.update(value)\nprint(\"update:\", show(td))\ntd = TensorDict(a=torch.zeros(3), u=UnbatchedTensor(torch.zeros(4)), batch_size=[3])\ntd[:] = value\nprint(\"td[:] with u already:\", show(td))\n```\n\nOn main (b158f1af52), and the same on 0.15.7 and 0.14.3:\n\n```\nslice(None, None, None) RuntimeError: The expanded size of the tensor (3) must match the existing size (4) at non-singleton dimension 0.  Target sizes: [3].  Tensor sizes: [4]\n  td after: {'a': ('Tensor', [1.0, 1.0, 1.0]), 'u': ('Tensor', [0.0, 0.0, 0.0])}\nslice(0, 2, None) RuntimeError: The expanded size of the tensor (2) must match the existing size (4) at non-singleton dimension 0.  Target sizes: [2].  Tensor sizes: [4]\n  td after: {'a': ('Tensor', [1.0, 1.0, 0.0]), 'u': ('Tensor', [0.0, 0.0, 0.0])}\nEllipsis RuntimeError: The expanded size of the tensor (3) must match the existing size (4) at non-singleton dimension 0.  Target sizes: [3].  Tensor sizes: [4]\n  td after: {'a': ('Tensor', [1.0, 1.0, 1.0]), 'u': ('Tensor', [0.0, 0.0, 0.0])}\n0 no error, td after: {'a': ('Tensor', [1.0, 0.0, 0.0]), 'u': ('Tensor', [[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]])}\nupdate: {'a': ('Tensor', [1.0, 1.0, 1.0]), 'u': ('UnbatchedTensor', [1.0, 1.0, 1.0, 1.0])}\ntd[:] with u already: {'a': ('Tensor', [1.0, 1.0, 1.0]), 'u': ('UnbatchedTensor', [1.0, 1.0, 1.0, 1.0])}\n```\n\n0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\nThe four writes in the script return, `a` holds the values of `value`, and `u` is an `UnbatchedTensor` with the payload of `value`, as after `td.update(value)` and after `td[:] = value` when `td` holds `u` already. For an entry that `td` holds already, the `UnbatchedTensor` docstring says that the payload \"is written whole, whatever the index, because the whole batch shares it\".\n\n## Cause\n\n`TensorDictBase._setitem_index` (`tensordict/base.py`) writes a key that `td` lacks through `self._get_sub_tensordict(index).set(key, item, inplace=True)`. `_SubTensorDict._set_str` (`tensordict/_td.py`) then makes the new entry of the parent with `torch.zeros((*parent.batch_size, *_shape(value)[self.batch_dims:]))`, a plain tensor, stores it, and calls `parent._set_at_str(key, value, self.idx)`. That ends in `_set_item` (`tensordict/utils.py`), which writes the payload whole only when the destination is an `UnbatchedTensor` too. Here it runs `tensor[index] = value`, and the payload of 4 elements does not broadcast to 3 rows. The keys are written one at a time, in the order of `value`, so `a` is written before the error. With an integer index the sub-tensordict has no batch dims, so the new tensor gets the shape `[3, 4]` and the payload fits its first row.\n\n## System info\n\ntensordict main (b158f1af52), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (6088d37882), and it stays open because the simple fix breaks h5 and zarr files. That fix makes the new entry an `UnbatchedTensor` of zeros for the write to fill. On those files the write would then return instead of raising, but store 4 elements in a batch of 3, so `to_tensordict()` raises.\n\nA workaround is to write the new `UnbatchedTensor` entries first, so that the indexed write finds them:\n\n```python\nfor key in value.keys() - td.keys():\n    if isinstance(value[key], UnbatchedTensor):\n        td[key] = value[key].clone()\ntd[index] = value\n```\n\nThis gives `a` the values of `value`, and `u` an `UnbatchedTensor` with the payload, for every write of the issue script. It covers only top-level keys, and raises on an h5 file.\n\nThe options:\n- Make the entry an `UnbatchedTensor` only in a `TensorDict` or a tensorclass, and keep the current error for h5, zarr, and stores.\n- Raise a clear error before anything is written whenever a new key of `value` holds an `UnbatchedTensor`.\n- Leave it as it is, with the workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3832",
+   "title": "[BugFix] ls[i, a:b] = value writes into a lazy stack whose members have different batch sizes",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

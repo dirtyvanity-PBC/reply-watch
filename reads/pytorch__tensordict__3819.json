@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3819",
+ "repo": "pytorch/tensordict",
+ "number": 3819,
+ "title": "[BUG] ls[i, a:b] = value on a lazy stack leaves None in a member's other rows for a new NonTensorData key",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nOn a lazy stack, `ls[1, 0:1] = value` with a `TensorDict` value of batch size `[]` that brings a new key holding a `NonTensorData` adds the key to member 1 with `None` in the rows that the index does not select. The same write at `ls[1, 0]`, with a value of batch size `[1]`, or into the member directly fills every row of the member with the value.\n\nThe `None` stays in the member: `ls.tensordicts[1].get(\"s\").tolist()` reads `['x', None]`. With `ls[:, 0:1] = value`, every member gets it. A new key in a nested tensordict of the value gets it too. An existing key is written correctly.\n\nIt needs a new non-tensor key, a value with fewer batch dims than the index result, and an index on a member's dim that leaves some of its rows out: a slice, a list, or a mask, not an int. Writing a default into some rows of a lazy stack, with metadata the stack does not hold yet, is a plausible but not a common call.\n\nI found this while looking into #3551.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import NonTensorData, TensorDict, lazy_stack\n\n\ndef make():\n    return lazy_stack([TensorDict(a=torch.zeros(2, 1), batch_size=[2]) for _ in range(3)])\n\n\nvalue = TensorDict(a=torch.ones(1), s=NonTensorData(\"x\"), batch_size=[])\n\nls = make()\nls[1, 0:1] = value\nprint(\"ls[1, 0:1] = value:             \", ls.tensordicts[1].get(\"s\").tolist())\n\nls = make()\nls[1, 0] = value\nprint(\"ls[1, 0] = value:               \", ls.tensordicts[1].get(\"s\").tolist())\n\nls = make()\nls[1, 0:1] = TensorDict(a=torch.ones(1, 1), s=NonTensorData(\"x\", batch_size=[1]), batch_size=[1])\nprint(\"ls[1, 0:1] = value of batch [1]:\", ls.tensordicts[1].get(\"s\").tolist())\n\nls = make()\nls.tensordicts[1][0:1] = value\nprint(\"ls.tensordicts[1][0:1] = value: \", ls.tensordicts[1].get(\"s\").tolist())\n```\n\nOn main (ce1da68acd), and the same on 0.15.7, 0.15.6, 0.15.5, 0.15.4, and 0.15.0:\n\n```\nls[1, 0:1] = value:              ['x', None]\nls[1, 0] = value:                ['x', 'x']\nls[1, 0:1] = value of batch [1]: ['x', 'x']\nls.tensordicts[1][0:1] = value:  ['x', 'x']\n```\n\nOn 0.14.3, the first line reads `['x']`, one value for a member of two rows, and the other three lines are the same as on main. 0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\nMember 1 holds `['x', 'x']`, as for the three other writes. The docstring of `TensorDictBase.__setitem__` and the non-tensor docs say that a `NonTensorData` brought as a new key fills every row of a dense tensordict, written or not, and that a lazy stack adds the key to the members that the index selects.\n\n## Cause\n\n`LazyStackedTensorDict._setitem_index` expands the value to the batch size of the index result (`[1]`) before it splits it over the members. `NonTensorData.expand` from batch size `[]` to `[1]` returns a `NonTensorStack`, as its docstring says. The member then gets a `NonTensorStack` for the new key, and the dense rule for a `NonTensorStack` leaves `None` in the rows that are not written. The dense `TensorDictBase._setitem_index` does not expand this value, so the key stays a `NonTensorData` there.\n\n## System info\n\ntensordict main (ce1da68acd), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (ce1da68acd), and it stays open because each way to fill the rows has a cost in the type of the new key. Covering writes, such as `ls[1, 0:2] = value`, give a `NonTensorStack` `['x', 'x']`, and `ls[1, 0] = value` gives a `NonTensorData`.\n\nA dense tensordict gets the `None` from the same expand: on batch `[2, 3]`, `td[0:1]` written with a value of batch `[3]` leaves `None` in row 1, and one of batch `[1, 3]` fills both rows.\n\nThe workaround, with the script's names, writes into the member:\n\n```python\nls.tensordicts[1][0:1] = value  # member 1: ['x', 'x']\nfor member in ls.tensordicts:  # for ls[:, 0:1] = value\n    member[0:1] = value\n```\n\nWith a leaf such as `torch.ones(5)`, the member write raises as in #3820, and expanding `value` first brings back the `None`.\n\nThe options:\n- Keep a `NonTensorData` through the broadcast, which also changes the key's type in the covering writes.\n- Do so only when the index leaves rows out, which gives a `NonTensorData` for `0:1` and a `NonTensorStack` for `0:2`.\n- Leave it as it is, with the workarounds.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3826",
+   "title": "[BugFix] td[index] = value broadcasts a TensorDict of batch size [] instead of raising",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3832",
+   "title": "[BugFix] ls[i, a:b] = value writes into a lazy stack whose members have different batch sizes",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:58Z"
+}

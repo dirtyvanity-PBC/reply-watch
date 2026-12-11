@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3842",
+ "repo": "pytorch/tensordict",
+ "number": 3842,
+ "title": "[BUG] update_, update(inplace=True), and set_ of a string over a nested tensordict return without writing it",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nWhen `td[\"s\"]` is a tensordict, `td.update_(value)`, `td.update(value, inplace=True)`, and `td.set_(\"s\", value[\"s\"])` with a `NonTensorData` for `\"s\"` in `value` return with no error and no warning. `td[\"s\"]` stays the old tensordict with its old tensors, and the string is not stored anywhere.\n\nThe same calls raise when `td[\"s\"]` is a tensor. A nested tensorclass in place of the nested tensordict, `ls[1] = value` on a lazy stack of such tensordicts, and `update_` on an h5 or zarr `PersistentTensorDict` drop the value in the same way.\n\nThe trigger needs a key that holds a nested tensordict in the destination and a string, or other non-tensor value, in the source. That is uncommon, but nothing tells the caller that the write did not happen.\n\nI found this while looking into #3836.\n\n## To Reproduce\n\n```python\nimport torch\nfrom tensordict import NonTensorData, TensorDict\n\nvalue = TensorDict(s=NonTensorData(\"w\", batch_size=[3]), batch_size=[3])\nfor entry in [TensorDict(b=torch.zeros(3), batch_size=[3]), torch.zeros(3)]:\n    for call in [\"update_\", \"update(inplace=True)\", \"set_\"]:\n        td = TensorDict(s=entry.clone(), batch_size=[3])\n        try:\n            if call == \"update_\":\n                td.update_(value)\n            elif call == \"set_\":\n                td.set_(\"s\", value[\"s\"])\n            else:\n                td.update(value, inplace=True)\n            print(f\"{type(entry).__name__:10} {call:20} returns, s is a {type(td['s']).__name__}\")\n        except Exception as err:\n            print(f\"{type(entry).__name__:10} {call:20} raises {type(err).__name__}\")\n```\n\nOn main (6088d37882), and the same on 0.15.7, 0.15.5, and 0.15.4:\n\n```\nTensorDict update_              returns, s is a TensorDict\nTensorDict update(inplace=True) returns, s is a TensorDict\nTensorDict set_                 returns, s is a TensorDict\nTensor     update_              raises TypeError\nTensor     update(inplace=True) raises _InplaceWriteError\nTensor     set_                 raises _InplaceWriteError\n```\n\nOn 0.15.0 and 0.14.3 the first three lines are the same, and the two `_InplaceWriteError` lines say `ValueError`. 0.14.3 is the oldest release I ran.\n\n## Expected behavior\n\nThe three calls should raise for a nested tensordict, as they do for a tensor entry. The docstring of `update` says that with `inplace=True` a value whose key exists \"is copied into the existing tensor, which keeps its storage\", and a string cannot be copied into the tensors of `td[\"s\"]`.\n\n## Cause\n\n`TensorDict._set_str`, in its in-place branch, writes into `dest`, the nested tensordict, in one of two ways. For `update(value, inplace=True)` it takes the best-attempt path and calls `dest.update(value, inplace=True)` with `value` the `NonTensorData`. For `update_` and `set_` it calls `dest.copy_(value)`, and `TensorDictBase.copy_` calls `update_`. Both loop over the entries of `value`. A `NonTensorData` has no keys (`list(NonTensorData(\"w\", batch_size=[3]).keys())` is `[]`), so nothing is copied and nothing raises. `TensorDict(b=torch.zeros(3), batch_size=[3]).copy_(NonTensorData(\"w\", batch_size=[3]))` returns with `b` unchanged.\n\nI have not checked the code paths of the lazy stack and of `PersistentTensorDict`, only their results.\n\n## System info\n\ntensordict main (6088d37882), torch 2.14.1, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "This reproduces on `main` (f527c3f6c0), and it stays open because a raise changes calls that work today, and a wider case needs a decision.\n\nWhen the source has another matching key, `update_` and `copy_` also drop the string over a tensor entry. They copy the tensors, then copy a non-tensor value only into a non-tensor entry.\n\nThe workaround, with the script's names, writes without `inplace` and replaces the entry:\n\n```python\ntd = TensorDict(s=TensorDict(b=torch.zeros(3), batch_size=[3]), batch_size=[3])\ntd.update(value)  # or td.set(\"s\", value[\"s\"])\nprint(td[\"s\"])\n# w\n```\n\nOther references to the old nested tensordict keep its tensors. On an h5 `PersistentTensorDict`, `td[\"s\"]` then reads back `b'w'`.\n\nThe options:\n- Raise for a non-tensor value written in place over a tensordict or tensorclass, except into a lazy stack of `NonTensorData`, which takes it today.\n- Raise also in the `update_` and `copy_` route above, for tensor entries too, after the tensors are copied.\n- Leave it as it is, with the workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3849",
+   "title": "[BugFix] Writing a string at an index over a tensor entry raises an error that names the key",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:57Z"
+}
