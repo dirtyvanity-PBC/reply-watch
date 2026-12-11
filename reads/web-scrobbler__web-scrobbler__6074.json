@@ -1,0 +1,47 @@
+{
+ "url": "https://github.com/web-scrobbler/web-scrobbler/issues/6074",
+ "repo": "web-scrobbler/web-scrobbler",
+ "number": 6074,
+ "title": "[youtube-music] mediaSession updates independently of UI not tracked",
+ "state": "open",
+ "author": "ikirudennis",
+ "assoc": "NONE",
+ "created": "2026-05-28",
+ "updated": "2026-09-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ikirudennis"
+  },
+  {
+   "name": "confirmed",
+   "by": "rob9315"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nI'm finding that the tracks which are parsed incorrectly happen when I'm listening to a playlist. If the track is parsed incorrectly, I pause the track, wait a second (not sure if it's necessary to wait), and then un-pause the track, and it parses correctly then. So, it's like there's a different parsing mechanism for playing \"one track after another\" versus \"this is the first track that web-scrobbler is parsing. Related to #2261 \n\n**How to reproduce**\nSteps to reproduce the behavior:\n1. In Youtube Music, play a playlist which contains a track with a `-` or `/` or some other character which could cause the track parsing to be possibly unclear.\n2. The track title is parsed incorrectly\n3. Pause playing\n4. Click play\n5. The track title is parsed correctly\n\n**Expected behavior**\nThe track title parsing should work the same whether the song is played as part of a playlist. It should not require pausing and playing the track to get the track title to be parsed correctly.\n\n**Environment (please complete the following information)**\n-   OS: Fedora 44\n-   Browser: Firefox\n-   Extension version: 3.21.0\n\n**Additional context**\nI previously posted most of this information as a comment on #2261 and was asked to create this new issue to better track its resolution.\n",
+ "comments": [
+  {
+   "author": "rob9315",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-05-31",
+   "body": "i made an example playlist with the song from #2261 that exhibits this behaviour:\nhttps://music.youtube.com/playlist?list=PL1ADyqg5modQNpbJx6mOi-1aMy8O_6n3a"
+  },
+  {
+   "author": "rob9315",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-05-31",
+   "body": "this happens because of the injected script that only updates when the ui updates, this does however not account for the `mediaSession.metadata` updating independently.\nhttps://github.com/web-scrobbler/web-scrobbler/blob/ea09c2dfb8b46a9ba473b3e4b108b7cfed6aa46b/src/connectors/youtube-music-dom-inject.ts#L40-L47\nyoutube-music apparently fails to do this correctly immediately in playlists when switching to the next track in a playlist. it happens shortly after we observe it and then the mediaSession seems fine.\n\nwhen the album isn't present (or is an empty string), the codepath to process a youtube title is hit \nhttps://github.com/web-scrobbler/web-scrobbler/blob/ea09c2dfb8b46a9ba473b3e4b108b7cfed6aa46b/src/connectors/youtube-music.ts#L64-L68"
+  },
+  {
+   "author": "rob9315",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-05-31",
+   "body": "while switching to observing the mediaSession directly should fix this mostly (and i am hugely in favor of doing that), checking for `null` instead of nullish values here would make a lot more sense given the wrong metadata detected during state transitions:\n- `MediaMetadata { title: \"Only Game in Town\", artist: \"mekaloton\", album: \"\", artwork: (1) […] }\nyoutube-music-dom-inject.js:9:7`\n- `MediaMetadata { title: \"Blu-Bop\", artist: \"Bela Fleck And The Flecktones\", album: \"\", artwork: (1) […] }\nyoutube-music-dom-inject.js:9:7`\n\nthis should also be what is responsible for incorrectly not finding the album and intermittent \"track is not recognized\" notifications, maybe."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

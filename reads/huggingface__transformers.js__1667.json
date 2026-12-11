@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/huggingface/transformers.js/issues/1667",
+ "repo": "huggingface/transformers.js",
+ "number": 1667,
+ "title": "Error on translation",
+ "state": "open",
+ "author": "thomas-0816",
+ "assoc": "NONE",
+ "created": "2026-05-01",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "thomas-0816"
+  },
+  {
+   "name": "contributions-welcome",
+   "by": "nico-martin"
+  }
+ ],
+ "assignees": [],
+ "body": "### System Info\n\n\"@huggingface/transformers\": \"^4.2.0\",\n\n```\n# example from https://huggingface.co/docs/transformers.js/api/models\n\nimport { AutoModelForSeq2SeqLM, AutoTokenizer } from \"/node_modules/@huggingface/transformers/dist/transformers.min.js\";\n\nconst tokenizer = await AutoTokenizer.from_pretrained('Xenova/t5-small');\nconst model = await AutoModelForSeq2SeqLM.from_pretrained('Xenova/t5-small');\n\nconst { input_ids } = await tokenizer('translate English to German: I love transformers!');\nconst outputs = await model.generate(input_ids);\nconst decoded = tokenizer.decode(outputs[0], { skip_special_tokens: true });\n```\n\ngives in Chromium 147.0.7727.116:\n\n```\ntransformers.min.js:12 Uncaught Error: Can't create a session. ERROR_CODE: 1, ERROR_MESSAGE: qdq_actions.cc:137 TransposeDQWeightsForMatMulNBits Missing required scale: shared.weight_merged_0_scale for node: shared.weight_transposed_DequantizeLinear\n    at Le (transformers.min.js:12:31247)\n    at Id (transformers.min.js:13:22953)\n    at async $2.loadModel (transformers.min.js:13:35835)\n    at async gd.createInferenceSessionHandler (transformers.min.js:13:37556)\n    at async u2.create (transformers.min.js:10:47888)\n    at async Pc (transformers.min.js:13:54332)\n    at async transformers.min.js:37:16886\n    at async Promise.all (index 1)\n    at async RT (transformers.min.js:37:16743)\n    at async Promise.all (index 0)\nLe @ transformers.min.js:12\nId @ transformers.min.js:13\nawait in Id\nP2 @ transformers.min.js:13\nloadModel @ transformers.min.js:13\ncreateInferenceSessionHandler @ transformers.min.js:13\ncreate @ transformers.min.js:10\nawait in create\nn @ transformers.min.js:13\nPromise.then\nPc @ transformers.min.js:13\nawait in Pc\n(anonymous) @ transformers.min.js:37\nawait in (anonymous)\nRT @ transformers.min.js:37\nfrom_pretrained @ transformers.min.js:37\nawait in from_pretrained\nfrom_pretrained @ transformers.min.js:37\nawait in from_pretrained\n(anonymous) @ transformers_translate.html:14\n```\n\n### Environment/Platform\n\n- [x] Website/web-app\n- [ ] Browser extension\n- [ ] Server-side (e.g., Node.js, Deno, Bun)\n- [ ] Desktop app (e.g., Electron)\n- [ ] Other (e.g., VSCode extension)\n\n### Description\n\nsee above\n\n### Reproduction\n\nsee above",
+ "comments": [
+  {
+   "author": "thomas-0816",
+   "assoc": "NONE",
+   "date": "2026-05-01",
+   "body": "```\n// example from https://huggingface.co/docs/transformers.js/pipelines\n\nimport { pipeline } from \"/node_modules/@huggingface/transformers/dist/transformers.min.js\";\n\nconst translator = await pipeline(\n  \"translation\",\n  \"Xenova/nllb-200-distilled-600M\",\n);\n\n// Translate from English to Greek\nconst result = await translator(\"I like to walk my dog.\", {\n  src_lang: \"eng_Latn\",\n  tgt_lang: \"ell_Grek\",\n});\n// [ { translation_text: 'Μου αρέσει να περπατάω το σκυλί μου.' } ]\n\n// Translate back to English\nconst result2 = await translator(result[0].translation_text, {\n  src_lang: \"ell_Grek\",\n  tgt_lang: \"eng_Latn\",\n});\n\n```\ngives:\n\n```\ntransformers.min.js:12 Uncaught Error: Can't create a session. ERROR_CODE: 1, ERROR_MESSAGE: qdq_actions.cc:137 TransposeDQWeightsForMatMulNBits Missing required scale: model.shared.weight_merged_0_scale for node: model.shared.weight_transposed_DequantizeLinear\n    at Le (transformers.min.js:12:31247)\n    at Id (transformers.min.js:13:22953)\n    at async $2.loadModel (transformers.min.js:13:35835)\n    at async gd.createInferenceSessionHandler (transformers.min.js:13:37556)\n    at async u2.create (transformers.min.js:10:47888)\n    at async Pc (transformers.min.js:13:54332)\n    at async transformers.min.js:37:16886\n    at async Promise.all (index 1)\n    at async RT (transformers.min.js:37:16743)\n    at async Promise.all (index 0)\nLe @ transformers.min.js:12\nId @ transformers.min.js:13\nawait in Id\nP2 @ transformers.min.js:13\nloadModel @ transformers.min.js:13\ncreateInferenceSessionHandler @ transformers.min.js:13\ncreate @ transformers.min.js:10\nawait in create\nn @ transformers.min.js:13\nPromise.then\nPc @ transformers.min.js:13\nawait in Pc\n(anonymous) @ transformers.min.js:37\nawait in (anonymous)\nRT @ transformers.min.js:37\nfrom_pretrained @ transformers.min.js:37\nawait in from_pretrained\nfrom_pretrained @ transformers.min.js:37\nawait in from_pretrained\nJce @ transformers.min.js:37\nawait in Jce\n(anonymous) @ transformers_translate.html:13\n\n```"
+  },
+  {
+   "author": "nico-martin",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "Hi @thomas-0816, thanks for reporting both examples. In Chromium with WASM/q8, T5 loaded and the NLLB English → Greek → English example completed on both 4.3.2 and tested main (`367b140f`).\n\nThere’s still a separate bug in the T5 example: `generate(input_ids)` doesn’t pass the required inputs. Passing the full tokenizer result worked on both builds:\n\n```js\nconst inputs = await tokenizer('translate English to German: I love transformers!');\nconst outputs = await model.generate({ ...inputs });\nconst decoded = tokenizer.decode(outputs[0], { skip_special_tokens: true });\n```\n\nThe docs correction is in #1961.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

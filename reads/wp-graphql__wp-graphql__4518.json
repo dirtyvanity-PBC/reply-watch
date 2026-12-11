@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/wp-graphql/wp-graphql/issues/4518",
+ "repo": "wp-graphql/wp-graphql",
+ "number": 4518,
+ "title": "ACF loaded after `plugins_loaded` (bundled/included in a theme) is never detected — integration silently disabled",
+ "state": "open",
+ "author": "rvola",
+ "assoc": "NONE",
+ "created": "2026-06-02",
+ "updated": "2026-10-21",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "scope: extensions",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "effort: low",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "impact: med",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "status: actionable",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "dep: acf",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "has: workaround",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "plugin: acf",
+   "by": "jasonbahl"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nThe plugin bootstraps on `plugins_loaded` priority 50 (`wpgraphql-acf.php:56`) and\n  checks `class_exists('ACF')` once in `can_load_plugin()` (`src/WPGraphQLAcf.php:215`).\n  If that check fails, `init()` adds admin/debug notices and `return`s permanently\n  (`src/WPGraphQLAcf.php:35-38`), with no retry.\n\n  When ACF is not a standard plugin but is included from a theme (a documented ACF\n  distribution method), it loads during theme setup — i.e. AFTER `plugins_loaded@50`.\n  So ACF is absent at detection time, the integration never initializes, and no ACF\n  fields appear in the schema. CPT types still exist (created by WPGraphQL core), which\n  makes the failure look like a field-mapping bug rather than a load-order one.\n\n  Because `$wp_graphql_acf` is a local variable (`wpgraphql-acf.php:55`), there is also\n  no clean way to re-arm the integration after ACF becomes available.\n\n\n### Steps to reproduce\n\n  ### Steps to reproduce\n  1. Do NOT activate ACF as a plugin.\n  2. Include ACF Pro from the theme (e.g. `include_once .../acf.php` in functions.php).\n  3. Activate WPGraphQL + WPGraphQL for ACF as plugins.\n  4. Query a CPT with a field group set to show_in_graphql → field group is missing.\n\n### PHP or JSON export of the ACF Field Group(s)\n\n_No response_\n\n### Additional context\n\n_No response_\n\n### WPGraphQL Version\n\n2.14.1\n\n### WPGraphQL For ACF Version\n\n2.6.1\n\n### ACF (Advanced Custom Fields) Version. Free or Pro?\n\n6.8.2\n\n### WordPress Version\n\n7.0\n\n### PHP Version\n\n8.4\n\n### Additional enviornment details\n\n_No response_\n\n### Please confirm that you have searched existing issues in the repo.\n\n- [x] Yes\n\n### Please confirm that you have disabled ALL plugins except for WPGraphQL, WPGraphQL For ACF, ACF, etc.\n\n- [x] Yes\n- [ ] My issue is with compatibility with a specific WordPress plugin, and I have listed all my installed plugins (and version info) above.",
+ "comments": [
+  {
+   "author": "jasonbahl",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-21",
+   "body": "Thanks for tracking this down so precisely, the file and line references made it quick to confirm.\n\nYou're right. WPGraphQL for ACF checks for ACF once on `plugins_loaded` (priority 50), and a theme's `functions.php` isn't loaded until after that, so when ACF is bundled in a theme the check fails and the plugin bows out. It's also completely silent, because the admin notice and the GraphQL debug message both re-run the same check later in the request, when ACF does exist, so they decide there's nothing to report. I didn't reproduce it end to end, but the load order makes it unambiguous.\n\nUntil it's fixed, loading ACF from a must-use plugin instead of the theme works, since mu-plugins load before `plugins_loaded`.\n\nDevelopment has moved to the WPGraphQL monorepo, so I've moved this issue here to track the fix. The likely fix is to defer the ACF detection to `after_setup_theme`, which still runs before `init`, so everything the plugin hooks there stays in place.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

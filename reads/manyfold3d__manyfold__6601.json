@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/manyfold3d/manyfold/issues/6601",
+ "repo": "manyfold3d/manyfold",
+ "number": 6601,
+ "title": "Manyfold issue trying to resolve a bunch of merges",
+ "state": "open",
+ "author": "SShadow1974",
+ "assoc": "NONE",
+ "created": "2026-07-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Floppy"
+  },
+  {
+   "name": "priority:med",
+   "by": "Floppy"
+  }
+ ],
+ "assignees": [],
+ "body": "(Note, I use Claude to help me figure out why Manyfold was failing. I am NOT a coder, I'm just a dumb user. I can help with troubleshooting as long as you guide my hand and remember I'm dumb.)\n\n**Describe the bug**\n\nResolving \"nesting\" category problems via the merge resolution strategy consistently throws `NoMethodError (undefined method 'contained_models' for nil)` in `resolve_by_merging`, resulting in a 500 error. This happens 100% of the time (4/4 attempts) when resolving nesting problems this way.\n\n**To Reproduce**\n\n1. Go to `/problems?category[]=nesting`\n2. Select one or more nesting problems\n3. Choose the merge resolution strategy and submit (`POST /problems/resolve`)\n4. Request fails with a 500 error\n\n**Expected behavior**\n\nThe nesting problem should resolve via merge without error.\n\n**Environment**\n- Manyfold version: 0.143.0 (51d6f822)\n- Deployment: Docker (linuxserver.io image), reverse proxied via Nginx Proxy Manager\n- Browser: Chrome 150\n\n**Stack trace**\n\n```\nNoMethodError (undefined method 'contained_models' for nil):\n\napp/controllers/problems_controller.rb:127:in 'ProblemsController#resolve_by_merging'\napp/controllers/problems_controller.rb:67:in 'block in ProblemsController#resolve'\napp/controllers/problems_controller.rb:58:in 'ProblemsController#resolve'\napp/controllers/application_controller.rb:136:in 'ApplicationController#switch_locale'\n```\n\n**Additional context**\n\nThis reproduced identically across 4 separate attempts, at different times, with the request completing in 3–10 seconds each time (i.e. not a timeout — Rails returns the 500 directly). Confirmed via Nginx Proxy Manager access logs that the upstream (Manyfold) itself returned the 500, not a proxy-level failure. Ruled out resource exhaustion (host has 32GB RAM with 8GB swap added mid-testing; error is identical with or without memory pressure).\n\nIt looks like `resolve_by_merging` is calling `.contained_models` on an object that's coming back `nil` — possibly the merge target model isn't being resolved/found correctly for nesting-category problems specifically.",
+ "comments": [
+  {
+   "author": "Floppy",
+   "assoc": "COLLABORATOR",
+   "date": "2026-07-08",
+   "body": "Thanks, I'll investigate!"
+  },
+  {
+   "author": "Floppy",
+   "assoc": "COLLABORATOR",
+   "date": "2026-07-27",
+   "body": "I've not been able to replicate this, I wonder if these are outdated problems perhaps. Could you try running `bin/manyfold problems prune` (see https://manyfold.app/sysadmin/advanced_tasks.html for more on how). The problems might get removed, and if you think there *should* still be problems for those models, run a \"rescan all files\" on them separately. Let me know what happens...!"
+  },
+  {
+   "author": "SShadow1974",
+   "assoc": "NONE",
+   "date": "2026-07-28",
+   "body": "`me@Linux-Server:/$ docker exec -it manyfold bundle exec /usr/src/app/bin/manyfold problems prune\n/usr/src/app/config/initializers/zaru.rb:4: warning: already initialized constant Zaru::UNICODE_WHITESPACE\n/usr/src/app/vendor/bundle/ruby/3.4.0/gems/zaru-1.1/lib/zaru.rb:7: warning: previous definition of UNICODE_WHITESPACE was here\nServer: aff73d9e4073, Context: rails, Role: web, data: {cpu: {one_min: 3.85, five_min: 2.0, fifteen_min: 1.55}, memory: 0.20977664e9, disk: {available: 628250939392, total: 3936818806784, used: 3308567867392}}\n/usr/src/app/config/initializers/file_handlers.rb:18: warning: already initialized constant FileHandlers::ALL_HANDLERS\n/usr/src/app/app/lib/file_handlers.rb:2: warning: previous definition of ALL_HANDLERS was here\nScoped order is ignored, use :cursor with :order to configure custom order.\nINFO  2026-07-28T23:16:35.719Z pid=517 tid=1wl: Sidekiq 8.0.10 connecting to Redis with options {size: 10, pool_name: \"internal\", url: \"redis://redis:6379/1\"}\n[ActiveJob] [Upgrade::PruneOrphanedProblems] [4e9d58ea-57d3-4248-a0fa-2929dce77f6d] Performing Upgrade::PruneOrphanedProblems (Job ID: 4e9d58ea-57d3-4248-a0fa-2929dce77f6d) from Sidekiq(default)\n[ActiveJob] [Upgrade::PruneOrphanedProblems] [4e9d58ea-57d3-4248-a0fa-2929dce77f6d] Scoped order is ignored, use :cursor with :order to configure custom order.\n[ActiveJob] [Upgrade::PruneOrphanedProblems] [4e9d58ea-57d3-4248-a0fa-2929dce77f6d] [JobIteration::Iteration] Completed iterating. times_interrupted=0 total_time=5.415\n[ActiveJob] [Upgrade::PruneOrphanedProblems] [4e9d58ea-57d3-4248-a0fa-2929dce77f6d] Performed Upgrade::PruneOrphanedProblems (Job ID: 4e9d58ea-57d3-4248-a0fa-2929dce77f6d) from Sidekiq(default) in 5433.88ms\nme@Linux-Server:/$ `\nAfter running that, it started fixing the stuck @ Merge All (the @ is a spinning circle) that the files had been stuck on for more than a week - which persisted through reboots and even a move of the docker container files to another volume. LMAO. There are still some hanger-ons... But hopefully they'll figure themselves out soon enough.\n"
+  },
+  {
+   "author": "Floppy",
+   "assoc": "COLLABORATOR",
+   "date": "2026-07-29",
+   "body": "OK, that's good. Fixing those \"stuck\" problems (which normally aren't really stuck, it's often bad UI) is on the list. There's also a big improvement to memory performance in the next release, which might help a lot."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/select2/select2/issues/6400",
+ "repo": "select2/select2",
+ "number": 6400,
+ "title": "Select2 multiple dropdown mispositions on first open when rendered selection has margin-bottom: 0",
+ "state": "open",
+ "author": "Cozmoz",
+ "assoc": "NONE",
+ "created": "2026-04-21",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "confirmed bug",
+   "by": "kevin-brown"
+  },
+  {
+   "name": "4.x",
+   "by": "kevin-brown"
+  },
+  {
+   "name": "compatibility",
+   "by": "kevin-brown"
+  },
+  {
+   "name": "feature: multi-select",
+   "by": "kevin-brown"
+  },
+  {
+   "name": "feature: dropdown",
+   "by": "kevin-brown"
+  }
+ ],
+ "assignees": [],
+ "body": "When using Select2 with a multiple select/tag input inside a Bootstrap modal, the dropdown is positioned too far to the left on the first open. Closing and reopening the dropdown positions it correctly.\n\nThis appears to happen when custom CSS changes the rendered multiple-selection layout, specifically setting:\n\n`.select2-selection__rendered {\n  margin-bottom: 0;\n}\n`\n\nThe issue only occurs on the first open. On subsequent opens, Select2 positions the dropdown correctly.\n\n**Expected Behavior**\nThe dropdown should align with the visible Select2 container on first open.\n\n**Actual Behavior**\nOn first open, the detached dropdown container receives an incorrect inline left value.\n\nExample first open:\n\n`<span class=\"select2-container select2-container--select-tags select2-container--open\"\n      style=\"position: absolute; top: 76.25px; left: 68.4px;\">\n`\n\nAfter closing and reopening:\n\n`<span class=\"select2-container select2-container--select-tags select2-container--open\"\n      style=\"position: absolute; top: 76.25px; left: 76px;\">\n`\n\nSo the first-open dropdown is offset by about 7.6px.\n\n**Steps To Reproduce**\n\n1. Create a multiple Select2 tags input inside a Bootstrap modal.\n2. Use a custom theme/style for the rendered selection, including:\n\n`.select2-selection__rendered {\n  margin-bottom: 0;\n}\n`\n\n3. Open the modal.\n4. Open the Select2 tags dropdown for the first time.\n5. Observe that the dropdown is shifted left.\n6. Close and reopen the dropdown.\n7. Observe that the dropdown aligns correctly.\n\n**Relevant Observations**\nThe visible Select2 container and first-open dropdown have different left values:\n\n`\ncontainer.getBoundingClientRect().left // 76\ndropdownContainer.getBoundingClientRect().left // 68.4\n`\nOn second open, both align at 76.\n\nThis suggests Select2 may be measuring the selection/container before layout has fully settled on first open, then using the corrected dimensions on subsequent opens.\n\n**Workaround**\nUsing the select’s immediate wrapper as dropdownParent fixed the issue:\n\n`\n$('#statusTag').select2({\n  tags: true,\n  theme: 'select-tags',\n  width: '100%',\n  dropdownParent: $('#statusTagWrapper')\n});\n`\nPreviously, the dropdown parent was the modal/offcanvas ancestor. Changing it to the direct wrapper made the first-open positioning correct.\n\n**Suggested Fix**\nSelect2 could remeasure the selection container after rendering the dropdown but before finalizing the dropdown container’s inline left/top, especially for multiple/tag selections where .select2-selection__rendered can affect layout.\n\nPotentially, _positionDropdown() could use the final rendered container rect after dropdown/results insertion, or schedule a microtask / animation-frame measurement before setting the first-open inline position.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

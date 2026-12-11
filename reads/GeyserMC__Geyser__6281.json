@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/GeyserMC/Geyser/issues/6281",
+ "repo": "GeyserMC/Geyser",
+ "number": 6281,
+ "title": "Mapping api v2 predicate property fishing_rod_cast or crossbow charged Not compatible with Java players",
+ "state": "open",
+ "author": "llsssssdsfa3t24wfeerwds",
+ "assoc": "NONE",
+ "created": "2026-04-02",
+ "updated": "2026-04-30",
+ "labels": [
+  {
+   "name": "Confirmed Bug",
+   "by": "onebeastchris"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nMapping api v2 predicate property fishing_rod_cast or crossbow charged Not compatible with Java players\nFor example, if I use a fishing rod with a Java player, the condition \"property\": \"fishing_rod_cast\",\n\n\"type\": \"condition\" will not work, and the model will remain as is. However, if I use it as a Bedrock player and use a fishing rod, the cast condition will work.\n\n### To Reproduce\n\nMapping api v2 predicate property fishing_rod_cast or crossbow charged Not compatible with Java players\nFor example, if I use a fishing rod with a Java player, the condition \"property\": \"fishing_rod_cast\",\n\n\"type\": \"condition\" will not work, and the model will remain as is. However, if I use it as a Bedrock player and use a fishing rod, the cast condition will work.\n\n### Expected behaviour\n\nMapping api v2 predicate property fishing_rod_cast or crossbow charged Not compatible with Java players\nFor example, if I use a fishing rod with a Java player, the condition \"property\": \"fishing_rod_cast\",\n\n\"type\": \"condition\" will not work, and the model will remain as is. However, if I use it as a Bedrock player and use a fishing rod, the cast condition will work.\n\n### Screenshots / Videos\n\nhttps://github.com/user-attachments/assets/dcb1d513-64ae-4ccf-b2ff-e98aff612465\n\n### Server Version and Plugins\n\n_No response_\n\n### Geyser Dump\n\n_No response_\n\n### Geyser Version\n\nBuild #1109 · 30‏/3‏/2026\n\n### Minecraft: Bedrock Edition Device/Version\n\n_No response_\n\n### Additional Context\n\n_No response_",
+ "comments": [
+  {
+   "author": "onebeastchris",
+   "assoc": "MEMBER",
+   "date": "2026-04-04",
+   "body": "Hello! There seems to be a translation or understanding issue here - Geyser mappings have no effect on Java players by design. Can you rephrase it to better show what the issue is? \nIf you are talking about the missing fishing hook \"line\", that is not something we can resolve on Geyser's end unfortunately"
+  },
+  {
+   "author": "llsssssdsfa3t24wfeerwds",
+   "assoc": "NONE",
+   "date": "2026-04-16",
+   "body": "My intention was not that in the other fishing rod stage (cast), its effect does not apply to the Bedrock stage.\n\nFor example, I used the base fishing_rod model like this:\n\n\"predicate\": {\n  \"expected\": false,\n  \"property\": \"fishing_rod_cast\",\n  \"type\": \"condition\"\n},\n\"priority\": 0\n\nSo that the other fishing rod cast model appears at the casting stage:\n\n\"bedrock_identifier\": \"fairyset_fishing_rod_cast\",\n\"bedrock_options\": {\n  \"display_handheld\": true,\n  \"icon\": \"fairyset_fishing_rod_cast\"\n},\n\"predicate\": {\n  \"property\": \"fishing_rod_cast\",\n  \"type\": \"condition\"\n},\n\"priority\": 1,\n\"type\": \"definition\"\n\nAt this stage (casting), it is supposed to display fairyset_fishing_rod_cast, and this is exactly what happens when I test it as a Bedrock player.\n\nHowever, the problem occurs only when a Java player casts the fishing rod. When it enters the cast stage, it does not work for Bedrock players. It stays on the fairyset_fishing_rod stage as if this part does not exist:\n\n\"predicate\": {\n  \"property\": \"fishing_rod_cast\",\n  \"type\": \"condition\"\n},\n\"priority\": 1,\n\"type\": \"definition\"\n\n<img width=\"645\" height=\"319\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/ef39c21a-41d3-45a9-ac2d-c6ac17dcb59b\" />\njava cast player\n\n<img width=\"1973\" height=\"841\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/67dc10a4-31c5-4c9b-a5e2-10380cf879a8\" /> \nbedrock cast player\n\n"
+  },
+  {
+   "author": "llsssssdsfa3t24wfeerwds",
+   "assoc": "NONE",
+   "date": "2026-04-16",
+   "body": "<img width=\"1691\" height=\"1030\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/65f2c8f1-62f0-4c1f-81c4-266d3de53ea8\" /> As you can see, the fishing rod is supposed to work during the cast stage, but strangely, even in the cast stage, no change occurs to apply the fishing_rod_cast mapping condition."
+  },
+  {
+   "author": "llsssssdsfa3t24wfeerwds",
+   "assoc": "NONE",
+   "date": "2026-04-16",
+   "body": "<img width=\"2258\" height=\"716\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/2082acec-ef62-4548-ac6c-df4b109c4041\" /> As you can see here, the condition works correctly when a Bedrock player uses the fishing rod.\nSo the issue only occurs when receiving data from Java players."
+  },
+  {
+   "author": "llsssssdsfa3t24wfeerwds",
+   "assoc": "NONE",
+   "date": "2026-04-16",
+   "body": "> Hello! There seems to be a translation or understanding issue here - Geyser mappings have no effect on Java players by design. Can you rephrase it to better show what the issue is? If you are talking about the missing fishing hook \"line\", that is not something we can resolve on Geyser's end unfortunately\n\n-"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

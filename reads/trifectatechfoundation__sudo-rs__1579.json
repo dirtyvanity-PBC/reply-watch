@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/trifectatechfoundation/sudo-rs/issues/1579",
+ "repo": "trifectatechfoundation/sudo-rs",
+ "number": 1579,
+ "title": "Interactive password prompt broken when sudo-rs is invoked from non-standard PTY setups (e.g., kiro-cli)",
+ "state": "open",
+ "author": "iiwaasnet",
+ "assoc": "NONE",
+ "created": "2026-05-04",
+ "updated": "2026-06-25",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "iiwaasnet"
+  },
+  {
+   "name": "help wanted",
+   "by": "squell"
+  }
+ ],
+ "assignees": [],
+ "body": "When sudo-rs is invoked from kiro-cli (an AI coding assistant that executes shell commands), the interactive password prompt hangs —keystrokes are not properly transferred and raw escape sequences appear instead of typed characters. Classic sudo works fine in the same environment.\n  \n  Steps to reproduce:\n  \n  1. Run kiro-cli chat on Ubuntu 26.04\n  2. Have it execute sudo -k && sudo whoami\n  3. Password prompt hangs, input is garbled\n  \n  Evidence:\n  \n  - sudo -k && sudo whoami → hangs, no usable password prompt (sudo-rs 0.2.13)\n  - sudo.ws -k && sudo.ws whoami → works perfectly, password prompt appears and accepts input (classic sudo 1.9.17)\n  - Tested in multiple terminal emulators (kitty, built-in terminal) — same behavior\n  - On WSL2 with Ubuntu 25 (classic sudo), sudo works fine in the same tool\n  \n  Expected behavior:\n  \n  sudo-rs should handle the password prompt the same way classic sudo does, regardless of how the PTY is set up by the calling application.\n  \n  Environment:\n  \n  - sudo-rs 0.2.13-0ubuntu1\n  - Ubuntu 26.04 LTS\n  - Classic sudo 1.9.17 (works correctly)\n  - kiro-cli 2.2.0\n  \n  Related:\n  \n- kiro-cli issue: https://github.com/kirodotdev/Kiro/issues/7997 (https://github.com/kirodotdev/Kiro/issues/7997)\n- Related: https://github.com/trifectatechfoundation/sudo-rs/issues/1578",
+ "comments": [
+  {
+   "author": "bjorn3",
+   "assoc": "COLLABORATOR",
+   "date": "2026-05-05",
+   "body": "Quoting your comment on the Kiro issue tracker:\n\n>  Raw escape sequences (e.g. [99;5u,\n> [27) appear instead of the typed characters\n\nWe don't use those raw escape sequences at all. The only control characters we use in the password prompt are BEL (if `-B`/`--bell` is passed) and `BS` (backspace, to erase feedback). Are they perhaps escape sequences emitted by kiro-cli that got interspersed by output from sudo-rs? How does kiro-cli handle subprocesses? Does it run them in a separate session+pty that it proxies? Does it run them in a separate session without controlling pty? Or does it run with the same pty attached while still trying to use the pty at the same time? If the last one, that is bound to lead to trouble even when you change stdio if the program uses `/dev/tty` (like og sudo and sudo-rs)\n\nI won't be able to debug this locally myself. According to the docs, Kiro requires an account, and I don't want to accept any terms of service for AI things."
+  },
+  {
+   "author": "iiwaasnet",
+   "assoc": "NONE",
+   "date": "2026-05-05",
+   "body": "> We don't use those raw escape sequences at all. The only control characters we use in the password prompt are BEL (if -B/--bell is passed) and BS (backspace, to erase feedback).\n\nI am not sure those symbols have any specific meaning, i just saw some of those trying to type the password in sudo prompts in `kiro-cli`.\nIn general, i am not able to answer any of those questions as i am just a user of kiro-cli.\n\n"
+  },
+  {
+   "author": "squell",
+   "assoc": "MEMBER",
+   "date": "2026-05-18",
+   "body": "What happens if you use kiro-cli with ogsudo with `Defaults pwfeedback` enabled in `/etc/sudoers`? sudo-rs and ogsudo are aligning on the codepath taken for passwords with the next release of ogsudo and I am guessing similar artefacts will be seen there (or else with the next upcoming release of ogsudo). The password entry routine in sudo-rs is based on that in ogsudo."
+  },
+  {
+   "author": "iiwaasnet",
+   "assoc": "NONE",
+   "date": "2026-05-18",
+   "body": "Tested with Defaults pwfeedback enabled in /etc/sudoers.d/ using classic sudo (1.9.17) from within kiro-cli (2.3.0):\n\nResult: Authentication works — password is accepted and `sudo whoami` returns root. However, the visual feedback is broken.\n\nObserved behavior (consistent across multiple attempts):\n\n- Only a single * ever appears, regardless of how many characters are typed\n- The asterisk overwrites the [ at position 0 of the prompt line, so it renders as:\n\n> *sudo] password for user:\n\ninstead of showing asterisks after the colon\n\n- The actual password input buffer works correctly underneath — authentication succeeds every time\n\nWithout pwfeedback: classic sudo works perfectly in kiro-cli — prompt appears cleanly, password is accepted, no visual artifacts.\n\nSo there is indeed some interference with the feedback rendering in this PTY setup, but it doesn't break authentication like sudo-rs does (where the prompt hangs completely and input is garbled/unusable)."
+  },
+  {
+   "author": "3v1n0",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-05-22",
+   "body": "Can you see if #1591 or #1592 can help with this?"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}

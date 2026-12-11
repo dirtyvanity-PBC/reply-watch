@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/wezterm/wezterm/issues/8363",
+ "repo": "wezterm/wezterm",
+ "number": 8363,
+ "title": "Font rendering broken on some fonts, using bigger line height",
+ "state": "open",
+ "author": "rgm89git",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rgm89git"
+  },
+  {
+   "name": "PR welcome!",
+   "by": "bew"
+  },
+  {
+   "name": "T: fonts",
+   "by": "bew"
+  },
+  {
+   "name": "T: render",
+   "by": "bew"
+  }
+ ],
+ "assignees": [],
+ "body": "### What Operating System(s) are you seeing this problem on?\n\nLinux Wayland\n\n### Which Wayland compositor or X11 Window manager(s) are you using?\n\nNiri\n\n### WezTerm version\n\n20261113-224433-2f9851c0\n\n### Did you try the latest nightly build to see if the issue is better (or worse!) than your current version?\n\nYes, and I updated the version box above to show the version of the nightly that I tried\n\n### Describe the bug\n\nWhen using `line_height > 0` on fonts like Ioskeley Mono, some characters are broken on position, or have some glitches.\n\n***on line_height = 1:***\n<img width=\"350\" height=\"149\" alt=\"image\" src=\"https://github.com/user-attachments/assets/5ef0d3f1-f076-4f39-979c-034024a3dc9c\" />\n\n***on line_height = 1.2:***\n<img width=\"350\" height=\"176\" alt=\"image\" src=\"https://github.com/user-attachments/assets/1f9a8530-4754-47e5-9ddb-52fd0f4c4ec1\" />\n\n### To Reproduce\n\n_No response_\n\n### Configuration\n\n```\nc.font = wez.font_with_fallback({\n\t\"Ioskeley Mono Term\",\n\t\"Symbols Nerd Font Mono\",\n})\n\nc.font_size = 9\nc.cell_width = 0.9\nc.line_height = 1.2\n\nc.enable_wayland = true\nc.front_end = \"WebGpu\" ---@type 'WebGpu' | 'OpenGL' | 'Software'\nc.webgpu_power_preference = \"HighPerformance\"\n```\n\n### Expected Behavior\n\nThe fonts rendering normally, with the line height adjusted normally.\n\n### Logs\n\n_No response_\n\n### Anything else?\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:08Z"
+}
