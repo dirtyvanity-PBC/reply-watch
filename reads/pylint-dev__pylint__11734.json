@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11734",
+ "repo": "pylint-dev/pylint",
+ "number": 11734,
+ "title": "False-positive `undefined-variable` in type annotation",
+ "state": "open",
+ "author": "cdce8p",
+ "assoc": "MEMBER",
+ "created": "2026-10-24",
+ "updated": "2026-10-24",
+ "labels": [
+  {
+   "name": "typing",
+   "by": "cdce8p"
+  },
+  {
+   "name": "False Positive 🦟",
+   "by": "cdce8p"
+  },
+  {
+   "name": "C: undefined-variable",
+   "by": "cdce8p"
+  }
+ ],
+ "assignees": [],
+ "body": "```py\nclass Y:\n    def other(self) -> Y:  # false-positive undefined-variable\n        return self\n```\n```py\nE0602: Undefined variable 'Y' (undefined-variable)\n```\n\nTested with Python 3.14 and 3.15 where the evaluation of annotations is deferred by default.\nAdding `from __future__ import annotations` gets rid of the error.\n\n--\nRelated example with a class nested inside a function. Here the future import does **not** work.\n```py\ndef func():\n    class X:\n        def other(self) -> X:  # false-positive undefined-variable\n            return self\n```\n```py\nE0602: Undefined variable 'X' (undefined-variable)\n```\n\n--\nFor completeness, these cases would likely better be annotated using `typing.Self` though the error still shouldn't occur.\n\n--\nThis might be related to #8215.",
+ "comments": [
+  {
+   "author": "agustin18",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-24",
+   "body": "Reproduced on 3.14.7. One extra data point: with `--py-version=3.14` the top-level `Y` case is clean, but the nested `X` case still reports. Without the flag both report. So there look to be two paths here: the default version handling and the `node.name in node.root().locals` guard for local classes."
+  },
+  {
+   "author": "mbyrnepr2",
+   "assoc": "MEMBER",
+   "date": "2026-10-24",
+   "body": "The related example mentioned is covered by #8145."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11736",
+   "title": "Fix false positive for undefined-variable in deferred annotations",
+   "state": "open",
+   "author": "summeriver13",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11759",
+   "title": "Fix false-positive undefined-variable for nested class in type annotation",
+   "state": "open",
+   "author": "ansh-rohilla",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:08Z"
+}

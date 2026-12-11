@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11656",
+ "repo": "pylint-dev/pylint",
+ "number": 11656,
+ "title": "useless-suppression reported for deprecated-* messages that should be exempt",
+ "state": "open",
+ "author": "adityasinha-ghub",
+ "assoc": "NONE",
+ "created": "2026-10-13",
+ "updated": "2026-10-22",
+ "labels": [
+  {
+   "name": "False Positive 🦟",
+   "by": "Pierre-Sassoulas"
+  },
+  {
+   "name": "C: Pragma's",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\n\n`INCOMPATIBLE_WITH_USELESS_SUPPRESSION` in `pylint/constants.py` is meant to stop `useless-suppression` for `cyclic-import`, `duplicate-code` and the `deprecated-*` messages. For the `deprecated-*` messages it no longer works: the set still lists their old IDs (`W0402`, `W1505`, `W1511`, `W1512`, `W1513`). Since #6693 (2.15.0) those messages are `W4901`-`W4905`, with the old IDs kept only as `old_names`, and the suppression state in `FileState` is keyed by the current ID, so the old IDs never match. `cyclic-import` (`R0401`) and `duplicate-code` (`R0801`) kept their IDs and are still exempt.\n\n`sample.py`:\n\n```python\n\"\"\"Unused disables for two exempt messages.\"\"\"\n\n\ndef first():\n    \"\"\"Uses nothing deprecated.\"\"\"\n    return 1  # pylint: disable=deprecated-method\n\n\ndef second():\n    \"\"\"No import cycle here.\"\"\"\n    return 2  # pylint: disable=cyclic-import\n```\n\nReplacing the five IDs with `W4901`-`W4905` makes the false positive go away. I'm happy to open a PR with that change and a functional test.\n\n### Configuration\n\n```ini\n\n```\n\n### Command used\n\n```shell\npylint --disable=all --enable=useless-suppression,deprecated-method,cyclic-import sample.py\n```\n\n### Pylint output\n\n```python\n************* Module sample\nsample.py:6:0: I0021: Useless suppression of 'deprecated-method' (useless-suppression)\n```\n\n### Expected behavior\n\nNo `useless-suppression` for line 6, the same as for the `cyclic-import` disable on line 11.\n\n### Pylint version\n\n```shell\npylint 4.2.0-dev0\nastroid 4.3.4\nPython 3.14.2 (main, Dec  5 2025, 16:49:16) [Clang 17.0.0 (clang-1700.4.4.1)]\n```\n\nThe stale IDs are in every release since 2.15.0, including 4.1.3.\n\n### OS / Environment\n\nmacOS\n\n### Additional dependencies\n\n```python\n\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11657",
+   "title": "Fix useless-suppression false positive for deprecated-* messages",
+   "state": "open",
+   "author": "adityasinha-ghub",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:09Z"
+}

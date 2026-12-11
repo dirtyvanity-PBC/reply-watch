@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11769",
+ "repo": "pylint-dev/pylint",
+ "number": 11769,
+ "title": "False-positive `used-before-assignment` with walrus in nested dict literal",
+ "state": "open",
+ "author": "cdce8p",
+ "assoc": "MEMBER",
+ "created": "2026-10-31",
+ "updated": "2026-10-31",
+ "labels": [
+  {
+   "name": "False Positive 🦟",
+   "by": "cdce8p"
+  },
+  {
+   "name": "Assignment expression",
+   "by": "cdce8p"
+  },
+  {
+   "name": "C: used-before-assignment",
+   "by": "cdce8p"
+  }
+ ],
+ "assignees": [],
+ "body": "```py\nd = {\n    \"status\": {\n        \"a\": (\n            str(var) if (var := 2) else None  # <-- false-positive\n        ),\n    }\n}\n```\n```py\ntest.py:4:16: E0601: Using variable 'var' before assignment (used-before-assignment)\n```\n\nThis could be related to\n- #7538\n- #8486",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11770",
+   "title": "Fix false-positive used-before-assignment for walrus in nested dict values",
+   "state": "open",
+   "author": "inchang-ing",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "6282dd16d5e0bcf502ccc9361f8363af6660852c",
+   "repo": "inchang-ing/pylint",
+   "by": "inchang-ing",
+   "date": "2026-10-31"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:08Z"
+}

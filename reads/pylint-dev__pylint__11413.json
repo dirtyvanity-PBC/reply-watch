@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11413",
+ "repo": "pylint-dev/pylint",
+ "number": 11413,
+ "title": "False positive no-member for annotated Enum _value_",
+ "state": "open",
+ "author": "adamtheturtle",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-12",
+ "updated": "2026-10-10",
+ "labels": [
+  {
+   "name": "False Positive 🦟",
+   "by": "Pierre-Sassoulas"
+  },
+  {
+   "name": "enum",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\n\nThe [typing specification](https://typing.python.org/en/latest/spec/enums.html#member-values) allows an enum class to annotate `_value_` so checkers can enforce and infer its member value type.\n\n```python\nimport dataclasses\nimport datetime\nimport enum\nfrom collections.abc import Callable\n\n@dataclasses.dataclass(frozen=True)\nclass Payload:\n    formatter: Callable[[datetime.date], str]\n\ndef format_date(value: datetime.date) -> str:\n    return value.isoformat()\n\nclass FormatBase(enum.Enum):\n    _value_: Payload\n\n    def __call__(self, value: datetime.date) -> str:\n        return self._value_.formatter(value)\n\nclass Format(FormatBase):\n    _value_: Payload\n    DEFAULT = Payload(formatter=format_date)\n```\n\n### Command and output\n\n```console\n$ pylint --disable=all --enable=no-member example.py\nexample.py:16:15: E1101: Instance of '_value_' has no 'formatter' member (no-member)\n```\n\nMypy, Pyright, Pyrefly, and Ty accept the example without diagnostics.\n\n### Expected behavior\n\nNo `no-member` diagnostic: `_value_` is explicitly declared as `Payload`.\n\n### Versions\n\n```text\npylint 4.0.8\nastroid 4.0.4\nPython 3.14.4\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/adamtheturtle/literalizer/pull/4969",
+   "title": "Type date enum payloads",
+   "state": "closed",
+   "author": "adamtheturtle",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11416",
+   "title": "Fix no-member for annotated enum values",
+   "state": "open",
+   "author": "GruffElixir",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/pylint-dev/astroid/pull/3288",
+   "title": "Do not treat a bare annotation in an enum body as a member",
+   "state": "open",
+   "author": "kdelay",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:09Z"
+}

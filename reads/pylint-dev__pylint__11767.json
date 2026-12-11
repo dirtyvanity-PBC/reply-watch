@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11767",
+ "repo": "pylint-dev/pylint",
+ "number": 11767,
+ "title": "Instance attribute naming warnings depend on which modules are linted together",
+ "state": "open",
+ "author": "Redoubts",
+ "assoc": "NONE",
+ "created": "2026-10-30",
+ "updated": "2026-11-15",
+ "labels": [
+  {
+   "name": "False Positive 🦟",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\n\nPylint reports `invalid-name` on assignments to an imported class’s instance attributes when linting both modules together, but not when linting either module individually. Inline suppressions on those assignments are also ignored.\n\nReproduced with astroid 4.3.4 and pylint checkout `278fc1bec`.\n\n### Reproducer\n\n`model.py`:\n\n```\nclass Record:\n    FieldName = \"\"\n```\n\n`consumer.py`:\n\n```\nfrom model import Record\n\nrecord = Record()\nrecord.FieldName = \"value\"  # pylint: disable=invalid-name,useless-suppression\n```\n\n### Configuration\n\nn/a\n\n### Command used\n\n```shell\npylint --disable=all --enable=invalid-name \\\n    --class-attribute-naming-style=any --score=n \\\n    -j=1 consumer.py model.py\n```\n\n### Pylint output\n\n```python\nconsumer.py:4:0: C0103: Attribute name \"FieldName\" doesn't conform to snake_case naming style (invalid-name)\n```\n\n### Expected behavior\n\nno lint. especially when using -j=1 vs -j=0\n\n### Pylint version\n\n```shell\nlatest in 4.x series\n```\n\n### OS / Environment\n\nDebian 13, python 3.12\n\n### Additional dependencies\n\n```python\n\n```",
+ "comments": [
+  {
+   "author": "Dio77799",
+   "assoc": "NONE",
+   "date": "2026-11-15",
+   "body": "Reproduced this on Windows 11, Python 3.14.4, astroid 4.3.4, pylint `main` at 1d6a41917, with the files and command from the issue.\n\n| `-j` | `consumer.py model.py` | `model.py consumer.py` | one file only |\n|---|---|---|---|\n| 1 | C0103 | C0103 | clean |\n| 0 | C0103 | clean | clean |\n| 2 | C0103 | clean | clean |\n\nSo with `-j=1` it shows up in both orders, and with `-j=0` or `-j=2` only when `consumer.py` goes first (same result in 5 runs of each order). The inline disable doesn't hide it.\n\nWith #11768 (210f99ec9) every case in the table is clean.\n\nI also ran the new tests from #11768 on `main` without the fix: 4 failed, 5 passed. That's one more than the Linux run in the review, `[filenames2-2]` (jobs=2, consumer first) also fails on Windows. On the PR branch all 9 pass, and the `checker.py` change still applies cleanly on current `main`.\n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11768",
+   "title": "Fix cross-module instance attribute naming diagnostics",
+   "state": "open",
+   "author": "Redoubts",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:09Z"
+}

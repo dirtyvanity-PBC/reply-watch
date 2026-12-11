@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11878",
+ "repo": "pylint-dev/pylint",
+ "number": 11878,
+ "title": "unexpected-special-method-signature false positive when `self` is positional-only",
+ "state": "open",
+ "author": "shashank11yadav",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "False Positive 🦟",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\n\n`unexpected-special-method-signature` (E0302) miscounts the parameters of a special method when `self` is positional-only, as in `def __exit__(self, /, exc_type, value, tb)`. That signature is valid Python and takes the three parameters `__exit__` needs besides `self`. Pylint reports that only 2 were given.\n\n```python\nimport os\nimport sys\nimport tempfile\nfrom io import StringIO\n\nfrom pylint.lint import Run\nfrom pylint.reporters.text import TextReporter\n\nSRC = '''\"\"\"m\"\"\"\n\n\nclass C:\n    \"\"\"c\"\"\"\n\n    def __enter__(self):\n        return self\n\n    def __exit__(self, /, exc_type, value, tb):\n        return None\n'''\n\nd = tempfile.mkdtemp()\npath = os.path.join(d, \"mod.py\")\nwith open(path, \"w\") as f:\n    f.write(SRC)\nout = StringIO()\nRun(\n    [path, \"--disable=all\", \"--enable=unexpected-special-method-signature\"],\n    reporter=TextReporter(out),\n    exit=False,\n)\nprint(\"EXPECTED: no unexpected-special-method-signature for __exit__(self, /, exc_type, value, tb)\")\nres = out.getvalue().strip().replace(d + os.sep, \"\")\nprint(\"ACTUAL:\", res or \"no messages\")\nsys.exit(1 if \"unexpected-special-method-signature\" in res else 0)\n```\n\n### Configuration\n\nNone.\n\n### Command used\n\n```shell\npylint mod.py --disable=all --enable=unexpected-special-method-signature\n```\n\n### Pylint output\n\n```\nEXPECTED: no unexpected-special-method-signature for __exit__(self, /, exc_type, value, tb)\nACTUAL: ************* Module mod\nmod.py:10:4: E0302: The special method '__exit__' expects 3 param(s), 2 were given (unexpected-special-method-signature)\n```\n\nPylint 4.1.4 (latest release) and `main` (a6f7f1572) print the same message.\n\n### Expected behavior\n\nNo message. `__exit__` takes 3 parameters besides `self`, and `def __exit__(self, /, exc_type, value, tb)` has exactly that.\n\n### Pylint version\n\n```\npylint 4.1.4 and main @ a6f7f1572\nPython 3.12\n```\n\n### OS / Environment\n\nLinux\n\n### Additional dependencies\n\nNone.\n\n### Additional context\n\nIn `pylint/checkers/classes/special_methods_checker.py`, line 210 has `all_args = node.args.args[1:]`, which drops the first entry of `args`. When `self` is positional-only it sits in `posonlyargs`, so `exc_type` is dropped instead. The empty-args check at line 201 (`not node.args.args`) makes the same assumption. The `arguments-differ` check had the same problem with positional-only parameters, fixed in #11573.\n\nA fix could build the full list from `posonlyargs + args`, drop its first element (unless the method is a staticmethod), and count defaults against that combined list.\n\nI have a fix with a regression test ready and will open a pull request for it right after filing this issue; it will link back here.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pylint-dev/pylint/pull/11879",
+   "title": "Fix unexpected-special-method-signature false positive for positional-only self",
+   "state": "open",
+   "author": "shashank11yadav",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:08Z"
+}
