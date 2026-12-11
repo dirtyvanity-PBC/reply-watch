@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/nextcloud/assistant/issues/742",
+ "repo": "nextcloud/assistant",
+ "number": 742,
+ "title": "Smart Picker option \"AI audio transcription\" fails to render audio input selection (or next step)",
+ "state": "open",
+ "author": "chrisHRD",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "chrisHRD"
+  },
+  {
+   "name": "priority medium",
+   "by": "julien-nc"
+  }
+ ],
+ "assignees": [],
+ "body": "### Which version of assistant are you using?\n\n4.1.0\n\n### Which version of Nextcloud are you using?\n\nNextcloud 35.0.3 (AIO)\n\n### Which browser are you using? In case you are using the phone App, specify the Android or iOS version and device please.\n\nFirefox 160.0, Chromium 157.0.8103.38\n\n### Describe the Bug\n\n## The Basics\n* Installation method *(e.g. AlO, NCP, Bare Metal/Archive, etc.)*\n  * `AIO`\n* LocalAI Integration: Working\n\n### Summary of the issue you are facing:\n\nHello, I have a question regarding Smart Picker, Nextcloud AIO, and AI audio transcription. I was working towards the goal of having speech to text input on Nextcloud Assistant's \"Chat with AI\" interface. Rather than using the microphone button, which attempts to create an audio chat with the user, I wanted to encourage our Nextcloud users to use the smart picker and select audio transcription to input text into the message field quickly. However, after pressing \"/\" and selecting \"AI audio transcription\" from the Smart Picker list. Nothing happens. I attempted this in Firefox, Chromium, and KDE Falkon (in case it was a web browser issue). No luck.\n\nAudio transcription works via the \"Work with audio\" -> \"Transcribe audio\" option in Nextcloud Assistant. Firefox shows an error in its Console after attempting audio transcription via the smart picker. It starts with:\n\n`Error: fallbackFocus was specified but was not a node, or did not return a node  -- runtime-core.esm-bundler.js:275:13`\n`l NcModal-JfgOCUB_.chunk.mjs:4`\n\nChromium fails silently with nothing new popping up in the Console.\n\n### Log entries\n#### Nextcloud\n\n```\nNo errors reported\n```\n\n#### Web Browser\n\nIf the problem is related to the Web interface, open your browser inspector *Console* and *Network* tabs while refreshing (reloading) and reproducing the problem. Provide any relevant output/errors here that appear.\n\nFirefox:\n\n```\nError: fallbackFocus was specified but was not a node, or did not return a node  -- runtime-core.esm-bundler.js:275:13l NcModal-JfgOCUB_.chunk.mjs:4\n```\n\nChromium/Falkon\n\n```\nNo additional errors reported\n```\n\n### Expected Behavior\n\nEither transcription should right away or a box should appear to select audio source for transcription.\n\n### To Reproduce\n\n1. Install and setup HARP, AppAPI, Nextcloud Assistant, OpenAI/LocalAI Integration\n\n2. Add LocalAI connection\n\n3. Select Audio transcription model\n\n4. Toggle on \"Text-to-speech in smart picker\" option\n\n5. Test Transcribe Audio in Nextcloud Assistant\n\n6. Confirm with successful transcription (text output returned and visible traces on the LocalAI instance)\n\n7. Switch Nextcloud Assistant's Chat with AI tab\n\n8. Press \"/\" click on (or arrow down and press Enter) on AI audio transcription\n\n9. Nothing (quick thin failed render box flash on Falkon)\n",
+ "comments": [
+  {
+   "author": "julien-nc",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "Thanks for reporting this.\nThe transcription smart picker opens the assistant. So when this picker is used inside the assistant, it can't open the assistant on top of the assistant.\n\nWe could make that a special case and have a fallback modal being used.\nWe didn't give this issue too much importance since audio chat is possible. We will check how to properly address this issue.\n\n> Rather than using the microphone button, which attempts to create an audio chat with the user\n\nBtw, there is no such thing as a pure audio chat. One can mix text and audio in the assistant's chat."
+  },
+  {
+   "author": "chrisHRD",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Hello Julien, thank you for the explanation. I see now that the smart picker \"/AI audio transcription\" command was behaving as intended; it only appeared to fail because I was using it in an unsupported location.\n\nRegarding your point about 'pure audio chat,' I’d like to clarify my thought a bit further. It isn't that \"Chat with AI\" doesn't accept mix audio/text, but rather the specific implementation what of the microphone button does within the Nextcloud Assistant's Chat with AI that encouraged me to look for an alternative.\n\nCurrently, in 'Chat with AI', clicking the microphone button immediately begins recording and then executes the prompt right after the user clicks the \"approve checkmark\". Nextcloud Assistant then passes it off to the models include a TTS model at the end of prompt cycle. This is different from the microphone button in LocalAI’s web chat interface, for example. With LocalAI, the microphone button records the user; however, upon ending the recording, it calls the STT model and outputs the text directly into the prompt box. There is no auto-executing or triggering a call to ultimately use a TTS model.\n\n_Edit: Moved lag issue to a Issue #838_ "
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:05Z"
+}

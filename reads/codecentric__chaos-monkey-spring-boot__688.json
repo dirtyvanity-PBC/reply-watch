@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/codecentric/chaos-monkey-spring-boot/issues/688",
+ "repo": "codecentric/chaos-monkey-spring-boot",
+ "number": 688,
+ "title": "watchedCustomServices silently disables the RestTemplate and WebClient watchers",
+ "state": "open",
+ "author": "01tushar26",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-18",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "WtfJoke"
+  }
+ ],
+ "assignees": [],
+ "body": "## Expected Behavior\nWhen `chaos.monkey.assaults.watchedCustomServices` restricts the attack to certain classes, outgoing HTTP calls from an enabled outgoing watcher (`chaos.monkey.watcher.restTemplate`, `chaos.monkey.watcher.webClient`) should still be attacked, or the docs should clearly say how the list applies to them.\n\n## Current Behavior\nOutgoing HTTP calls are never attacked as soon as `watchedCustomServices` is set to class or package names, even though the outgoing watcher is enabled. No error or warning is logged.\n\n`ChaosMonkeyRequestScope.isTrouble(simpleName)` returns false when the list is set and `simpleName` does not start with one of its entries:\n\n    if (assaultProperties.isWatchedCustomServicesActive()\n            && assaultProperties.getWatchedCustomServices().stream().noneMatch(simpleName::startsWith)) {\n        return false;\n    }\n\nThe AOP watchers pass a signature like `com.example.MyService.doIt`, but the outgoing watchers pass the full request URL (`httpRequest.getURI().toString()` in the RestTemplate watcher, `clientRequest.url().toString()` in the WebClient watcher). A URL such as `https://api.example.com/orders` does not start with `com.example.MyService`, so it is skipped.\n\nThe docs (watcher section, \"Customize Watcher\") say the property customizes \"all watchers\" but describe it only in terms of packages, classes and methods. They don't mention outgoing calls.\n\n## Possible Solution\nPossible options:\n1. The outgoing watchers ignore `watchedCustomServices` (it applies to classes and methods only).\n2. Keep matching the URL prefix and document it.\n3. Add a separate property for outgoing URLs.\n\nCurrently the only way to attack both is to also add a URL prefix (for example `https://api.example.com`, or just `http`) to the same list. That is not documented and is unintuitive.\n\nI'm happy to send a PR with tests and docs for whichever option you prefer.\n\n## Steps to Reproduce\nConfiguration:\n\n    chaos.monkey.enabled=true\n    chaos.monkey.watcher.service=true\n    chaos.monkey.watcher.restTemplate=true\n    chaos.monkey.assaults.latencyActive=true\n    chaos.monkey.assaults.watchedCustomServices=com.example.MyService\n\nCalls made with a `RestTemplate` bean are never delayed.\n\nI confirmed the decision logic with unit tests in `ChaosMonkeyRequestScopeTest` (I have not run a full application):\n\n    assaultProperties.setWatchedCustomServices(List.of(\"com.example.MyService\"));\n\n    callChaosMonkey(ChaosTarget.REST_TEMPLATE, \"https://api.example.com/orders\");\n    // -> no attack\n\n    callChaosMonkey(ChaosTarget.SERVICE, \"com.example.MyService.doIt\");\n    // -> attacked\n\nWith `List.of(\"com.example.MyService\", \"https://api.example.com\")`, the same REST_TEMPLATE call is attacked.\n\n## Context (Environment)\n- Chaos Monkey for Spring Boot 4.0.1-SNAPSHOT (main)\n- Spring Boot 4, built with JDK 17 target\n- OS:  Windows 11\n\nI came across this while adding RestClient support (#660, PR #678): a new outgoing watcher there would be affected in the same way.\n\nI'd like to work on this. Could you please assign it to me?",
+ "comments": [
+  {
+   "author": "mounikalakka53-dev",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Hello! Thanks for the detailed report and reproduction. I traced the issue to the shared filtering logic: service watchers pass class or method names to ChaosMonkeyRequestScope, while outgoing HTTP watchers pass request URLs. When watchedCustomServices contains a service name, the URL doesn’t match, so the outgoing call is silently skipped.\n\nI’d recommend keeping watchedCustomServices for service classes, packages, and methods, and not applying it to outgoing HTTP calls. That fixes the surprising behavior without mixing two different kinds of identifiers. If users also need to restrict which destinations are attacked, that should be a separate, clearly documented setting—such as watchedCustomUrls—with its own matching rules.\n\nTests should cover an outgoing call remaining eligible when only a service allowlist is configured, as well as destination filtering if a separate URL setting is added. This would also clarify the documentation’s claim that watchedCustomServices applies to “all watchers.” \n\nI have also raised a PR #703 for this issue "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "bmatthews68/chaos-monkey-spring-boot",
+   "pushed": "2026-11-21",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "chaos-monkey-docs/src/main/asciidoc/changes.adoc",
+    "pom.xml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:05Z"
+}
