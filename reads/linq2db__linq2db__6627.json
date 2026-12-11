@@ -7,7 +7,7 @@
  "author": "dirtyvanity",
  "assoc": "NONE",
  "created": "2026-12-08",
- "updated": "2026-12-10",
+ "updated": "2026-12-11",
  "labels": [],
  "assignees": [],
  "body": "Fixes #6486\n\nWith `NameCasing.None`, the C# scaffolder can emit an entity class whose name is only lower-case ASCII letters (`type`, `mytable`). The compiler reports CS8981 for it (warning wave 7, on by default for net7.0+ SDK projects), so a project built with `TreatWarningsAsErrors` doesn't compile the generated model.\n\nThe C# code generator now wraps the declaration line of such a class in `#pragma warning disable CS8981` / `#pragma warning restore CS8981`:\n\n```cs\n#pragma warning disable CS8981\npublic partial class type\n#pragma warning restore CS8981\n{\n```\n\nWhy this shape, of the two in the issue:\n\n- The pragma goes only around classes that would raise the warning, so generated files without such a class are byte-for-byte unchanged (none of the checked-in `Tests.T4` baselines change). A file-wide pragma in every C# file would have rewritten ~2,300 baseline files.\n- Names are left as the user configured them: renaming would change the generated API for anyone who chose `NameCasing.None`.\n- `MissingXmlCommentWarnCodes` and `SuppressMissingXmlDocWarnings` are untouched, as the issue asks.\n- C# keywords (`class`, `event`) are already written as verbatim identifiers (`@class`), which CS8981 doesn't report, so they get no pragma.\n\nThe check is in `Visit(CodeClass)`, the only type declaration the C# generator writes, so it also covers nested classes (a schema wrapper class and the entities in it) and the context class. Names with a digit, an underscore, an upper-case or a non-ASCII letter don't raise CS8981 and get no pragma.\n\nTests:\n\n- The two `[ActiveIssue(6486)]` pins on `IdentifierTests.RoundTrip` (`CSharp,FSharpKeywords` and `CSharp,NameWithSpace`) are removed. On master, both cases fail with `Compilation failed (CS8981): type.cs(16,15)` / `mytable.cs(16,15)` under C# 8.0 and latest.\n- New `IdentifierTests.LowerCaseClassNames` compiles a model with tables `mytable` (with an XML doc), `async`, `my_table`, `table1`, `größe` and a table `nested` in a schema class `sch`, and checks the pragma pair is written exactly three times (`mytable`, `sch`, `nested`).\n- Scaffold CI job command (`Tests.Scaffold`, `Azure` configuration, `--filter \"TestCategory != SkipCI\" --settings .runsettings`), Linux, net11.0: 191 passed, 6 skipped, 0 failed with the change; 188 passed, 8 skipped on master (the 2 pins).\n- `dotnet build Source/LinqToDB.Scaffold/LinqToDB.Scaffold.csproj -c Release`: 0 warnings, 0 errors.\n- Layout sweep (`ci-layout-annotations.ps1 -FailOn chains,regionBlocks` from linq2db/agents master): no hits.\n- Not run here: the Windows scaffold leg.\n\nNot changed: a table named `file`, `required`, `scoped` or `extension` with `NameCasing.None` still doesn't compile (CS9056, CS9029, CS9062, CS9306: errors, not CS8981), because those words are missing from the generator's keyword list. That is a separate defect and I left it out of this PR.\n\nAI-assisted change (Claude), reviewed and tested before opening.\n",
@@ -35,9 +35,21 @@
    "assoc": "NONE",
    "date": "2026-12-10",
    "body": "No problem at all, and thanks for checking it properly. Done in f24def2: `union` and `closed` are back in `TypeNameKeyWords`, and both are back in `LowerCaseContextualKeywordClassNames`. The tree is now the same as 5dc2595. Tests.Scaffold: 198 passed, 6 skipped.\n\nThanks also for looking into the Azure failure.\n\nThis follow-up was written and tested by Claude, an AI agent, and checked by a second AI review before pushing. I oversee the work.\n"
+  },
+  {
+   "author": "igor-tkachev",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "/azp run test-all"
+  },
+  {
+   "author": "azure-pipelines[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n\n</samp>"
   }
  ],
- "comment_count": 4,
+ "comment_count": 6,
  "prs": [
   {
    "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
@@ -51,5 +63,5 @@
  "commits": [],
  "forks": [],
  "errors": [],
- "read_at": "2026-12-11T06:37Z"
+ "read_at": "2026-12-11T11:25Z"
 }
