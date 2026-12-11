@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/PrefectHQ/fastmcp/issues/7244",
+ "repo": "PrefectHQ/fastmcp",
+ "number": 7244,
+ "title": "json_schema_to_type ignores sibling type constraint alongside enum or const",
+ "state": "open",
+ "author": "15087312",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "client",
+   "by": "fastmcp-triage-reviewer[bot]"
+  },
+  {
+   "name": "needs:triage",
+   "by": "fastmcp-triage-reviewer[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\n`json_schema_to_type` ignores a sibling `type` keyword when a schema also specifies `enum` or `const`, accepting values that do not match the declared `type`. Through `Client.call_tool()`, this can also cause structured output hydration to pick a mismatched union branch and coerce types (such as `1.0` becoming `int` `1`).\n\n### Example Code\n\n```python\nimport asyncio\n\nfrom pydantic import TypeAdapter\n\nfrom fastmcp import Client, FastMCP\nfrom fastmcp.utilities.json_schema_type import json_schema_to_type\n\n# 1. Sibling `type` is ignored when `enum` is present\nschema = {\"type\": \"integer\", \"enum\": [1, \"a\", True]}\nadapter = TypeAdapter(json_schema_to_type(schema))\nprint(\"validated:\", repr(adapter.validate_python(True)), type(adapter.validate_python(True)))\n\n# 2. Through Client.call_tool() with an anyOf branch combining `type` and `enum`\nmcp = FastMCP(\"Demo\")\n\n\n@mcp.tool(\n    output_schema={\n        \"type\": \"object\",\n        \"properties\": {\n            \"val\": {\n                \"anyOf\": [\n                    {\"type\": \"string\", \"enum\": [1, \"a\"]},\n                    {\"type\": \"number\"},\n                ]\n            }\n        },\n        \"required\": [\"val\"],\n    }\n)\ndef get_float() -> dict:\n    return {\"val\": 1.0}\n\n\nasync def main() -> None:\n    async with Client(mcp) as client:\n        res = await client.call_tool(\"get_float\", {})\n        print(\"structured_content:\", res.structured_content)\n        print(\"data.val:\", repr(res.data.val), type(res.data.val))\n\n\nasyncio.run(main())\n```\n\n### Version Information\n\n```text\nFastMCP version:   0.0.1.dev1+039ca25 (main at 039ca25)\nMCP version:       2.3.0\nPython version:    3.13.13\nPlatform:          macOS-27.0.1-arm64-arm-64bit-Mach-O\n```",
+ "comments": [
+  {
+   "author": "its-amann",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "@zzstoatzz @jlowin can I take this? plan is to keep the sibling `type` when `enum` or `const` is present in `_schema_to_type`, so only the allowed values that match the declared type are accepted (and the anyOf case keeps `1.0` as a float), plus tests for both repros."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "its-amann"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:06Z"
+}

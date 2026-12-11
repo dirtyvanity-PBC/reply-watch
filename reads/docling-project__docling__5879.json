@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/docling-project/docling/issues/5879",
+ "repo": "docling-project/docling",
+ "number": 5879,
+ "title": "DOCX: a hyperlink in a table cell with plain text loses its target",
+ "state": "open",
+ "author": "wittjeff",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "priority:medium",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "docx",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug\n\nThe DOCX backend loses the target of a hyperlink that is in a table cell, when the rest of the cell is plain text. The link text stays. The URL is not in the document, and it is not in the Markdown, HTML or JSON export. There is no warning.\n\nThe same link keeps its target in a body paragraph, and in a cell that also has a formatted run (for example one bold word).\n\nCause: `MsWordDocumentBackend._is_rich_table_cell()` decides if a cell becomes a `RichTableCell`. It looks at the direct `w:r` children of the paragraph and at their formatting. A `w:hyperlink` element is not a `w:r`, so a cell that holds a link and no formatted run stays a plain `TableCell`. A plain `TableCell` has only `text`, so the target has no place.\n\nRelated reports, none of which covers this case:\n\n- #5626 (open), gap 3: the same function misses formatted runs that are nested in `w:ins`, `w:smartTag` or `w:sdt`.\n- #5849 (open): the XLSX backend loses the target of a cell hyperlink.\n- #2337 (closed): the HTML backend lost links in table cells before it had rich table cells.\n\n### Steps to reproduce\n\n```python\nfrom io import BytesIO\n\nimport docx\nfrom docx.opc.constants import RELATIONSHIP_TYPE as RT\nfrom docx.oxml import parse_xml\nfrom docx.oxml.ns import nsdecls\n\nfrom docling.datamodel.base_models import DocumentStream, InputFormat\nfrom docling.document_converter import DocumentConverter\n\nd = docx.Document()\nrid = d.part.relate_to(\"https://example.com/x\", RT.HYPERLINK, is_external=True)\nlink = (\n    f'<w:hyperlink {nsdecls(\"w\")} {nsdecls(\"r\")} r:id=\"{rid}\">'\n    \"<w:r><w:t>the site</w:t></w:r></w:hyperlink>\"\n)\n\ntable = d.add_table(rows=1, cols=3)\np = table.cell(0, 0).paragraphs[0]  # plain text + link\np.add_run(\"See \")\np._p.append(parse_xml(link))\np = table.cell(0, 1).paragraphs[0]  # bold text + link\np.add_run(\"See \").bold = True\np._p.append(parse_xml(link))\np = table.cell(0, 2).paragraphs[0]  # link only\np._p.append(parse_xml(link))\np = d.add_paragraph(\"See \")  # body paragraph\np._p.append(parse_xml(link))\n\nbuf = BytesIO()\nd.save(buf)\nbuf.seek(0)\ndoc = (\n    DocumentConverter(allowed_formats=[InputFormat.DOCX])\n    .convert(DocumentStream(name=\"cells.docx\", stream=buf))\n    .document\n)\nprint([type(c).__name__ for c in doc.tables[0].data.table_cells])\nprint(doc.export_to_markdown())\n```\n\nOutput on `main` (0f18deff):\n\n```\n['TableCell', 'RichTableCell', 'TableCell']\n| See the site   | **See** [the site](https://example.com/x)   | the site   |\n|----------------|---------------------------------------------|------------|\n\nSee [the site](https://example.com/x)\n```\n\nExpected: all three cells keep the link, as the body paragraph does.\n\n```\n| See [the site](https://example.com/x)   | **See** [the site](https://example.com/x)   | [the site](https://example.com/x)   |\n```\n\nA possible fix: `_is_rich_table_cell()` also returns `True` when the paragraph of the cell has a hyperlink with a target that resolves and with shown text. The rich cell path already reads such a link correctly, as the second cell shows. A hyperlink element without a target (for example a `w:anchor` only link) gives no reason to change the cell. I will open a pull request for this.\n\n### Docling version\n\n`main` at 0f18deff (2.158.0).\n\n### Python version\n\nPython 3.13.16\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "<!-- ai-issue-classification -->\nClassification labels added: `bug`, `priority:medium`, `docx`.\n\nThese labels are advisory. Maintainers can correct them. The workflow preserves these corrections."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "BeatusMomentum/docling",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ai-issue-triage.yml",
+    ".github/workflows/ai-pr-triage.yml",
+    ".github/workflows/cd-docs.yml",
+    ".github/workflows/cd.yml",
+    ".github/workflows/checks.yml",
+    ".github/workflows/ci-docs.yml",
+    ".github/workflows/ci-heavy-examples.yml",
+    ".github/workflows/ci-main.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/dco-advisor.yml",
+    ".github/workflows/discord-release.yml",
+    ".github/workflows/docs.yml",
+    ".github/workflows/pr-fast-checks.yml",
+    ".github/workflows/pr-reminders.yml",
+    ".github/workflows/pypi.yml",
+    ".github/workflows/update-deps.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T17:07Z"
+}

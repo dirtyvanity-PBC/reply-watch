@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/pydantic/pydantic-ai/issues/17349",
+ "repo": "pydantic/pydantic-ai",
+ "number": 17349,
+ "title": "`GroqModel.request()` reports `finish_reason='error'` for `tool_use_failed`, but the stream reports none",
+ "state": "open",
+ "author": "dsfaccini",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "provider:groq",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "area:streaming",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "p:3-mid",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "pkg:core",
+   "by": "dsfaccini"
+  }
+ ],
+ "assignees": [],
+ "body": "> This issue was posted by Claude Code using claude-opus-5-5 on behalf of David.\n\nWhen Groq rejects a generated tool call with a `tool_use_failed` error, `GroqModel.request()` returns the failed generation as a `ToolCallPart` with `finish_reason='error'`, so the agent retries the call. `GroqModel.request_stream()` returns the same `ToolCallPart` but leaves `finish_reason=None`: `GroqStreamedResponse._get_event_iterator` adds the part through `_map_tool_use_failed` and never sets `finish_reason`. Both paths should describe the same response: `pydantic_ai_slim/pydantic_ai/models/AGENTS.md` asks adapters to apply identical response processing to `request()` and `request_stream()`. `ModelResponse.finish_reason` also feeds the `gen_ai.response.finish_reasons` span attribute (`_instrumentation.py`, by reading), so a streamed request records no error there.\n\nThe two tests pin the two values with no comment on the difference: `tests/models/test_groq.py::test_tool_use_failed_error` expects `finish_reason='error'`, `::test_tool_use_failed_error_streaming` expects none. Groq sends this error inside the stream after a 200, as `tests/models/cassettes/test_groq/test_tool_use_failed_error_streaming.yaml` records.\n\n## Reproduce\n\nOn main at 11efbf606e:\n\n```python\nimport asyncio\nimport json\n\nimport httpx\n\nfrom pydantic_ai.messages import ModelRequest\nfrom pydantic_ai.models import ModelRequestParameters\nfrom pydantic_ai.models.groq import GroqModel\nfrom pydantic_ai.providers.groq import GroqProvider\n\nERROR = {\n    'error': {\n        'message': 'Tool call validation failed',\n        'type': 'invalid_request_error',\n        'code': 'tool_use_failed',\n        'failed_generation': json.dumps({'name': 'get_thing', 'arguments': {'foo': 'bar'}}),\n    }\n}\n\n\ndef handler(request: httpx.Request) -> httpx.Response:\n    if not json.loads(request.content).get('stream'):\n        return httpx.Response(400, json=ERROR)  # unary: the error is the response\n    chunk = {\n        'id': 'c1',\n        'object': 'chat.completion.chunk',\n        'created': 1,\n        'model': 'openai/gpt-oss-120b',\n        'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': ''}, 'finish_reason': None}],\n    }\n    sse = f'data: {json.dumps(chunk)}\\n\\ndata: {json.dumps(ERROR)}\\n\\n'  # streamed: an error event after the 200\n    return httpx.Response(200, headers={'content-type': 'text/event-stream'}, content=sse.encode())\n\n\nasync def main() -> None:\n    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))\n    model = GroqModel('openai/gpt-oss-120b', provider=GroqProvider(api_key='test', http_client=client))\n    messages = [ModelRequest.user_text_prompt('hi')]\n    params = ModelRequestParameters()\n\n    response = await model.request(messages, None, params)\n    print('request():       ', [type(p).__name__ for p in response.parts], response.finish_reason)\n\n    async with model.request_stream(messages, None, params) as stream:\n        async for _ in stream:\n            pass\n    streamed = stream.get()\n    print('request_stream():', [type(p).__name__ for p in streamed.parts], streamed.finish_reason)\n\n\nasyncio.run(main())\n```\n\n```\nrequest():        ['ToolCallPart'] error\nrequest_stream(): ['ToolCallPart'] None\n```\n\n## Where\n\n- `pydantic_ai_slim/pydantic_ai/models/groq.py :: GroqModel.request`: builds the `tool_use_failed` response with `finish_reason='error'`.\n- `pydantic_ai_slim/pydantic_ai/models/groq.py :: GroqStreamedResponse._get_event_iterator` and `_map_tool_use_failed`: handle the same error in the stream without setting `finish_reason`.\n\n## Possible fix\n\nA suggestion: set `self.finish_reason = 'error'` in `GroqStreamedResponse._get_event_iterator` when `_parse_tool_use_failed_error` matches, and update the streaming snapshots in `tests/models/test_groq.py`.\n",
+ "comments": [
+  {
+   "author": "jj761",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hi! I'd like to take this one if you'd be open to assigning it to me.\n\nLooking at `pydantic_ai_slim/pydantic_ai/models/groq.py`, `GroqModel.request()` sets `finish_reason='error'` when `_parse_tool_use_failed_error(e.body)` matches, whereas `GroqStreamedResponse._get_event_iterator` calls `self._map_tool_use_failed(failed_generation)` without setting `self.finish_reason = 'error'`.\n\nMy plan is to set `self.finish_reason = 'error'` in that `tool_use_failed` branch of `_get_event_iterator` (matching `request()`, including the text-fallback case), update the streaming assertions in `tests/models/test_groq.py` (`test_tool_use_failed_error_streaming` and `test_tool_use_failed_error_streaming_with_text`), and verify `test_stream_releases_held_text_before_a_failed_tool_call` as well.\n\nOne quick question before starting: should `provider_details['finish_reason']` stay unset on streamed `tool_use_failed` (matching `GroqModel.request()`), or should anything else change? Thanks!\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pydantic/pydantic-ai/pull/17363",
+   "title": "Set finish_reason='error' on GroqModel streamed tool_use_failed responses",
+   "state": "closed",
+   "author": "m3lonxd",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "jj761"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:06Z"
+}

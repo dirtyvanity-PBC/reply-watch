@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/open-telemetry/opentelemetry-collector/issues/16642",
+ "repo": "open-telemetry/opentelemetry-collector",
+ "number": 16642,
+ "title": "[exporterhelper] Return permanent error when dropping items exceeding batch max_size",
+ "state": "open",
+ "author": "marclop",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "marclop"
+  },
+  {
+   "name": "needs triage",
+   "by": "marclop"
+  }
+ ],
+ "assignees": [],
+ "body": "### Component(s)\n\nexporter/exporterhelper/xexporterhelper, exporter/exporterhelper, exporter/exporterhelper/internal/queuebatch\n\n### What happened?\n\n**Describe the bug**\n\nWhen `sending_queue.batch.max_size` is set with `sizer: bytes` and `wait_for_result: true`, a record larger than `max_size` gets dropped in `queuebatch` and reported back to the receiver as a plain, non-permanent error. Retrying that record will never succeed, so any receiver configured to skip permanent errors and retry transient ones ends up stuck on it.\n\nI hit this with `kafkareceiver` configured to commit offsets only after export succeeds, skip permanent errors, and retry transient ones (config below). A 1.5 MB log record exceeded the 1 MB `max_size` limit, so the batcher dropped it and returned the error as retryable. Because `consumererror.IsPermanent(err)` is false, `kafkareceiver` exhausts its backoff, rewinds the partition to the same offset, and loops forever, stalling the partition and flooding logs.\n\nThe same plain `fmt.Errorf` drop paths exist across all four signal batchers on `main`:\n\n- `logs_batch.go`: [line 63](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/internal/queuebatch/logs_batch.go#L63), [line 76](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/internal/queuebatch/logs_batch.go#L76)\n- `traces_batch.go`: [line 63](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/internal/queuebatch/traces_batch.go#L63), [line 76](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/internal/queuebatch/traces_batch.go#L76)\n- `metrics_batch.go`: [line 57](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/internal/queuebatch/metrics_batch.go#L57)\n- `profiles_batch.go`: [line 68](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/xexporterhelper/profiles_batch.go#L68), [line 81](https://github.com/open-telemetry/opentelemetry-collector/blob/e13c5f55ef805c52973d1909406d4edcf508bfd0/exporter/exporterhelper/xexporterhelper/profiles_batch.go#L81)\n\n**Steps to reproduce**\n\nAdd `assert.True(t, consumererror.IsPermanent(err))` to `TestMergeSplitLogsAllRecordsOversized` in `exporter/exporterhelper/internal/queuebatch/logs_batch_test.go`:\n\n```go\nfunc TestMergeSplitLogsAllRecordsOversized(t *testing.T) {\n\toversized := strings.Repeat(\"x\", 1000)\n\treq := newLogsRequest(newLogsWithBodies(oversized, oversized))\n\n\tres, err := req.MergeSplit(context.Background(), 100, request.SizerTypeBytes, nil)\n\trequire.ErrorContains(t, err, \"single log record exceeds the max size limit, dropping items: 2\")\n\tassert.True(t, consumererror.IsPermanent(err)) // fails: err is not permanent\n\tassert.Empty(t, logBodies(res), \"nothing can be exported when every record is oversized\")\n}\n```\n\nThen run:\n\n```sh\ngo test ./exporter/exporterhelper/internal/queuebatch -run TestMergeSplitLogsAllRecordsOversized\n```\n\nTo see the end-to-end effect, run a collector with the config below and produce a log record larger than 64 KB to the Kafka topic.\n\n**What did you expect to see?**\n\nOversized-item drop errors from `queuebatch` should be wrapped with `consumererror.NewPermanent(...)`, since retrying the same record against the same `max_size` cannot succeed. That lets upstream receivers apply their permanent-error policy (such as skipping the message and advancing the Kafka offset) instead of poison-pilling the partition.\n\n**What did you see instead?**\n\nThe error is returned as retryable, so `kafkareceiver` backs off, rewinds the partition to the oversized record's offset, and never commits past it.\n\n### Collector version\n\n`v0.165.0` (also checked on `main`)\n\n### Environment information\n\n## Environment\nOS: macOS 26.7.3 (arm64)\nCompiler(if manually compiled): go1.27.5 darwin/arm64\n\n### OpenTelemetry Collector configuration\n\n```yaml\nreceivers:\n  kafka:\n    autocommit:\n      enable: true\n    message_marking:\n      after: true\n      on_error: false\n      on_permanent_error: true\n    error_backoff:\n      enabled: true\n      initial_interval: 100ms\n      max_interval: 100ms\n      max_elapsed_time: 350ms\n\nexporters:\n  elasticsearch: # or any exporter using exporterhelper's sending_queue.batch\n    sending_queue:\n      enabled: true\n      wait_for_result: true\n      batch:\n        sizer: bytes\n        max_size: 64000\n```\n\n### Log output\n\n```shell\nunable to process message   {\"error\": \"single log record exceeds the max size limit, dropping items: 1\", \"offset\": 2}\nrewinding partition to retry failed record on next poll   {\"partition\": 0, \"offset\": 2}\n```\n\n### Additional context\n\nRelated to #15936 (different issue: that fixed dropping valid items behind an oversized one, whereas this is about the drop error itself not being marked permanent).\n\nWhen a batch contains both valid records and an oversized one, `partition_batcher` forwards the valid records and folds the split error into the batch `OnDone` callback. Wrapping the drop error as permanent avoids forcing the Kafka message into an infinite rewind loop while still surfacing the error to the caller.\n\n### Tip\n\n<sub>[React](https://github.blog/news-insights/product-news/add-reactions-to-pull-requests-issues-and-comments/) with 👍 to help prioritize this issue. Please use comments to provide useful context, avoiding `+1` or `me too`, to help us triage it. Learn more [here](https://opentelemetry.io/community/end-user/issue-participation/).</sub>",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "Pinging code owners:\n- exporter/exporterhelper/xexporterhelper: @mx-psi @dmathieu @florianl\n- exporter/exporterhelper: @bogdandrutu @dmitryax\n\n See [Adding Labels via Comments](https://github.com/open-telemetry/opentelemetry-collector/blob/main/CONTRIBUTING.md#adding-labels-via-comments) if you do not have permissions to add labels yourself.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:06Z"
+}

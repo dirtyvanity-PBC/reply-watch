@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/pydantic/pydantic-ai/issues/17350",
+ "repo": "pydantic/pydantic-ai",
+ "number": 17350,
+ "title": "`OpenAIResponsesModel` drops `provider_details['moderation']` from a streamed response that ends `incomplete`, though `request()` keeps it",
+ "state": "open",
+ "author": "dsfaccini",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "provider:openai",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "area:streaming",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "p:3-mid",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "pkg:core",
+   "by": "dsfaccini"
+  }
+ ],
+ "assignees": [],
+ "body": "> This issue was posted by Claude Code using claude-opus-5-5 on behalf of David.\n\nWith `openai_moderation` set, `OpenAIResponsesModel.request()` stores OpenAI's moderation results in `ModelResponse.provider_details['moderation']` whether the response is `completed` or `incomplete`. A streamed response stores them only when the stream ends with `response.completed`. When it ends with `response.incomplete`, for example at `max_output_tokens`, the results are dropped, although OpenAI sends them on that event. The `openai_moderation` docstring says the results are exposed under `provider_details['moderation']` for the Responses API. `tests/models/test_openai_responses_stream_parity.py` says the stream must build the same response as `_process_response` does for the complete `Response` that the terminal event (`response.completed`, `.incomplete` or `.failed`) carries.\n\n## Reproduce\n\nOn main at 11efbf606e, against the live API:\n\n```python\nimport asyncio\n\nfrom pydantic_ai import ModelRequest\nfrom pydantic_ai.direct import model_request, model_request_stream\nfrom pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings\n\n\nasync def main() -> None:\n    model = OpenAIResponsesModel('gpt-6-luna')\n    settings = OpenAIResponsesModelSettings(\n        max_tokens=16,\n        openai_moderation={'model': 'omni-moderation-latest'},\n    )\n    messages = [ModelRequest.user_text_prompt('Write a 500-word story about a lighthouse keeper.')]\n\n    whole = await model_request(model, messages, model_settings=settings)\n    print('request():        finish_reason =', whole.finish_reason, ' state =', whole.state)\n    print('  provider_details keys:', sorted(whole.provider_details or {}))\n\n    async with model_request_stream(model, messages, model_settings=settings) as stream:\n        async for _ in stream:\n            pass\n    streamed = stream.get()\n    print('request_stream(): finish_reason =', streamed.finish_reason, ' state =', streamed.state)\n    print('  provider_details keys:', sorted(streamed.provider_details or {}))\n\n\nasyncio.run(main())\n```\n\n```\nrequest():        finish_reason = length  state = complete\n  provider_details keys: ['finish_reason', 'moderation', 'service_tier', 'timestamp']\nrequest_stream(): finish_reason = length  state = complete\n  provider_details keys: ['finish_reason', 'service_tier', 'timestamp']\n```\n\nThe same request streamed with the `openai` SDK directly (`client.responses.create(..., max_output_tokens=16, moderation={'model': 'omni-moderation-latest'}, stream=True)`) shows the terminal event carries the results:\n\n```\nterminal event: response.incomplete\n  status: incomplete  incomplete_details: IncompleteDetails(reason='max_output_tokens')\n  moderation present: True\n```\n\n## Where\n\n- `pydantic_ai_slim/pydantic_ai/models/openai/_responses_streaming.py :: OpenAIResponsesStreamedResponse._map_completed` reads `chunk.response.moderation`; `_map_incomplete` and `_map_failed` do not.\n- `pydantic_ai_slim/pydantic_ai/models/openai/_responses_streaming.py :: OpenAIResponsesStreamedResponse._handle_terminal_response` runs for all three terminal events and is documented to take what the terminal response reports as `_process_response` does, but has no `moderation` read.\n- `pydantic_ai_slim/pydantic_ai/models/openai/_responses_model.py :: OpenAIResponsesModel._process_response` reads `response.moderation` whatever the status.\n\nOf the recorded streams that test replays, the two that end `incomplete` (`test_openai_responses_function_tool_call_cut_off_by_max_tokens[True]`, `test_openai_responses_tool_output_cut_off_by_max_tokens[True]`) were recorded without moderation (`\"moderation\": null`), so it passes.\n\n## Possible fix\n\nSuggestion: move the `moderation` read from `_map_completed` into `_handle_terminal_response`, and add a streamed `incomplete` response with moderation to the tests.\n",
+ "comments": [
+  {
+   "author": "rpraharaj",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hi @dsfaccini — I'd be happy to pick this up and open a PR if you can assign me.\n\nI verified the gap locally against `OpenAIResponsesModel._process_response` (`_responses_model.py:1262-1263`):\n- Moving `if response.moderation:` from `OpenAIResponsesStreamedResponse._map_completed` (`_responses_streaming.py:378-382`) into `_handle_terminal_response` (before the `_process_provider_details` merge so built-in keys keep precedence) fixes `response.incomplete` and error-less `response.failed` in one place.\n\nFor tests, I can add regression tests in `tests/models/test_openai_responses.py` using `MockOpenAIResponses.create_mock_stream` (matching the existing `response.incomplete`/`response.failed` stream tests) and run `tests/models/test_openai_responses_stream_parity.py`. Let me know if you'd also like a live-recorded VCR cassette for `incomplete` + `openai_moderation` so `test_openai_responses_stream_parity.py` covers it automatically, or if the mock-stream tests are sufficient.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "rpraharaj"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:06Z"
+}

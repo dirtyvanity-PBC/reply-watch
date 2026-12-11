@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/pydantic/pydantic-ai/issues/17358",
+ "repo": "pydantic/pydantic-ai",
+ "number": 17358,
+ "title": "`OpenRouterModel` doesn't send `eager_input_streaming` for OpenRouter's `~anthropic/...` latest aliases",
+ "state": "open",
+ "author": "dsfaccini",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "area:models",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "provider:openrouter",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "p:4-low",
+   "by": "dsfaccini"
+  },
+  {
+   "name": "pkg:core",
+   "by": "dsfaccini"
+  }
+ ],
+ "assignees": [],
+ "body": "> This issue was posted by Claude Code using claude-opus-5-5 on behalf of David.\n\nWith `AnthropicModelSettings(anthropic_eager_input_streaming=True)`, `OpenRouterModel` adds `eager_input_streaming: true` to each tool for `anthropic/...` model ids, but not for OpenRouter's latest-model aliases such as `~anthropic/claude-haiku-latest`, which route to the same Anthropic models. The rest of the OpenRouter integration treats a `~provider/...` alias as its provider. `OpenRouterProvider.model_profile` strips the `~` before it picks the profile, `OpenRouterModel._caching_not_enabled` strips it before its `google/` check, and `tests/providers/test_openrouter.py::test_openrouter_model_profile_cache_capabilities` pins that \"`~provider` latest-alias models resolve to the same downstream cache capabilities\". `docs/models/openrouter.md` (\"Eager Input Streaming\") offers the setting for Anthropic models via OpenRouter, with no exception for aliases.\n\n## Reproduce\n\nNeeds `OPENROUTER_API_KEY`. All four requests got normal answers from OpenRouter.\n\n```python\nimport asyncio\nimport json\nimport os\n\nimport httpx2\n\nfrom pydantic_ai import Agent\nfrom pydantic_ai.models.anthropic import AnthropicModelSettings\nfrom pydantic_ai.models.openrouter import OpenRouterModel\nfrom pydantic_ai.providers.openrouter import OpenRouterProvider\n\nsent: list[dict[str, list[dict[str, object]]]] = []\n\n\nasync def record(request: httpx2.Request) -> None:\n    sent.append(json.loads(request.content))\n\n\nasync def main() -> None:\n    http_client = httpx2.AsyncClient(event_hooks={'request': [record]}, timeout=120)\n    provider = OpenRouterProvider(api_key=os.environ['OPENROUTER_API_KEY'], http_client=http_client)\n    for name in ('anthropic/claude-haiku-5.5', '~anthropic/claude-haiku-latest'):\n        agent = Agent(\n            OpenRouterModel(name, provider=provider),\n            model_settings=AnthropicModelSettings(anthropic_eager_input_streaming=True),\n        )\n\n        @agent.tool_plain\n        def get_weather(city: str) -> str:\n            return 'sunny'\n\n        sent.clear()\n        result = await agent.run('What is the weather in Paris? Use the tool.')\n        tool = sent[0]['tools'][0]\n        print(f'{name}: sent tool keys={sorted(tool)} eager_input_streaming={tool.get(\"eager_input_streaming\")}')\n        print(f'  answered by model_name={result.all_messages()[1].model_name!r}, output={result.output[:60]!r}')\n\n\nasyncio.run(main())\n```\n\nOutput on main at 11efbf606e (pydantic-ai 2.80.0):\n\n```\nanthropic/claude-haiku-5.5: sent tool keys=['eager_input_streaming', 'function', 'type'] eager_input_streaming=True\n  answered by model_name='anthropic/claude-haiku-5.5', output='The weather in Paris is sunny.'\n~anthropic/claude-haiku-latest: sent tool keys=['function', 'type'] eager_input_streaming=None\n  answered by model_name='anthropic/claude-haiku-5.5', output='The weather in Paris is sunny.'\n```\n\n## Where\n\n- `pydantic_ai_slim/pydantic_ai/models/openrouter.py :: OpenRouterModel._map_tool_definition`: gates the flag on `self.model_name.startswith('anthropic/')`, which a `~anthropic/` id fails.\n\n## Possible fix\n\nA suggestion: decide it from the profile, which `OpenRouterProvider.model_profile` already resolves with the `~` stripped, since `agent_docs/provider-adapters.md` asks capability use sites not to check the model name. The smallest change is `self.model_name.removeprefix('~').startswith('anthropic/')`, as `_caching_not_enabled` does for `google/`.\n",
+ "comments": [
+  {
+   "author": "Solaris-star",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I reproduced this offline on `6cd761a` through `Agent.run()` and the real OpenAI SDK, capturing the outgoing JSON with `httpx2.MockTransport` and replaying the existing cassette responses. Only the enabled `~anthropic/` case failed; the pinned Anthropic ID, disabled cases, and pinned/alias non-Anthropic controls passed. A local `removeprefix('~')` probe made all eight pass. No live provider calls.\n\nWould you prefer that narrow normalization (as in `_caching_not_enabled`), or moving the capability into the OpenRouter provider profile so `_map_tool_definition` no longer checks the slug? If this is in scope, I'd be happy to take it after assignment and add request-payload regression coverage."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:05Z"
+}

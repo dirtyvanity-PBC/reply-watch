@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/mindersec/minder/issues/7435",
+ "repo": "mindersec/minder",
+ "number": 7435,
+ "title": "`mindev test` does not discover rule types with a `.yml` extension",
+ "state": "open",
+ "author": "SarthakRawat-1",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SarthakRawat-1"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the issue\n\n`mindev test` doesn’t load a rule type when its file ends in `.yml`. A test that references the rule then fails with a “rule not found” error, even when the rule file is in the same directory as the test.\n\nThe same rule is discovered when the file is named with a `.yaml` extension. Minder’s file decoder supports both extensions.\n\n### To Reproduce\n\n1. Put a rule type named `example_rule` in a file called `example_rule.yaml`.\n2. Put a Starlark test that calls `eval(\"example_rule\", ...)` in the same directory.\n3. Run `mindev test` on that directory and confirm the rule is found.\n4. Rename `example_rule.yaml` to `example_rule.yml` and run the test again.\n\nThe test fails with:\n\n```\nrule \"example_rule\" not found; make sure the rule type YAML is in the same directory as the test file\n```\n\nI’d expect both extensions to work.\n\n### What version are you using?\n\nCurrent `main` at commit `ab1f3a251f0a303d97615b5a736ba76d25d88fad`",
+ "comments": [
+  {
+   "author": "SarthakRawat-1",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hi! I’d like to work on this issue as part of getting involved with Minder ahead of the LFX mentorship.\n\nI traced the behavior to `loadRulesFromDir` in `pkg/ruletest/runner.go`. It looks for `.yaml` and `.rego` files, so a rule saved as `.yml` never reaches the decoder. My proposed fix is to include `.yml` in that search.\n\nFor testing, I’ve added a `.yml` rule to the existing `TestLoadRulesFromDir` test. The new assertion fails with the current loader and passes with the change. I also ran the rule-testing and CLI test packages.\n\nI have the fix locally and would appreciate feedback on the approach. I’m keen to learn from the review and make any changes needed."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/mindersec/minder/pull/7436",
+   "title": "Fix `.yml` rule discovery in `mindev test`",
+   "state": "open",
+   "author": "SarthakRawat-1",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:06Z"
+}
