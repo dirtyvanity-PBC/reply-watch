@@ -14,5 +14,5 @@ The source of truth is dirtyvanity-PBC/oss-contributions (private): `tools/reply
 folder (`reply-watch/`) live there, and `tools/publish-reply-watch.sh` copies them here automatically when they
 change there. Change them there, not here.
 
-It also runs the hourly issue harvest (`tools/harvest.py`, `.github/workflows/harvest.yml`), which feeds discovery:
+It also runs the issue harvest every 3 hours (`tools/harvest.py`, `.github/workflows/harvest.yml`), which feeds discovery:
 it lives here for the free public Actions minutes.

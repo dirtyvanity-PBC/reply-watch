@@ -6,7 +6,7 @@
 name: issue harvest
 on:
   schedule:
-    - cron: "11 * * * *"
+    - cron: "11 */3 * * *"   # every 3 hours (John, 2026-12-11; was hourly); forge clock.json starts it when GitHub drops one
   workflow_dispatch:
     inputs:
       rebuild:
@@ -36,7 +36,7 @@ jobs:
       - name: Rebuild the repo list weekly
         run: |
           f="$RUNNER_TEMP/h/repos.tsv"
-          if [ ! -s "$f" ] || [ "${{ inputs.rebuild }}" = true ] || [ "$(date +%u)" = 1 -a "$(date +%H)" = 00 ]; then
+          if [ ! -s "$f" ] || [ "${{ inputs.rebuild }}" = true ] || [ "$(date +%u)" = 1 -a "$(date +%H)" -lt 3 ]; then
             python3 tools/harvest.py repos --out "$f.new" && [ -s "$f.new" ] && mv "$f.new" "$f"
           fi
       - name: Scout repos GitHub-wide (12 rotating repository searches for 500+ star repos, open help-wanted or good-first issues)

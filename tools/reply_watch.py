@@ -17,6 +17,7 @@ last row decides; statuses in ACTIVE are watched, and so is every pull request U
                                             # involves the owner outside his own accounts); the public reply-watch repo
                                             # uses only this, since it has no contributions.csv
   python3 tools/reply_watch.py --dry-run    # check and print, change nothing
+  python3 tools/reply_watch.py --page       # after a run: refresh the status page on news, at most every 15 min
   --search also reports INVITE items: open, unassigned issues labeled help wanted (or accepting
   PRs, up-for-grabs) opened in the last 3 days in a repo that has merged a PR of the owner's. A maintainer who merged our
   work and asks for help is the best lead there is (the owner, 2026-12-08: SqlServerDsc #2503 nearly went unseen).
@@ -240,16 +241,71 @@ def page_news(old, new, found, baseline=False):
     return sorted(kinds)
 
 
-def young(state, minutes=45, now=None):
-    """Open PRs opened in the last `minutes`."""
+PAGE_WINDOW = 15  # minutes between status-page refreshes (John, 2026-12-11: "at most one run per 15 minutes")
+OSS = "dirtyvanity-PBC/oss-contributions"
+
+
+def utc(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def page_plan(news, pending, runs, now, window=PAGE_WINDOW):
+    """(kinds to dispatch now, kinds to hold for a later run). News held back by the 15-minute window is kept in the
+    state (_page_pending) and sent by the first run after the window, so it is coalesced, never dropped. runs are
+    metrics.yml's recent runs as GitHub lists them, or None when they could not be read (then dispatch: metrics.yml's
+    own gate still holds the line). A run the gate skipped (under 45 s) or that was cancelled refreshed nothing."""
+    kinds = sorted(set(news) | set(pending))
+    if not kinds:
+        return [], []
+    for r in runs or []:
+        if r.get("conclusion") in ("cancelled", "skipped"):
+            continue
+        started = utc(r.get("run_started_at") or r["created_at"])
+        if r.get("status") == "completed" and (utc(r["updated_at"]) - started).total_seconds() < 45:
+            continue
+        if dt.timedelta(0) <= now - started < dt.timedelta(minutes=window):
+            return [], kinds
+    return kinds, []
+
+
+def page_step(env, now=None):
+    """reply-watch.yml "Refresh the status page on news": dispatch metrics.yml (and showcase.yml on a merge) for this
+    run's news plus any held news, at most once per PAGE_WINDOW, and keep what is held in the state file."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    out = []
-    for key, s in state.items():
-        if not key.startswith("_") and s.get("state") == "open" and "merged" in s and s.get("opened"):
-            age = now - dt.datetime.fromisoformat(s["opened"].replace("Z", "+00:00"))
-            if age.total_seconds() < minutes * 60:
-                out.append(key)
-    return out
+    page = ROOT / "reply-watch-page.txt"
+    news = page.read_text().split() if page.exists() else []
+    state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    pending = state.get("_page_pending", [])
+    token = env.get("DISPATCH_TOKEN", "")
+    if not token:
+        send, hold = [], sorted(set(news) | set(pending))
+        if hold:
+            print(f"::notice::page news ({' '.join(hold)}), but no OSS_DISPATCH_TOKEN secret yet; held for a later run")
+    else:
+        genv = dict(env, GH_TOKEN=token)
+        r = subprocess.run(["gh", "api", f"repos/{OSS}/actions/workflows/metrics.yml/runs?per_page=10"],
+                           capture_output=True, text=True, env=genv)
+        runs = json.loads(r.stdout).get("workflow_runs") if r.returncode == 0 and r.stdout.strip() else None
+        send, hold = page_plan(news, pending, runs, now)
+        if hold:
+            print(f"page news ({' '.join(hold)}) held: the page refreshed under {PAGE_WINDOW} min ago")
+        for wf in (["metrics.yml", "showcase.yml"] if "merged" in send else ["metrics.yml"]) if send else []:
+            d = subprocess.run(["gh", "api", "-X", "POST", f"repos/{OSS}/actions/workflows/{wf}/dispatches",
+                                "-f", "ref=main"], capture_output=True, text=True, env=genv)
+            if d.returncode == 0:
+                print(f"dispatched {wf}: {' '.join(send)}")
+            else:
+                print(f"::warning::dispatch of {wf} failed ({' '.join(send)}); held for the next run")
+                hold = send
+        if not send and not hold:
+            print("no page news")
+    if state and hold != pending:
+        if hold:
+            state["_page_pending"] = hold
+        else:
+            state.pop("_page_pending", None)
+        STATE.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+    return 0
 
 
 GH_URL = re.compile(r"https?://github\.com/\S+")
@@ -273,6 +329,9 @@ def report(found):
 
 
 def main(argv):
+    if "--page" in argv:
+        import os
+        return page_step(os.environ)
     dry = "--dry-run" in argv
     baseline = not STATE.exists()
     old = {} if baseline else json.loads(STATE.read_text())
@@ -311,7 +370,9 @@ def main(argv):
         found[key] = ({"url": it["html_url"], "title": it["title"]},
                       [f"INVITE: new {labels} issue by {it['user']['login']} in a repo that merged our work; claim first"])
     new["_invites"] = invite_keys
-    print(f"watched {len(new) - 1} item(s), {len(invited)} invite(s), {len(found)} with news, {len(errors)} error(s)"
+    if old.get("_page_pending"):
+        new["_page_pending"] = old["_page_pending"]   # news a 15-minute window held back (page_step)
+    print(f"watched {sum(not k.startswith('_') for k in new)} item(s), {len(invited)} invite(s), {len(found)} with news, {len(errors)} error(s)"
           + (" (baseline run)" if baseline else ""))
     for e in errors:
         print("error:", e, file=sys.stderr)
@@ -321,8 +382,6 @@ def main(argv):
     if not dry:
         STATE.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n")
         (ROOT / "reply-watch-report.md").write_text(body)
-        # Bots and CI answer a new PR within minutes; the workflow looks again soon while any PR is this young.
-        (ROOT / "reply-watch-young.txt").write_text(str(len(young(new))))
         # The workflow dispatches the status page (metrics.yml in oss-contributions) when this names any news.
         (ROOT / "reply-watch-page.txt").write_text(" ".join(page_news(old, new, found, baseline)))
     # Every item failing means the watcher is blind; fail loudly instead of succeeding while doing nothing (D-0004).
