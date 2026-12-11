@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/vllm-project/aibrix/issues/3836",
+ "repo": "vllm-project/aibrix",
+ "number": 3836,
+ "title": "[Bug] metadata-service /v1/models can block the event loop when Kubernetes config or RBAC is missing",
+ "state": "open",
+ "author": "zhangjyr",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "triage/accepted",
+   "by": "zhangjyr"
+  },
+  {
+   "name": "area/batch",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "bug",
+   "by": "zhangjyr"
+  },
+  {
+   "name": "triage",
+   "by": "zhangjyr"
+  }
+ ],
+ "assignees": [
+  "zhangjyr"
+ ],
+ "body": "### 🐛 Describe the bug\n\nThe metadata service serves `GET /v1/models` from `aibrix.metadata.api.v1.models.list_models()`, but that handler performs synchronous Kubernetes discovery directly inside an `async` FastAPI route.\n\nOn every request, the endpoint can:\n\n- lazily load Kubernetes configuration in `K8sModelDiscovery.init_k8s_clients()`\n- call `CoreV1Api.list_pod_for_all_namespaces()`\n- call `CustomObjectsApi.list_cluster_custom_object()`\n\nBecause those are synchronous calls on the request path, any slow or hanging Kubernetes operation blocks the metadata-service event loop instead of only slowing the `/v1/models` request.\n\nThis is especially risky when metadata-service is deployed in environments where Kubernetes discovery is not available or not authorized, for example:\n\n- the pod does not have usable in-cluster config and no kubeconfig is mounted\n- the service account lacks permission to list pods cluster-wide\n- the service account lacks permission to list `modeladapters.model.aibrix.ai`\n- the Kubernetes API is slow, unreachable, or timing out\n\nThe current implementation catches exceptions and returns `200 {\"object\":\"list\",\"data\":[]}`, but that happens only after the blocking call finishes. During that window, unrelated routes such as `/healthz` are also stalled.\n\nRelevant code path:\n\n- `aibrix.metadata.api.v1.models.list_models()` directly calls `k8s_discovery.get_all_models()`\n- `K8sModelDiscovery.init_k8s_clients()` loads in-cluster config first and falls back to kubeconfig\n- `K8sModelDiscovery.get_base_models_from_pods()` calls `list_pod_for_all_namespaces()`\n- `K8sModelDiscovery.get_adapter_models_from_crds()` calls `list_cluster_custom_object()`\n\n### Steps to Reproduce\n\n1. Start metadata-service from current `main` with batch and file APIs disabled so only the lightweight app is needed.\n2. Patch the `/v1/models` discovery path so the Kubernetes config load or pod-list call sleeps for 2 seconds and then fails.\n3. Send one request to `/v1/models`.\n4. While that request is running, schedule another coroutine that should wake after `0.1s` or send another lightweight request such as `/healthz`.\n5. Observe that the event loop does not resume until the blocking Kubernetes call finishes.\n\nMinimal in-process reproduction used to verify this:\n\n```python\nimport asyncio\nimport os\nimport time\nfrom unittest.mock import patch\n\nimport httpx\nfrom kubernetes import config as k8s_config\nfrom kubernetes.client.rest import ApiException\n\nfrom aibrix.metadata.app import build_app, build_app_args\n\nos.environ.setdefault(\"SECRET_KEY\", \"test-secret-key-for-testing\")\n\n\nasync def main():\n    args = build_app_args(disable_batch_api=True, disable_file_api=True)\n    app = build_app(args)\n    transport = httpx.ASGITransport(app=app)\n\n    def slow_missing_kubeconfig():\n        time.sleep(2.0)\n        raise k8s_config.ConfigException(\"no kube config\")\n\n    def slow_rbac_forbidden(*args, **kwargs):\n        time.sleep(2.0)\n        raise ApiException(status=403, reason=\"Forbidden\")\n\n    async with httpx.AsyncClient(transport=transport, base_url=\"http://testserver\") as client:\n        with patch(\"kubernetes.config.load_incluster_config\", side_effect=k8s_config.ConfigException(\"not in cluster\")), \\\n             patch(\"kubernetes.config.load_kube_config\", side_effect=slow_missing_kubeconfig):\n            t0 = time.perf_counter()\n            models_task = asyncio.create_task(client.get(\"/v1/models\"))\n            before_sleep = time.perf_counter()\n            await asyncio.sleep(0.1)\n            after_sleep = time.perf_counter()\n            await models_task\n            print(\"sleep_elapsed\", round(after_sleep - before_sleep, 3))\n            print(\"total_elapsed\", round(time.perf_counter() - t0, 3))\n\n\nasyncio.run(main())\n```\n\nObserved output during verification on `ef33e8bd`:\n\n```text\nmissing-kubeconfig {'sleep_elapsed': 2.01, 'total_elapsed': 2.01, 'models_status': 200, 'models_body': {'object': 'list', 'data': []}}\nrbac-forbidden {'sleep_elapsed': 2.002, 'total_elapsed': 2.002, 'models_status': 200, 'models_body': {'object': 'list', 'data': []}}\n```\n\nThe `asyncio.sleep(0.1)` wakeup is delayed to about 2 seconds, which shows the event loop is blocked by the synchronous `/v1/models` code path.\n\n### Expected behavior\n\n- `GET /v1/models` should not block unrelated metadata-service traffic when Kubernetes discovery is slow or unavailable.\n- Missing Kubernetes config or insufficient RBAC should degrade only the model-discovery result, not the responsiveness of the entire service.\n- Discovery should either run off the event loop, be guarded behind explicit enablement, or fail fast with bounded timeouts.\n\n### Environment\n\n- AIBrix version: `main` at `ef33e8bd`\n- Deployment environment: metadata-service code path verified in-process on macOS; issue targets Kubernetes metadata-service deployments\n- Cloud provider: N/A for verification\n- LLM(s) being used: N/A\n- Client library version: `httpx` via Poetry environment\n\n### Area\n\nBatch",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "<!-- aibrix-bot-guide -->\nThanks for contributing to AIBrix! Please review the [contribution guide](https://github.com/vllm-project/aibrix/blob/main/CONTRIBUTING.md) and make sure this issue contains enough context for maintainers to reproduce or evaluate it.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:44Z"
+}
