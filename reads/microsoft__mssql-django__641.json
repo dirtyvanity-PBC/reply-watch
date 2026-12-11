@@ -33,5 +33,161 @@
  "commits": [],
  "forks": [],
  "errors": [],
- "read_at": "2026-12-11T17:57Z"
+ "reviews": [
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nLowercasing table identifiers can cause a flush to delete unrelated data on case-sensitive SQL Server databases: flushing Foo can empty Bar even though Bar references only the distinct table foo. Separately, schema-qualified default-schema seeds fail to match the graph’s unqualified entries, causing dependent tables to be omitted from the flush and leaving dangling rows.\n\n<details open>\n<summary><strong>2 open issues</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.png\" alt=\"High severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Preserve case-sensitive table identity when expanding flush dependencies](https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917429) · New\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Resolve qualified default-schema seeds to catalog table identities](https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917485) · New\n</details>\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nFixes #165 by honoring `allow_cascade` when SQL Server flushes a subset of Django tables.\n\n**Changes:**\n- Expands flush targets through transitive foreign-key dependencies.\n- Adds six regression tests covering cascading, query count, and schema qualification.\n- Documents the behavior in the changelog.\n\nRegression Police: Two isolated helper checks reproduced candidate failures. Head/base database probes were unavailable because the review snapshot lacks Git history and installed dependencies.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| testapp/​tests/​test_sql_flush.py | Adds cascade-flush regression coverage. |\r\n| mssql/​operations.py | Discovers referencing tables and expands cascade targets. |\r\n| CHANGELOG.md | Records the `allow_cascade` fix. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6231823803"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6231969007"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6231969429"
+  },
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nWith `allow_cascade=True` and `reset_sequences=True`, flush deletes rows from referencing identity tables created outside Django’s managed models but does not reset their identity counters. Identity discovery still uses the model-driven `sequence_list()`, which misses those newly cascaded tables.\n\n<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Reseed identities for cascaded unmanaged tables](https://github.com/microsoft/mssql-django/pull/641#discussion_r4834086528) · New\n</details>\n\n<details>\n<summary><strong>2 resolved since last review</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.png\" alt=\"High severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Preserve case-sensitive table identity when expanding flush dependencies](https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917429)\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Resolve qualified default-schema seeds to catalog table identities](https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917485)\n</details>\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6232021608"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6232074698"
+  },
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🔵 Needs a closer look\n\nOn case-sensitive databases, cascading flushes with sequence resets may reseed the wrong table when managed and unmanaged table names differ only by case, a potential data-integrity risk that needs human review.\n\n**No open issues** 🎉\n\n<details>\n<summary><strong>1 resolved since last review</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Reseed identities for cascaded unmanaged tables](https://github.com/microsoft/mssql-django/pull/641#discussion_r4834086528)\n</details>\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6232140633"
+  },
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-08",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nOn a case-sensitive database, flushing `Parent` with cascade and sequence resets enabled can also reseed an unrelated, unflushed identity table `Foo` to 0 when the cascaded table is named `foo`. If `Foo` contains rows, subsequent inserts may collide with existing keys.\n\n<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.png\" alt=\"High severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Avoid reseeding unrelated tables during case-sensitive cascade flushes](https://github.com/microsoft/mssql-django/pull/641#discussion_r4834260743) · New\n</details>\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6232228185"
+  },
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-11",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nOn case-sensitive databases, cascading flushes with sequence resets can reseed an unrelated table whose name differs only by case without deleting its rows, causing duplicate-key failures on subsequent inserts. Independently, apostrophes in newly discovered identity table names are not escaped in DBCC CHECKIDENT, causing flushes with both options enabled to fail with invalid SQL.\n\n<details open>\n<summary><strong>2 open issues</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/high-v2-light.png\" alt=\"High severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Avoid reseeding unrelated tables during case-sensitive cascade flushes](https://github.com/microsoft/mssql-django/pull/641#discussion_r4834260743)\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Escape apostrophes in DBCC identity table names](https://github.com/microsoft/mssql-django/pull/641#discussion_r4883857352) · New\n</details>\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#pullrequestreview-6293846120"
+  }
+ ],
+ "review_comments": [
+  {
+   "id": 4833917429,
+   "in_reply_to": null,
+   "author": "Copilot",
+   "assoc": "CONTRIBUTOR",
+   "path": "mssql/operations.py",
+   "line": 539,
+   "date": "2026-12-08",
+   "body": "Lowercasing identifiers can delete unrelated data on a case-sensitive SQL Server database. If `dbo.Foo` and `dbo.foo` are distinct tables and `dbo.Bar` references only `dbo.foo`, expanding a flush of `Foo` returns `['Foo', 'Bar']`, so `Bar` is incorrectly emptied. Use catalog object IDs with server-side name resolution for graph and visited keys, and add a case-sensitive regression test.",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917429"
+  },
+  {
+   "id": 4833917485,
+   "in_reply_to": null,
+   "author": "Copilot",
+   "assoc": "CONTRIBUTOR",
+   "path": "mssql/operations.py",
+   "line": 535,
+   "date": "2026-12-08",
+   "body": "A schema-qualified seed in the default schema never matches this graph. For example, `[dbo].[Parent]` remains qualified in `pending`, but this branch stores its catalog key as `[Parent]`. The helper consequently omits `Child` despite its foreign key to `Parent`, leaving the original dangling-row problem after the flush. Normalize seed names and catalog entries to the same resolved table identity, and cover a qualified default-schema seed.",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917485"
+  },
+  {
+   "id": 4834040682,
+   "in_reply_to": 4833917429,
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "path": "mssql/operations.py",
+   "line": 539,
+   "date": "2026-12-08",
+   "body": "Agreed, thanks. In f961783 the expansion no longer compares names: the given tables are resolved with `OBJECT_ID` in the same query that reads `sys.foreign_keys`, and the graph is walked by object id. Nothing is lowercased, so on a case-sensitive database `Foo` and `foo` stay separate tables. Still one added query per flush.\n",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4834040682"
+  },
+  {
+   "id": 4834041142,
+   "in_reply_to": 4833917485,
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "path": "mssql/operations.py",
+   "line": 535,
+   "date": "2026-12-08",
+   "body": "Fixed in the same commit (f961783): because seeds are resolved with `OBJECT_ID`, `[dbo].[testapp_author]` and `testapp_author` are the same table, so its referencing tables are flushed. Added `test_allow_cascade_from_default_schema_qualified_table`, which fails on the previous commit and passes now. Full `testapp`: 372 tests, only the 2 pre-existing `TestMarsConnectionLive` errors (mssql-python driver).\n",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4834041142"
+  },
+  {
+   "id": 4834086528,
+   "in_reply_to": null,
+   "author": "Copilot",
+   "assoc": "CONTRIBUTOR",
+   "path": "mssql/operations.py",
+   "line": 583,
+   "date": "2026-12-08",
+   "body": "With `allow_cascade=True, reset_sequences=True`, a referencing identity table created outside Django's managed models is now deleted but never reseeded. `_sql_flush_new()` still obtains identities from Django's [model-driven `sequence_list()`](https://github.com/django/django/blob/88a5954e4f3f97e2c19accc14a58ac1d9b2d9dfa/django/db/backends/base/introspection.py#L144-L150) (upstream default branch), so that child is absent even after this expansion. Discover identities for the expanded table set from the catalog, and cover a raw-SQL identity child so `reset_sequences=True` also resets newly cascaded tables.",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4834086528"
+  },
+  {
+   "id": 4834131147,
+   "in_reply_to": 4834086528,
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "path": "mssql/operations.py",
+   "line": 583,
+   "date": "2026-12-08",
+   "body": "Good catch. In c35532a the foreign-key query also returns `OBJECTPROPERTY(..., 'TableHasIdentity')` for each referencing table, and with `reset_sequences=True` the cascaded tables that aren't in `sequence_list()` are reseeded as well (no extra query). New test `test_allow_cascade_reseeds_cascaded_unmanaged_identity_table` fails on the previous commit and passes now; full `testapp` 373 tests with only the 2 pre-existing `TestMarsConnectionLive` errors.\n",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4834131147"
+  },
+  {
+   "id": 4834260743,
+   "in_reply_to": null,
+   "author": "Copilot",
+   "assoc": "CONTRIBUTOR",
+   "path": "mssql/operations.py",
+   "line": 597,
+   "date": "2026-12-08",
+   "body": "With `allow_cascade=True, reset_sequences=True`, passing expanded names to `_sql_flush_new()` applies its lowercase comparison to newly cascaded tables. On a case-sensitive database where `foo` references `Parent` and managed identity table `Foo` is unrelated, flushing `Parent` also reseeds the unflushed `Foo` to 0 if it contains rows, so subsequent inserts can collide with existing keys. Select model sequences from the original seeds, append the catalog-discovered cascade identities, and add a regression test for this case-sensitive collision.",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4834260743"
+  },
+  {
+   "id": 4883857352,
+   "in_reply_to": null,
+   "author": "Copilot",
+   "assoc": "CONTRIBUTOR",
+   "path": "mssql/operations.py",
+   "line": 605,
+   "date": "2026-12-11",
+   "body": "A newly discovered identity table named `audit's` produces `DBCC CHECKIDENT ('[audit's]', RESEED, 0)`, which is invalid SQL. Thus a valid unmanaged child table makes flushing with both `allow_cascade=True` and `reset_sequences=True` fail. At the DBCC formatter on line 634, use `self.quote_name(seq[\"table\"]).replace(\"'\", \"''\")`, preserving the identifier used by DELETE/COUNT, and cover an apostrophe-containing child name.",
+   "url": "https://github.com/microsoft/mssql-django/pull/641#discussion_r4883857352"
+  }
+ ],
+ "read_at": "2026-12-11T18:01Z"
 }
