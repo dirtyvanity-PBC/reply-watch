@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/agda/agda/issues/8911",
+ "repo": "agda/agda",
+ "number": 8911,
+ "title": "JS backend: `primStringToList` and `primStringUncons` split strings into UTF-16 code units, so a character outside the BMP becomes two `Char`s",
+ "state": "open",
+ "author": "Ode-to-a-Nightingale",
+ "assoc": "NONE",
+ "created": "2026-11-14",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "builtin",
+   "by": "lawcho"
+  },
+  {
+   "name": "backend: js",
+   "by": "lawcho"
+  },
+  {
+   "name": "unicode",
+   "by": "lawcho"
+  }
+ ],
+ "assignees": [],
+ "body": "The JS bindings of `primStringToList` and `primStringUncons` in [`Agda/Builtin/String.agda`](https://github.com/agda/agda/blob/5e4868e51259eb2d911b013fa4a5e327da2a1b99/src/data/lib/prim/Agda/Builtin/String.agda#L25-L30) use `split(\"\")`, `charAt(0)` and `slice(1)`, which work on UTF-16 code units. A character outside the Basic Multilingual Plane, such as an emoji, becomes two `Char`s holding its surrogate halves. The type checker and the GHC backend split strings by code point, so `refl` proofs about the length or the characters of such a string are false in the JS program.\n\n```agda\nmodule Emoji where\n\nopen import Agda.Builtin.Nat\nopen import Agda.Builtin.Char\nopen import Agda.Builtin.List\nopen import Agda.Builtin.Maybe\nopen import Agda.Builtin.Sigma\nopen import Agda.Builtin.String\nopen import Agda.Builtin.Equality\nopen import Agda.Builtin.Unit\nopen import Agda.Builtin.IO\n\nlen : List Char → Nat\nlen []       = 0\nlen (_ ∷ xs) = suc (len xs)\n\nfirstCode : String → Nat\nfirstCode s with primStringUncons s\n... | just (c , _) = primCharToNat c\n... | nothing      = 0\n\n-- \"😀\" is U+1F600, a single Char\n_ : len (primStringToList \"😀\") ≡ 1\n_ = refl\n\n_ : firstCode \"😀\" ≡ 128512\n_ = refl\n\npostulate\n  putStrLn : String → IO ⊤\n  _>>_     : IO ⊤ → IO ⊤ → IO ⊤\n{-# FOREIGN GHC import qualified Data.Text.IO #-}\n{-# COMPILE GHC putStrLn = Data.Text.IO.putStrLn #-}\n{-# COMPILE JS putStrLn = function (x) { return function(cb) { process.stdout.write(x + \"\\n\"); cb(0); }; } #-}\n{-# COMPILE GHC _>>_ = \\ a b -> a >> b #-}\n{-# COMPILE JS _>>_ = function(a) { return function(b) { return function(cb) { a(function(_) { b(cb); }); }; }; } #-}\ninfixr 1 _>>_\n\nmain : IO ⊤\nmain = putStrLn (primShowNat (len (primStringToList \"😀\"))) >>\n       putStrLn (primShowNat (firstCode \"😀\"))\n```\n\nSave the module as `Emoji.agda`, then run:\n\n```sh\nagda --no-libraries --compile Emoji.agda\n./Emoji\nagda --no-libraries --js --js-es6 Emoji.agda\nnode jAgda.Emoji.mjs\n```\n\nGHC backend:\n\n```text\n1\n128512\n```\n\nJS backend:\n\n```text\n2\n55357\n```\n\nIndependently reproduced with the official Agda 2.9.0 binary on Linux x86_64, GHC 9.10.3 and Node.js 24.15.0. Its bundled `Agda/Builtin/String.agda` is byte-for-byte identical to the fixed source `5e4868e51259eb2d911b013fa4a5e327da2a1b99` and current master `338991a3b91f01e29bd86a1afb727ff843987bc0` (checked 2026-11-14). Agda 2.8.0.2 also produces length 2 on JS and 1 on GHC when only the length is printed; the full code-point example above requires the `primCharToNat` JS binding available in 2.9.0.\n\nagda-stdlib depends on the code point behaviour: [`Data.String.Unsafe`](https://github.com/agda/agda-stdlib/blob/6fea0ccf24ac21187b4a9f71641af9e00b508c71/src/Data/String/Unsafe.agda#L35-L55) proves `toList∘fromList` with `trustMe` and derives `length-replicate` from it. With that stdlib commit and Agda 2.9.0, `length-replicate 2 {'😀'}` proves that `length (replicate 2 '😀')` is 2; the compiled program returns 2 on GHC and 4 on JS.\n\nThe input here is an ordinary Unicode scalar value. Related issues #4999 and #5246 concern constructing surrogate code points as inputs; this example starts with a valid non-BMP character and splits it into surrogate halves.\n\n### Suggested fix\n\n```diff\n--- a/src/data/lib/prim/Agda/Builtin/String.agda\n+++ b/src/data/lib/prim/Agda/Builtin/String.agda\n@@ -24,10 +24,11 @@ primitive\n \n {-# COMPILE JS primStringUncons = function(x) {\n    if (x === \"\") { return z_jAgda_Agda_Builtin_Maybe[\"Maybe\"][\"nothing\"]; };\n-   return z_jAgda_Agda_Builtin_Maybe[\"Maybe\"][\"just\"](z_jAgda_Agda_Builtin_Sigma[\"_,_\"](x.charAt(0))(x.slice(1)));\n+   const c = String.fromCodePoint(x.codePointAt(0));\n+   return z_jAgda_Agda_Builtin_Maybe[\"Maybe\"][\"just\"](z_jAgda_Agda_Builtin_Sigma[\"_,_\"](c)(x.slice(c.length)));\n    }\n  #-}\n-{-# COMPILE JS primStringToList = function(x) { return x.split(\"\"); } #-}\n+{-# COMPILE JS primStringToList = function(x) { return Array.from(x); } #-}\n {-# COMPILE JS primStringFromList = function(x) { return x.join(\"\"); } #-}\n {-# COMPILE JS primStringAppend = function(x) { return function(y) { return x+y; }; } #-}\n {-# COMPILE JS primStringEquality = function(x) { return function(y) { return x===y; }; } #-}\n```\n\nWith this patch applied to a separate Agda data directory, the JS program prints the GHC output above, and `length (replicate 2 '😀')` is 2 on JS as well. ASCII and empty-string controls agree across both backends before and after the patch. The type checker rejects the deliberately incorrect assertion that the original emoji string has length 2.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Unistra-Preuves/agda",
+   "pushed": "2026-12-09",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "Agda.cabal",
+    "CHANGELOG.md",
+    "doc/user-manual/tools/emacs-mode.rst",
+    "doc/user-manual/tools/goal-explorer.rst",
+    "doc/user-manual/tools/goal-unfold.rst",
+    "doc/user-manual/tools/index.rst",
+    "doc/user-manual/tools/lemma-search.rst",
+    "doc/user-manual/tools/library-search.rst",
+    "src/data/emacs-mode/agda2-goal-explorer.el",
+    "src/data/emacs-mode/agda2-goal-unfold.el",
+    "src/data/emacs-mode/agda2-lemma-search.el",
+    "src/data/emacs-mode/agda2-mode.el",
+    "src/full/Agda/Interaction/Base.hs",
+    "src/full/Agda/Interaction/EmacsCommand.hs",
+    "src/full/Agda/Interaction/EmacsTop.hs",
+    "src/full/Agda/Interaction/GoalExplorer.hs",
+    "src/full/Agda/Interaction/GoalUnfold.hs",
+    "src/full/Agda/Interaction/InteractionTop.hs",
+    "src/full/Agda/Interaction/JSONTop.hs",
+    "src/full/Agda/Interaction/LemmaSearch.hs",
+    "src/full/Agda/Interaction/LibrarySearch.hs",
+    "src/full/Agda/Interaction/Response/Base.hs",
+    "src/full/Agda/TypeChecking/Monad/Base.hs",
+    "src/setup/Agda/Setup/DataFiles.hs",
+    "test/Interaction/LibrarySearch.agda",
+    "test/Interaction/LibrarySearch.in",
+    "test/Interaction/LibrarySearch.out",
+    "test/Interaction/LibrarySearch/Comm.agda",
+    "test/Interaction/LibrarySearch/Lib.agda",
+    "test/Interaction/LibrarySearch/Mid.agda"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T06:56Z"
+}

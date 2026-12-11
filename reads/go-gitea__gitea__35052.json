@@ -1,0 +1,90 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/35052",
+ "repo": "go-gitea/gitea",
+ "number": 35052,
+ "title": "Adding passkey not explained well",
+ "state": "open",
+ "author": "PaulBol",
+ "assoc": "NONE",
+ "created": "2025-07-11",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "PaulBol"
+  },
+  {
+   "name": "topic/ui",
+   "by": "PaulBol"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nOn the login page we have a link **Sign in with a passkey**.\n\nHow do we add a passkey for signing in with it?\n\nOne can expect the user to go to Settings > Security.\n\nHere the user can see the section **Two-Factor Authentication (Security Keys)** with the button **Add Security Key** and this text\n\n> Security keys are hardware devices containing cryptographic keys. They can be used for two-factor authentication. Security keys must support the [WebAuthn Authenticator](https://w3c.github.io/webauthn/#webauthn-authenticator) standard.\n\nKnowledgeable users will immediately understand that these security keys are the same thing as the passkey mentioned on the login page. However, not everyone is so clever which includes myself.\n\nI think that the names should be aligned. Or at least mention on the settings page that a security key is a passkey.\n\n### Screenshots\n\n<img width=\"499\" height=\"48\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/fbba69f7-ebde-470a-91ab-60dae52ae9f0\" />\n\nis configured by\n\n<img width=\"1037\" height=\"287\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/323cd0f2-f8bf-4ccb-b3c2-a9d60a0ce0a7\" />\n\nPasskey = Security Key &ndash; but that's not spelled out.\n\n### Gitea Version\n\n1.24.2\n\n### Can you reproduce the bug on the Gitea demo site?\n\nYes\n\n### Operating System\n\nn/a\n\n### Browser Version\n\nn/a",
+ "comments": [
+  {
+   "author": "wxiaoguang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2025-07-11",
+   "body": "Related to  Add Passkey login support #31504 \n\n@anbraten do you have some ideas about this issue?\n\nI also have a question: it seems that WebAuthn is used for 2FA(MFA) and Passkey login at the same time, do we need to improve the design?"
+  },
+  {
+   "author": "sionicion",
+   "assoc": "NONE",
+   "date": "2025-10-26",
+   "body": "Yeah it doesn't make sense, I was hesitant to add a key because I thought it wasn't the right thing (multi-factor not single-factor). And now after adding one and sign in with passkey works, I went to try signing in with my password and then it requires the passkey, which seems silly because you might as well skip that step and just directly sign in with a passkey. I think the verbiage should be updated so you can add a passkey but in another section below it, decide whether you want to use it as SFA or MFA (also something that should probably be enforceable in app.ini)."
+  },
+  {
+   "author": "sionicion",
+   "assoc": "NONE",
+   "date": "2025-10-26",
+   "body": "Oh another thing, I kept having to sign back in and was confused why, it's because \"Remember This Device\" doesn't work when signing in with a passkey as SFA. You have to sign in with your password and check \"Remember This Device\", then it prompts for the passkey, once you're signed in, you'll have the \"gitea_incredible\" cookie. But again, that's if you do sign in using MFA or just use a password in general. If you click sign in with passkey, it disregards the checkbox for \"Remember This Device\"."
+  },
+  {
+   "author": "anbraten",
+   "assoc": "CONTRIBUTOR",
+   "date": "2025-10-27",
+   "body": "> I also have a question: it seems that WebAuthn is used for 2FA(MFA) and Passkey login at the same time, do we need to improve the design?\n\nYes the design needs to be improve. At it is as @sionicion described used as MFA and passkey SFA."
+  },
+  {
+   "author": "forresthopkinsa",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "I want to allow passkey *or* password login. It's silly that passkey mandates using itself for 2fa. It means the password is effectively useless."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T06:57Z"
+}

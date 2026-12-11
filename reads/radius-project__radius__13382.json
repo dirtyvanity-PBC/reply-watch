@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/13382",
+ "repo": "radius-project/radius",
+ "number": 13382,
+ "title": "Deleting a resource after a failed recipe update skips cleanup when the update failed with a setup error",
+ "state": "open",
+ "author": "willdavsmith",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-21",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "sk593"
+  },
+  {
+   "name": "bug",
+   "by": "willdavsmith"
+  }
+ ],
+ "assignees": [],
+ "body": "### Steps to reproduce\n\nProposed reproduction based on code inspection; these steps have not yet been executed against a live cluster.\n\n1. Deploy a recipe-managed built-in `Applications.Datastores/redisCaches` resource using a valid Bicep recipe. Wait for the deployment to succeed and record the IDs of the backing resources created by the recipe.\n2. Change the configured Bicep recipe `templatePath` to a nonexistent OCI artifact, keeping the environment and runtime configuration otherwise valid.\n3. Update the Redis cache resource to trigger another recipe execution, for example by changing a recipe parameter supported by the original recipe. Wait for the update to fail with `RecipeDownloadFailed`.\n4. Delete the Radius Redis cache resource and wait for deletion to complete.\n5. Check the recorded backing-resource IDs directly in Kubernetes or the cloud provider. The expected bug is that the Radius resource is gone but the backing resources from step 1 still exist.\n\nUse a built-in portable resource for this reproduction. Dynamic resources have different recipe-status persistence behavior, described below.\n\n### Observed behavior\n\nCode inspection at `7d61e218778c91c2478cc6cd65465e35e1111b32` shows the following failure path:\n\n- The Bicep driver returns `RecipeSetupError` for recipe download failures and invalid output mappings: [bicep.go:119-129](https://github.com/radius-project/radius/blob/7d61e218778c91c2478cc6cd65465e35e1111b32/pkg/recipes/driver/bicep/bicep.go#L119-L129).\n- For built-in portable resources, the failed update overwrites and persists the stored recipe status with `DeploymentStatus = RecipeSetupError`, without distinguishing an initial failed deployment from a failed update after success: [createorupdateresource.go:227-245](https://github.com/radius-project/radius/blob/7d61e218778c91c2478cc6cd65465e35e1111b32/pkg/portableresources/backend/controller/createorupdateresource.go#L227-L245).\n- Delete skips the engine/driver delete whenever the stored status is `RecipeSetupError`, even when output resources from a previous successful deployment exist, then proceeds toward deleting the Radius database record: [deleteresource.go:77-120](https://github.com/radius-project/radius/blob/7d61e218778c91c2478cc6cd65465e35e1111b32/pkg/portableresources/backend/controller/deleteresource.go#L77-L120).\n- The Redis resource processor has no fallback cleanup; its `Delete` method returns `nil`: [processor.go:68-71](https://github.com/radius-project/radius/blob/7d61e218778c91c2478cc6cd65465e35e1111b32/pkg/datastoresrp/processors/rediscaches/processor.go#L68-L71).\n\nConsequently, resources created by the earlier successful deployment can be left behind. This is a code-path finding, not a reported live-cluster reproduction.\n\n### Desired behavior\n\nDelete cleans up resources from the last successful deployment, regardless of how the most recent attempt failed. The status of the latest attempt (\"did this attempt get as far as the IaC engine?\") should be tracked separately from the record of resources that exist from earlier deployments.\n\n### Workaround\n\nNone in Radius. Manually delete the leaked cloud or Kubernetes resources.\n\n### rad Version\n\nCode inspected on `main` at commit `7d61e218778c91c2478cc6cd65465e35e1111b32` (November 2, 2026). Originally found during review of #13297. No CLI/runtime version from a live reproduction is available yet.\n\n### Operating system\n\nN/A - identified by code inspection; not tied to a reported client OS.\n\n### Additional context\n\nRaised by @AzureMike while reviewing #13297. That PR is merged and avoids adding a new instance of this problem: unresolved `{{context.*}}` parameter expressions are reported as `ExecutionError` rather than `RecipeSetupError`. It does not fix the existing setup-error paths.\n\nScope caveat: built-in resources such as Redis return a pointer to the stored recipe from `GetRecipe()`. In contrast, [dynamic resources return a deserialized copy](https://github.com/radius-project/radius/blob/7d61e218778c91c2478cc6cd65465e35e1111b32/pkg/dynamicrp/datamodel/dynamicresource.go#L71-L112), and the shared error handler does not call `SetRecipe()`. This particular status overwrite therefore does not persist for dynamic resources in the same way. The reproduction above deliberately targets a built-in portable resource.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-10-21",
+   "body": ":wave: @willdavsmith Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-10-26",
+   "body": ":wave: @willdavsmith we need more information.\n\nTo help us investigate further, we need additional information to reproduce or understand this issue. Please ensure you have steps to reproduce and information about your OS, rad CLI version, and runtime version.\n\nA project maintainer will reply on this issue soon to ask for additional specifics if needed.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-16",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/13297",
+   "title": "feat(recipes): add expression evaluator for direct module recipe parameters",
+   "state": "closed",
+   "author": "willdavsmith",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:55Z"
+}

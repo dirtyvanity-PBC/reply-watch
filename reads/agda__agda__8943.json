@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/agda/agda/issues/8943",
+ "repo": "agda/agda",
+ "number": 8943,
+ "title": "JS character primitives violate proven equalities and can return multiple code points as Char",
+ "state": "open",
+ "author": "Ode-to-a-Nightingale",
+ "assoc": "NONE",
+ "created": "2026-11-21",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "builtin",
+   "by": "lawcho"
+  },
+  {
+   "name": "backend: js",
+   "by": "lawcho"
+  },
+  {
+   "name": "unicode",
+   "by": "lawcho"
+  }
+ ],
+ "assignees": [],
+ "body": "**JS character primitives return values that contradict `refl` proofs accepted by the type checker.** In particular, `primToUpper 'ß'` returns the two-character string `\"SS\"` as a `Char`, instead of `'ß'`.\n\n| Operation | Type checker / GHC | JS |\n|---|---|---|\n| `primToUpper 'ß'` | U+00DF | U+0053 U+0053 (`SS`) |\n| `primToLower 'İ'` | U+0069 | U+0069 U+0307 |\n| `primIsPrint` U+2028 | `false` | `true` |\n| `primIsPrint` U+E000 | `false` | `true` |\n| `primIsSpace` U+0085 | `false` | `true` |\n\nThe [bindings](https://github.com/agda/agda/blob/51947637a0395d3d5fbf3a743872e3c1eea948f8/src/data/lib/prim/Agda/Builtin/Char.agda#L24-L30) use JS full case conversion and character categories that differ from `Data.Char`. The type checker and GHC backend use `Data.Char`. These bindings were added in #8115, which addressed the missing primitives reported in #7968.\n\n<details>\n<summary>Complete reproducer: CharJS.agda</summary>\n\n```agda\nmodule CharJS where\n\nopen import Agda.Builtin.Bool\nopen import Agda.Builtin.Char\nopen import Agda.Builtin.Equality\nopen import Agda.Builtin.IO\nopen import Agda.Builtin.List\nopen import Agda.Builtin.String\nopen import Agda.Builtin.Unit\n\n-- The type checker computes the same values as the GHC backend\n_ : primToUpper 'ß' ≡ 'ß'\n_ = refl\n_ : primToLower 'İ' ≡ 'i'\n_ = refl\n_ : primIsPrint '\\x2028' ≡ false\n_ = refl\n_ : primIsPrint '\\xE000' ≡ false\n_ = refl\n_ : primIsSpace '\\x85' ≡ false\n_ = refl\n\n-- Code points of the string that represents a Char\ncodes : List Char → String\ncodes []       = \"\"\ncodes (c ∷ []) = primShowNat (primCharToNat c)\ncodes (c ∷ cs) = primStringAppend (primShowNat (primCharToNat c)) (primStringAppend \" \" (codes cs))\n\nshowChar : Char → String\nshowChar c = codes (primStringToList (primStringFromList (c ∷ [])))\n\nshowBool : Bool → String\nshowBool true  = \"true\"\nshowBool false = \"false\"\n\npostulate\n  putStrLn : String → IO ⊤\n  _>>_     : IO ⊤ → IO ⊤ → IO ⊤\n{-# FOREIGN GHC import qualified Data.Text.IO #-}\n{-# COMPILE GHC putStrLn = Data.Text.IO.putStrLn #-}\n{-# COMPILE JS putStrLn = function (x) { return function(cb) { process.stdout.write(x + \"\\n\"); cb(0); }; } #-}\n{-# COMPILE GHC _>>_ = \\ a b -> a >> b #-}\n{-# COMPILE JS _>>_ = function(a) { return function(b) { return function(cb) { a(function(_) { b(cb); }); }; }; } #-}\ninfixr 1 _>>_\n\nline : String → String → IO ⊤\nline l v = putStrLn (primStringAppend l v)\n\nmain : IO ⊤\nmain =\n  line \"toUpper U+00DF: \" (showChar (primToUpper 'ß')) >>\n  line \"toLower U+0130: \" (showChar (primToLower 'İ')) >>\n  line \"isPrint U+2028: \" (showBool (primIsPrint '\\x2028')) >>\n  line \"isPrint U+E000: \" (showBool (primIsPrint '\\xE000')) >>\n  line \"isSpace U+0085: \" (showBool (primIsSpace '\\x85'))\n```\n\n</details>\n\n```sh\nagda --no-libraries --compile CharJS.agda\n./CharJS\nagda --no-libraries --js --js-es6 CharJS.agda\nnode jAgda.CharJS.mjs\n```\n\nThe five `refl` proofs are accepted. The programs print the values in the table (characters as decimal code points: `223` versus `83 83`, and `105` versus `105 775`). Expected: JS preserves the same values as the type checker and GHC.\n\nTested on Linux x86_64 with **Agda 2.9.0** and the nightly **2.10.0 (`51947637a0395d3d5fbf3a743872e3c1eea948f8`)**. Backends: GHC 9.10.3 and Node.js 24.15.0. The chosen examples have matching Unicode categories in both runtimes; the full-versus-simple case conversion and predicate differences cause these mismatches.\n\nThe bindings should use one-to-one case conversion and the same `isPrint`/`isSpace` definitions as `Data.Char`; with that change the examples above agree on both backends. Four `toUpper` results would still differ, for capital letters that are newer than the Unicode 15.1 data in GHC 9.10.\n",
+ "comments": [
+  {
+   "author": "lawcho",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-23",
+   "body": "Perhaps the `Char`-manipulating functions could be deprecated?\n\nAs far as I can tell, the type-checker implements `Char` ≅ unicode code-point.\n\nSince `primCharToNat` & `primNatToChar` expose this mapping to Agda programs, all the other functions in `Agda.Builtin.Char` could be moved to user-space.\n\n> results would still differ, for capital letters that are newer than the Unicode 15.1 data in GHC 9.10.\n\nSo if the `Char`-manipulating functions are kept in Agda, periodic maintanance (& breaking changes) will be needed to keep them up to date with the moving Unicode specification. No thanks!\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Unistra-Preuves/agda",
+   "pushed": "2026-12-09",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "Agda.cabal",
+    "CHANGELOG.md",
+    "doc/user-manual/tools/emacs-mode.rst",
+    "doc/user-manual/tools/goal-explorer.rst",
+    "doc/user-manual/tools/goal-unfold.rst",
+    "doc/user-manual/tools/index.rst",
+    "doc/user-manual/tools/lemma-search.rst",
+    "doc/user-manual/tools/library-search.rst",
+    "src/data/emacs-mode/agda2-goal-explorer.el",
+    "src/data/emacs-mode/agda2-goal-unfold.el",
+    "src/data/emacs-mode/agda2-lemma-search.el",
+    "src/data/emacs-mode/agda2-mode.el",
+    "src/full/Agda/Interaction/Base.hs",
+    "src/full/Agda/Interaction/EmacsCommand.hs",
+    "src/full/Agda/Interaction/EmacsTop.hs",
+    "src/full/Agda/Interaction/GoalExplorer.hs",
+    "src/full/Agda/Interaction/GoalUnfold.hs",
+    "src/full/Agda/Interaction/InteractionTop.hs",
+    "src/full/Agda/Interaction/JSONTop.hs",
+    "src/full/Agda/Interaction/LemmaSearch.hs",
+    "src/full/Agda/Interaction/LibrarySearch.hs",
+    "src/full/Agda/Interaction/Response/Base.hs",
+    "src/full/Agda/TypeChecking/Monad/Base.hs",
+    "src/setup/Agda/Setup/DataFiles.hs",
+    "test/Interaction/LibrarySearch.agda",
+    "test/Interaction/LibrarySearch.in",
+    "test/Interaction/LibrarySearch.out",
+    "test/Interaction/LibrarySearch/Comm.agda",
+    "test/Interaction/LibrarySearch/Lib.agda",
+    "test/Interaction/LibrarySearch/Mid.agda"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T06:56Z"
+}

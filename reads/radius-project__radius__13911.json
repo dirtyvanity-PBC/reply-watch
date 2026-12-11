@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/13911",
+ "repo": "radius-project/radius",
+ "number": 13911,
+ "title": "Restrict Dashboard Kubernetes RBAC to required verbs",
+ "state": "open",
+ "author": "nicolejms",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "DariuszPorowski"
+  },
+  {
+   "name": "bug",
+   "by": "nicolejms"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug information\n\n### Steps to reproduce\n\n1. Inspect the released chart's `deploy/Chart/templates/dashboard/rbac.yaml`.\n2. Observe that the Dashboard service account receives wildcard verbs and resources for the `api.ucp.dev` API group.\n3. Compare those grants with the application and resource views that Dashboard needs to display.\n\nThis is a source-level permission finding. It is not a claim that a guest write through the complete released backend has been reproduced.\n\n### Observed behavior\n\nThe chart grants every verb rather than a documented, tested minimum set. The frontend's read-oriented views do not themselves constrain the backend service account's Kubernetes permissions. The grant is scoped to `api.ucp.dev`; it must not be described as general Kubernetes cluster-admin authority.\n\nDariusz requested an issue to reduce these grants in [R252 on #13797](https://github.com/radius-project/radius/pull/13797#discussion_r4744327928).\n\n### Desired behavior\n\nDefine and enforce the minimum Kubernetes RBAC verbs needed by the supported Dashboard views.\n\nAcceptance criteria:\n\n- Inventory the Kubernetes authorization attributes used by application, environment, resource, provider/type/schema and relationship views. Use API audit evidence or equivalent authorization checks, not only browser HTTP method names.\n- Evaluate `get` and `list` as the initial candidate verb set. Add `watch` or any other verb only for a documented required operation with regression coverage.\n- Remove wildcard verbs. Remove `create`, `update`, `patch`, `delete` and `deletecollection` unless a specific supported feature proves that a grant is required and its authorization is reviewed.\n- Test supported views with the reduced role. Verify that disallowed create, update, patch, delete and collection-delete requests are denied by Kubernetes and do not mutate a disposable test resource.\n- Add chart tests for the allowed verb set and document any retained exceptions. HTTP POST on a Backstage endpoint is not, by itself, evidence that Kubernetes `create` is required; `post` is not a Kubernetes RBAC verb.\n- Record resource/subresource usage before narrowing `resources` in the same role; do not guess a resource list that breaks supported views.\n\n### Workaround\n\nRestrict network access to Dashboard, or disable it when not needed. A manually narrowed role requires validation against the supported views; no validated replacement permission matrix is claimed here.\n\n## System information\n\n### rad Version\n\nSource baseline: Radius v0.62.0, commit `37a8cbd33e990886460f4fd1987d6a4fefd901c5`, with Dashboard v0.62.0. No `rad version` output was collected for this issue.\n\n### Operating system\n\nN/A. The permission grant is part of the Kubernetes chart.\n\n### Additional context\n\n- [Released Dashboard RBAC](https://github.com/radius-project/radius/blob/37a8cbd33e990886460f4fd1987d6a4fefd901c5/deploy/Chart/templates/dashboard/rbac.yaml).\n- [R252 review request](https://github.com/radius-project/radius/pull/13797#discussion_r4744327928).\n\nThis issue tracks permission reduction and its compatibility tests. It does not claim that changing RBAC alone establishes individual user authentication or fixes every Dashboard access-control concern.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": ":wave: @nicolejms Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/13797",
+   "title": "docs: update threat models for Radius v0.62.0",
+   "state": "open",
+   "author": "nicolejms",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:55Z"
+}

@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/agda/agda/issues/8939",
+ "repo": "agda/agda",
+ "number": 8939,
+ "title": "COMPILE and FOREIGN pragmas mis-parse strings and pragma delimiters",
+ "state": "open",
+ "author": "andreasabel",
+ "assoc": "MEMBER",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "lexer",
+   "by": "andreasabel"
+  },
+  {
+   "name": "parser",
+   "by": "andreasabel"
+  },
+  {
+   "name": "pragma",
+   "by": "andreasabel"
+  },
+  {
+   "name": "backends",
+   "by": "andreasabel"
+  }
+ ],
+ "assignees": [],
+ "body": "Working on #8261 opened the following can of worms.  The lexing of foreign code seems to be a hack made for quick results in common cases.  However, when one uses foreign code on a larger scale, this might turn into a footgun.\nFeels like lexing should be revisited with foreign code not just being an afterthought; it is unclear to me whether the lexer/parser technology we currently employ is the right tool or whether we need a scannerless parsing approach.\n\nRelated:\n- #4953  \n- #8261\n\n\n## 1. `FOREIGN GHC` treats pragma delimiters inside Haskell strings and comments as syntax\n\n```agda\n{-# FOREIGN GHC marker = \"before #-} after\" #-}\n```\nAgda reports `ParseError` at `after`. Similar:\n```agda\n{-# FOREIGN GHC marker = \"before {-# after\" #-}\n```\nComments containing `#-}` also choke the parser\n```agda\n{-# FOREIGN GHC\n   -- Comments work\n#-}\n{-# FOREIGN GHC\n   -- A comment containing #-} errors here\n#-}\n```\n\n**Cause**:\nThe foreign lexer does not track Haskell strings or comments. When `{-#` or `#-}` appears as a standalone token, the delimiter rule wins. [Delimiter rules](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Lexer.x#L73-L80) · [Raw token rule](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Lexer.x#L108-L109)\n\n## 2. `FOREIGN GHC` rejects compact nested Haskell pragmas\n\n```agda\n{-# FOREIGN GHC {-#INLINE marker #-} #-}\n{-# FOREIGN GHC marker = (0 :: Int) #-}\n```\nAgda reports `ParseError`. Similar:\n```agda\n{-# FOREIGN GHC {-# INLINE marker#-} #-}\n```\nThe fully spaced form `{-# FOREIGN GHC {-# INLINE marker #-} #-}` succeeds. GHC accepts both compact forms when the nested pragmas are written directly in Haskell.\n\n**Cause**:\nThe raw token rule takes the longest match and consumes `{-#INLINE` or `marker#-}` as a single token. The `ForeignCode` grammar relies on getting separate opening and closing tokens to track nesting. [Lexer delimiter rules](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Lexer.x#L73-L80) · [Raw token rule](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Lexer.x#L109) · [Nested pragma grammar](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Parser.y#L616-L621)\n\n## 3. `COMPILE JS` collapses spaces inside string literals\n\n```agda\nmodule Spacing where\n\nopen import Agda.Builtin.IO using (IO)\nopen import Agda.Builtin.String using (String)\nopen import Agda.Builtin.Unit using (⊤)\n\npostulate\n  marker : String\n  putStrLn : String → IO ⊤\n\n{-# COMPILE JS marker = \"a  b\" #-}\n{-# COMPILE JS putStrLn = x => k => k(console.log(x)) #-}\n\nmain : IO ⊤\nmain = putStrLn marker\n```\n```sh\nagda --js --js-es6 --compile-dir=out Spacing.agda\nnode out/jAgda.Spacing.mjs\n```\nThe program prints `a b` with one space. The generated JavaScript also contains `\"a b\"`.\n\nHowever, the program should print `a  b` with two spaces, as written in the pragma.\n\n**Cause:**\nThe lexer splits the payload into whitespace-delimited tokens, including inside the JavaScript string. The shared `COMPILE` grammar then rejoins the tokens with `unwords`, replacing the original spaces with a single space before the backend receives the payload. [Raw token rule](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Lexer.x#L109) · [COMPILE grammar](https://github.com/agda/agda/blob/789fc68ca33b1ede14985c91ea4a93d750c277ac/src/full/Agda/Syntax/Parser/Parser.y#L1642-L1646)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Unistra-Preuves/agda",
+   "pushed": "2026-12-09",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "Agda.cabal",
+    "CHANGELOG.md",
+    "doc/user-manual/tools/emacs-mode.rst",
+    "doc/user-manual/tools/goal-explorer.rst",
+    "doc/user-manual/tools/goal-unfold.rst",
+    "doc/user-manual/tools/index.rst",
+    "doc/user-manual/tools/lemma-search.rst",
+    "doc/user-manual/tools/library-search.rst",
+    "src/data/emacs-mode/agda2-goal-explorer.el",
+    "src/data/emacs-mode/agda2-goal-unfold.el",
+    "src/data/emacs-mode/agda2-lemma-search.el",
+    "src/data/emacs-mode/agda2-mode.el",
+    "src/full/Agda/Interaction/Base.hs",
+    "src/full/Agda/Interaction/EmacsCommand.hs",
+    "src/full/Agda/Interaction/EmacsTop.hs",
+    "src/full/Agda/Interaction/GoalExplorer.hs",
+    "src/full/Agda/Interaction/GoalUnfold.hs",
+    "src/full/Agda/Interaction/InteractionTop.hs",
+    "src/full/Agda/Interaction/JSONTop.hs",
+    "src/full/Agda/Interaction/LemmaSearch.hs",
+    "src/full/Agda/Interaction/LibrarySearch.hs",
+    "src/full/Agda/Interaction/Response/Base.hs",
+    "src/full/Agda/TypeChecking/Monad/Base.hs",
+    "src/setup/Agda/Setup/DataFiles.hs",
+    "test/Interaction/LibrarySearch.agda",
+    "test/Interaction/LibrarySearch.in",
+    "test/Interaction/LibrarySearch.out",
+    "test/Interaction/LibrarySearch/Comm.agda",
+    "test/Interaction/LibrarySearch/Lib.agda",
+    "test/Interaction/LibrarySearch/Mid.agda"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T06:56Z"
+}

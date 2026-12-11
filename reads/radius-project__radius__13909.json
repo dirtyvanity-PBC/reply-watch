@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/13909",
+ "repo": "radius-project/radius",
+ "number": 13909,
+ "title": "Run Dashboard in production mode while preserving guest authentication",
+ "state": "open",
+ "author": "nicolejms",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "DariuszPorowski"
+  },
+  {
+   "name": "bug",
+   "by": "nicolejms"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug information\n\n### Steps to reproduce\n\n1. Inspect `deploy/Chart/values.yaml`: `dashboard.nodeEnv` defaults to `development`.\n2. Inspect `deploy/Chart/templates/dashboard/deployment.yaml`: the Dashboard container receives that value as `NODE_ENV`, with a `development` fallback.\n3. Compare the released Dashboard configuration, which enables the Backstage guest provider with `auth.providers.guest: {}`.\n\nThis is a source-level configuration finding, not a live-cluster reproduction.\n\n### Observed behavior\n\nThe chart runs Dashboard in development mode to support guest sign-in. The earlier fix in #11520 restored guest authentication after a Backstage upgrade by setting `NODE_ENV=development`. Changing the environment alone must not bring back that sign-in failure.\n\nDariusz requested a tracking issue in [R107 on #13797](https://github.com/radius-project/radius/pull/13797#discussion_r4744327943).\n\n### Desired behavior\n\nRun the shipped Dashboard with `NODE_ENV=production` while preserving its intended automatic guest sign-in. Use the actual Node.js environment value `production`, not `prod`.\n\nAcceptance criteria:\n\n- Update the chart default and template fallback to `production`; retain an explicit development-mode override for local development.\n- Configure the guest provider explicitly as required by the bundled Backstage version, so production mode does not disable guest sign-in or prevent backend startup.\n- Verify the deployed production-mode container becomes ready, guest sign-in succeeds, and the normal Dashboard views load. Add regression coverage for chart rendering and production-mode guest authentication.\n- Document the configuration and access limits. Guest access remains unauthenticated; production mode does not add individual identities, authorization or TLS, and does not make public exposure safe.\n\nKeep this change separate from the other Dashboard review items for Kubernetes role reduction, guest proxy access, and CSRF/CORS.\n\n### Workaround\n\nThe existing development-mode default preserves guest sign-in. It does not provide production-mode operation.\n\n## System information\n\n### rad Version\n\nSource review only. The threat-model baseline is Radius and Dashboard v0.62.0. The current Radius chart was also checked at commit `7023d4a000e590e2cca266e341472fc5f0dda09c`; no `rad version` command or live deployment was used.\n\n### Operating system\n\nN/A. This concerns the chart and Dashboard container configuration, not the client operating system.\n\n### Additional context\n\n- [Dariusz's R107 review comment](https://github.com/radius-project/radius/pull/13797#discussion_r4744327943).\n- [Chart environment setting at the inspected revision](https://github.com/radius-project/radius/blob/7023d4a000e590e2cca266e341472fc5f0dda09c/deploy/Chart/templates/dashboard/deployment.yaml).\n- [Chart values at the inspected revision](https://github.com/radius-project/radius/blob/7023d4a000e590e2cca266e341472fc5f0dda09c/deploy/Chart/values.yaml).\n- [Released guest-provider configuration](https://github.com/radius-project/dashboard/blob/b2b8934c2fb70724c48511cb606be244dcf20a79/app-config.yaml).\n- Earlier guest-authentication regression and workaround: #11520.\n\nThis issue tracks the requested configuration change. It does not claim that a vulnerability was demonstrated or that production mode is active in v0.62.0.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": ":wave: @nicolejms Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/13797",
+   "title": "docs: update threat models for Radius v0.62.0",
+   "state": "open",
+   "author": "nicolejms",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:55Z"
+}

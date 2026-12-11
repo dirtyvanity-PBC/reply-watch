@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/agda/agda/issues/8971",
+ "repo": "agda/agda",
+ "number": 8971,
+ "title": "Emacs mode applies rewrite rules in holes where they don't apply",
+ "state": "open",
+ "author": "jeanas",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [],
+ "assignees": [],
+ "body": "Using Agda 2.9.0, when I load the following code in Emacs:\n\n```agda\n{-# OPTIONS --rewriting #-}\n\nopen import Agda.Builtin.Equality.Rewrite\nopen import Data.Nat\nopen import Relation.Binary.PropositionalEquality\n\n+0 : (n : ℕ) → n + 0 ≡ n\n+0 n = {!!}\n\n+0' : (n : ℕ) → n + 0 ≡ n\n+0' n = {!!}\n{-# REWRITE +0' #-}\n\n+0'' : (n : ℕ) → n + 0 ≡ n\n+0'' n = {!!}\n```\n\n… the goal is printed as `n = n` in all three holes. For the third, writing `refl`, filling the goal and reloading works, as expected. For the first and second, writing `refl` and filling the goal works, but reloading gives a type-checking error because these come before the rewrite rule.",
+ "comments": [
+  {
+   "author": "NathanielB123",
+   "assoc": "MEMBER",
+   "date": "2026-11-28",
+   "body": "This isn't just a problem with rewrite rules. Definitions are also incorrectly unfolded in holes prior the clauses\n```agda\nopen import Agda.Builtin.Equality\nopen import Agda.Builtin.Nat hiding (_+_)\n\n_+_ : Nat → Nat → Nat\n\n0+ : ∀ {m} → zero + m ≡ m\n0+ = {!!}\n\nzero  + m = m\nsuc n + m = suc (n + m)\n\n0+' : ∀ {m} → zero + m ≡ m\n0+' = {!!}\n```"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Unistra-Preuves/agda",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T06:58Z"
+}
