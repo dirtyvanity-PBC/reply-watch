@@ -1,4 +1,30 @@
 {
  "url": "https://github.com/unionai-oss/pandera/issues/2744",
- "error": "HTTP 403"
+ "repo": "unionai-oss/pandera",
+ "number": 2744,
+ "title": "xarray `infer_schema` rounds int64 min/max bounds above 2**53 and accepts out-of-range values",
+ "state": "open",
+ "author": "shashank11yadav",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n`pandera.xarray.infer_schema` stores integer min/max bounds as floats. For integers above 2**53 the bounds are rounded, so the inferred schema can accept values outside the observed range, with no error or warning.\n\n- [ ] I have checked that this issue has not already been reported.\n- [ ] I have confirmed this bug exists on the latest version of pandera.\n- [ ] (optional) I have confirmed this bug exists on the main branch of pandera.\n\n#### Code Sample, a copy-pastable example\n\n```python\nimport numpy as np\nimport xarray as xr\n\nimport pandera\nimport pandera.xarray as pa\n\nlow, high = 2**53 + 1, 2**53 + 3\nda = xr.DataArray(np.array([low, high], dtype=\"int64\"), dims=\"x\", name=\"id\")\nschema = pa.infer_schema(da)\nbounds = {k: v for c in schema.checks for k, v in c.statistics.items()}\ngot = (bounds[\"min_value\"], bounds[\"max_value\"])\n\n\ndef accepts(value):\n    try:\n        schema.validate(xr.DataArray(np.array([value]), dims=\"x\", name=\"id\"))\n        return True\n    except pandera.errors.SchemaError:\n        return False\n\n\noutside = {v: accepts(v) for v in (low - 1, high + 1)}\n\nprint(f\"EXPECTED: bounds=({low}, {high}), out-of-range accepted: none\")\nprint(f\"ACTUAL: bounds={got}, out-of-range accepted: \"\n      f\"{[v for v, ok in outside.items() if ok] or 'none'}\")\n```\n\nOutput on `main` (d580cad):\n\n```\nEXPECTED: bounds=(9007199254740993, 9007199254740995), out-of-range accepted: none\nACTUAL: bounds=(9007199254740992.0, 9007199254740996.0), out-of-range accepted: [9007199254740992, 9007199254740996]\n```\n\n#### Expected behavior\nThe bounds stay exact Python ints, and `low - 1` and `high + 1` are rejected. On `main`, pandas and polars inference already keep integer bounds as `int` since #2731.\n\n#### Desktop (please complete the following information):\n\n - OS: Linux\n - Python: 3.12.16\n - Version: `main` @ d580cad, and 0.36.0 from PyPI (same output)\n - numpy 2.5.5, pandas 3.1.2, xarray 2026.12.0\n\n#### Additional context\n`pandera/schema_statistics/xarray.py` casts every non-bool numeric dtype with `float(da.min().values)` / `float(da.max().values)`. #2731 fixed the same cast in `pandera/schema_statistics/pandas.py` by using `int` for integer dtypes, and the same approach should work here.\n\nI have a fix with a regression test ready and will open a pull request for it right after filing this issue; it will link back here.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2745",
+   "title": "fix(inference): keep integer bounds exact in inferred xarray schemas",
+   "state": "open",
+   "author": "shashank11yadav",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:39Z"
 }

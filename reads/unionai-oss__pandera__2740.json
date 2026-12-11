@@ -1,4 +1,30 @@
 {
  "url": "https://github.com/unionai-oss/pandera/issues/2740",
- "error": "HTTP 403"
+ "repo": "unionai-oss/pandera",
+ "number": 2740,
+ "title": "Pandas subsampling silently skips invalid rows with duplicate index labels",
+ "state": "open",
+ "author": "MeetLunagariya",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [],
+ "assignees": [],
+ "body": "When two rows share an index label, validating the first two rows of a pandas DataFrame can silently skip the second row. This lets a negative value pass a nonnegative column check.\n\n```python\nimport pandas as pd\nimport pandera.pandas as pa\n\nframe = pd.DataFrame({\"tenure\": [12, -3, 6]}, index=[\"a\", \"a\", \"b\"])\nschema = pa.DataFrameSchema({\"tenure\": pa.Column(int, pa.Check.ge(0))})\n\nschema.validate(frame, head=2)  # Succeeds, even though the second value is -3.\nschema.validate(frame)          # Raises SchemaError for -3.\n```\n\nBoth calls should raise `SchemaError`. When combining `head`, `tail`, or `sample`, the same physical row should be checked once, and distinct rows with the same label should each be checked.\n\nReproduced on macOS with Python 3.12.14 and pandas 2.3.3, on both Pandera 0.36.0 and main at `e1b1b2d`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2741",
+   "title": "Preserve rows with duplicate index labels during pandas subsampling",
+   "state": "open",
+   "author": "MeetLunagariya",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:39Z"
 }

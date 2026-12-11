@@ -1,4 +1,30 @@
 {
  "url": "https://github.com/unionai-oss/pandera/issues/2748",
- "error": "HTTP 403"
+ "repo": "unionai-oss/pandera",
+ "number": 2748,
+ "title": "`to_script(script_type=\"model\")` raises or returns invalid Python when the schema name is a keyword",
+ "state": "open",
+ "author": "shashank11yadav",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n`DataFrameSchema.to_script(script_type=\"model\")` uses the schema name as the class name. A name that is not an identifier falls back to `GeneratedModel`, but a Python keyword passes that check. With `name=\"class\"` the call raises, and with `name=\"None\"` or `name=\"True\"` it returns a script that does not compile.\n\n- [ ] I have checked that this issue has not already been reported.\n- [ ] I have confirmed this bug exists on the latest version of pandera.\n- [ ] (optional) I have confirmed this bug exists on the main branch of pandera.\n\n#### Code Sample, a copy-pastable example\n\n`to_script` also needs `black` installed.\n\n```python\nimport pandas as pd\nimport pandera.pandas as pa\n\nfor name in [\"my schema\", \"class\", \"None\", \"True\"]:\n    schema = pa.DataFrameSchema({\"a\": pa.Column(int)}, name=name)\n    schema.validate(pd.DataFrame({\"a\": [1]}))  # the schema itself is usable\n    try:\n        script = schema.to_script(script_type=\"model\")\n        compile(script, \"<model script>\", \"exec\")\n        line = next(x for x in script.splitlines() if x.startswith(\"class \"))\n        print(f\"ACTUAL: name={name!r}: ok, {line}\")\n    except Exception as exc:\n        message = str(exc).splitlines()[0]\n        print(f\"ACTUAL: name={name!r}: {type(exc).__name__}: {message}\")\n```\n\nOutput on `main` (d580cad):\n\n```\nACTUAL: name='my schema': ok, class GeneratedModel(pa.DataFrameModel):\nACTUAL: name='class': InvalidInput: cannot parse: 6:6\nACTUAL: name='None': SyntaxError: invalid syntax (<model script>, line 6)\nACTUAL: name='True': SyntaxError: invalid syntax (<model script>, line 6)\n```\n\n#### Expected behavior\nA keyword name falls back to `GeneratedModel`, like any other name that cannot be a class name (`my schema` above).\n\n#### Desktop (please complete the following information):\n\n - OS: Linux\n - Python: 3.12.16\n - Version: `main` at d580cad; v0.36.0 (installed from the tag source) gives the same output\n\n#### Additional context\n`pandera/io/_script_model.py` checks the class name with `name.isidentifier()` only. Column attribute names in the same module are also checked with `keyword.iskeyword`, so adding that check for the class name should be enough. This is an edge case.\n\nI have a fix with a regression test ready and will open a pull request for it right after filing this issue; it will link back here.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2749",
+   "title": "fix(io): fall back to GeneratedModel for keyword schema names in model scripts",
+   "state": "open",
+   "author": "shashank11yadav",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:39Z"
 }

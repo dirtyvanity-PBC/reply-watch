@@ -1,4 +1,30 @@
 {
  "url": "https://github.com/unionai-oss/pandera/issues/2750",
- "error": "HTTP 403"
+ "repo": "unionai-oss/pandera",
+ "number": 2750,
+ "title": "Pandas timedelta checks validate but fail to serialize Python and NumPy duration limits",
+ "state": "open",
+ "author": "dsmolchanov",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nA pandas schema can enforce a latency limit specified as a Python `datetime.timedelta` or NumPy `timedelta64`, but it cannot save that check to JSON or YAML. An equivalent `pd.Timedelta` works. This prevents sharing the same validation rule between a notebook and a data pipeline.\n\n- [x] I have checked that this issue has not already been reported.\n- [x] I have confirmed this bug exists on the latest version of pandera (0.36.0).\n- [x] I have confirmed this bug exists on main at d580cad.\n\n#### Code sample\n\n```python\nfrom datetime import timedelta\n\nimport pandas as pd\nimport pandera.pandas as pa\n\nschema = pa.DataFrameSchema(\n    {\"latency\": pa.Column(\"timedelta64[ns]\", pa.Check.le(timedelta(milliseconds=500)))}\n)\nschema.validate(pd.DataFrame({\"latency\": [pd.Timedelta(\"500ms\")]}))  # passes\nschema.to_json()  # TypeError: Object of type timedelta is not JSON serializable\n# schema.to_yaml()  # yaml.representer.RepresenterError\n```\n\nThe same happens with `numpy.timedelta64(500, \"ms\")`. The serializer reads a scalar's `.value` if present. Neither of these types exposes the integer nanoseconds that the reader expects.\n\n#### Expected behavior\n\nAfter a JSON or YAML round trip, the schema should still accept 500 ms and reject 500 ms plus 1 ns.\n\n#### Environment\n\nmacOS, Python 3.12.3, pandas 2.3.3. This affects ordinary pandas timedelta columns independently of the Arrow dtype work in #2707. I have a small fix and regression tests ready.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2751",
+   "title": "fix(io): serialize Python and NumPy timedelta bounds in pandas schemas",
+   "state": "open",
+   "author": "dsmolchanov",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:39Z"
 }

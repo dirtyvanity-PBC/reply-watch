@@ -1,4 +1,30 @@
 {
  "url": "https://github.com/unionai-oss/pandera/issues/2712",
- "error": "HTTP 403"
+ "repo": "unionai-oss/pandera",
+ "number": 2712,
+ "title": "Optional Polars regex columns skip dtype coercion when they match",
+ "state": "open",
+ "author": "chenyangsu",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nWith `required=False` and `coerce=True`, a matching Polars column raises `SchemaError: expected column 'measurement_1' to have type Int64, got String`.\n\n- [x] I checked for an existing report.\n- [x] I reproduced this on Pandera 0.36.0 and on `main` at `fcfc821`.\n\n#### Code sample\n\n```python\nimport pandera.polars as pa\nimport polars as pl\n\nschema = pa.DataFrameSchema({\n    r\"^measurement_\\d+$\": pa.Column(int, regex=True, required=False, coerce=True),\n})\nschema.validate(pl.DataFrame({\"measurement_1\": [\"2\"]}))\n```\n\n#### Expected behavior\n\n`measurement_1` should be coerced to `Int64` when present. The schema should still accept frames with no matching column. Could the coercion step use the resolved regex matches when deciding which columns are present?\n\n#### Environment\n\nmacOS arm64, Python 3.12.16, Polars 1.42.1.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2713",
+   "title": "fix(polars): coerce optional regex columns when present",
+   "state": "open",
+   "author": "chenyangsu",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T06:40Z"
 }
