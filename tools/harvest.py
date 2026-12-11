@@ -18,6 +18,7 @@ for the most-downloaded packages' repos, and screeners read the cached list inst
 Standard library only. ecosyste.ms gets a generic User-Agent with no contact details.
 """
 import argparse
+import http.client
 import datetime as dt
 import json
 import os
@@ -229,7 +230,7 @@ def html_get(url, timeout=30):
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):  # OSError covers TimeoutError
         return None
 
 
@@ -247,7 +248,11 @@ def pr_gate(repo, st, entry, now, page=html_get):
         return
     st["pr_restricted"] = entry["pr_restricted"] = any(m in body for m in RESTRICTED)
     # CONTRIBUTING that bars issue sniping or non-users (vitessio/vitess #21488): our flow is exactly that
-    st["contrib_bar"] = entry["contrib_bar"] = bool(collab_only.contributing_bar(repo, get=page))
+    # and files that bar AI-written contributions or AI attribution (forge #208: opentofu, rubocop)
+    memo = {}  # ai_bar reads the CONTRIBUTING paths again: one fetch each
+    read = lambda url: memo[url] if url in memo else memo.setdefault(url, page(url))
+    st["contrib_bar"] = entry["contrib_bar"] = bool(collab_only.contributing_bar(repo, get=read)
+                                                    or collab_only.ai_bar(repo, get=read))
     st["pr_gate_on"] = now.strftime("%Y-%m-%d")
 
 

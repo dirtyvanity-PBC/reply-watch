@@ -9,8 +9,10 @@ context". So code refuses, at every step:
 - tracking/collab-only.txt lists repos known to refuse outside PRs (owner/name  # why, date).
 - `check()` refuses a listed repo, and a repo where no outside contributor (author_association not OWNER, MEMBER or
   COLLABORATOR, not a bot) opened a pull request in the last 90 days.
+- `check()` also refuses a repo whose CONTRIBUTING, AGENTS.md, AI_POLICY or copilot-instructions bar AI-written
+  contributions or AI attribution (`ai_bar()`, forge #208): opentofu, rubocop.
 - Before claiming: `python3 tools/collab_only.py check <owner/repo>` (exit 1: don't claim, log the issue in
-  tools/screened.py with reason collab-only).
+  tools/screened.py with reason collab-only, or ai-ban for an AI bar).
 - tools/rank.py and tools/harvest.py drop listed repos and repos with no outside merges in 90 days; tools/log_check.py
   fails a `building` row in a listed repo; tools/push_guard.py refuses a push for one; tools/upstream_publish.py
   refuses open_pr for one, and adds the repo to the list itself when GitHub answers 404 to the create call after
@@ -20,7 +22,7 @@ context". So code refuses, at every step:
   python3 tools/collab_only.py add <owner/repo> <why>    # list a repo
 Standard library only.
 """
-import datetime, json, pathlib, re, subprocess, sys, urllib.error, urllib.request
+import datetime, http.client, json, pathlib, re, subprocess, sys, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILE = ROOT / "tracking" / "collab-only.txt"
@@ -76,12 +78,24 @@ SNIPE = re.compile(r"issue.?snip|an open issue is not an invitation|(problem|bug
 CONTRIB_PATHS = ("CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md", "CONTRIBUTING.rst")
 
 
-def raw_get(url, timeout=20):
+class Unreachable(Exception):
+    """A file couldn't be read for a reason other than 404 (an outage, a timeout, a rate limit)."""
+
+
+def raw_get(url, timeout=20, strict=False):
+    """The file's text, or None when it doesn't exist. Any other failure is None too, unless strict: then Unreachable,
+    so a caller can tell "no such file" from "couldn't look" and fail closed (forge #208 review)."""
     req = urllib.request.Request(url, headers={"User-Agent": "oss-issue-ranker/0.1"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read(400_000).decode("utf-8", "replace")
-    except (urllib.error.URLError, OSError):
+    except urllib.error.HTTPError as e:
+        if strict and e.code != 404:
+            raise Unreachable(f"{url}: HTTP {e.code}") from e
+        return None
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:  # ValueError: malformed name
+        if strict and not isinstance(e, (ValueError, http.client.InvalidURL)):
+            raise Unreachable(f"{url}: {e}") from e
         return None
 
 
@@ -99,11 +113,99 @@ def contributing_bar(repo, get=raw_get):
     return None
 
 
-def check(repo, path=FILE, search=gh_search, today=None, contrib=contributing_bar):
+# A repo's own files that bar AI- or LLM-written contributions (forge #208, 2026-12-11; opentofu's AGENTS.md: "OpenTofu
+# does not accept LLM-generated contributions"), or bar AI attribution in commits and PR text, which our disclosure
+# line breaks (rubocop's CONTRIBUTING.md: "Keep AI attribution out of commit messages and pull request descriptions").
+# Matched in Python on raw files, no model call (John, 2026-12-09: "will that burn tokens"). A repo that only asks
+# for disclosure passes.
+_AI = r"(?:ai|llms?|gen(?:erative)?[- ]?ai|chatgpt|copilot)"
+_MADE = r"(?:generated|written|assisted|authored|created|produced)"
+_WORK = r"(?:code|contributions?|pull requests?|prs?|patch(?:es)?|changes|submissions|commits)"  # not issues or reports
+_NO = r"(?:do(?:es)? not|don'?t|won'?t|will not|cannot|can'?t|never|no longer)"
+_CLOSED = (r"(?:will be|are|is|get|gets) (?:closed|rejected|declined|banned|prohibited|forbidden|"
+           r"not (?:be )?(?:accepted|allowed|welcome|merged|reviewed|permitted))")
+AI_BAN = re.compile(
+    rf"{_NO} (?:accept|allow|merge|review|take|want)\b[^.]{{0,40}}?\b{_AI}[- ]{_MADE} {_WORK}\b"
+    rf"|{_NO} (?:accept|allow|merge|review|take|want) {_WORK} {_MADE} (?:by|with|using) (?:an? )?{_AI}\b"
+    rf"|{_NO} (?:accept|allow|merge|review|take|want) (?:any |all )?{_WORK}\b[^.]{{0,30}}?\b(?:are|is|were) {_AI}[- ]{_MADE}\b"
+    rf"|\b(?:use|usage) of {_AI}(?: tools)? to (?:write|generate|create|author) (?:any )?{_WORK} is (?:prohibited|forbidden|"
+    r"banned|not (?:allowed|permitted|accepted))"
+    rf"|\brejects? (?:all |any )?{_AI}[- ]{_MADE} {_WORK}\b"
+    rf"|\b{_AI}[- ]{_MADE} {_WORK}\b[^.]{{0,40}}?\b{_CLOSED}"
+    rf"|\b{_WORK} (?:that (?:is|are|were) )?{_MADE} (?:by|with|using) (?:an? )?{_AI}\b[^.]{{0,40}}?\b{_CLOSED}"
+    rf"|\b{_WORK} (?:that|which) (?:is|are|were) {_AI}[- ]{_MADE}\b[^.]{{0,40}}?\b{_CLOSED}"
+    rf"|{_NO} (?:accept|allow|merge|review|take|want) (?:any |all )?{_WORK} (?:that|which) (?:is|are|were) {_MADE} "
+    rf"(?:by|with|using) (?:an? )?{_AI}\b"
+    rf"|(?:do not|don'?t|must not|may not) (?:submit|open|send) {_AI}[- ]{_MADE} {_WORK}\b"
+    r"|\bstrict no[- ](?:ai|llm)\b"
+    rf"|\bno {_AI}s? (?:tools )?(?:for|in) {_WORK}\b"
+    rf"|\bno {_AI}[- ]{_MADE} {_WORK}\b"
+    rf"|\b{_AI}[- ]?{_WORK} (?:are|is) (?:not (?:accepted|allowed|welcome|permitted)|banned|prohibited|forbidden)"
+    rf"|(?:do not|don'?t|must not|may not) (?:use|submit) {_AI}(?: tools| assistants| models)?[^.]{{0,30}}?"
+    rf"(?:to (?:write|generate|create|author) (?:any |your )?{_WORK}|for {_WORK}(?! review))\b"
+    rf"|(?:do not|don'?t|must not|may not) (?:submit|open|send) {_WORK} {_MADE} (?:by|with|using) (?:an? )?{_AI}\b"
+    r"|(?:keep|leave) ai attribution out|(?:never|do not|don'?t|must not) (?:add|include) ai attribution"
+    r"|\bno ai attribution", re.I)
+# A ban with a condition we meet (a human reviews and tests it, we disclose, we can explain it) is not a ban on us.
+# Looked for only near the match, inside its own sentence (forge #208 review: "fully", "isn't", "closed without review"
+# must not hide a ban). "Fully/purely AI-generated" stays a ban: ours are.
+QUALIFIED = re.compile(r"\b(?:unless|if you (?:have|did|do) not|if you (?:haven|didn|don|can)'?t|if you cannot|without (?:a )?(?:disclos|human|test|understand|explain|verif)\w*|unreviewed|"
+                       r"undisclosed|unvalidated|unverified|untested|low[- ]quality|not (?:been )?(?:reviewed|tested|"
+                       r"verified)|that (?:are|is) not|can'?t explain|cannot explain|(?:does|do) not understand|"
+                       r"categorically|not (?:\w+ )?reject)", re.I)
+AI_PATHS = CONTRIB_PATHS + ("AGENTS.md", "AI_POLICY.md", ".github/AI_POLICY.md", "docs/AI_POLICY.md",
+                            ".github/copilot-instructions.md", "CLAUDE.md", "CODE_OF_CONDUCT.md")
+
+
+def _sentences(text):
+    """Sentences of a markdown file: blocks split at blank lines and at bullets, headings and quotes; wrapped lines
+    joined; emphasis and code marks dropped ("We do **not** accept"); then split at . ; ! ?"""
+    blocks, cur = [], []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or re.match(r"([-*+>]|#+|\d+[.)])\s", line):
+            blocks.append(" ".join(cur))
+            cur = [re.sub(r"^([-*+>#]+|\d+[.)])\s*", "", line)] if line else []
+        else:
+            cur.append(line)
+    blocks.append(" ".join(cur))
+    for b in blocks:
+        for s in re.split(r"(?<=[.;!?])\s+", " ".join(re.sub(r"[*_`]", "", b).split())):
+            if s:
+                yield s
+
+
+def ai_ban_line(text):
+    """The sentence in text that bars AI-written contributions or AI attribution, or None."""
+    for s in _sentences(text):
+        for m in AI_BAN.finditer(s):
+            if not QUALIFIED.search(s[max(0, m.start() - 60):m.end() + 60]):
+                return s
+    return None
+
+
+def ai_bar(repo, get=None):
+    """The line in repo's own files that bars AI-written contributions or AI attribution, or None. With the default
+    reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or retries."""
+    get = get or (lambda url: raw_get(url, strict=True))
+    for p in AI_PATHS:
+        line = ai_ban_line(get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}"))
+        if line:
+            return f"{repo} {p} bars AI-written contributions or AI disclosure: \"{line[:200]}\""
+    return None
+
+
+def check(repo, path=FILE, search=gh_search, today=None, contrib=contributing_bar, ai=ai_bar):
     """The reason outsiders can't land a PR in repo, or None. A failed search fails closed."""
     if listed(repo, path):
         return f"{repo} is in tracking/collab-only.txt: GitHub refuses pull requests from outside contributors"
     bar = contrib(repo) if contrib else None
+    if bar:
+        return bar
+    try:
+        bar = ai(repo) if ai else None
+    except Unreachable as e:
+        return f"couldn't read {repo}'s contributing and AI policy files ({e}); try again before claiming"
     if bar:
         return bar
     today = today or datetime.date.today().isoformat()

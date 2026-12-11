@@ -105,17 +105,24 @@ class Fetch(unittest.TestCase):
             seen.append(url)
             if "raw.githubusercontent.com/snipe/" in url:
                 return "An open issue is not an invitation to submit a fix."
+            if url.endswith("raw.githubusercontent.com/aiban/r/HEAD/AGENTS.md"):  # forge #208
+                return "## OpenTofu does not accept LLM-generated contributions"
+            if "raw.githubusercontent.com/aiban/" in url:
+                return None
             return "<span>Only collaborators can create PRs</span>" if "closed/" in url else "<span>New pull request</span>"
         out, state = {}, {}
-        h.fetch([("closed/r", "x", 1), ("open/r", "x", 1), ("snipe/r", "x", 1)], state, out, 50, None, get=get, now=NOW,
-                page=page)
+        h.fetch([("closed/r", "x", 1), ("open/r", "x", 1), ("snipe/r", "x", 1), ("aiban/r", "x", 1)], state, out, 50,
+                None, get=get, now=NOW, page=page)
+        self.assertTrue(out["aiban/r"]["contrib_bar"])  # forge #208
+        self.assertFalse(out["open/r"]["contrib_bar"])
+        read = len([u for u in seen if "/closed/r" in u])
         self.assertTrue(out["closed/r"]["pr_restricted"])
         self.assertTrue(out["snipe/r"]["contrib_bar"])  # vitessio/vitess #21488
         self.assertIsNone(h.score_issue(dict(out["snipe/r"], outside_merged_90d=3, outside_opened_90d=True),
                                         out["snipe/r"]["issues"][0], NOW.date()))
         self.assertFalse(out["open/r"]["pr_restricted"])
         h.fetch([("closed/r", "x", 1)], state, out, 50, None, get=get, now=NOW, page=page)
-        self.assertEqual(len([u for u in seen if "/closed/r" in u]), 2)  # /pulls + CONTRIBUTING, read at most weekly
+        self.assertEqual(len([u for u in seen if "/closed/r" in u]), read)  # /pulls and its files: read at most weekly
         self.assertIsNone(h.score_issue(dict(out["closed/r"], outside_merged_90d=3, outside_opened_90d=True), out["closed/r"]["issues"][0], NOW.date()))
         self.assertIsNotNone(h.score_issue(dict(out["open/r"], outside_merged_90d=3, outside_opened_90d=True), out["open/r"]["issues"][0], NOW.date()))
 
