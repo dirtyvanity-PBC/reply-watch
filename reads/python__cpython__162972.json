@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/python/cpython/issues/162972",
+ "repo": "python/cpython",
+ "number": 162972,
+ "title": "argparse: Incorrect usage string for mutually exclusive group containing positional arguments",
+ "state": "open",
+ "author": "plazer1",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "plazer1"
+  },
+  {
+   "name": "stdlib",
+   "by": "aisk"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\nWhen a mutually exclusive group contains positional arguments, one would expect its formatting in help to be the same as for options. This is not the case -- the arguments are shown as ordinary optional (`nargs='?'`) positional arguments, not mutually exclusive.\n\nOptions -- actual output:\n```\nusage: main.py [-h] (-a | -b)\n```\n\nPositional arguments -- expected output:\n```\nusage: main.py [-h] (a | b)\n```\n\nPositional arguments -- actual output:\n```\nusage: main.py [-h] [a] [b]\n```\n\n<details>\n<summary>\nCode to test\n</summary>\n\n```python\nimport argparse\n\np = argparse.ArgumentParser()\nmeg = p.add_mutually_exclusive_group(required=True)\nmeg.add_argument('a', nargs='?')\nmeg.add_argument('b', nargs='?')\np.print_help()\n```\n\n</details>\n\n\n### CPython versions tested on:\n\n3.15\n\n### Operating systems tested on:\n\nWindows\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162980\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "efanntyo",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "An earlier-version comparison point for narrowing this down: on Linux with CPython 3.12.16, the exact two-positional example already prints the requested grouping:\n\n```text\nrequired=True:  usage: demo [-h] (a | b)\nrequired=False: usage: demo [-h] [a | b]\n```\n\nI also checked parsing independently of help formatting. With required=True, `[]` exits 2, `['one']` produces `Namespace(a='one', b=None)`, and `['one', 'two']` exits 2; with required=False only the empty-input case changes (both values are None).\n\nA focused regression matrix could assert both usage strings plus these zero/one/two-token cases, keeping formatter behavior separate from mutual-exclusion enforcement. This supplies an older-version/Linux baseline for comparison with the reported 3.15/Windows result; it does not establish whether the difference is version- or platform-specific. I have not run 3.15 or Windows. AI-assisted probe, executed locally against the installed standard-library argparse module."
+  },
+  {
+   "author": "plazer1",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Confirmed this issue is not present in 3.13.18 and is present in 3.14.10; both Linux.\n\n(Needless to say, I doubt it will be affected by the specific OS.)"
+  },
+  {
+   "author": "efanntyo",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "That version range helps locate a concrete formatter boundary. In the v3.14.10 `HelpFormatter._get_actions_usage_parts` positional loop, the other members collected from the mutually exclusive group are filtered by `action2.option_strings`; the current positional is then appended separately. For this all-positional example, each iteration therefore creates a singleton group. `in_group = len(group) > 1` is false, so the formatter keeps each `nargs='?'` argument's own brackets and emits no `|`.\n\nI isolated that exact v3.14.10 method and ran it with the example's actions on the available 3.12 host, supplying an empty-color theme and a long-option predicate as compatibility shims. It returned parts `['[-h]', '[a]', '[b]']` and positional split index 1. This is a method-level source probe, not a full 3.14 interpreter run.\n\nThe positional regrouping seems worth checking alongside the mixed optional/positional behavior this method explicitly preserves for gh-75949. Simply broadening the filter would also need care around `action_groups.pop(action)` when a later positional has already been consumed. AI-assisted source investigation; no patch or bisected introducing commit claimed."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162980",
+   "title": "gh-162972: Fix argparse usage for groups with several positionals",
+   "state": "open",
+   "author": "JakeHuneau",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 54,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:53Z"
+}

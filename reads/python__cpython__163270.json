@@ -1,0 +1,79 @@
+{
+ "url": "https://github.com/python/cpython/issues/163270",
+ "repo": "python/cpython",
+ "number": 163270,
+ "title": "email: 3.15 folds a long ASCII Content-Type (e.g. .xlsx/.docx MIME type) into RFC 2047 encoded words",
+ "state": "open",
+ "author": "max-taitola",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "picnixz"
+  },
+  {
+   "name": "stdlib",
+   "by": "picnixz"
+  },
+  {
+   "name": "topic-email",
+   "by": "picnixz"
+  },
+  {
+   "name": "3.15",
+   "by": "picnixz"
+  },
+  {
+   "name": "3.16",
+   "by": "picnixz"
+  }
+ ],
+ "assignees": [],
+ "body": "# Bug report\n\n### Bug description\n\nIn 3.15.2, `email.policy.EmailPolicy` folds a long but plain-ASCII `Content-Type` into RFC 2047 encoded words. The result is not a valid MIME type: RFC 2047 §5 forbids encoded words in `Content-Type`. Receivers then fail to recognise the attachment. In our case a mail-intake service rejected `.xlsx` attachments, or silently dropped them, until we worked around this.\n\n```python\nimport email.policy\nfrom email.message import EmailMessage\n\nm = EmailMessage()\nm.set_content(b\"PK\", maintype=\"application\",\n              subtype=\"vnd.openxmlformats-officedocument.spreadsheetml.sheet\",\n              filename=\"a.xlsx\")\nprint(m.as_bytes(policy=email.policy.SMTP).decode())\n```\n\n3.15.2 (`python:3.15-slim-trixie`):\n\n```\nContent-Type: application/=?utf-8?q?vnd=2Eopenxmlformats-officedocument=2Esp?=\n =?utf-8?q?readsheetml=2Esheet?=\nContent-Transfer-Encoding: base64\nContent-Disposition: attachment; filename=\"a.xlsx\"\nMIME-Version: 1.0\n```\n\n3.14.10 (`python:3.14-slim-trixie`):\n\n```\nContent-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\n...\n```\n\nThe value is pure ASCII and needs no encoding. It is only longer than `max_line_length` (78), and the MIME type has no folding point. 3.14 writes the header unfolded, which RFC 5322 allows up to 998 characters. 3.15 encodes it instead. Any long MIME type is affected (`.docx`: `application/vnd.openxmlformats-officedocument.wordprocessingml.document`), so `EmailMessage.add_attachment()` of Office files, and everything built on it (for example Django's SMTP backend, which uses `email.policy.SMTP`), produces broken messages.\n\nPython's own parser decodes the encoded words back, so a round trip through `email` hides the problem. Other MIME parsers do not.\n\nThis may be related to the folding rework in gh-87720 (closed 09.10.2026).\n\n**Expected:** an ASCII value that cannot be folded is written whole (up to `max_line_length` is a soft limit), as in 3.14. Encoded words are never used for `Content-Type` (or other structured MIME headers).\n\nWorkaround: a policy subclass whose `fold`/`fold_binary` return `f\"{name}: {value}{linesep}\"` when the folded result contains `=?` but the value is printable ASCII.\n\n### CPython versions tested on\n\n3.15\n\n### Operating systems tested on\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-163273\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "max-taitola",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "@bitdancer — could this be a side effect of the header refolding changes for gh-87720 (GH-134271)? A plain-ASCII `Content-Type` with no folding point now comes out as RFC 2047 encoded words on 3.15.2, where 3.14.10 writes it unfolded. Reproducer is in the report above."
+  },
+  {
+   "author": "bitdancer",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Yeah, I don't know what I was thinking when I removed the `allow_as_ew=False` flags from those headers.  They were there for a reason.  The PR cleans it up nicely."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/163273",
+   "title": "gh-163270: Do not fold structured MIME headers into encoded words",
+   "state": "open",
+   "author": "JakeHuneau",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:55Z"
+}

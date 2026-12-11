@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/python/cpython/issues/162703",
+ "repo": "python/cpython",
+ "number": 162703,
+ "title": "singledispatch keeps a stale handler after ABC.register() when the ABC was registered in a union",
+ "state": "open",
+ "author": "limadog9",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "limadog9"
+  },
+  {
+   "name": "stdlib",
+   "by": "picnixz"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\nWhen a `singledispatch` handler is registered for `Message | bytes`, registering a new virtual subclass of `Message` does not invalidate a previously cached dispatch decision for that class.\n\n```python\nfrom abc import ABC\nfrom functools import singledispatch\n\nclass Message(ABC):\n    pass\n\nclass Event:\n    pass\n\n@singledispatch\ndef encode(value):\n    return \"default\"\n\n@encode.register(Message | bytes)\ndef encode_message(value):\n    return \"message\"\n\nevent = Event()\nprint(encode(event))\nMessage.register(Event)\nassert isinstance(event, Message)\nprint(encode(event))\n```\n\nExpected output:\n\n```text\ndefault\nmessage\n```\n\nActual output:\n\n```text\ndefault\ndefault\n```\n\nTwo controls isolate the problem. Removing the first `print(encode(event))` makes the final call return `\"message\"`. Keeping both calls and replacing the union decorator with stacked `@encode.register(Message)` and `@encode.register(bytes)` decorators also gives the expected result.\n\nIn `Lib/functools.py`, `register()` adds each union member to the registry, then checks the union object itself for `__abstractmethods__`. That misses the ABC member, so this dispatcher never starts checking `abc.get_cache_token()`. After `Message.register(Event)`, `isinstance()` sees the new relationship while `encode()` continues using its cached fallback.\n\nPEP 443 explicitly specifies cache invalidation when user code calls `register()` on an ABC: https://peps.python.org/pep-0443/#abstract-base-classes\n\n### CPython versions tested on:\n\n3.11, 3.12, 3.13, 3.14, 3.15, 3.16, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162717\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "picnixz",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "I do not think this is a problem honestly. Unless the intent was to keep the cache synchronized this seems a normal limitation, same as when one unloads a module while some other references still exist in other modules. "
+  },
+  {
+   "author": "picnixz",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "Ah I missed the fact that having a non-union approach works. "
+  },
+  {
+   "author": "Woojay44",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "I've opened #162717 with a fix (checking each union member for `__abstractmethods__`) and a regression test."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162717",
+   "title": "gh-162703: Fix singledispatch cache invalidation for ABCs registered in a union",
+   "state": "open",
+   "author": "Woojay44",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 99,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:54Z"
+}

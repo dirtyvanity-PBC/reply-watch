@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/python/cpython/issues/162645",
+ "repo": "python/cpython",
+ "number": 162645,
+ "title": "statistics.pstdev and statistics.stdev round some exact Decimal ties to the odd neighbor",
+ "state": "open",
+ "author": "limadog9",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "limadog9"
+  },
+  {
+   "name": "stdlib",
+   "by": "NekoAsakura"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\nWith Decimal precision set to 2 and rounding set to ROUND_HALF_EVEN, `pstdev` and `stdev` both return 11 for an exact standard deviation of 11.5 and 13 for an exact standard deviation of 12.5. Both values should round to 12.\n\n```python\nfrom decimal import Decimal, ROUND_HALF_EVEN, localcontext\nfrom statistics import pstdev, stdev\n\nwith localcontext(prec=2, rounding=ROUND_HALF_EVEN):\n    zero = Decimal(0)\n    for x in map(Decimal, (23, 25)):\n        print(pstdev([zero, x]), stdev([zero, zero, zero, x]), x / 2)\n```\n\nOutput:\n```\n11 11 12\n13 13 12\n```\n\nThe last column gives an independent check. The population variance of `[0, x]` and the sample variance of `[0, 0, 0, x]` are both exactly `x²/4`, so both standard deviations equal `x/2`.\n\nIn `_decimal_sqrt_of_frac`, the correction compares the exact variance with the squared midpoint between the initial estimate and its neighbor. Both comparisons are strict. When the values are equal, the helper keeps the initial estimate even if its last digit is odd. The two rows above exercise opposite sides of that check.\n\nThe same discrepancy occurs at the default precision of 28 with `x = Decimal(2 * 10**27 + 3)`.\n\n### CPython versions tested on:\n\n3.12, CPython main branch, 3.13, 3.14, 3.15\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162699\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "rxchitrx",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "In `_decimal_sqrt_of_frac()` (`Lib/statistics.py`), both midpoint checks are strict (`>` and `<`), so exact ties just fall through to `return root` and keep whatever `(Decimal(n) / Decimal(m)).sqrt()` happened to give.\n\nQuick question before I open a PR: should tie-breaking here respect `getcontext().rounding` (e.g. `ROUND_HALF_UP`, `ROUND_HALF_DOWN`, `ROUND_HALF_EVEN`), or always use `ROUND_HALF_EVEN` to match `Decimal.sqrt()`?"
+  },
+  {
+   "author": "limadog9",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-26",
+   "body": "Thanks for looking into this! I’d use ROUND_HALF_EVEN for exact ties to match Decimal.sqrt(). It uses the active context’s precision and breaks ties to even regardless of getcontext().rounding.\n\nAt precision 2, the two examples in the report cover both directions: 11.5 rounds up to 12, and 12.5 rounds down to 12. Those would make good regression tests for the PR."
+  },
+  {
+   "author": "rxchitrx",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "Makes sense, thanks! Opened #162699 using `ROUND_HALF_EVEN` for exact ties and included the `11.5` / `12.5` (`prec=2`) cases in the tests."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162699",
+   "title": "gh-162645: Round exact Decimal midpoint ties in statistics._decimal_sqrt_of_frac to even",
+   "state": "open",
+   "author": "rxchitrx",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 107,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:55Z"
+}

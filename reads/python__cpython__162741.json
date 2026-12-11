@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/python/cpython/issues/162741",
+ "repo": "python/cpython",
+ "number": 162741,
+ "title": "tarfile with errors=\"strict\" cannot read long names cut mid-character",
+ "state": "open",
+ "author": "ilcm96",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "picnixz"
+  },
+  {
+   "name": "stdlib",
+   "by": "picnixz"
+  }
+ ],
+ "assignees": [],
+ "body": "# Bug report\n\n### Bug description:\n\nWith `errors=\"strict\"`, `tarfile` cannot read back an archive that it wrote itself with `format=GNU_FORMAT`, when a path is longer than 100 bytes and the 100-byte limit falls inside a multibyte character:\n\n```python\nimport io, tarfile\n\nname = \"a\" * 99 + \"가\"  # 102 bytes in UTF-8, the 100-byte cut falls inside \"가\"\nbuf = io.BytesIO()\nwith tarfile.open(fileobj=buf, mode=\"w\", format=tarfile.GNU_FORMAT,\n                  encoding=\"utf-8\") as tar:\n    tar.addfile(tarfile.TarInfo(name))\n\nbuf.seek(0)\nwith tarfile.open(fileobj=buf, encoding=\"utf-8\", errors=\"strict\") as tar:\n    print(tar.getnames() == [name])\n```\n\nExpected `True`, got:\n\n```\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0xea in position 99: unexpected end of data\n```\n\nThe archive is valid. The GNU longname header holds the full name, and the name field of the following ustar header holds only its first 100 bytes, which tarfile decodes before the longname replaces it. The same happens with GNU longlinks, with the name, linkname, uname and gname fields that a pax header replaces (GNU tar and bsdtar write such archives in both the gnu and pax formats), and with a global pax `path`. Reading again raises the same error, so the following members cannot be read either. The default `surrogateescape` handler is not affected.\n\nMy team hit this in production on Python 3.12 with Korean file names in NFD, where each syllable takes 6 to 9 bytes in UTF-8, so long names are common. We worked around it with `errors=\"surrogateescape\"`, but then truly invalid names go unreported.\n\nThe documentation says that _errors_ \"defines how characters are treated that cannot be converted\", but the name that is actually used can be converted.\n\nA fix could raise the decoding error of a ustar field only if no GNU longname/longlink or pax header replaces the field. The fields of the GNU longname/longlink and pax headers themselves are never used, so they would no longer be checked. Error handlers that do not raise would give the same results as before.\n\n### CPython versions tested on:\n\n3.12, 3.13, 3.14, 3.15, CPython main branch\n\n### Operating systems tested on:\n\nLinux, macOS, Windows\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162742\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "picnixz",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "cc @StanFromIreland "
+  },
+  {
+   "author": "StanFromIreland",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "I don't think this is a security issue."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162742",
+   "title": "gh-162741: Fix tarfile errors=\"strict\" failing on names cut mid-character",
+   "state": "open",
+   "author": "ilcm96",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 90,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:54Z"
+}
