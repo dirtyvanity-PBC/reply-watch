@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/unionai-oss/pandera/issues/2702",
+ "repo": "unionai-oss/pandera",
+ "number": 2702,
+ "title": "Native PyArrow dtypes resolve as unrelated pandas types",
+ "state": "open",
+ "author": "maoji-y",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-24",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "maoji-y"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\n`pa.Column(pyarrow.int64())` rejects a pandas Arrow integer Series because the dtype engine resolves the native Arrow argument to `fixed_size_binary[8][pyarrow]`.\n\n- [x] I checked the issue tracker for an existing report.\n- [x] I reproduced this on Pandera v0.36.0.\n- [x] I reproduced this on `main` at `fcfc821`.\n\n### Reproducible example\n\n```python\nimport pandas as pd\nimport pyarrow as arrow\nimport pandera.pandas as pa\n\ndtype = arrow.int64()\nframe = pd.DataFrame({\"value\": pd.Series([1, 2], dtype=pd.ArrowDtype(dtype))})\npa.DataFrameSchema({\"value\": pa.Column(dtype)}).validate(frame)\n```\n\nThis raises `SchemaError: expected series 'value' to have type fixed_size_binary[8][pyarrow], got int64[pyarrow]`.\n\n### Expected behavior\n\nThe column should resolve to `int64[pyarrow]` and validate successfully.\n\n### Environment\n\nWindows, Python 3.13.9, pandas 3.1.1, PyArrow 26.0.1.\n\n### Additional context\n\n`ArrowBinary.from_parametrized_dtype` is registered for the base `pyarrow.DataType`, which also makes an unregistered type such as `month_day_nano_interval` resolve as fixed-size binary. Bare Arrow types can also compare equal to non-Arrow aliases. For example, `Engine.dtype(pyarrow.float32())` resolves to NumPy `float64`.\n\nThis follows up on the native dtype behavior noted in #2697. Reproduced with OpenAI Codex assistance.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2703",
+   "title": "fix(pandas): preserve native PyArrow dtypes",
+   "state": "open",
+   "author": "maoji-y",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:05Z"
+}
