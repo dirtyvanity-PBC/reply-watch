@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/aspect-build/rules_py/issues/1728",
+ "repo": "aspect-build/rules_py",
+ "number": 1728,
+ "title": "[Bug]: py_image_layer drops PyInfo deps from attributes that the aspect doesn't walk",
+ "state": "open",
+ "author": "trevorc",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "trevorc"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nSince #1443, `py_image_layer` omits Python deps that a rule carries on an attribute outside `attr_aspects` and forwards only through `PyInfo` and runfiles. `py_grpc_library` does this with `py_deps`, so images ship `foo_pb2_grpc.py` without `foo_pb2.py`. `bazel run` is fine. alpha.6 shipped them by walking the binary's runfiles.\n\n### Version\n\nDevelopment (host) and target OS/architectures:\nHost: Linux x86_64 (Fedora 44). Targets: linux/amd64, linux/arm64.\n\nOutput of `bazel --version`:\nbazel 9.3.3 (also reproduced with 8.8.2)\n\nVersion of the Aspect rules, or other relevant rules from your\n`WORKSPACE` or `MODULE.bazel` file:\nrules_py 2.0.0-alpha.11 (last good: 2.0.0-alpha.6), grpc 1.85.4, protobuf 36.2, rules_oci 2.3.5\n\nLanguage(s) and/or frameworks involved:\nPython 3.12, gRPC\n\n### How to reproduce\n\n```shell\nIn `e2e/cases/oci/py_image_layer`:\n\n\ndef _foreign_impl(ctx):\n    infos = [d[PyInfo] for d in ctx.attr.py_deps]\n    return [\n        DefaultInfo(runfiles = ctx.runfiles().merge_all([d[DefaultInfo].default_runfiles for d in ctx.attr.py_deps])),\n        PyInfo(\n            transitive_sources = depset(transitive = [i.transitive_sources for i in infos]),\n            transitive_pyi_files = depset(),\n            imports = depset(transitive = [i.imports for i in infos]),\n            virtual_dependencies = depset(),\n            virtual_resolutions = depset(),\n        ),\n    ]\n\nforeign_py_library = rule(_foreign_impl, attrs = {\"py_deps\": attr.label_list(providers = [PyInfo])})\n\n\n\npy_library(name = \"hidden\", srcs = [\"hidden.py\"])\nforeign_py_library(name = \"foreign\", py_deps = [\":hidden\"])\npy_binary(name = \"bin\", srcs = [\"server.py\"], deps = [\":foreign\"])\npy_image_layer(name = \"layers\", binary = \":bin\")\n\n\n`hidden.py` is missing from every layer.\n```\n\n### Any other information?\n\nA foreign rule's runfiles mix first-party sources with wheel install trees, so a fix has to trade against `_source_mtree_excludes_wheel_test`:\n\n1. Ship `_runtime_files` of any `PyInfo` target rules_py doesn't define. This is general, but those wheel trees become source-tar inputs.\n2. Reflect over the attributes the aspect doesn't walk and ship `_runtime_files` of the `PyInfo` deps found there. Wheel trees become inputs only where such an edge exists.\n3. Add `py_deps` to `attr_aspects`. This fixes grpc only.\n\nI have option 2 passing the e2e suite with an `assert_tar_paths` test, and can send a PR in whichever form you prefer.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:30Z"
+}
