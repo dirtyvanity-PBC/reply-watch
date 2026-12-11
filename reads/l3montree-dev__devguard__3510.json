@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/l3montree-dev/devguard/issues/3510",
+ "repo": "l3montree-dev/devguard",
+ "number": 3510,
+ "title": "Create Ticket button disabled for GitLab external entity providers with provider IDs other then gitlab or opencode",
+ "state": "open",
+ "author": "Intentivekhansen",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Intentivekhansen"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nWhen using a self-hosted GitLab instance as an external entity provider with a custom OIDC provider ID, the \"Create Ticket\" button is disabled. DevGuard incorrectly reports that no repository is linked, even though the repository has been successfully discovered and synchronized through the external entity provider.\n\n**To Reproduce**\n\nSteps to reproduce the behavior:\n\n1. Deploy a self-hosted DevGuard instance using Docker Compose.\n2. Configure a self-hosted GitLab instance as an external entity provider using a custom provider ID other than `gitlab` or `opencode`.\n3. Configure the GitLab bot credentials and grant the bot access to the repository.\n4. Authenticate via GitLab and synchronize the repositories.\n5. Navigate to a synchronized repository containing dependency vulnerabilities.\n6. Open a vulnerability and hover over the disabled \"Create Ticket\" button.\n7. Observe the error message: \"No repository is linked.\"\n\n**Expected behavior**\n\nThe \"Create Ticket\" button should be enabled for correctly linked external GitLab repositories, regardless of the configured provider ID.\n\nThe frontend should dynamically resolve the integration type based on the configured external entity provider instead of relying on hardcoded provider IDs.\n\n**Desktop (please complete the following information):**\n\n- OS: Windows 10\n- Browser: Google Chrome\n- Version: 158\n\n**Additional context**\n\n- Deployment: Self-hosted Docker Compose\n- DevGuard version: v1.20.0\n- Issue also verified in the frontend source code of v1.20.1, v1.20.2 and v1.20.3.\n- Both `externalEntityProviderId` and `externalEntityId` are correctly populated in the asset API response.\n\n### Root cause\n\nThe issue appears to originate in [`src/utils/externalProvider.ts`](https://github.com/l3montree-dev/devguard-web/blob/v1.20.3/src/utils/externalProvider.ts):\n\n```typescript\nexport const externalProviderIdToIntegrationName = (\n  provider?: string,\n): \"github\" | \"gitlab\" | undefined => {\n  if (provider === \"gitlab\") {\n    return \"gitlab\";\n  } else if (provider === \"opencode\") {\n    return \"gitlab\";\n  } else if (provider === \"github\") {\n    return \"github\";\n  }\n  return undefined;\n};\n```\n\nThe function receives `asset.externalEntityProviderId` rather than the actual provider type, as can be seen in [`src/utils/view.ts`](https://github.com/l3montree-dev/devguard-web/blob/v1.20.3/src/utils/view.ts):\n\n```typescript\nif (asset?.externalEntityProviderId) {\n  return externalProviderIdToIntegrationName(\n    asset.externalEntityProviderId\n  );\n}\n```\n\nConsequently, any custom GitLab provider ID returns `undefined`, causing the [`CreateTicketButton`](https://github.com/l3montree-dev/devguard-web/blob/v1.20.3/src/components/integration/CreateTicketButton.tsx) component to render a disabled button.\n\n### Documentation\n\nThe [official GitLab integration documentation](https://docs.devguard.org/explanations/integrations/gitlab-integration/) states that multiple GitLab instances can be connected simultaneously, with each instance treated as a separate external entity provider.\n\nThere is no documented restriction requiring the provider ID to be either `gitlab` or `opencode`.",
+ "comments": [
+  {
+   "author": "Intentivekhansen",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Im sorry, I did not notice i was in the wrong repository - too many tabs. Will close it here and reopen on the devgard-web repository."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:12Z"
+}

@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/zulip/zulip/issues/40976",
+ "repo": "zulip/zulip",
+ "number": 40976,
+ "title": "Re-subscribing to a channel before the deferred_work queue catches up marks new messages as read",
+ "state": "open",
+ "author": "YashDubey191",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "YashDubey191"
+  }
+ ],
+ "assignees": [],
+ "body": "<p>When a user unsubscribes from a channel, <code>send_subscription_remove_events</code> (in <code>zerver/actions/streams.py</code>) queues a <code>mark_stream_messages_as_read</code> event on the <code>deferred_work</code> queue. When <code>DeferredWorker</code> later processes it, it calls <code>do_mark_stream_messages_as_read</code> for each channel without checking whether the user is still unsubscribed.</p>\n\n<p>So if the user re-subscribes before the worker gets to the event, all their unread messages in that channel get marked as read, including messages that arrived after they re-subscribed. Nothing tells the user this happened; their unread count just drops.</p>\n\n<p>The delay can be long: on a default install, realm exports and Slack imports run on the same <code>deferred_work</code> queue (unless <code>dedicated_deferred_work_high_latency_queue</code> is enabled), and those can take many minutes.</p>\n\n<p><strong>Steps to reproduce:</strong></p>\n<ol>\n  <li>Stop the <code>deferred_work</code> worker (or start a realm export to keep it busy).</li>\n  <li>Unsubscribe from a channel, then subscribe to it again.</li>\n  <li>Have another user send some messages to that channel. They show as unread.</li>\n  <li>Start the worker again.</li>\n</ol>\n\n<p><strong>Expected:</strong> The messages stay unread, since the user is subscribed to the channel.</p>\n\n<p><strong>Actual:</strong> All unread messages in the channel are marked as read.</p>\n\n<p><strong>Possible fix:</strong> In <code>DeferredWorker</code>, skip any channel the user is currently subscribed to (using <code>get_subscribed_stream_recipient_ids_for_user</code>). I have a fix with a test and can open a PR if this sounds right.</p>\n\n<p><em>Found by reading the code; I haven't reproduced it on a running server yet.</em></p>\n\n<p><strong>Zulip Server and web app version:</strong></p>\n\n- [ ] Zulip Cloud (`*.zulipchat.com`)\n- [ ] Zulip Server 13.x\n- [ ] Zulip Server 12.x\n- [ ] Zulip Server 11.x\n- [ ] Zulip Server 10.x or older\n- [x] Other or not sure: current `main` (12bdd0a155)",
+ "comments": [
+  {
+   "author": "susmita9878",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hi! Is anyone currently working on this issue or planning to submit a fix? I'd be interested in investigating it and contributing a fix with a regression test. Would it be okay if I work on this?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "susmita9878"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "sujalzombie01/zulip",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "web/src/bootstrap_typeahead.ts",
+    "web/src/composebox_typeahead.ts",
+    "web/src/stream_topic_history.ts",
+    "web/src/typeahead_helper.ts",
+    "web/styles/typeahead.css",
+    "web/templates/typeahead_list_item.hbs",
+    "web/tests/composebox_typeahead.test.cjs",
+    "web/tests/stream_topic_history.test.cjs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:11Z"
+}

@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/BerriAI/litellm/issues/58128",
+ "repo": "BerriAI/litellm",
+ "number": 58128,
+ "title": "[Bug]: Team member permission `/key/delete` is advertised but ignored by `/key/delete`",
+ "state": "open",
+ "author": "tbhman200",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "tbhman200"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\n A team service-account key (`user_id = null`, `team_id` set, `metadata.service_account_id` set) receives `401` on `POST  /key/delete` for a key in its own team, even when the team has `/key/delete` in `team_member_permissions`.\n\nThe Admin UI advertises this permission as “Member can delete a virtual key belonging to this team”. \n\n## Possible causes                                                                                                 \n                                                                                                                 \n 1. `team_service_account_key_routes` only includes `/key/generate` and `/key/update`, so `/key/delete` is rejected at the route authorization gate.                                                                                \n 2. can_modify_verification_token only allows proxy admin, internal jobs, team admin, or key owner; it never consults `team_member_permissions`.                                                                            \n 3. The service account has no `user_id` and is not a team admin or key owner, so it cannot pass either authorization layer.                                                                                         \n 4. The UI permission list advertises `/key/delete` even though the delete path does not enforce that grant.\n\n## Related\n        \n - PR #40807 added same-team key management for team service accounts but intentionally limited it to `/key/generate` and `/key/update`; `/key/delete` remains `401`.\n\n\n### Config\n\n```yaml\nNot necessary\n```\n\n### LiteLLM Version\n\nv1.106.6\n\n### Steps to Repro\n\n1. Give `team_member_permissions` `/key/delete`\n\n<img width=\"1176\" height=\"631\" alt=\"image\" src=\"https://github.com/user-attachments/assets/879a042c-3de8-4bb7-97b9-729ba23d667d\" />\n\n2. Create a team-owned service-account key with management permissions\n\n<img width=\"989\" height=\"888\" alt=\"image\" src=\"https://github.com/user-attachments/assets/27dc8f1c-1c57-494c-b9e0-65f3fe19bd96\" />\n\n4. `POST /key/delete` with the service-account key: `{\"keys\": [\"<same-team token id>\"]}`\n\n5. Result: 401 at the route gate `Authentication Error, Only proxy admin can be used to generate, delete, update info for newkeys/users/teams. Route=/key/delete. Your role=unknown. Your user_id=*******`\n\n\n\n### Which part of LiteLLM is this about?\n\nAuth: virtual keys, JWT, SSO, SCIM, roles, managing keys, teams, users, orgs, models\n\n### How are you deploying?\n\nNone",
+ "comments": [
+  {
+   "author": "VekariaNeel",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "Should `/key/delete` let team members and team service accounts delete team-owned keys, or should the dashboard describe the existing restriction?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/BerriAI/litellm/pull/58133",
+   "title": "fix(proxy): honour the /key/delete team member permission",
+   "state": "open",
+   "author": "wangentong50-cmyk",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "fklska/litellm",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "litellm/integrations/langfuse/langfuse.py"
+   ]
+  },
+  {
+   "fork": "the-mama-ai/litellm",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:12Z"
+}
