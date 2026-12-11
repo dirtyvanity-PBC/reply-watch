@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/mpdf/mpdf/issues/2262",
+ "repo": "mpdf/mpdf",
+ "number": 2262,
+ "title": "SVG paths with compact arc flags trigger DivisionByZeroError",
+ "state": "open",
+ "author": "victor-syrkashev",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug/fix",
+   "by": "finwe"
+  },
+  {
+   "name": "SVG",
+   "by": "finwe"
+  }
+ ],
+ "assignees": [],
+ "body": "### Guidelines\n\n- [x] I understand that [if I fail to adhere to contribution guidelines and/or fail to provide all required details, this issue may be closed without review](https://github.com/mpdf/mpdf/blob/development/.github/CONTRIBUTING.md).\n\n### Description of the bug\n\nmPDF throws DivisionByZeroError: Division by zero in src/Image/Svg.php:2094 when rendering an SVG path whose elliptical arc flags are adjacent to each other and to the following coordinate.\n\nThe [SVG path grammar](https://www.w3.org/TR/SVG2/paths.html#PathDataBNF), specifically the `elliptical_arc_argument` production, allows this notation. In the example below, `0110 5` represents the flags `0` and `1` followed by the coordinates `10` and `5`. The numeric tokenizer in `svgPath()` reads `0110` as a single number, shifting the arguments. A later call to `Arcto()` receives a zero radius and divides by zero.\n\n**Expected behavior**\n\nThe compact form should render the same path as the equivalent form with spaces. Replacing each `0110 5` with `0 1 10 5` in the snippet below produces a PDF successfully in the same environment.\n\nRelated: #1361 reports the same exception with a different SVG example.\n\n### mPDF version\n\n8.3.2\n\n### PHP Version and environment (server type, cli provider etc., enclosing libraries and their respective versions)\n\nPHP 8.5.12 CLI on macOS\n\n### Reproducible PHP+CSS+HTML snippet suffering by the error\n\n```php\n<?php\n\nrequire __DIR__ . '/vendor/autoload.php';\n\n$svg = <<<'SVG'\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 50 50\">\n  <path d=\"M5 5 a10 10 0 0110 5 10 10 0 0110 5 10 10 0 0110 5\"/>\n</svg>\nSVG;\n\n$mpdf = new \\Mpdf\\Mpdf();\n$mpdf->WriteHTML('<img src=\"data:image/svg+xml;base64,' . base64_encode($svg) . '\">');\n$mpdf->OutputBinaryData();\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mpdf/mpdf/pull/2264",
+   "title": "Fix compact SVG elliptical-arc flags (Fixes #2262)",
+   "state": "open",
+   "author": "Syed-Shehroz-Sohail",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "visualcihq/mpdf",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/visualci.yml",
+    "src/Mpdf.php",
+    "tests/Snapshots/Snapshot.php",
+    "tests/data/snapshots/fixed-position-html.pdf"
+   ]
+  },
+  {
+   "fork": "GravityPDF/mpdf",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:06Z"
+}

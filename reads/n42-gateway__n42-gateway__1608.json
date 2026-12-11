@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/n42-gateway/n42-gateway/issues/1608",
+ "repo": "n42-gateway/n42-gateway",
+ "number": 1608,
+ "title": "Ingress status keeps the old controller's address after ingressClassName moves to another controller",
+ "state": "open",
+ "author": "knechtionscoding",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "jcmoraisjr"
+  },
+  {
+   "name": "lifecycle/backlog",
+   "by": "jcmoraisjr"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description of the problem\n\nWe run two HAProxy Ingress deployments in one cluster, each with its own ingress class and its own `--publish-service`. When we changed an Ingress's `spec.ingressClassName` from the first class to the second, the second controller began routing the host as expected. But `status.loadBalancer.ingress` still held the **first** controller's load balancer address, and it stayed that way. external-dns builds DNS records from that field, so the hostname kept resolving to the load balancer that no longer served it.\n\nThe status only corrected itself when we restarted the second controller. The new leader starts with no current address, so its first sync rewrites the status of every Ingress it owns.\n\nReading the code, both controllers write their own address to the Ingress during the class change, and nothing rewrites it afterward:\n\n1. **Both controllers accept the update event.** The Ingress update predicate passes when either the old or the new object is valid for the controller ([v0.16.4 `watchers.go#L262-L265`](https://github.com/jcmoraisjr/haproxy-ingress/blob/95aaf8a955976f21ee2e73a7533905c3b52b64b0/pkg/controller/reconciler/watchers.go#L262-L265)). So the controller losing the Ingress and the controller gaining it both process the event, and `compose()` adds the Ingress to `changed.Links[ResourceIngress]` in both ([`watchers.go#L489-L500`](https://github.com/jcmoraisjr/haproxy-ingress/blob/95aaf8a955976f21ee2e73a7533905c3b52b64b0/pkg/controller/reconciler/watchers.go#L489-L500)).\n2. **The status writer does not check that the Ingress still belongs to it.** `svcAddress.changed()` calls `updateIngressStatus()` with its own address for every Ingress in `changed.Links` ([`svcaddress.go#L89-L94`](https://github.com/jcmoraisjr/haproxy-ingress/blob/95aaf8a955976f21ee2e73a7533905c3b52b64b0/pkg/controller/services/svcaddress.go#L89-L94), [`#L127-L147`](https://github.com/jcmoraisjr/haproxy-ingress/blob/95aaf8a955976f21ee2e73a7533905c3b52b64b0/pkg/controller/services/svcaddress.go#L127-L147)). The controller that has just lost the Ingress therefore writes its address too. Whichever leader writes last wins.\n3. **Nothing corrects it later.** The Ingress predicates filter on generation and annotation changes, so a status write by the other controller is not an event. `svcAddress` sets a one-minute `period`, but nothing reads it ([`svcaddress.go#L46`](https://github.com/jcmoraisjr/haproxy-ingress/blob/95aaf8a955976f21ee2e73a7533905c3b52b64b0/pkg/controller/services/svcaddress.go#L46)). The new owner's leader already has the address in `s.curr`, so it does not resync until its address changes or leadership moves.\n\nv0.17.0 looks the same. The predicate is unchanged ([`watchers.go#L284-L287`](https://github.com/jcmoraisjr/haproxy-ingress/blob/47e544c0f4b60b79bef7f84962287d4818831846/pkg/controller/reconciler/watchers.go#L284-L287)), and `updateIngressStatus()` skips only Ingresses whose class equals `--configuration-class`, not Ingresses that are no longer valid for this controller ([`svcaddress.go#L141-L155`](https://github.com/jcmoraisjr/haproxy-ingress/blob/47e544c0f4b60b79bef7f84962287d4818831846/pkg/controller/services/svcaddress.go#L141-L155)).\n\nWe saw this once, on a real class change. Both controllers write under the same field manager, so we could not tell from `managedFields` which controller made the last write. The final value was the old controller's address, and only the old controller publishes that address.\n\n## Expected behavior\n\nAfter an Ingress moves to another class, its status holds the new controller's address. The controller that lost the Ingress should not write its address to it. It could leave the status alone, or clear it only while the status still holds its own address.\n\n## Steps to reproduce the problem\n\n1. Run two HAProxy Ingress deployments with different `--ingress-class`, `--controller-class` and `--publish-service`, each fronted by its own `LoadBalancer` Service.\n2. Create an Ingress with `ingressClassName: class-a`, and wait for its status to show controller A's address.\n3. Patch it to `ingressClassName: class-b`.\n4. Check `kubectl get ingress <name> -o jsonpath='{.status.loadBalancer.ingress}'`. Depending on which leader writes last, it can still show controller A's address, and it stays that way until controller B's leader restarts.\n\nThe last write is a race between the two leaders, so it may take a few tries.\n\n## Environment information\n\nN42 Gateway / HAProxy Ingress version: `v0.16.4` (the code above is also in `v0.17.0`)\n\nKubernetes: `v1.37.1` (EKS)\n\nCommand-line options (controller B; controller A is the same with its own class names and Service):\n\n```\n--configmap=<namespace>/internal-haproxy\n--ingress-class=internal-haproxy\n--controller-class=haproxy-ingress.github.io/controller-internal\n--publish-service=$(POD_NAMESPACE)/internal-haproxy\n--master-socket=/var/run/haproxy/master.sock\n--sort-backends\n--reload-interval=5s\n--v=0\n```\n\nGlobal options:\n\n```\n(none that affect status updates)\n```\n\nIngress objects (after the change; before it, `ingressClassName` was `external-haproxy`):\n\n```yaml\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: app\n  namespace: example\nspec:\n  ingressClassName: internal-haproxy\n  rules:\n    - host: app.example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: app\n                port:\n                  number: 3000\nstatus:\n  loadBalancer:\n    ingress:\n      - hostname: <controller A's load balancer hostname>   # expected controller B's\n```\n\nWorkaround: restart the new class's controller, or patch the Ingress status by hand.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/n42-gateway/n42-gateway/pull/1619",
+   "title": "fix: leave ingress status alone after its class moves to another controller",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:06Z"
+}

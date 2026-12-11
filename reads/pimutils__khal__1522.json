@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/pimutils/khal/issues/1522",
+ "repo": "pimutils/khal",
+ "number": 1522,
+ "title": "RFC 5545: UNTIL in RRULE must be the same value type as DTSTART",
+ "state": "open",
+ "author": "Unip0rn",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "WhyNotHugo"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n[RFC 5545](https://www.rfc-editor.org/rfc/rfc5545.html#:~:text=the%20value%20of%20the%20until%20rule%20part%20must%20have%20the%20same%20value%20type%20as%20the%20%22dtstart%22%20property.) specifies `UNTIL` in `RRULE` MUST be the same value type as `DTSTART`. In version 0.14.1 khal does not comply and creates events with `UNTIL` being a `date`, where `DTSTART` is a `date-time`.\nI suspect the fix would be an additional check in rrulefstr, [lines 449-469 of parse_datetime.py](https://github.com/pimutils/khal/blob/master/khal/parse_datetime.py#L449) for the value type of `DTSTART` and adding a reasonable time when `DTSTART` is a date-time.\n\n**If applicable: Stack Trace**\n(does not apply)\n\n**To Reproduce**\n1. create new event, starting at a specified time\n2. make it reoccuring\n3. set a date until which it shall repeat\n4. save\nthe resulting .ics file specifies `DTSTART` as date-time, but `RRULE'`s `UNTIL` is a date - this conflicts with RFC 5545\n\n**Expected behavior**\nthe UNTIL value type of the RRULE field is the same as the DTSTART, as specified per RFC 5545.\n\n**Screenshots**\n(does not apply)\n\n**OS, version, khal version and how you installed it:**\n - khal, version 0.14.1\n - official Arch package  \n - Python 3.14.10\n - Arch Linux\n - [config.txt](https://github.com/user-attachments/files/35926182/config.txt)\n - [pip-freeze.txt](https://github.com/user-attachments/files/35926138/pip-freeze.txt)\n\n**Additional context**\n(does not apply)\n",
+ "comments": [
+  {
+   "author": "WhyNotHugo",
+   "assoc": "MEMBER",
+   "date": "2026-12-06",
+   "body": "Definitely sounds like a bug to me."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pimutils/khal/pull/1523",
+   "title": "Keep RRULE UNTIL the same value type as DTSTART",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:05Z"
+}
