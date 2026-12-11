@@ -69,6 +69,27 @@ jobs:
           git add tracking/watch-state.json
           git diff --cached --quiet && exit 0
           git commit -qm "reply watch: state" && git push -q origin HEAD:watch-state
+      # John, 2026-12-11: "dispatch metrics.yml whenever it sees a new merge, opened PR, close or maintainer comment, so
+      # the page is never more than about 15 minutes behind." metrics.yml's own gate still skips a dispatch within 10
+      # minutes of another refresh, and the clock tasks' tools/page_refresh.py stay the backstop. The token (secret OSS_DISPATCH_TOKEN, a
+      # fine-grained token for oss-contributions with Actions read and write only) is John's; without it this only
+      # says what it would have done.
+      - name: Refresh the status page on news
+        env:
+          DISPATCH_TOKEN: ${{ secrets.OSS_DISPATCH_TOKEN }}
+        run: |
+          news=$(cat reply-watch-page.txt 2>/dev/null || true)
+          [ -n "$news" ] || { echo "no page news"; exit 0; }
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo "::notice::page news ($news), but no OSS_DISPATCH_TOKEN secret yet; the clock tasks' page_refresh.py covers it"
+            exit 0
+          fi
+          wfs="metrics.yml"
+          case " $news " in *" merged "*) wfs="metrics.yml showcase.yml" ;; esac   # a merge also syncs the profile
+          for wf in $wfs; do
+            GH_TOKEN="$DISPATCH_TOKEN" gh api -X POST "repos/dirtyvanity-PBC/oss-contributions/actions/workflows/$wf/dispatches" \
+              -f ref=main && echo "dispatched $wf: $news" || echo "::warning::dispatch of $wf failed ($news)"
+          done
       # Hazel, 2026-12-07: CI answers a new PR within minutes, and a red check there is ours to fix fast. While a PR opened in the last 45 minutes is open, look again in 10 minutes. It stops on its own.
       - name: Look again soon while a PR is new
         run: |

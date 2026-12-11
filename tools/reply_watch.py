@@ -218,6 +218,28 @@ def changes(old, new):
     return out
 
 
+def page_news(old, new, found, baseline=False):
+    """What the status page should show soon (John, 2026-12-11: "dispatch metrics.yml whenever it sees a new merge,
+    opened PR, close or maintainer comment, so the page is never more than about 15 minutes behind"): one word per
+    kind seen this run. A PR watched for the first time is a newly opened one; INVITE items and red checks are not
+    page news. A baseline run has nothing to compare, so no news."""
+    if baseline:
+        return []
+    kinds = set()
+    for key, s in new.items():
+        if not key.startswith("_") and key not in old and "merged" in s and s.get("state") == "open":
+            kinds.add("opened")
+    for _, what in found.values():
+        for w in what:
+            if w.startswith("MERGED"):
+                kinds.add("merged")
+            elif w.startswith("closed without merge"):
+                kinds.add("closed")
+            elif w.startswith(("new comment by", "new review", "CHANGES REQUESTED")):
+                kinds.add("comment")
+    return sorted(kinds)
+
+
 def young(state, minutes=45, now=None):
     """Open PRs opened in the last `minutes`."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -301,6 +323,8 @@ def main(argv):
         (ROOT / "reply-watch-report.md").write_text(body)
         # Bots and CI answer a new PR within minutes; the workflow looks again soon while any PR is this young.
         (ROOT / "reply-watch-young.txt").write_text(str(len(young(new))))
+        # The workflow dispatches the status page (metrics.yml in oss-contributions) when this names any news.
+        (ROOT / "reply-watch-page.txt").write_text(" ".join(page_news(old, new, found, baseline)))
     # Every item failing means the watcher is blind; fail loudly instead of succeeding while doing nothing (D-0004).
     return 1 if watch and errors and len(errors) >= len(watch) else 0
 
