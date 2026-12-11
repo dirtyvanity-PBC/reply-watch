@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/videojs/video.js/issues/9900",
+ "repo": "videojs/video.js",
+ "number": 9900,
+ "title": "Bug: Load() on Hlsjs-Video and Mux-Video Skips the Reset and Fires Loadstart Synchronously",
+ "state": "open",
+ "author": "cjpillsbury",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "confirmed",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "playback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\n`load()` on `<hlsjs-video>` and `<mux-video>` doesn't run the media element load algorithm's reset. It dispatches `loadstart` synchronously, and fires no `abort`, `emptied` or `timeupdate`, so code that listens for `emptied` to reset UI state (as players commonly do) never hears about the reload. Native `<video>` and `<native-hls-video>` behave per spec under the same steps.\n\nFound by a media conformance spike adapted from web-platform-tests ([`load-events-networkState.html`](https://github.com/web-platform-tests/wpt/blob/master/html/semantics/embedded-content/media-elements/loading-the-media-resource/load-events-networkState.html)). Reproduced on Chromium, Firefox and WebKit (Playwright, local).\n\n## Reproduction\n\n```js\nimport '@videojs/html/media/hlsjs-video'; // same result with '@videojs/html/media/mux-video'\n\nconst el = document.createElement('hlsjs-video');\ndocument.body.append(el);\n\nel.src = 'https://stream.mux.com/lhnU49l1VGi3zrTAZhDm9LUUxSjpaPW9BL4jY25Kwo4.m3u8';\nel.addEventListener('loadeddata', () => {\n  el.currentTime = 1;\n\n  const events = [];\n  for (const type of ['abort', 'emptied', 'timeupdate', 'loadstart']) {\n    el.addEventListener(type, () => events.push(type));\n  }\n\n  el.load();\n  console.log('sync', [...events]);\n  setTimeout(() => console.log('after', events), 500);\n}, { once: true });\n```\n\n**Expected** (native `<video>` with the same steps): `sync []`, then `after ['abort', 'emptied', 'timeupdate', 'loadstart']`, with `readyState` 0, `paused` true and `duration` NaN during `emptied`.\n\n**Actual:** `sync ['loadstart']`, then no `abort`, `emptied` or `timeupdate`.\n\n`HlsJsAdapter.load()` dispatches `loadstart` directly before handing `src` to the delegate (`packages/adapters/hlsjs-video/src/adapter.ts`), which accounts for the synchronous event. Why no reset follows is not yet traced.\n\n## Acceptance criteria\n\n- `load()` fires no events synchronously.\n- When a resource was loading or loaded, `load()` fires `abort` (if `networkState` was loading or idle), then `emptied`, then `timeupdate` (if `currentTime` was not 0), then `loadstart`.\n- During `emptied`, `readyState` is `HAVE_NOTHING`, `paused` is true and `duration` is NaN.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Confirmed media-contract bug; the cross-browser reproduction is sufficient and no further environment details are needed. This is not a duplicate: historical #1277 established `emptied` as the reset signal, but does not cover these adapters.\n\nThe direct synthetic `loadstart` in `HlsJsAdapter.load()` and suppression of the target event warrant conformance coverage for the asynchronous reset sequence and the state observed during `emptied`, for both hls.js-backed elements. Please also check the interaction with open PR #9879, which changes the same hlsjs/mux load path.\n\nPlanning: add to the Video.js 10 roadmap and treat as P1. No strong milestone fit or documentation change is apparent.\n"
+  },
+  {
+   "author": "cjpillsbury",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "To be precise about `mux-video`: this is the hls.js flavor, the default `@videojs/html/media/mux-video` import. Its `MuxVideoAdapter` extends `HlsJsAdapter`, the adapter `hlsjs-video` uses. The SPF flavor (`@videojs/html/media/mux-video/spf`) resets correctly on `load()`, as `hls-video` does.\n\nThe hls.js flavor and `hlsjs-video` fail in every environment we ran: Chromium, Firefox and WebKit (Playwright), real Safari 27.2 on macOS, and real iPhones on iOS 17 and iOS 27.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/videojs/video.js/pull/10003",
+   "title": "fix: reset adapters synchronously on src change and derive started from transitions",
+   "state": "open",
+   "author": "sampotts",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:45Z"
+}

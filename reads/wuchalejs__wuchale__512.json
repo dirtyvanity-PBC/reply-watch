@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/wuchalejs/wuchale/issues/512",
+ "repo": "wuchalejs/wuchale",
+ "number": 512,
+ "title": "[Bug]: default pluralPattern rewrites calls to any user-defined function named plural",
+ "state": "open",
+ "author": "nickchomey",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "nathancahill"
+  },
+  {
+   "name": "area: patterns",
+   "by": "nathancahill"
+  },
+  {
+   "name": "status: confirmed",
+   "by": "nathancahill"
+  },
+  {
+   "name": "priority: low",
+   "by": "nathancahill"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nThe default adapter patterns include a pattern named `plural` that treats the second argument as a message and the third as a locale. Pattern matching in `visitCallExpression` compares only the callee identifier against the pattern name, so a call to an unrelated user-defined function that happens to be called `plural` is rewritten: one argument is cataloged as a translation key and a runtime locale argument is appended.\n\n## Reproduction\n\n1. Create a project with `wuchale` and the default vanilla adapter config.\n2. Add this module:\n\n```ts\nfunction plural(count: number, noun: string): string {\n    return count + ' ' + noun\n}\nfunction m(n: number) {\n    return plural(n, 'record')\n}\n```\n\n3. Run the extraction and build.\n\nThe call compiles to `plural(n, _w_runtime_(0), _w_runtime_.l)`, and `'record'` is added to the catalog. At runtime the helper receives a translated string where it expected a noun key plus an extra locale argument, so it renders the wrong text.\n\n## Expected vs actual\n\nI expected calls to a locally defined `plural` to be left untouched, with the pattern applying only to the runtime plural helper. The actual output rewrites the call and catalogs an argument that was never translator copy.\n\n## Versions\n\nwuchale 0.26.7. I confirmed the output above on current main as well.\n\nOS: Linux.\n\n## Additional context\n\nMy workaround in my own project was to rename the local helper. Possible directions for a fix are resolving the callee against local bindings before applying a pattern, or scoping the built-in pattern to the runtime helper import. I did not implement either because both change how calls resolve, and I wanted the maintainer's read first. The failing test is on branch https://github.com/nickchomey/wuchale/tree/defect-4-plural-pattern-hijack (`User-defined function named plural` in `packages/wuchale/src/adapter-vanilla/transformer.test.ts`).\n\nI agree to follow this project's Code of Conduct. I have searched the existing issues.\n",
+ "comments": [
+  {
+   "author": "nathancahill",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-29",
+   "body": "Reproduced on main. Patterns match on the callee name only. The likely fix is to skip a pattern when the callee is declared locally in the same module, so only imported bindings match. Until then, renaming the helper or overriding patterns works around it."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:45Z"
+}

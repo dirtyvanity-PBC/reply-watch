@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/videojs/video.js/issues/9912",
+ "repo": "videojs/video.js",
+ "number": 9912,
+ "title": "Bug: Hls-Video, Hlsjs-Video and Mux-Video Fire Emptied Around Their First Loadstart",
+ "state": "open",
+ "author": "cjpillsbury",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "confirmed",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "playback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nBefore its first load, an element's `networkState` is `NETWORK_EMPTY`. The HTML spec fires `emptied` only when a load aborts an earlier one, so a plain `<video>` starts with `loadstart`, and fires no `emptied` until a source has loaded.\n\nThree adapters fire `emptied` around their first `loadstart`:\n\n- `hls-video` fires `emptied` → `timeupdate` → `loadstart` in every browser we ran: Chromium, Firefox, WebKit and real iPhones.\n- `mux-video` does the same on desktop Firefox.\n- On real iPhones (iOS 17 and 27), `hlsjs-video` and `mux-video` fire `loadstart` → `emptied`. That happened in all 8 runs.\n\nCode that resets player state on `emptied` therefore runs once, for no reason, while the element starts up.\n\n`hls-video`'s `load()` also sometimes fires `emptied` twice. That happens only intermittently, but it looks like the same problem.\n\nFound by the media conformance spike (`spike/media-conformance-poc`).\n\n## Reproduction\n\n```js\nconst el = document.createElement('hls-video'); // also mux-video on Firefox; hlsjs-video or mux-video on iPhone\nfor (const type of ['emptied', 'loadstart', 'loadedmetadata']) el.addEventListener(type, () => console.log(type));\ndocument.body.append(el);\nel.src = 'https://stream.mux.com/<playback-id>.m3u8';\n// plain <video>: loadstart, loadedmetadata\n// hls-video: emptied, loadstart, loadedmetadata\n// hlsjs-video / mux-video on iPhone: loadstart, emptied, loadedmetadata\n```\n\n## Acceptance criteria\n\n- On the first source, `hls-video`, `hlsjs-video` and `mux-video` fire no `emptied` until that source has loaded, on desktop browsers and iOS Safari.\n- `load()` on `hls-video` fires `emptied` at most once.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Confirmed playback lifecycle bug with a complete cross-browser/iOS reproduction. Related to #9900, but not a duplicate: #9900 covers explicit `load()` missing its reset for hlsjs/mux, while this covers a spurious first-source `emptied` across the SPF and hls.js paths. Plan these together (and alongside #9911) as media-conformance lifecycle work; add regression coverage for first assignment and repeated `load()`, including iOS/native-delegate behavior. Recommend adding to the Video.js 10 roadmap at P1; no current milestone is a clear fit.\n"
+  },
+  {
+   "author": "cjpillsbury",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "More detail by flavor, now that both `<mux-video>` flavors have been run separately:\n\n- **SPF flavor** (`@videojs/html/media/mux-video/spf`): fires `emptied` before its first `loadstart` in every environment we ran, exactly like `hls-video`. Its adapter extends `HlsVideoAdapter`, the adapter `hls-video` uses.\n- **hls.js flavor** (the default import): fires `loadstart` then `emptied` on real iPhones (iOS 17 and 27, every run), and `emptied` before `loadstart` on Firefox. It also sometimes fires an `emptied` mid-load, followed by `loadedmetadata` with no new `loadstart`, on Chromium, Firefox and WebKit. `hlsjs-video` shows the same shapes, except the Firefox one.\n\nEnvironments: Chromium, Firefox and WebKit (Playwright), real Safari 27.2 on macOS, and real iPhones on iOS 17 and iOS 27. The SPF flavor's double `emptied` on `load()` showed up on Firefox.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:45Z"
+}

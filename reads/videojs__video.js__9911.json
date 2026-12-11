@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/videojs/video.js/issues/9911",
+ "repo": "videojs/video.js",
+ "number": 9911,
+ "title": "Bug: Setting Src to an Empty String Never Fires Error on hlsjs-video, hls-video and mux-video",
+ "state": "open",
+ "author": "cjpillsbury",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "confirmed",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "playback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nThe HTML spec says that setting `src` to the empty string fails resource selection: the element fires `error`, and `error.code` is `MEDIA_ERR_SRC_NOT_SUPPORTED` (4). A plain `<video>` does this in Chromium, Firefox and WebKit.\n\n`hlsjs-video`, `hls-video` and `mux-video` never fire `error`. Code that waits for `error` to report a bad or cleared source never hears about it.\n\nFound by the media conformance spike (`spike/media-conformance-poc`). Every run timed out after 20 seconds in local Chromium, Firefox and WebKit, real desktop Safari 27.2, and real iPhones on iOS 17 and 27.\n\n## Reproduction\n\n```js\nconst el = document.createElement('hls-video'); // or hlsjs-video, mux-video\nel.addEventListener('error', () => console.log('error', el.error?.code));\ndocument.body.append(el);\nel.src = '';\n// plain <video>: logs \"error 4\"\n// hls-video, hlsjs-video, mux-video: logs nothing\n```\n\n## Acceptance criteria\n\n- Setting `src` to `''` fires `error` on `hlsjs-video`, `hls-video` and `mux-video`.\n- `el.error.code` is `4`, as on a plain `<video>`.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Confirmed media-contract bug with a cross-browser reproduction. The shared adapters treat an empty `src` as source teardown without surfacing `MEDIA_ERR_SRC_NOT_SUPPORTED` (4); `<mux-video>` inherits the affected HLS paths. Add conformance regressions for all three elements, including `error` event delivery and `el.error.code === 4`.\n\nRelated: #9900 covers another reset/load-algorithm conformance gap in the hlsjs/mux path, and open PR #9879 changes those loading paths; review them together for interaction. No probable duplicate or documentation change found.\n\nPlanning: recommend adding this to the Video.js 10 roadmap at P1. No current repository milestone or clear epic linkage is a strong fit.\n"
+  },
+  {
+   "author": "cjpillsbury",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "This affects both flavors of `<mux-video>`: the hls.js flavor (the default import) and the SPF flavor (`@videojs/html/media/mux-video/spf`). Together with `hlsjs-video` and `hls-video`, all four fail in every environment we ran: Chromium, Firefox and WebKit (Playwright), real Safari 27.2 on macOS, and real iPhones on iOS 17 and iOS 27.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/cestercian/video.js/pull/2",
+   "title": "fix(video.js): fire error 4 when an hls src is set to an empty string",
+   "state": "closed",
+   "author": "cestercian",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T19:45Z"
+}
