@@ -230,11 +230,23 @@ def young(state, minutes=45, now=None):
     return out
 
 
+GH_URL = re.compile(r"https?://github\.com/\S+")
+
+
+def code(text):
+    """Text in a code span. GitHub doesn't link or cross-reference anything inside one."""
+    return "`" + str(text).replace("`", "'") + "`"
+
+
 def report(found):
-    lines = ["**Reply watch** found activity that may need us. Upstream writes go through the Mac publisher.", ""]
+    """The inbox comment. Every upstream reference (owner/repo#n, a URL, a title that may hold one or an @mention) sits
+    in a code span: the inbox repo is public, and a plain link there posts "github-actions referenced this from
+    dirtyvanity-PBC/reply-watch" on the maintainers' PR (John, 2026-12-11, seen on leapfrogonline/rstr#54; tested on
+    reply-watch#9: a code span makes no event, a link does)."""
+    lines = ["**Reply watch** found activity that may need us. Upstream writes go through the cloud publisher.", ""]
     for key, (s, what) in sorted(found.items()):
-        lines.append(f"• [{key}]({s['url']}) {s['title']}")
-        lines += [f"  • {w}" for w in what]
+        lines.append(f"• {code(key)} {code(s['title'])}")
+        lines += [f"  • {GH_URL.sub(lambda m: code(m.group(0)), w)}" for w in what]
     return "\n".join(lines)
 
 

@@ -1,5 +1,6 @@
 """Reply watch picks the right items and reports maintainer activity, not our own."""
 import os
+import re
 import sys
 import unittest
 
@@ -57,6 +58,18 @@ class Young(unittest.TestCase):
 class Changes(unittest.TestCase):
     def test_nothing_changed(self):
         self.assertEqual(changes(BASE, dict(BASE)), [])
+
+    def test_report_links_nothing_so_github_posts_no_cross_reference(self):
+        # A plain link in the public inbox posts "referenced this" on the maintainers' PR (rstr#54, 2026-12-11).
+        found = {"o/r#54": ({"url": "https://github.com/o/r/pull/54", "title": "Fix `x` for @someone, see a/b#3"},
+                            ["new comment by m: https://github.com/o/r/pull/54#issuecomment-9", "MERGED upstream"])}
+        body = reply_watch.report(found)
+        self.assertIn("• `o/r#54` `Fix 'x' for @someone, see a/b#3`", body)
+        self.assertIn("  • new comment by m: `https://github.com/o/r/pull/54#issuecomment-9`", body)
+        self.assertIn("  • MERGED upstream", body)
+        self.assertNotIn("](", body)
+        outside = re.sub(r"`[^`]*`", "", body)  # nothing a reference could hide in outside a code span
+        self.assertNotRegex(outside, r"github\.com|[\w.-]+/[\w.-]+#\d|@\w")
 
     def test_maintainer_comment_is_reported(self):
         out = changes(BASE, dict(BASE, comments=2, human_last_by="maint2", human_last_url="c2"))
