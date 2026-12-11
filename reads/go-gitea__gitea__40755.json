@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40755",
+ "repo": "go-gitea/gitea",
+ "number": 40755,
+ "title": "Session resumption randomly redirects to /user/stopwatches",
+ "state": "open",
+ "author": "bergerkiller",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "bergerkiller"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\n28.4\n\n### What happened?\n\nOccasionally gitea decides to log my user out. When I use the git-provided URL to create a pull request while in that state, it sends me to the login page. However, after logging in, I am sent to a /user/stopwatches page which shows a bare json []. I did have other gitea tabs open in the background which presumably got signed out.\n\nAn AI suggestion was that this was caused by this background call storing itself in a redirect_to cookie, overwriting the original intended page.\n\n### How are you running Gitea?\n\nDocker, self-hosted",
+ "comments": [
+  {
+   "author": "wxiaoguang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "Good catch.\n\n-> fix: don't redirect for fetched URLs - #40757"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40757",
+   "title": "fix: don't redirect for fetched URLs",
+   "state": "open",
+   "author": "wxiaoguang",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:15Z"
+}
