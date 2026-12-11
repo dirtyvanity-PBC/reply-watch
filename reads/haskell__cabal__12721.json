@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/haskell/cabal/issues/12721",
+ "repo": "haskell/cabal",
+ "number": 12721,
+ "title": "Optimization flags go to the wrong -optc/-optcxx group",
+ "state": "open",
+ "author": "zlonast",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "zlonast"
+  },
+  {
+   "name": "re: -O2",
+   "by": "zlonast"
+  },
+  {
+   "name": "re: ghc-options",
+   "by": "zlonast"
+  },
+  {
+   "name": "regression on master",
+   "by": "zlonast"
+  },
+  {
+   "name": "regression in 3.18",
+   "by": "zlonast"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nSince cabal 3.18.0, `c-sources` and `cxx-sources` of a package are silently compiled **without** the usual `-O2`: the optimisation flags are placed into the wrong GHC option group and never reach the corresponding compiler.\n\nMeanwhile, since commit `88c301298`. Effect: all foreign C/C++ code built by cabal ≥ 3.18 is unoptimised (`-O0`) unless a package sets `-O2` itself via `cc-options`/`cxx-options`/`ghc options: -optc…`.\n\n**To Reproduce**\n\nWrapper compilers that fail unless they receive `-O2`:\n\n```\n$ cat > detect-flags.cabal <<'EOF'\ncabal-version: 3.0\nname:          detect-flags\nversion:       0.1\nbuild-type:    Simple\n\nexecutable foo\n    main-is:          Main.hs\n    default-language: Haskell2010\n    build-depends:    base\n    extra-libraries:  stdc++\n    c-sources:        cbits/foo.c\n    cxx-sources:      cxxbits/foo.cxx\nEOF\n$ echo 'int foo_c(void) { return 42; }' > cbits/foo.c 2>/dev/null || (mkdir -p cbits cxxbits scripts && echo 'int foo_c(void) { return 42; }' > cbits/foo.c)\n$ echo 'int foo_cxx(void) { return 43; }' > cxxbits/foo.cxx\n$ cat > scripts/gcc <<'EOF'\n#!/bin/sh\ntmp=$(mktemp)\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; case \"$a\" in @*) tr -d '\"' < \"${a#@}\" ;; esac; done >> \"$tmp\"\nif grep -q 'foo\\.c' \"$tmp\" && ! grep -qx -- '-O2' \"$tmp\"; then\n    echo \"C compiler did not receive -O2\" >&2; exit 1\nfi\nrm -f \"$tmp\"; exec cc \"$@\"\nEOF\n$ cp scripts/gcc scripts/g++   # and s/cc /c++ /, s/foo\\.c/foo.cxx/\n$ chmod +x scripts/gcc scripts/g++\n$ PATH=\"$PWD/scripts:$PATH\" cabal build -w ghc-9.12.4\n# Error: cabal-3.18: \"C compiler did not receive -O2\" / \"C++ compiler did not receive -O2\"\n# cabal 3.16.1: builds fine\n```\n\nEquivalently: run `cabal build -v2` and look at the GHC invocation for a `.cxx` file — `-O2` is passed as `-optc-O2`, the group GHC drops for C++ sources; and for a `.c` file it is passed as `-optcxx-O2`, the group GHC drops for C sources.\n\n**Expected behavior**\n\nWith optimisations enabled (the default), cabal should pass `-O2` (and the debug-info flags) to both the C compilation of `c-sources` (via `-optc`) and the C++ compilation of `cxx-sources` (via `-optcxx` on GHC ≥ 8.10, `-optc` on older GHCs), as cabal ≤ 3.16 did.\n\n**System information**\n - Operating system: Linux x86-64\n - `cabal` versions: affected 3.18.0, 3.18.1.0, 3.19.0.0 (master); **not** affected: 3.16.1.0\n - `ghc` versions: reproduced with 8.10.7, 9.6.7, 9.12.4\n\n**Additional context**\n- Introduced by #10969 / commit `88c301298` (\"Pass *-options to GHC\"); the fields were swapped when the per-source option builders were merged, and the later `splitCandCxxOptions` refactor preserved them verbatim (the C branch still carries the \"C++ compiler options…\" comment and vice versa).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/haskell/cabal/pull/12720",
+   "title": "Make sure C and C++ are compiled with -O2 optimizations",
+   "state": "open",
+   "author": "sergv",
+   "merged": false
+  },
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:33Z"
+}

@@ -1,0 +1,34 @@
+{
+ "url": "https://github.com/haskell/cabal/issues/12709",
+ "repo": "haskell/cabal",
+ "number": 12709,
+ "title": "Switching between `-O0` and `-O1` in one build dir links executables against a stale library",
+ "state": "open",
+ "author": "sjakobi",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "Mikolaj"
+  }
+ ],
+ "assignees": [],
+ "body": "_My clanker appears to have figured out a bug I had first encountered in #6994:_\n\n**Describe the bug**\n\nAfter a package has been built at two optimisation levels in the same `dist-newstyle`, its executables and test suites at one level are linked against the library of the other level, even when that library is out of date. `cabal run` and `cabal test` then silently run old code.\n\n**To Reproduce**\n\nIn an empty directory:\n\n```sh\nmkdir src app\necho 'packages: .' > cabal.project\n\ncat > repro.cabal <<'END'\ncabal-version: 3.0\nname: repro\nversion: 0\nbuild-type: Simple\n\nlibrary\n  hs-source-dirs: src\n  exposed-modules: L\n  build-depends: base\n\nexecutable repro\n  hs-source-dirs: app\n  main-is: Main.hs\n  build-depends: base, repro\nEND\n\necho 'module L where a = 1 :: Int' > src/L.hs\necho 'import L; main = print a'    > app/Main.hs\n\ncabal build -v0 -O0 all\ncabal build -v0 -O1 all\n\necho 'module L where a = 2 :: Int' > src/L.hs\n\ncabal run -v0 -O0 repro\n```\n\nThis prints `1`.\n\n**Expected behavior**\n\nIt prints `2`.\n\n**System information**\n\n- Linux x86_64\n- cabal-install built from `master` (dbe838806) with GHC 9.14.2\n- also cabal-install 3.16.1.0 with GHC 9.14.1\n\n**Additional context**\n\nEach optimisation level has its own build directory, and with it its own record of whether the library has been registered. But all levels share the unit id `repro-0-inplace` and the in-place package db. So each level registers the library on its first build, overwriting the other level's registration, and after that `whenReRegister` (in `Distribution.Client.ProjectBuilding.UnpackedPackage`) skips registration. In the script, the last command recompiles `L` at `-O0`, but the registration still points at the `-O1` build directory.\n\nIf the executable is changed to use a new export of the library, the build fails instead, because the export is not found.\n\nWorkarounds: a separate `--builddir` per optimisation level, or `cabal clean` when switching.\n\nRelated: this looks like the part of #7711 that was left without a reproducer when it was closed (#8412 is a duplicate of it), and like #6994.\n",
+ "comments": [
+  {
+   "author": "Mikolaj",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "Thank you for the repro! Yes, it'd be great to fix it, once we understand it and have a design for the fix."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:33Z"
+}
