@@ -1,0 +1,107 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21418",
+ "repo": "eslint/eslint",
+ "number": 21418,
+ "title": "Bug: Comment types omit `Shebang` returned by ESLint",
+ "state": "open",
+ "author": "lumirlumir",
+ "assoc": "MEMBER",
+ "created": "2026-10-18",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "lumirlumir"
+  },
+  {
+   "name": "accepted",
+   "by": "mdjermanovic"
+  },
+  {
+   "name": "repro:yes",
+   "by": "DMartens"
+  },
+  {
+   "name": "types",
+   "by": "lumirlumir"
+  }
+ ],
+ "assignees": [
+  "lumirlumir"
+ ],
+ "body": "### Environment\n\nNode version: v24.18.0\nnpm version: v12.2.0\nLocal ESLint version: v10.13.0\nGlobal ESLint version: Not found\nOperating System: Windows\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\nType-checked code that filters out shebang comments:\n\n```ts name=example.ts\nimport type { SourceCode } from \"eslint\";\n\ndeclare const sourceCode: SourceCode;\n\nsourceCode.getAllComments().filter(comment => comment.type !== \"Shebang\");\n```\n\nI encountered this error while copying the `spaced-comment` rule and inlining it in my code (as part of the upcoming v11 removal) with type checking enabled.\n\nhttps://github.com/eslint/eslint/blob/8ffeb8c023bea91a5cfa01b1413a52a83838a59a/lib/rules/spaced-comment.js#L441-L443\n\nESLint inserts `\"Shebang\"`, but it isn’t included in the type definitions.\n\nhttps://github.com/eslint/eslint/blob/8ffeb8c023bea91a5cfa01b1413a52a83838a59a/lib/languages/js/source-code/source-code.js#L410-L419\n\n### What did you expect to happen?\n\nThe code should type-check. ESLint's comment-related types should include `\"Shebang\"` wherever the corresponding APIs accept or return it.\n\n### What actually happened?\n\n```text\nTS2367: This comparison appears to be unintentional because the types\n'\"Line\" | \"Block\"' and '\"Shebang\"' have no overlap.\n```\n\n<img width=\"2256\" height=\"264\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/09a72552-fcd8-46c3-b8f8-847cd4a13793\" />\n\nESLint changes the first comment's type to `\"Shebang\"` when it matches the source’s hashbang, but its declarations use `ESTree.Comment`, which only allows `\"Line\"` and `\"Block\"`.\n\n### Link to Minimal Reproducible Example\n\nInsert `sourceCode.getAllComments().filter(comment => comment.type !== \"Shebang\");` into `tests/lib/types/types.test.mts`, between lines 105 and 106.\n\n<img width=\"722\" height=\"96\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/5607af72-97f9-4f24-970f-fff18cec4bf0\" />\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [x] I did not use AI to generate this issue report.\n- [ ] (If the above is not checked) I have reviewed the AI-generated content before submitting.\n\n### Additional comments\n\nThe mismatch also affects `ast.comments`, comment-inclusive token queries, and APIs that accept comments, such as `getText`, `getLoc`, and `getRange`. Updating only `getAllComments()` would leave these types inconsistent.\n\nThat said, updating these APIs could effectively be a feature request and affect many APIs, so I’m opening an issue first to discuss the scope of this change.\n\nMaybe it would make sense to add a new `Comment` type in `lib/types/index.d.ts`?\n\n```ts\ntype Comment = Omit<ESTree.Comment, \"type\"> & {\n    type: ESTree.Comment[\"type\"] | \"Shebang\";\n}\n```",
+ "comments": [
+  {
+   "author": "DMartens",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-18",
+   "body": "I agree that we should include `Shebang` type in the respective comment APIs and extracting the comment types into a `Comment` type.\nThis is likely an oversight as handling the shebang as comment was a hack used before ECMAScript allowed them."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-10-20",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21427. Thanks, @Velmet44!\n\n[//]: # (issue-pr-link)"
+  },
+  {
+   "author": "mdjermanovic",
+   "assoc": "MEMBER",
+   "date": "2026-10-20",
+   "body": "I agree we should update `getAllComments()` and all other places where applicable to include `\"Shebang\"`, and I also think it makes sense to add a new `Comment` type and use it instead of `ESTree.Comment`. Marking as accepted."
+  },
+  {
+   "author": "fasttime",
+   "assoc": "MEMBER",
+   "date": "2026-10-21",
+   "body": "In Espree, the comment type is `\"Hashbang\"`?\n\n```js\nimport { parse } from \"espree\";\n\nconst ast = parse('#!/usr/bin/env node', {\n      ecmaVersion: \"latest\",\n      comment: true\n});\n\nconsole.log(ast.comments);\n```\n\nprints:\n\n```text\n[\n  {\n    type: 'Hashbang',\n    value: '/usr/bin/env node',\n    start: 0,\n    end: 19,\n    range: [ 0, 19 ]\n  }\n]\n```\n\nAlso, in the types source (https://github.com/eslint/js/blob/8925ecdd3d067898925f4454d2fd180b58a4a41a/packages/espree/lib/types.js#L38-L40):\n\n```js\n/**\n * @typedef {\"Block\"|\"Hashbang\"|\"Line\"} CommentType\n */\n```\n"
+  },
+  {
+   "author": "mdjermanovic",
+   "assoc": "MEMBER",
+   "date": "2026-10-21",
+   "body": "> In Espree, the comment type is `\"Hashbang\"`?\n\nYes, but ESLint always converts hashbangs into line comments before passing the code to the parser:\n\nhttps://github.com/eslint/eslint/blob/088066663aae84ad6edfa902a27a90c4c08785f3/lib/languages/js/index.js#L241-L244\n\nThen, after parsing, ESLint updates the type of those line comments to `\"Shebang\"`:\n\nhttps://github.com/eslint/eslint/blob/088066663aae84ad6edfa902a27a90c4c08785f3/lib/languages/js/source-code/source-code.js#L411-L419\n\nSo, the comment type rules receive is always `\"Shebang\"`, regardless of the parser.\n\nThis was implemented long before hashbangs became part of the ECMAScript language, and we decided to keep this behavior in ESLint (https://github.com/eslint/eslint/issues/16158).\n"
+  },
+  {
+   "author": "mdjermanovic",
+   "assoc": "MEMBER",
+   "date": "2026-10-21",
+   "body": "For Espree, we decided on `\"Hashbang\"` as that's likely what direct consumers (i.e., non-ESLint consumers) would expect: https://github.com/eslint/js/pull/556"
+  },
+  {
+   "author": "waw666waw666",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Hi, I would like to work on this issue. The previous PR #21427 was closed without being merged, and the bug is still present. Could you please assign this issue to me (@waw666waw666)? I have a fix ready that adds `Shebang` to the comment types."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21440. Thanks, @lumirlumir!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 8,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21427",
+   "title": "fix: add Shebang to comment types",
+   "state": "closed",
+   "author": "Velmet44",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21440",
+   "title": "feat: add `AST.Comment` and `AST.Node` type and consider shebang in APIs",
+   "state": "open",
+   "author": "lumirlumir",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "waw666waw666"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:36Z"
+}

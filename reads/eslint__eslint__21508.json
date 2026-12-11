@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21508",
+ "repo": "eslint/eslint",
+ "number": 21508,
+ "title": "Bug: no-extra-boolean-cast autofix produces invalid syntax",
+ "state": "open",
+ "author": "saiyam-jain-dev",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DMartens"
+  },
+  {
+   "name": "accepted",
+   "by": "DMartens"
+  },
+  {
+   "name": "autofix",
+   "by": "DMartens"
+  },
+  {
+   "name": "repro:yes",
+   "by": "DMartens"
+  }
+ ],
+ "assignees": [
+  "saiyam-jain-dev"
+ ],
+ "body": "### Environment\n\nNode version: v22.19.0\nnpm version: v11.6.2\nLocal ESLint version: v10.14.0 (main)\nGlobal ESLint version: Not found\nOperating System: Windows 11\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nexport default [\n    {\n        rules: {\n            \"no-extra-boolean-cast\": \"error\"\n        }\n    }\n];\n```\n</details>\n\n```js\n/* eslint no-extra-boolean-cast: \"error\" */\n\nBoolean({ a: 1 }) ? b : c;\n\nconst f = () => Boolean({ a: 1 }) ? b : c;\n\nBoolean(function() {}) ? b : c;\n\nBoolean(class {}) ? b : c;\n\n!Boolean(foo)in obj;\n\n!Boolean()in obj;\n\n!!{ a: 1 } ? b : c;\n\nconst g = () => !!{ a: 1 } ? b : c;\n```\n\nRan `eslint --fix`.\n\n### What did you expect to happen?\n\n`eslint --fix` should preserve syntactic validity when unwrapping `Boolean(...)` calls or `!!` double negations.\n\n1. When the unwrapped argument starts an `ExpressionStatement`, expressions starting with `{`, `function`, or `class` should be wrapped in parentheses:\n```js\n({ a: 1 }) ? b : c;\n(function() {}) ? b : c;\n(class {}) ? b : c;\n```\n\n2. When the unwrapped argument starts an arrow function concise body, object literals should be wrapped in parentheses to prevent being parsed as function block bodies:\n```js\nconst f = () => ({ a: 1 }) ? b : c;\nconst g = () => ({ a: 1 }) ? b : c;\n```\n\n3. When adjacent tokens cannot be adjacent according to `astUtils.canTokensBeAdjacent`, whitespace must be preserved:\n```js\n!foo in obj;\ntrue in obj;\n```\n\n### What actually happened?\n\n`eslint --fix` removed `Boolean(...)` and `!!` without parenthesizing statement/arrow-body starts or separating adjacent keyword/identifier tokens, producing parse errors:\n\n```js\n{ a: 1 } ? b : c;                         // Parsing error: Unexpected token ?\nconst f = () => { a: 1 } ? b : c;         // Parsing error: Unexpected token ?\nfunction() {} ? b : c;                    // Parsing error: Function statements require a function name\nclass {} ? b : c;                         // Parsing error: Unexpected token {\n!fooin obj;                               // Parsing error: Unexpected identifier 'obj'\ntruein obj;                               // Parsing error: Unexpected identifier 'obj'\n```\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiQm9vbGVhbih7IGE6IDEgfSkgPyBiIDogYztcbmNvbnN0IGYgPSAoKSA9PiBCb29sZWFuKHsgYTogMSB9KSA/IGIgOiBjO1xuQm9vbGVhbihmdW5jdGlvbigpIHt9KSA/IGIgOiBjO1xuQm9vbGVhbihjbGFzcyB7fSkgPyBiIDogYztcbiFCb29sZWFuKGZvbylpbiBvYmo7XG4hQm9vbGVhbigpaW4gb2JqOyIsIm9wdGlvbnMiOnsicnVsZXMiOnsibm8tZXh0cmEtYm9vbGVhbi1jYXN0IjpbImVycm9yIl19LCJsYW5ndWFnZU9wdGlvbnMiOnsiZWNtYVZlcnNpb24iOiJsYXRlc3QiLCJzb3VyY2VUeXBlIjoibW9kdWxlIn19fQ==\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [ ] I did not use AI to generate this issue report.\n- [x] (If the above is not checked) I have reviewed the AI-generated content before submitting.\n\n### Additional comments\n\nIn `lib/rules/no-extra-boolean-cast.js`:\n- `needsParens(previousNode, node)` compares operator precedence between `node` and `parent`, but does not check if the replacement node becomes the start of an `ExpressionStatement` or concise `ArrowFunctionExpression` body.\n- In `CallExpression`, replacing `Boolean(argument)` with `argument` does not check `astUtils.canTokensBeAdjacent` with the trailing token (e.g. `!Boolean(foo)in obj` -> `!fooin obj`).\n- In `CallExpression` for `0` arguments (`!Boolean()in obj`), replacing `!Boolean()` with `true` does not check trailing token adjacency (`truein obj`).\n",
+ "comments": [
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-08",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21509. Thanks, @saiyam-jain-dev!\n\n[//]: # (issue-pr-link)"
+  },
+  {
+   "author": "silomovix",
+   "assoc": "NONE",
+   "date": "2026-11-08",
+   "body": "I genuinely don't understand these people. They have no problem disclosing AI usage in other repos, yet somehow refuse to do the same here. Both the issue and the PR are clearly AI-generated, but they don't seem to have any shame about not disclosing it."
+  },
+  {
+   "author": "DMartens",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-08",
+   "body": "I am able to reproduce this, so marking as accepted.\nIn the future please wait for a team member to accept the issue before raising a PR."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21509",
+   "title": "fix: preserve syntax validity in no-extra-boolean-cast autofix (#21508)",
+   "state": "open",
+   "author": "saiyam-jain-dev",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:35Z"
+}

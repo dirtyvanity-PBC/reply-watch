@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21524",
+ "repo": "eslint/eslint",
+ "number": 21524,
+ "title": "Bug: require-atomic-updates does not report race conditions across for-await-of and await using",
+ "state": "open",
+ "author": "hoanle0126",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-11",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hoanle0126"
+  },
+  {
+   "name": "accepted",
+   "by": "nzakas"
+  },
+  {
+   "name": "repro:yes",
+   "by": "nzakas"
+  }
+ ],
+ "assignees": [
+  "hoanle0126"
+ ],
+ "body": "### Environment\n\nNode version: v24.18.0\nnpm version: 11.16.0\nLocal ESLint version: v10.14.0\nGlobal ESLint version: Not found\nOperating System: Linux 7.0.0-42-generic\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nexport default [\n    {\n        rules: {\n            \"require-atomic-updates\": \"error\",\n        },\n    },\n];\n```\n</details>\n\n```js\n/* eslint require-atomic-updates: \"error\" */\n\nlet totalBytes = 0;\n\nasync function recordStream(stream) {\n    const start = totalBytes;\n    for await (const chunk of stream) {\n        processChunk(chunk);\n    }\n    totalBytes = start + 1;\n}\n\nasync function recordWithLock() {\n    let next;\n    {\n        await using lock = acquireAsyncLock();\n        next = totalBytes + 1;\n    }\n    totalBytes = next;\n}\n```\n\n### What did you expect to happen?\n\nBoth reassignments to `totalBytes` (lines 10 and 19) should be reported as possible race conditions. `for await` suspends execution when awaiting the async iterator, and `await using` suspends execution at the end of its block scope when awaiting `[Symbol.asyncDispose]()`.\n\n### What actually happened?\n\nNo problems were reported.\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiLyogZXNsaW50IHJlcXVpcmUtYXRvbWljLXVwZGF0ZXM6IFwiZXJyb3JcIiAqL1xuXG5sZXQgdG90YWxCeXRlcyA9IDA7XG5cbmFzeW5jIGZ1bmN0aW9uIHJlY29yZFN0cmVhbShzdHJlYW0pIHtcbiAgICBjb25zdCBzdGFydCA9IHRvdGFsQnl0ZXM7XG4gICAgZm9yIGF3YWl0IChjb25zdCBjaHVuayBvZiBzdHJlYW0pIHtcbiAgICAgICAgcHJvY2Vzc0NodW5rKGNodW5rKTtcbiAgICB9XG4gICAgdG90YWxCeXRlcyA9IHN0YXJ0ICsgMTtcbn1cblxuYXN5bmMgZnVuY3Rpb24gcmVjb3JkV2l0aExvY2soKSB7XG4gICAgbGV0IG5leHQ7XG4gICAge1xuICAgICAgICBhd2FpdCB1c2luZyBsb2NrID0gYWNxdWlyZUFzeW5jTG9jaygpO1xuICAgICAgICBuZXh0ID0gdG90YWxCeXRlcyArIDE7XG4gICAgfVxuICAgIHRvdGFsQnl0ZXMgPSBuZXh0O1xufVxuIiwib3B0aW9ucyI6eyJydWxlcyI6e30sImxhbmd1YWdlT3B0aW9ucyI6eyJlY21hVmVyc2lvbiI6ImxhdGVzdCIsInNvdXJjZVR5cGUiOiJtb2R1bGUiLCJwYXJzZXJPcHRpb25zIjp7ImVjbWFGZWF0dXJlcyI6e319fX19\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [x] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [ ] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\n_No response_\n",
+ "comments": [
+  {
+   "author": "nzakas",
+   "assoc": "MEMBER",
+   "date": "2026-11-25",
+   "body": "Thanks for the report, I confirmed the bug. Please feel free to open a PR."
+  },
+  {
+   "author": "umaarzaman",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "Hi! I've developed a local fix for this issue with regression tests covering `for await...of`, `await using`, and nested async disposal scenarios.\n\nThe implementation and tests are passing locally. I noticed someone was already assigned to this issue, so I wanted to ask whether an additional contribution would be welcome before opening a PR."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21602. Thanks, @hoanle0126!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21602",
+   "title": "feat: check for-await-of and await using in require-atomic-updates",
+   "state": "open",
+   "author": "hoanle0126",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:34Z"
+}

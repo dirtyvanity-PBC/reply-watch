@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21543",
+ "repo": "eslint/eslint",
+ "number": 21543,
+ "title": "Bug: `prefer-named-capture-group` suggestions produce invalid regexes (backreferences, regex literal in `RegExp`)",
+ "state": "open",
+ "author": "ValentinYoushkevich",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DMartens"
+  },
+  {
+   "name": "rule",
+   "by": "DMartens"
+  },
+  {
+   "name": "accepted",
+   "by": "DMartens"
+  },
+  {
+   "name": "autofix",
+   "by": "DMartens"
+  },
+  {
+   "name": "repro:yes",
+   "by": "DMartens"
+  }
+ ],
+ "assignees": [
+  "ValentinYoushkevich"
+ ],
+ "body": "### Environment\n\nNode version: v22.23.2\nnpm version: 12.0.2\nLocal ESLint version: v10.14.0\nGlobal ESLint version: none\nOperating System: Windows 10\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nexport default [\n    {\n        rules: { \"prefer-named-capture-group\": \"error\" },\n    },\n];\n```\n</details>\n\n```js\nconst quoted = /(['\"])a\\1/u;\nconst re = new RegExp(/(^a)/);\n```\n\nThen applied the rule's suggestions (for example, from the editor's quick fix).\n\n### What did you expect to happen?\n\nEvery suggestion produces a valid regex that matches the same strings, for example:\n\n```js\nconst quoted = /(?<temp1>['\"])a\\1/u;\nconst re = new RegExp(/(?<temp1>^a)/);\n```\n\n### What actually happened?\n\nThere are two problems.\n\n**1. \"Convert group to non-capturing.\" ignores backreferences.** For `quoted`, it produces `/(?:['\"])a\\1/u`. `\\1` now refers to a group that doesn't exist:\n\n```\nParsing error: Invalid regular expression: /(?:['\"])a\\1/: Invalid escape\n```\n\nWithout the `u` flag the result parses, but `\\1` silently becomes an octal escape (`\\x01`), so the regex matches different strings. Because a non-capturing group shifts the numbers of all following groups, references to later groups break too: `/(a)(b)\\2/` → `/(?:a)(b)\\2/`.\n\n**2. A regex literal passed to `RegExp` is reported twice.** `new RegExp(/(^a)/)` gets two errors for the same group (at `new` and at the literal). The first one treats the literal as a pattern string that includes the slashes, so both of its suggestions insert one character too far:\n\n```js\nnew RegExp(/(^?<temp1>a)/); // Parsing error: Invalid regular expression: /(^?<temp1>a)/: Nothing to repeat\nnew RegExp(/(^?:a)/);       // same\n```\n\nWith `new RegExp(/(a)b/)` the shifted insertion still parses, so the meaning silently changes: `/(a?<temp1>)b/`.\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiLy8gMSkgQXBwbHkgXCJDb252ZXJ0IGdyb3VwIHRvIG5vbi1jYXB0dXJpbmcuXCIgdG8gdGhlIGVycm9yIG9uIGBxdW90ZWRgOlxuLy8gICAgLT4gLyg/OlsnXCJdKWFcXDEvdSwgYnV0IFxcMSBzdGlsbCBwb2ludHMgdG8gZ3JvdXAgMSwgd2hpY2ggaXMgZ29uZSAtPiBwYXJzaW5nIGVycm9yLlxuLy8gICAgKHdpdGhvdXQgdGhlIGB1YCBmbGFnIFxcMSBzaWxlbnRseSBiZWNvbWVzIGFuIG9jdGFsIGVzY2FwZSBpbnN0ZWFkKVxuY29uc3QgcXVvdGVkID0gLyhbJ1wiXSlhXFwxL3U7XG5cbi8vIDIpIFRoZSBzYW1lIGdyb3VwIGluIGByZWAgaXMgcmVwb3J0ZWQgdHdpY2UgKDg6MTIgYW5kIDg6MjMpLiBBcHBseSBcIkFkZCBuYW1lIHRvIGNhcHR1cmUgZ3JvdXAuXCJcbi8vICAgIHRvIHRoZSA4OjEyIGVycm9yOiAtPiBuZXcgUmVnRXhwKC8oXj88dGVtcDE+YSkvKSwgaW5zZXJ0ZWQgb25lIGNoYXJhY3RlciB0b28gZmFyLlxuY29uc3QgcmUgPSBuZXcgUmVnRXhwKC8oXmEpLyk7XG4iLCJvcHRpb25zIjp7InJ1bGVzIjp7InByZWZlci1uYW1lZC1jYXB0dXJlLWdyb3VwIjpbImVycm9yIl19LCJsYW5ndWFnZU9wdGlvbnMiOnsiZWNtYVZlcnNpb24iOiJsYXRlc3QiLCJzb3VyY2VUeXBlIjoibW9kdWxlIn19fQ==\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [ ] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [x] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\n1. In `suggestIfPossible()` (`lib/rules/prefer-named-capture-group.js`), the non-capturing suggestion is always offered. regexpp already provides `references` on each capturing group, so the rule could skip this suggestion when the group or any later group is referenced by number. \"Add name to capture group.\" is fine as is: named groups keep their numbers.\n2. In the `Program` handler, `getStringIfConstant()` turns a regex literal argument into its `/.../flags` string, and that string is checked again as a pattern. The `Literal` handler already checks such an argument, so the `RegExp` branch could skip regex literals.\n\nBoth are in the same rule and the same suggestion code, so I'd fix them in one PR. Happy to split if preferred.\n\nReal-world examples:\n\n- Backreference: https://github.com/Kozea/formol/blob/5c614c3f0d371a7d71a76c2dfe0e117cacacb3fd/src/utils/password.js#L85, https://github.com/meursyphus/flitter/blob/7b6f3668c8e3c4e67fef0147f30f48d147934b89/packages/flitter/cli/lib/registry.mjs#L232, and in ESLint itself: https://github.com/eslint/eslint/blob/16eb1d9eff0352fc682f021fc9c9530ecb98c658/lib/rules/no-mixed-spaces-and-tabs.js#L95\n- Regex literal in `RegExp`: https://github.com/opensumi/core/blob/9da5ceb24364ccf3230b0844502d95fd80e0d6c9/packages/keymaps/src/browser/keymaps.service.ts#L760, https://github.com/apollographql/apollo-tooling/blob/a778ca162bdd20be9e60a914887302390c274644/packages/apollo-language-server/src/document.ts#L206, https://github.com/iamdarcy/hioshop-miniprogram/blob/8bcc7e9cb9c895af253268ae0f2be4fdbd79584d/components/canvasdrawer/canvasdrawer.js#L273\n",
+ "comments": [
+  {
+   "author": "DMartens",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "I agree that the safe way to fix the suggestion is to not provide a suggestion if there is a backreference (otherwise with alternate capturing groups; needing to update later numbered backreferences).\nYou can provide both in a single PR as the change for not double reporting should be small."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21546. Thanks, @ValentinYoushkevich!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21546",
+   "title": "fix: avoid invalid suggestions in prefer-named-capture-group",
+   "state": "open",
+   "author": "ValentinYoushkevich",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:35Z"
+}

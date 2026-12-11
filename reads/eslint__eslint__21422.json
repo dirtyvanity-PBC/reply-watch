@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21422",
+ "repo": "eslint/eslint",
+ "number": 21422,
+ "title": "Bug: no-unreachable false positive for finally block after break/continue in try",
+ "state": "open",
+ "author": "koreahghg",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-19",
+ "updated": "2026-10-19",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DMartens"
+  },
+  {
+   "name": "accepted",
+   "by": "DMartens"
+  },
+  {
+   "name": "repro:yes",
+   "by": "DMartens"
+  }
+ ],
+ "assignees": [
+  "koreahghg"
+ ],
+ "body": "**This issue was created with AI (Claude Opus 5.5).**\n\n### Environment\n\nNode version: v26.7.0\nnpm version: v11.19.0\nLocal ESLint version: v10.13.0\nGlobal ESLint version: Not found\nOperating System: darwin 25.6.0\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nexport default [{ rules: { \"no-unreachable\": \"error\" } }];\n```\n</details>\n\n```js\nfor (;;) {\n    try {\n        break;\n    } finally {\n        foo();\n    }\n}\n```\n\n### What did you expect to happen?\n\nNo errors. A `finally` block always runs when `break` leaves its `try` block, so `foo()` is reachable.\n\n### What actually happened?\n\n```\nrepro.js\n  1:35  error  Unreachable code  no-unreachable\n\n✖ 1 problem (1 error, 0 warnings)\n```\n\nThe same false positive happens with:\n\n```js\nwhile (a) { try { continue; } finally { foo(); } }\nfor (;;) { try { throw err; } catch (e) { break; } finally { foo(); } }\nouter: for (;;) { for (;;) { try { break outer; } finally { foo(); } } }\nA: { try { break A; } finally { foo(); } }\n```\n\nIt reproduces on v8.57.1, v9.39.5, v10.0.0, and v10.13.0.\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play#eyJ0ZXh0IjoiZm9yICg7Oykge1xuICAgIHRyeSB7XG4gICAgICAgIGJyZWFrO1xuICAgIH0gZmluYWxseSB7XG4gICAgICAgIGZvbygpO1xuICAgIH1cbn1cbiIsIm9wdGlvbnMiOnsicnVsZXMiOnsibm8tdW5yZWFjaGFibGUiOlsiZXJyb3IiXX0sImxhbmd1YWdlT3B0aW9ucyI6eyJlY21hVmVyc2lvbiI6ImxhdGVzdCIsInNvdXJjZVR5cGUiOiJzY3JpcHQiLCJwYXJzZXJPcHRpb25zIjp7ImVjbWFGZWF0dXJlcyI6e319fX19\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [ ] I did not use AI to generate this issue report.\n- [x] (If the above is not checked) I have reviewed the AI-generated content before submitting.\n\n### Additional comments\n\nIn code path analysis, `return` and `throw` leave a `try` block through its `finally` block. `break` and `continue` do not: in `CodePathState#makeBreak()` and `#makeContinue()` (`lib/linter/code-path-analysis/code-path-state.js`), the path goes straight to the loop or label. If nothing in the `try`/`catch` returns or throws, the `finally` block gets no incoming path and is marked unreachable.\n\nA possible fix is to handle `break`/`continue` the way `return`/`throw` are already handled when they leave a `try` statement that has a `finally` block. The path would go into the `finally` block first and then continue to its destination, going through any outer `finally` blocks on the way. I have this working locally with code path fixtures and `no-unreachable` tests; the full test suite passes.\n",
+ "comments": [
+  {
+   "author": "DMartens",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-19",
+   "body": "I\nBut rather than fixing `makeBreak` and `makeContinue`, I think we should rather assume that `finally` is always reachable.\nI can only think of extreme edge cases (e.g. a `process.exit()` call or not resuming a generator) where `finally` is not reached.\nA PR for this is welcome."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-10-19",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21426. Thanks, @koreahghg!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21426",
+   "title": "fix: treat `finally` as reachable after `break` or `continue` in `try`",
+   "state": "open",
+   "author": "koreahghg",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "776f4137e1ddda457fa25f92a3ae91289dbddd7a",
+   "repo": "koreahghg/eslint",
+   "by": "koreahghg",
+   "date": "2026-10-25"
+  },
+  {
+   "sha": "57d3db02c42280fe22df9e1e06b3df20d9d7d908",
+   "repo": "koreahghg/eslint",
+   "by": "koreahghg",
+   "date": "2026-11-04"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:35Z"
+}

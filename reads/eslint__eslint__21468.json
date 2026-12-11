@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21468",
+ "repo": "eslint/eslint",
+ "number": 21468,
+ "title": "Bug: `array-callback-return` wrapBraces suggestion creates invalid syntax for anonymous function or class expressions",
+ "state": "open",
+ "author": "synthex-byte",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-31",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "synthex-byte"
+  },
+  {
+   "name": "accepted",
+   "by": "snitin315"
+  },
+  {
+   "name": "repro:yes",
+   "by": "snitin315"
+  }
+ ],
+ "assignees": [
+  "synthex-byte"
+ ],
+ "body": "### Environment\n\nESLint Playground\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n### Playground Code\n```js\n/*eslint array-callback-return: [\"error\", { checkForEach: true }]*/\n\nfoo.forEach(x => function() {});\n\nfoo.forEach(x => class {});\n```\n\n### ESLint Configuration \n<details> \n <summary> Tap to see full config </summary> \n\n```js\nimport { defineConfig } from \"eslint/config\";\n\nexport default defineConfig([\n    {\n        \"rules\": {\n            \"array-callback-return\": [\n                \"error\"\n            ]\n        },\n        \"languageOptions\": {\n            \"ecmaVersion\": \"latest\"\n        }\n    }\n]);\n```\n </details>\n\n### ESLint Output\n```\n3:15 Array.prototype.forEach() expects no useless return value from arrow function. (array-callback-return)\n5:15 Array.prototype.forEach() expects no useless return value from arrow function. (array-callback-return)\n```\n\n\n\n### What did you expect to happen?\n\nThe rule should report the callbacks without offering the wrapBraces suggestion for unnamed function or class expressions, matching no-promise-executor-return (#17812, #21008)\n\n### What actually happened?\n\n3:15 Array.prototype.forEach() expects no useless return value from arrow function. (array-callback-return)\n5:15 Array.prototype.forEach() expects no useless return value from arrow function. (array-callback-return)\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiLyplc2xpbnQgYXJyYXktY2FsbGJhY2stcmV0dXJuOiBbXCJlcnJvclwiLCB7IGNoZWNrRm9yRWFjaDogdHJ1ZSB9XSovXG5cbmZvby5mb3JFYWNoKHggPT4gZnVuY3Rpb24oKSB7fSk7XG5cbmZvby5mb3JFYWNoKHggPT4gY2xhc3Mge30pOyIsIm9wdGlvbnMiOnsicnVsZXMiOnsiYXJyYXktY2FsbGJhY2stcmV0dXJuIjpbImVycm9yIl19LCJsYW5ndWFnZU9wdGlvbnMiOnsiZWNtYVZlcnNpb24iOiJsYXRlc3QiLCJwYXJzZXJPcHRpb25zIjp7ImVjbWFGZWF0dXJlcyI6e319fX19\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [x] I did not use AI to generate this issue report.\n- [ ] (If the above is not checked) I have reviewed the AI-generated content before submitting.\n\n### Additional comments\n\nPutting this here because the playground output above only captures the initial lint report, not the post-fix syntax error\n\nThe rule suggests wrapping the anonymous function or class expression in braces, producing invalid syntax:\n```js\nfoo.forEach(x => {function () {}});\nfoo.forEach(x => {class {}});\n```\n",
+ "comments": [
+  {
+   "author": "snitin315",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-31",
+   "body": "Thanks for the report, I can reproduce this.\n\nThe report is correct: with `{ checkForEach: true }`, `forEach` ignores the arrow’s return value. The `wrapBraces` suggestion is the bug. A suggestion has to parse, and `{function() {}}` / `{class {}}` do not (`async function` and `function*` fail the same way).\n\nPlease drop `wrapBraces` when the arrow body is an unnamed `FunctionExpression` or `ClassExpression`, and still report the problem. That matches `no-promise-executor-return` (#17812, #21008). With `allowVoid: true`, keep `prependVoid`. Named forms (`function foo`, `class Foo`) and parenthesized bodies can keep `wrapBraces`.\n\nMarking as accepted, PR is welcome."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-01",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21473. Thanks, @MFA-G!\n\n[//]: # (issue-pr-link)"
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21547. Thanks, @synthex-byte!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21473",
+   "title": "fix: skip invalid `wrapBraces` suggestion in `array-callback-return`",
+   "state": "closed",
+   "author": "MFA-G",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21547",
+   "title": "fix:  `array-callback-return` omits invalid wrapBraces suggestion",
+   "state": "open",
+   "author": "synthex-byte",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21641",
+   "title": "fix: omit invalid wrapBraces suggestion in no-promise-executor-return",
+   "state": "closed",
+   "author": "jeethgame",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:34Z"
+}
