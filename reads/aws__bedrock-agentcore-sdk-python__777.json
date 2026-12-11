@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/aws/bedrock-agentcore-sdk-python/issues/777",
+ "repo": "aws/bedrock-agentcore-sdk-python",
+ "number": 777,
+ "title": "Code Interpreter: a read timeout makes botocore retry invoke_code_interpreter, which runs executeCommand again",
+ "state": "open",
+ "author": "awg66",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "high-severity",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n`InvokeCodeInterpreter` doesn't return until the command finishes. The data-plane client in `code_interpreter_client.py` uses `Config(read_timeout=300)` with botocore's default retry settings, and a read timeout counts as retryable. So a command that runs longer than the read timeout is sent again, up to 5 attempts in total, and the sandbox runs it on every attempt. For commands that write files or call external services, the side effects repeat silently.\n\n**To Reproduce**\n1. Start a session on `aws.codeinterpreter.v1` with a 300s timeout.\n2. Create a `bedrock-agentcore` data-plane client with a short read timeout and default retries, for example `botocore.config.Config(read_timeout=15)`. This is the same as the SDK's client, with the timeout shortened to keep the test quick.\n3. Call `invoke_code_interpreter(name=\"executeCommand\", arguments={\"command\": \"echo run >> /tmp/runs; sleep 25\"})`.\n4. The call fails with `ReadTimeoutError` after about 86s (5 attempts of about 15s, plus backoff).\n5. Run `wc -l < /tmp/runs` in the same session. It prints `5`.\n\nSame result with aiobotocore (`AioConfig(read_timeout=15)`, no retry settings).\n\n**Expected behavior**\nA non-idempotent operation like `executeCommand` shouldn't be retried automatically after a read timeout, or retries should be configurable for it. The read timeout should also be configurable; today it is hardcoded to 300s.\n\n**Additional context**\nSuggested fix: use `retries={\"max_attempts\": 1}` for `invoke_code_interpreter` (keeping retries for start and stop session, which are safe to repeat), and let callers set the read timeout and retry config.\n\nVersions: bedrock-agentcore 1.21.0, botocore 1.43.75, aiobotocore 3.9.1, Python 3.12, region us-west-2.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AhmedShaykh/AWS-Bedrock-Agentcore-SDK",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T11:44Z"
+}
