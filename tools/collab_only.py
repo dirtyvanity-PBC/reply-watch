@@ -204,7 +204,15 @@ HUMAN_AUTHOR = re.compile(
     rf"\w*\b[^.]{{0,60}}?\b{_EVERY_LINE}"
     rf"|\byou (?:must|need to|have to|should) (?:personally )?(?:(?:read|review),? (?:and )?)?understand\b[^.]{{0,40}}?\b{_EVERY_LINE}"
     r"|\byou (?:remain|are|stay) (?:the |its )?(?:sole |human )?author\b(?![^.;]{0,60}?\bor (?:have|hold)\b)"
-    r"|\b(?:the )?(?:human |submitting )?(?:contributor|submitter) (?:remains|is) the (?:sole )?author\b",
+    r"|\b(?:the )?(?:human |submitting )?(?:contributor|submitter) (?:remains|is) the (?:sole )?author\b"
+    # "A person must read and approve each comment, review reply, and push before it is sent" (vllm-project/aibrix
+    # AGENTS.md, 12-11): every upstream write we make goes out without John reading it first.
+    r"|\ba (?:human|person|maintainer|operator) (?:must|needs? to|has to|should|is required to) (?:\w+ (?:and )?){0,3}?"
+    r"(?:approve|sign off on|okay|ok)\b[^.]{0,30}?\b(?:each|every|all|any)\b[^.]{0,20}?\b(?:comments?|repl(?:y|ies)|push(?:es)?|"
+    r"posts?|messages?|reviews?)\b"
+    r"|\b(?:each|every|all|any) (?:\w+ )?(?:comments?|repl(?:y|ies)|push(?:es)?|posts?|messages?)\b[^.]{0,60}?\bmust be "
+    r"(?:\w+ (?:and )?){0,2}?approved by (?:a |the )?(?:humans?|person|people|operator|maintainer)\b"
+    r"|\bdo not (?:act on|comment on|reply to|push to) (?:a |any )?(?:pull requests?|prs?|issues?)(?: or (?:issues?|pull requests?|prs?))? unattended\b",
     re.I)
 # "Only a human may sign off" rules (Nextcloud's AI policy, 2026-12-11): agents must not add Signed-off-by, because only
 # a person can certify the DCO. Our commits are made by the agent, so these bar a repo unless John signs off there himself
@@ -327,8 +335,8 @@ def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
     if not _john_does_it(repo, replies):
         checks.append((human_reply_line, "asks that a human, not an AI, answer review comments (fits only if John "
                                          "answers them; then list it in tracking/human-replies.txt)"))
-        checks.append((human_author_line, "HUMAN-REQUIRED: asks that a human read and understand every line, or be the "
-                                          "author (fits only if John does that; then list it in tracking/human-replies.txt)"))
+        checks.append((human_author_line, "HUMAN-REQUIRED: asks that a human read and understand every line, be the "
+                                          "author, or approve every comment or push (fits only if John does that; then list it in tracking/human-replies.txt)"))
     if not _john_does_it(repo, signoff):
         checks.append((human_signoff_line, "says only a human may add the DCO Signed-off-by (fits only if John signs "
                                            "off himself; then list it in tracking/human-signoff.txt)"))
