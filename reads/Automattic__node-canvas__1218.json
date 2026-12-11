@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/Automattic/node-canvas/issues/1218",
+ "repo": "Automattic/node-canvas",
+ "number": 1218,
+ "title": "Image is missing inherited methods",
+ "state": "open",
+ "author": "zbjornson",
+ "assoc": "COLLABORATOR",
+ "created": "2018-08-06",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "zbjornson"
+  }
+ ],
+ "assignees": [],
+ "body": "Image is missing at least `addEventListener` and `removeEventListener`. See https://github.com/Automattic/node-canvas/issues/730#issuecomment-410588856.",
+ "comments": [
+  {
+   "author": "demurgos",
+   "assoc": "NONE",
+   "date": "2019-02-02",
+   "body": "I'm just posting this quote here because it's relevant:\r\n\r\n> I'm not sure if we should (a) use the Node.js EventEmitter API (`on()`, `addListener()`, `off()`, `removeListener()`), (b) use the HTML API (`addEventListener()`, `removeEventListener()`), or (c) use [a] along with aliases for [b]. (If you have any thoughts on it, feel free to comment in the issue!)\r\n\r\n_Originally posted by @zbjornson in https://github.com/Automattic/node-canvas/pull/1330_\r\n\r\n---\r\n\r\nMy opinion is that the lib is intended to be used universally and bring a browser API to Node. As such, it should follow the browser API with `addEventListener` and `removeListener`. Node's `EventEmitter` is pretty complex, adding it on top of the browser API would be very confusing."
+  },
+  {
+   "author": "makc",
+   "assoc": "NONE",
+   "date": "2021-07-30",
+   "body": "It is 2021 and I still have to do\r\n```js\r\n\t\tconst img = new Image();\r\n\t\timg.addEventListener = (type, handler) => {\r\n\t\t\timg['on' + type] = handler.bind(img);\r\n\t\t};\r\n\t\timg.removeEventListener = (type) => {\r\n\t\t\timg['on' + type] = null;\r\n\t\t};\r\n```"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/Automattic/node-canvas/pull/1330",
+   "title": "Add typescript definitions",
+   "state": "closed",
+   "author": "zbjornson",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "iurisilvio/node-canvas",
+   "pushed": "2026-08-24",
+   "commits": 20,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-prebuild.yaml",
+    ".gitignore",
+    "CHANGELOG.md",
+    "package-lock.json",
+    "package.json",
+    "src/Image.cc",
+    "test/memory.test.js"
+   ]
+  },
+  {
+   "fork": "un-es/canvas-npmmirror",
+   "pushed": "2026-07-14",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".changeset/README.md",
+    ".changeset/config.json",
+    ".github/workflows/rebase.yml",
+    ".github/workflows/release.yml",
+    "README.md",
+    "package.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:53Z"
+}

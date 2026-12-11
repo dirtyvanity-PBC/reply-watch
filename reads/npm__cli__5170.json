@@ -1,0 +1,95 @@
+{
+ "url": "https://github.com/npm/cli/issues/5170",
+ "repo": "npm/cli",
+ "number": 5170,
+ "title": "[BUG] Ineffective caching of git dependencies",
+ "state": "open",
+ "author": "kristoffer-zliide",
+ "assoc": "NONE",
+ "created": "2022-07-14",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "Release 8.x",
+   "by": "kristoffer-zliide"
+  },
+  {
+   "name": "Bug",
+   "by": "kristoffer-zliide"
+  },
+  {
+   "name": "Priority 2",
+   "by": "nlf"
+  },
+  {
+   "name": "cmd:install",
+   "by": "nkolev92"
+  },
+  {
+   "name": "area:git-dependencies",
+   "by": ""
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [X] I have searched the existing issues\n\n### This issue exists in the latest npm version\n\n- [X] I am using the latest npm\n\n### Current Behavior\n\nAfter upgrading from Node 14 to Node 16.16, we're seeing an extreme increase in `npm install` times, in one case going from taking seconds to taking 17 minutes! We have a handful of git dependencies in those projects, built with TypeScript in their `prepare` script. I believe what made this process fast, and ultimately extremely useful, in Node 14 as that the packages were cached after the `prepare` step, which seems, in some cases, not to be the case after upgrading. In other cases, the cache is populated but seems to not be used, and sometime an update is not even properly performed.\n\n### Expected Behavior\n\n`npm install` should be correct and fast by caching prepared git packages.\n\n### Steps To Reproduce\n\nI have created a minimal project with a 30 second prepare script [here](https://github.com/kristoffer-zliide/npm-git-dep-test) and [here](https://bitbucket.org/kristoffer_zliide/npm-git-dep-test/), and a project that depends on it and can write the version of the dependency to the console [here](https://github.com/kristoffer-zliide/npm-git-test). The dependency there was was created with `npm install git+ssh://git@github.com/kristoffer-zliide/npm-git-dep-test.git#9e32a70222842ce2033fb876d4af8182f369f22b` with the output of \"changed 1 package, and audited 2 packages in 3m\", so even though the prepare step takes 30 seconds, installing the package takes more than four times that. Interestingly, running `npm install` without arguments changes `git+ssh:` to `github:`, but seemingly does nothing else, which is possibly also a bug. The project prints out \"Version 1\" as expected. Now\r\n\r\n1. Change the git hash from `9e32a70222842ce2033fb876d4af8182f369f22b` (Version 1) to `42146c03ce8b0d80de39d099baee5a2f1c979f89` (Version 2) in `package.json`\r\n2. Run `npm install` - again this takes more than four times the expected 30 seconds\r\n3. `node index.js` confirms that we're on Version 2\r\n4. Change the git hash from `42146c03ce8b0d80de39d099baee5a2f1c979f89` back to `9e32a70222842ce2033fb876d4af8182f369f22b` in `package.json`\r\n5. Run `npm install` - this takes more than 2 minutes and it used to be almost instant on Node 14.\r\n\r\nIn the above scenario, an `integrity` property is added to the `package-lock.json` file with value `sha512-iWdHaexWcOA0KPZtqFHI89eCkA34AB3wQCBJ8sP4Umcxqt0jWzL1N3o0KPB2vZD6+AqW03q/hn1i31Y3hmgvHQ==`, and the prepared package is indeed to be found in `npm-cache\\_cacache\\content-v2\\sha512\\89\\67\\` (confirmed with `tar -xf 476...`).\r\n\r\nClearly, there's some special handling of github URLs at play, so also (without the steps above) try\r\n\r\n1. Uninstalling the package with `npm uninstall npm-git-dep-test`\r\n2. Install the package from the other repo (git.zliide.com is a CNAME for bitbucket.org. The repo is public, but you need your ssh key to be added to a bitbucket account): `npm install git+ssh://git@git.zliide.com/kristoffer_zliide/npm-git-dep-test.git#9e32a70222842ce2033fb876d4af8182f369f22b`. This takes about one minute, now \"only\" twice the 30 seconds of the prepare script. Note that there's no `integrity` property, and that `node index.js` prints out Version 1\r\n3. Change the git hash from `9e32a70222842ce2033fb876d4af8182f369f22b` to `42146c03ce8b0d80de39d099baee5a2f1c979f89` in `package.json`\r\n4. Run `npm install` - this takes no time, but also does nothing!!! `node index.js` still prints out Version 1. Is this a critical bug, or am I assuming too much of `npm install`?\r\n5. Run `npm update` - this fixes it, again in about 1 minute; `node index.js` prints out Version 2. Still no `integrity` property. Instead of editing `package.json` and running `npm install`, doing a  `npm install git+ssh://git@git.zliide.com/kristoffer_zliide/npm-git-dep-test.git#42146c03ce8b0d80de39d099baee5a2f1c979f89`, gets you here as well, without that scary Step 4.\r\n6. Run `npm install git+ssh://git@git.zliide.com/kristoffer_zliide/npm-git-dep-test.git#9e32a70222842ce2033fb876d4af8182f369f22b` to downgrade to Version 1. This again takes about a minute and used to be almost instant on Node 14.\n\n### Environment\n\n- npm: 8.11.0\r\n- Node.js: 16.16.0\r\n- OS Name: Windows 11\r\n- npm config:\r\n```\r\n; \"builtin\" config from C:\\Program Files\\nodejs\\node_modules\\npm\\npmrc\r\n\r\nprefix = \"C:\\\\Users\\\\...\\\\AppData\\\\Roaming\\\\npm\"\r\n\r\n; node bin location = C:\\Program Files\\nodejs\\node.exe\r\n; node version = v16.16.0\r\n; npm local prefix = C:\\Users\\...\\Source\\temp\\npm-git-test\r\n; npm version = 8.11.0\r\n; cwd = C:\\Users\\...\\Source\\temp\\npm-git-test\r\n; HOME = C:\\Users\\...\r\n```\r\n",
+ "comments": [
+  {
+   "author": "nlf",
+   "assoc": "CONTRIBUTOR",
+   "date": "2022-07-14",
+   "body": "the caching of git dependencies is something we know we need to address, you're definitely right it's ineffective as it is now"
+  },
+  {
+   "author": "kristoffer-zliide",
+   "assoc": "NONE",
+   "date": "2022-10-12",
+   "body": "I guess that's one way of putting it. Another would be that it's unusable and dangerously broken; TLDR:\r\n\r\n1) if we add a fairly benign git dependency the `npm i` command takes more than 17 minutes to run,\r\n2) if we change the version of a git dependency in `package.json`, and run `npm i` runs without any errors, but has not updated the dependency\r\n\r\nThis is not an issue with Node 14, but is blocking us from upgrading to Node 16.\r\n\r\n@lukekarrys: sorry to drag you into this, but do you think [this](https://github.com/npm/cli/pull/4468/commits/13bc627a75e68b68f63a101a1078f37d947b1bba) could have anything to do with it?"
+  },
+  {
+   "author": "olegade",
+   "assoc": "NONE",
+   "date": "2023-08-24",
+   "body": "Any updates on this issue?"
+  },
+  {
+   "author": "Mxde59",
+   "assoc": "NONE",
+   "date": "2023-08-31",
+   "body": "Hi team, \r\n\r\nThis has been bothering our dev team for over a year now ...\r\nMaking a new git branch to overcome a cache problem is too time-consuming !\r\nDoes anyone have the skills to resolve this?\r\n\r\nThanks. "
+  },
+  {
+   "author": "olegade",
+   "assoc": "NONE",
+   "date": "2023-09-08",
+   "body": "Hi.\r\nThis issue is really a blocker for our team. Is anyone able to look into it?\r\n\r\nThanks"
+  },
+  {
+   "author": "AndreVirtimo",
+   "assoc": "NONE",
+   "date": "2026-02-09",
+   "body": "This is still an issue and is slowing down our builds by minutes :-("
+  },
+  {
+   "author": "ychampion",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "I tested #10251 with the two commits from this report, using a local Git mirror of the original dependency and its unchanged 30-second `prepare`. On Node 22.22.2, the parent (`bd8b3390`) kept returning version 1 after I changed the manifest to the version 2 commit. On `0781e2c1`, the installed module returned 2 after the switch and 1 after switching back. The lockfile followed both pins.\n\nThe repeated builds are still reproducible. With one cache for the whole sequence, the PR head ran `prepare` twice on the cold install, zero times on an unchanged `npm install`, twice on a clean `npm ci` at the same pin, and twice on returning to the previously built commit. Each two-run operation took about a minute. I counted invocations of the original `prepare.js` and called the installed module after each command.\n\nI also ran the [original consumer](https://github.com/kristoffer-zliide/npm-git-test/tree/ecb84270770e207a355d6b1fd56657a46c88fb10) with its public `github:` dependency. Both the parent and #10251 selected the right commit in both directions. On the PR head the cold install, switch to B, and return to A each ran `prepare` four times and took 123–124 seconds. An unchanged install ran it zero times. A warm-cache `npm ci` ran it twice in 62 seconds. The lockfile contained an integrity value in every case.\n\nTracing the four invocations showed two temporary checkouts. In each one, [npm’s nested install](https://github.com/npm/cli/blob/0781e2c13db9de61458242976618934de0896841/lib/commands/install.js#L162) ran the script first, then [pacote’s directory packer](https://github.com/npm/cli/blob/0781e2c13db9de61458242976618934de0896841/node_modules/pacote/lib/dir.js#L47) ran it again. The two invocations on a clean install came from that same pair in a single checkout.\n\nI reproduced the duplicate without running a consumer install. With the released pacote 22.0.1 from npm 12.2.3, one direct `pacote.tarball()` call on the pinned Git mirror ran the script twice (61 s). Packing the same source directory ran it once (30 s), and reading the built tarball ran it zero times. All three produced a module that returned 1.\n\nOne constraint on that fix: skipping the packer’s `prepare` whenever the child install exits 0 cut the reporter’s Git fetch from 61 s to 31 s and produced a byte-identical tarball. With Yarn 4.18.1 as `npmBin`, or with `npmInstallCmd` set to install an explicit local dependency, the child exited 0 without running the root’s `prepare`. Both modified tarballs packed successfully but failed to load with `MODULE_NOT_FOUND`. Stock pacote ran the packer hook once in both cases and the modules loaded.\n\nWould you welcome a separate PR in `npm/pacote` for running `prepare` only once when packing a Git dependency, with a regression that counts invocations? That would address the duplicate build within one fetch. Reusing a prepared build across subsequent clean installs could stay tracked here.\n"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "a8fe755f23da157bf537e0545181c0ba09eca757",
+   "repo": "maziazi/claude-gear-preset",
+   "by": "maziazi",
+   "date": "2026-10-27"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:57Z"
+}

@@ -1,0 +1,170 @@
+{
+ "url": "https://github.com/gnmyt/Nexterm/issues/1252",
+ "repo": "gnmyt/Nexterm",
+ "number": 1252,
+ "title": "[Bug] Address Bar Appends Folder Path on Failed Navigation (Permission Denied)",
+ "state": "open",
+ "author": "eduardomozart",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-03-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "eduardomozart"
+  }
+ ],
+ "assignees": [],
+ "body": "### General\n\n- [x] I have updated to the latest version of Nexterm.\n- [x] My bug has not been reported yet.\n\n### The Bug\n\n### Description\nWhen attempting to open a folder in the File Manager that results in a failure (specifically \"Permission Denied\"), the File Manager address bar/navigation rail still appends the folder name as if the navigation were successful. The address bar should only update when the directory is successfully opened and its contents are displayed.\n\n### Steps to Reproduce\n1. Open Nexterm and navigate to the File Manager (Linux SFTP).\n1. Locate a directory for which the current user does not have read permissions (e.g., a root-restricted folder or another user's home directory).\n1. Double-click or attempt to open that folder.\n1. Observe the error notification (Permission Denied).\n1. Look at the Address Bar / Navigation path at the top.\n\n<img width=\"1535\" height=\"389\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/3baa2c93-482a-4990-8720-b8be95461529\" />\n\n### Expected Behavior\nThe Address Bar should remain unchanged if the navigation fails. It should only append the new directory name once the system confirms the directory is accessible.\n\n### Actual Behavior\nThe Address Bar appends the folder name to the path string immediately upon the click action, regardless of whether the backend successfully opened the directory. This creates a mismatch between the displayed path and the actual directory contents shown in the UI.\n\n### Suggested Fix\nMove the state update for the Address Bar (Breadcrumbs) into the success callback of the directory-opening function. If the filesystem returns an error (EACCES/Permission Denied), the navigation state should be rolled back or not triggered.\n\n### What device are you using to access the page?\n\nIn the browser\n\n### Which operating system is your Nexterm instance running on?\n\nWindows, Linux",
+ "comments": [
+  {
+   "author": "johanski",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hi! I have a fix for this on my fork, but I couldn't open a pull request because PRs are currently limited to collaborators.\n\nBranch: https://github.com/johanski/Nexterm/tree/fix/sftp-failed-navigation-path\nCompare against `main`: https://github.com/gnmyt/Nexterm/compare/main...johanski:Nexterm:fix/sftp-failed-navigation-path\n\nIt's a small change (3 changed lines in `FileRenderer.jsx` and `sftpWS.js`):\n- **Server:** SFTP error frames now also include the `operation` and `path` of the request that failed. `message` is unchanged, so the mobile app isn't affected.\n- **Client:** when the error is a failed `LIST_FILES` for the folder that's currently open, it calls the existing `goBack()`. That puts the path back on the previous folder and lists it again, so the breadcrumb and the file list match. Other errors (delete, rename, expanding a folder in the tree) still only show the toast, as before.\n\nI tested it in the browser against a Docker build with `700` and `711` folders as a non-root user, including repeated failed opens and quick Back/Forward navigation.\n\nIf you'd like it as a pull request, I'm happy to open one if you can allow it. Or feel free to bring the commit over yourself."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "johanski"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "jacklocke/Nexterm",
+   "pushed": "2026-11-23",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "client/src/common/contexts/SessionContext.jsx"
+   ]
+  },
+  {
+   "fork": "allamiro/Nexterm",
+   "pushed": "2026-11-17",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".sonarcloud.properties",
+    "client/public/assets/locales/en.json",
+    "client/src/common/utils/navigationConfig.jsx",
+    "client/src/pages/Servers/components/DirectConnectDialog/DirectConnectDialog.jsx",
+    "client/src/pages/Servers/components/FolderInheritanceDialog/FolderInheritanceDialog.jsx",
+    "client/src/pages/Servers/components/ServerDialog/ServerDialog.jsx",
+    "client/src/pages/Servers/components/ServerDialog/sections/ConnectionSection.jsx",
+    "client/src/pages/Servers/components/ServerDialog/sections/IdentitiesSection.jsx",
+    "client/src/pages/Settings/pages/Identities/components/IdentityDialog/IdentityDialog.jsx",
+    "client/src/pages/Settings/pages/SshCertificates/SshCertificates.jsx",
+    "client/src/pages/Settings/pages/SshCertificates/index.js",
+    "client/src/pages/Settings/pages/SshCertificates/styles.sass",
+    "docs/.vitepress/config.mjs",
+    "docs/ssh-certificates.md",
+    "engine/src/net/sftp.c",
+    "engine/src/net/ssh.c",
+    "engine/src/net/ssh.h",
+    "engine/src/net/ssh_common.c",
+    "engine/src/net/ssh_common.h",
+    "engine/src/net/web.c",
+    "engine/src/proto/control_plane.c",
+    "schema/control_plane.fbs",
+    "server/controllers/audit.js",
+    "server/controllers/identity.js",
+    "server/controllers/oidc.js",
+    "server/controllers/sshCertificateAuthority.js",
+    "server/index.js",
+    "server/lib/ConnectionService.js",
+    "server/lib/SessionManager.js",
+    "server/lib/controlPlane/messageBuilders.js",
+    "server/lib/ssh/certificateAuthority.js",
+    "server/lib/ssh/openssh.js",
+    "server/lib/ssh/principals.js",
+    "server/lib/ssh/sessionAuth.js",
+    "server/lib/ssh/stepToken.js",
+    "server/migrations/0047-ssh-certificate-authorities.js",
+    "server/migrations/0048-ssh-certificate-selection.js",
+    "server/models/Account.js",
+    "server/models/SshCertificateAuthority.js",
+    "server/routes/identity.js",
+    "server/routes/sshCertificateAuthority.js",
+    "server/routes/tunnel.js",
+    "server/tests/opensshCertificate.test.js",
+    "server/utils/identityResolver.js",
+    "server/validations/identity.js",
+    "server/validations/server.js",
+    "server/validations/serverSession.js",
+    "server/validations/sshCertificateAuthority.js"
+   ]
+  },
+  {
+   "fork": "enylvia/serverdeck-term",
+   "pushed": "2026-10-25",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "client/index.html",
+    "client/src/common/components/Dialog/Dialog.jsx",
+    "client/src/common/components/Dialog/styles.sass",
+    "client/src/common/components/SideNavRail/SideNavRail.jsx",
+    "client/src/common/components/SideNavRail/index.js",
+    "client/src/common/components/SideNavRail/styles.sass",
+    "client/src/common/components/Sidebar/styles.sass",
+    "client/src/common/components/TopNavBar/TopNavBar.jsx",
+    "client/src/common/components/TopNavBar/index.js",
+    "client/src/common/components/TopNavBar/styles.sass",
+    "client/src/common/layouts/Root.jsx",
+    "client/src/common/styles/_colors.sass",
+    "client/src/common/styles/main.sass",
+    "client/src/common/utils/ConnectionErrorUtil.js",
+    "client/src/pages/Servers/Servers.jsx",
+    "client/src/pages/Servers/components/DirectConnectDialog/DirectConnectDialog.jsx",
+    "client/src/pages/Servers/components/DirectConnectDialog/styles.sass",
+    "client/src/pages/Servers/components/ServerDialog/styles.sass",
+    "client/src/pages/Servers/components/ServerList/ServerList.jsx",
+    "client/src/pages/Servers/components/ServerList/components/ServerObject/ServerObject.jsx",
+    "client/src/pages/Servers/components/ServerList/components/ServerObject/styles.sass",
+    "client/src/pages/Servers/components/ServerList/components/ServerSearch/styles.sass",
+    "client/src/pages/Servers/components/ServerList/styles.sass",
+    "client/src/pages/Servers/components/ViewContainer/ViewContainer.jsx",
+    "client/src/pages/Servers/components/ViewContainer/components/ServerTabs/ServerTabs.jsx",
+    "client/src/pages/Servers/components/ViewContainer/components/SessionMenu/SessionMenu.jsx",
+    "client/src/pages/Servers/components/ViewContainer/renderer/XtermRenderer.jsx",
+    "client/src/pages/Servers/components/ViewContainer/renderer/components/MobileTerminalToolbar/MobileTerminalToolbar.jsx",
+    "client/src/pages/Servers/components/ViewContainer/renderer/components/MobileTerminalToolbar/index.js",
+    "client/src/pages/Servers/components/ViewContainer/renderer/components/MobileTerminalToolbar/styles.sass",
+    "client/src/pages/Servers/components/ViewContainer/renderer/styles/xterm.sass",
+    "client/src/pages/Servers/components/WelcomePanel/WelcomePanel.jsx",
+    "client/src/pages/Servers/components/WelcomePanel/styles.sass"
+   ]
+  },
+  {
+   "fork": "RyanC92/Nexterm",
+   "pushed": "2026-10-20",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "client/src/pages/Servers/components/ViewContainer/renderer/GuacamoleRenderer.jsx"
+   ]
+  },
+  {
+   "fork": "emon5122/Nexterm",
+   "pushed": "2026-10-11",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "cli/Cargo.lock",
+    "cli/src/api.rs",
+    "cli/src/connect.rs",
+    "cli/src/main.rs",
+    "cli/src/terminal.rs",
+    "cli/src/tunnel.rs",
+    "cli/src/ws.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:56Z"
+}

@@ -1,0 +1,93 @@
+{
+ "url": "https://github.com/LibrePDF/OpenPDF/issues/908",
+ "repo": "LibrePDF/OpenPDF",
+ "number": 908,
+ "title": "Table gets rendered differently if put as header or in body content",
+ "state": "open",
+ "author": "migthymax",
+ "assoc": "NONE",
+ "created": "2023-05-12",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "migthymax"
+  }
+ ],
+ "assignees": [],
+ "body": "If the table from my example is written as header it is differently rendered compared to aa written in the body content of the PDF.\r\nHere an example code:\r\n\r\n```\r\nimport java.io.FileOutputStream;\r\n\r\nimport com.lowagie.text.Chunk;\r\nimport com.lowagie.text.Document;\r\nimport com.lowagie.text.Element;\r\nimport com.lowagie.text.PageSize;\r\nimport com.lowagie.text.Phrase;\r\nimport com.lowagie.text.Rectangle;\r\nimport com.lowagie.text.pdf.PdfPCell;\r\nimport com.lowagie.text.pdf.PdfPTable;\r\nimport com.lowagie.text.pdf.PdfPageEventHelper;\r\nimport com.lowagie.text.pdf.PdfWriter;\r\n\r\npublic class TableTest {\r\n\r\n\tpublic static void main( final String[] args ) throws Throwable {\r\n\t\ttry( final FileOutputStream outputStream = new FileOutputStream( \"test.pdf\" ) ) {\r\n\t\t\tfinal Document pdfDocument = new Document( PageSize.A4 );\r\n\r\n\t\t\tfinal PdfWriter pdfWriter = PdfWriter.getInstance( pdfDocument,outputStream );\r\n\t\t\tpdfWriter.setPdfVersion( PdfWriter.VERSION_1_7 );\r\n\r\n\t\t\tfinal PdfPTable header = new PdfPTable( 5 );\r\n\t\t\theader.setWidths( new int[] { 30,30,30,30,30 } );\r\n\t\t\theader.setHeaderRows( 0 );\r\n\t\t\theader.getDefaultCell().setPadding( 1 );\r\n\t\t\theader.setSplitLate( false );\r\n\t\t\theader.setSplitRows( true );\r\n\r\n\t\t\tPdfPCell cell = new PdfPCell( new Phrase( \"Gets truncated\" ) );\r\n\t\t\tcell.setColspan( 1 );\r\n\t\t\tcell.setRowspan( 5 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"Text A\" ) );\r\n\t\t\tcell.setColspan( 1 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_LEFT );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"Text B\" ) );\r\n\t\t\tcell.setColspan( 2 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"Text C\" ) );\r\n\t\t\tcell.setColspan( 1 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"\" ) );\r\n\t\t\tcell.setColspan( 4 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_TOP );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tPhrase phrase = new Phrase();\r\n\t\t\tphrase.add( new Phrase( \"Text D\" ) );\r\n\t\t\tphrase.add( Chunk.NEWLINE );\r\n\t\t\tphrase.add( new Phrase( \"Text E\" ) );\r\n\t\t\tphrase.add( Chunk.NEWLINE );\r\n\r\n\t\t\tcell = new PdfPCell( phrase );\r\n\t\t\tcell.setColspan( 3 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"Text F\" ) );\r\n\t\t\tcell.setColspan( 1 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"\" ) );\r\n\t\t\tcell.setColspan( 4 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_TOP );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"Text G\" ) );\r\n\t\t\tcell.setColspan( 1 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_LEFT );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"Text H\" ) );\r\n\t\t\tcell.setColspan( 2 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tphrase = new Phrase();\r\n\t\t\tphrase.add( new Phrase( \"Text I\" ) );\r\n\t\t\tphrase.add( Chunk.NEWLINE );\r\n\t\t\tphrase.add( new Phrase( \"Text J\" ) );\r\n\t\t\tphrase.add( Chunk.NEWLINE );\r\n\r\n\t\t\tcell = new PdfPCell( phrase );\r\n\t\t\tcell.setColspan( 1 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOX );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_MIDDLE );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\tcell = new PdfPCell( new Phrase( \"\" ) );\r\n\t\t\tcell.setColspan( 6 );\r\n\t\t\tcell.setRowspan( 1 );\r\n\t\t\tcell.setBorder( Rectangle.BOTTOM );\r\n\t\t\tcell.setPadding( 1 );\r\n\t\t\tcell.setVerticalAlignment( Element.ALIGN_TOP );\r\n\t\t\tcell.setHorizontalAlignment( Element.ALIGN_CENTER );\r\n\t\t\theader.addCell( cell );\r\n\r\n\t\t\theader.setTotalWidth( pdfDocument.right() - pdfDocument.left() );\r\n\r\n\t\t\tfinal float haederHeight = header.getTotalHeight() * 2f;\r\n\r\n\t\t\tpdfDocument.setMargins( pdfDocument.leftMargin(),pdfDocument.rightMargin(),pdfDocument.left() + haederHeight,pdfDocument.bottomMargin() );\r\n\r\n\t\t\tpdfWriter.setPageEvent( new PdfPageEventHelper() {\r\n\r\n\t\t\t\t@Override\r\n\t\t\t\tpublic void onEndPage( final PdfWriter writer,final Document document ) {\r\n\t\t\t\t\theader.writeSelectedRows( 0,-1,pdfDocument.leftMargin(),pdfDocument.top() + haederHeight,writer.getDirectContent() );\r\n\t\t\t\t}\r\n\t\t\t} );\r\n\r\n\t\t\tpdfDocument.open();\r\n\t\t\tpdfDocument.add( header );\r\n\t\t\tpdfDocument.close();\r\n\t\t}\r\n\t}\r\n}\r\n```\r\n\r\nHere the generated example PDF using the latest master:\r\n\r\n[test.pdf](https://github.com/LibrePDF/OpenPDF/files/11463502/test.pdf)\r\n\r\n",
+ "comments": [
+  {
+   "author": "asturio",
+   "assoc": "MEMBER",
+   "date": "2024-02-23",
+   "body": "Pull requests are welcome."
+  },
+  {
+   "author": "migthymax",
+   "assoc": "NONE",
+   "date": "2024-02-24",
+   "body": "I would fix it, and create a PR, but seriously I'm not that deep into PDF file format. I tried to figure it out, but I have no idea where actually start to look, and why the generated PDF is faulty.\r\nSo any hints?"
+  },
+  {
+   "author": "asturio",
+   "assoc": "MEMBER",
+   "date": "2024-03-16",
+   "body": "That's OK. I'm also not sure what is producing this behavior. A table in a header or footer should be rendered the same as in the body. Maybe the problem is the height of the table, which is bigger than the height of the footer/header. And this may break the table."
+  },
+  {
+   "author": "migthymax",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "OK, I did let codex fix it. For the v2.0.5 Version, because I need to for Java 17 and main branch.  The fix for v2.0.5 seems to work. \nBut I think the project won't accept code written by AI. But I would like to see it been fixed in official version too. Any idea how to proceed? "
+  },
+  {
+   "author": "asturio",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "@migthymax \nEverybody is using AI in some extend. You may use codex. But please verify the results an make some tests, of the code is really fixed. PR are welcome. Don't forget to link it to this issue."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "visualcihq/OpenPDF",
+   "pushed": "2026-12-08",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".github/workflows/codeql.yml",
+    ".github/workflows/maven.yml",
+    ".github/workflows/visualci.yml",
+    "openpdf-core/src/main/java/org/openpdf/text/pdf/ColumnText.java",
+    "openpdf-core/src/test/java/org/openpdf/visualci/VisualCiCapture.java",
+    "openpdf-core/src/test/resources/META-INF/services/org.junit.jupiter.api.extension.Extension",
+    "openpdf-core/src/test/resources/junit-platform.properties",
+    "visualci.yml"
+   ]
+  },
+  {
+   "fork": "DigiSigner/openpdf-3.0.5",
+   "pushed": "2026-11-18",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "mcr-paulanand/OpenPDF",
+   "pushed": "2026-11-02",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "pom.xml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:54Z"
+}

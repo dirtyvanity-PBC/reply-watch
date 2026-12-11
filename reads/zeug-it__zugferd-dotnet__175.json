@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/zeug-it/zugferd-dotnet/issues/175",
+ "repo": "zeug-it/zugferd-dotnet",
+ "number": 175,
+ "title": "UBL writer does not write BT-82 (PaymentMeansCode/@name)",
+ "state": "open",
+ "author": "zeug-it",
+ "assoc": "OWNER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "zeug-it"
+  },
+  {
+   "name": "severity: low",
+   "by": "zeug-it"
+  }
+ ],
+ "assignees": [],
+ "body": "The UBL reader reads BT-82 (payment means text) from `PaymentMeansCode/@name` (`ZUGFeRD/InvoiceDescriptor22UblReader.cs:258`), but the UBL writer does not write it (`ZUGFeRD/InvoiceDescriptor22UBLWriter.cs:385-391`). The value is lost on a UBL round trip.\n\nFound during the analysis of #37. Expected: write `PaymentMeansCode/@name` when `PaymentMeans.Information` is set; add a round-trip test.\n\nLine numbers refer to origin/master at be380bd.",
+ "comments": [
+  {
+   "author": "Hinstein",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Good catch on the `PaymentMeansCode/@name` asymmetry. In EN 16931 UBL (`cac:PaymentMeans/cbc:PaymentMeansCode/@name`), omitting `@name` silently drops `BT-82` payment instructions on round-trip even though the code itself passes XSD. If you have an anonymized UBL invoice or credit note that needs `BT-82` restored or checked against XRechnung/Peppol rules urgently, feel free to send 1 file to `support@erechnungviewer.com` and I will pinpoint the missing nodes and fix the first file free within 24h. No tool pitch, just peer troubleshooting."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:54Z"
+}
