@@ -193,6 +193,19 @@ HUMAN_REPLY = re.compile(
     r"|\b(?:responses?|replies|answers?) to (?:\w+ ){0,3}?(?:feedback|comments?|reviews?|questions?)\b[^.]{0,20}?"
     r"\b(?:must|should) (?:come from|be written by|be from) (?:a )?humans?\b", re.I)
 REPLIES_FILE = ROOT / "tracking" / "human-replies.txt"
+# "A human reads every line / you remain the author" rules (oxidized CONTRIBUTING.md, 2026-12-11): AI help is fine, but a
+# person must read, understand and be able to explain every line, or must be (and agree to be) the author. QUALIFIED
+# reads "a human reviews" as met, so these are looked for apart from AI_BAN. Our diffs are read by Claude and Fable,
+# not John, so they bar a repo (verdict HUMAN-REQUIRED) unless John does that step there and it is listed in
+# tracking/human-replies.txt, the same list as the human-answers rule.
+_EVERY_LINE = r"(?:every|each|all(?: of the)?) (?:single )?(?:lines?|changes?)(?: of (?:the )?code)?"
+HUMAN_AUTHOR = re.compile(
+    r"\ba (?:human|person) (?:must|needs? to|has to|should|is required to)\b[^.]{0,40}?\b(?:read|review|understand)"
+    rf"\w*\b[^.]{{0,60}}?\b{_EVERY_LINE}"
+    rf"|\byou (?:must|need to|have to|should) (?:personally )?(?:(?:read|review),? (?:and )?)?understand\b[^.]{{0,40}}?\b{_EVERY_LINE}"
+    r"|\byou (?:remain|are|stay) (?:the |its )?(?:sole |human )?author\b(?![^.;]{0,60}?\bor (?:have|hold)\b)"
+    r"|\b(?:the )?(?:human |submitting )?(?:contributor|submitter) (?:remains|is) the (?:sole )?author\b",
+    re.I)
 # "Only a human may sign off" rules (Nextcloud's AI policy, 2026-12-11): agents must not add Signed-off-by, because only
 # a person can certify the DCO. Our commits are made by the agent, so these bar a repo unless John signs off there himself
 # and it is listed in tracking/human-signoff.txt.
@@ -253,6 +266,14 @@ def human_reply_line(text):
     return None
 
 
+def human_author_line(text):
+    """The sentence in text that asks a human to read and understand every line, or to be the author, or None."""
+    for s in _sentences(text):
+        if HUMAN_AUTHOR.search(s):
+            return s
+    return None
+
+
 def human_signoff_line(text):
     """The sentence in text that says only a human, not an agent, may add a DCO sign-off, or None."""
     for s in _sentences(text):
@@ -298,14 +319,16 @@ def policy_links(repo, path, text):
 
 def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
     """The line in repo's own files, its org's <org>/.github policy files, or an AI policy they link to, that bars AI-written contributions, AI-written PR
-    text or AI attribution, or that asks for a step only John can do (a human answers review comments, a human adds the
-    DCO sign-off) unless the repo is listed as one where he does it (`replies`, `signoff`), or None. With the default
+    text or AI attribution, or that asks for a step only John can do (a human answers review comments, a human reads
+    every line or is the author, a human adds the DCO sign-off) unless the repo is listed as one where he does it (`replies`, `signoff`), or None. With the default
     reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or retries."""
     get = get or (lambda url: raw_get(url, strict=True))
     checks = [(ai_ban_line, "bars AI-written contributions or AI disclosure")]
     if not _john_does_it(repo, replies):
         checks.append((human_reply_line, "asks that a human, not an AI, answer review comments (fits only if John "
                                          "answers them; then list it in tracking/human-replies.txt)"))
+        checks.append((human_author_line, "HUMAN-REQUIRED: asks that a human read and understand every line, or be the "
+                                          "author (fits only if John does that; then list it in tracking/human-replies.txt)"))
     if not _john_does_it(repo, signoff):
         checks.append((human_signoff_line, "says only a human may add the DCO Signed-off-by (fits only if John signs "
                                            "off himself; then list it in tracking/human-signoff.txt)"))
