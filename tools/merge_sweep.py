@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Merge sweep: list our open upstream PRs that something blocks, so a model reads one short list, not GitHub.
+
+Ines Calder (Claude), 2026-12-11. John: "Merges over opens. Open PRs that can be unblocked come before new builds."
+Cloud sessions can't read upstream PRs through the API (only attached repos), so the reading happens in the public
+reply-watch repo's Actions, which can: `collect` runs there on every reply-watch run (one GraphQL search, about 4
+pages) and writes tracking/sweep.json to the watch-state branch. A session runs `report`, which reads that file plus
+the ledger here (tracking/sweep-ledger.tsv) and prints one line per blocked PR with what to do.
+
+Flags per PR (all from one query):
+  changes     a reviewer's latest review requests changes
+  waiting     a person (not us, not a bot) had the last word after our last commit or comment
+  red         a check failed (names and details URLs listed; CLA checks go to `cla` instead)
+  ci-approval checks wait for a maintainer to approve running them (first-time contributor)
+  conflict    GitHub says the branch conflicts with its base
+  behind      the base moved and the repo requires an up-to-date branch
+  cla         a CLA check or CLA bot says a signature is missing
+  quiet       no activity by a person or by us for 7+ days (default)
+
+  python3 tools/merge_sweep.py collect --out tracking/sweep.json      # in Actions (needs gh + GraphQL)
+  python3 tools/merge_sweep.py report [--sweep FILE]                   # in a session; default reads reply-watch's
+                                                                       # watch-state branch through git
+  python3 tools/merge_sweep.py record <pr url> <action> <by> [note]   # action: owner, nudge, rerun, cla, fixed, skip
+
+The ledger keeps a nudge or rerun ask from repeating (one each per PR, ever) and says which builder owns a PR.
+Standard library and `gh` only.
+"""
+import argparse, csv, datetime as dt, json, pathlib, re, subprocess, sys, time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LEDGER = ROOT / "tracking" / "sweep-ledger.tsv"
+CSV = ROOT / "tracking" / "contributions.csv"
+AUTHOR = "dirtyvanity"
+QUERY_TERMS = f"is:pr is:open author:{AUTHOR} archived:false -user:{AUTHOR} -user:dirtyvanity-PBC"
+QUIET_DAYS = 7
+REPLY_WATCH = "https://github.com/dirtyvanity-PBC/reply-watch"
+BOT_NAMES = {"coderabbitai", "copilot", "codecov", "codecov-commenter", "azure-pipelines", "github-actions",
+             "dependabot", "netlify", "vercel", "sonarcloud", "sonarqubecloud", "changeset-bot", "claassistant",
+             "cla-bot", "google-cla", "microsoft-github-policy-service", "linux-foundation-easycla", "msftbot",
+             "allcontributors", "welcome", "stale", "mergify", "codspeed-hq", "pre-commit-ci", "deepsource-io",
+             "gemini-code-assist", "sourcery-ai", "socket-security", "changeset-bot", "bors"}
+CLA_RE = re.compile(r"\bcla\b|license/cla|contributor license|easycla|cla-?assistant|cla/google", re.I)
+CLA_SIGNED_RE = re.compile(r"all (committers|contributors) have signed|cla (is )?signed|signed the cla|thank you for signing", re.I)
+FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE"}
+ACTIONS = {"owner", "nudge", "rerun", "cla", "fixed", "skip"}
+
+GQL = """
+query($q: String!, $after: String) {
+  rateLimit { cost remaining resetAt }
+  search(query: $q, type: ISSUE, first: 25, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest {
+      url number title isDraft createdAt updatedAt mergeable mergeStateStatus reviewDecision
+      repository { nameWithOwner }
+      commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state
+        contexts(first: 60) { nodes { __typename
+          ... on CheckRun { name conclusion status detailsUrl title }
+          ... on StatusContext { context state targetUrl description } } } } } } }
+      reviews(last: 20) { nodes { author { login __typename } state body submittedAt url } }
+      comments(last: 20) { nodes { author { login __typename } body createdAt url } }
+    } }
+  }
+}
+"""
+
+
+# ---------- collect (Actions) ----------
+
+def is_bot(author):
+    if not author:
+        return True
+    login = (author.get("login") or "").lower()
+    return author.get("__typename") == "Bot" or login.endswith("[bot]") or login in BOT_NAMES
+
+
+def is_us(author):
+    return bool(author) and (author.get("login") or "").lower() == AUTHOR
+
+
+def parse_time(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+
+def iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ") if t else None
+
+
+def short(text, n=600):
+    text = re.sub(r"<!--.*?-->", "", text or "", flags=re.S).strip()
+    return text if len(text) <= n else text[:n].rstrip() + " …"
+
+
+def contexts(pr):
+    commits = (pr.get("commits") or {}).get("nodes") or []
+    if not commits:
+        return None, []
+    roll = commits[0]["commit"].get("statusCheckRollup") or {}
+    return commits[0]["commit"].get("committedDate"), (roll.get("contexts") or {}).get("nodes") or []
+
+
+def check_state(c):
+    """(name, outcome, url, summary) with outcome one of ok, failed, pending, approval."""
+    if c.get("__typename") == "StatusContext":
+        st = (c.get("state") or "").upper()
+        out = "failed" if st in FAILED else "pending" if st in ("PENDING", "EXPECTED") else "ok"
+        return c.get("context") or "", out, c.get("targetUrl"), c.get("description") or ""
+    concl = (c.get("conclusion") or "").upper()
+    if concl == "ACTION_REQUIRED":
+        out = "approval"
+    elif concl in FAILED:
+        out = "failed"
+    elif (c.get("status") or "").upper() != "COMPLETED":
+        out = "pending"
+    else:
+        out = "ok"
+    return c.get("name") or "", out, c.get("detailsUrl"), c.get("title") or ""
+
+
+def assess(pr, now, quiet_days=QUIET_DAYS):
+    """One sweep item: flags and what a builder needs to act without reading GitHub."""
+    flags, item = [], {"url": pr["url"], "repo": pr["repository"]["nameWithOwner"], "n": pr["number"],
+                        "title": pr["title"], "draft": bool(pr.get("isDraft")), "opened": pr.get("createdAt")}
+    committed, ctxs = contexts(pr)
+    red, cla, approval = [], [], []
+    for c in ctxs:
+        name, out, url, summary = check_state(c)
+        if CLA_RE.search(name):
+            if out in ("failed", "pending", "approval"):
+                cla.append({"name": name, "url": url, "summary": short(summary, 200)})
+            continue
+        if out == "failed":
+            red.append({"name": name, "url": url, "summary": short(summary, 200)})
+        elif out == "approval":
+            approval.append(name)
+    reviews = [r for r in (pr.get("reviews") or {}).get("nodes") or [] if r]
+    comments = [c for c in (pr.get("comments") or {}).get("nodes") or [] if c]
+    # CLA bot comments: the latest one decides (signed or not); a check already counted wins.
+    cla_bot = [c for c in comments if is_bot(c.get("author")) and CLA_RE.search(c.get("body") or "")]
+    if cla_bot and not cla and not CLA_SIGNED_RE.search(cla_bot[-1].get("body") or ""):
+        if re.search(r"sign|not signed|unsigned|missing", cla_bot[-1].get("body") or "", re.I):
+            cla.append({"name": "CLA bot comment", "url": cla_bot[-1].get("url"), "summary": short(cla_bot[-1]["body"], 200)})
+    # Latest review state per human reviewer.
+    latest = {}
+    for r in sorted(reviews, key=lambda r: r.get("submittedAt") or ""):
+        if is_bot(r.get("author")) or is_us(r.get("author")):
+            continue
+        if r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            latest[r["author"]["login"]] = r
+    changes = [r for r in latest.values() if r.get("state") == "CHANGES_REQUESTED"]
+    if changes or pr.get("reviewDecision") == "CHANGES_REQUESTED":
+        flags.append("changes")
+        item["changes_by"] = sorted({r["author"]["login"] for r in changes})
+    # Who had the last word.
+    events = []
+    for r in reviews:
+        if r.get("submittedAt") and (r.get("body") or r.get("state") != "COMMENTED"):
+            events.append((parse_time(r["submittedAt"]), r.get("author"), r.get("body") or r.get("state"), r.get("url")))
+    for c in comments:
+        events.append((parse_time(c["createdAt"]), c.get("author"), c.get("body"), c.get("url")))
+    if committed:
+        events.append((parse_time(committed), {"login": AUTHOR}, "(commit)", None))
+    people = sorted((e for e in events if not is_bot(e[1])), key=lambda e: e[0])
+    ours = [e for e in people if is_us(e[1])]
+    theirs = [e for e in people if not is_us(e[1])]
+    if theirs:
+        t, a, body, url = theirs[-1]
+        item["last_human"] = {"by": a["login"], "at": iso(t), "url": url, "text": short(body)}
+    if theirs and (not ours or theirs[-1][0] > ours[-1][0]):
+        flags.append("waiting")
+    if red:
+        flags.append("red")
+        item["red"] = red
+    if approval:
+        flags.append("ci-approval")
+        item["ci_approval"] = approval
+    if pr.get("mergeable") == "CONFLICTING":
+        flags.append("conflict")
+    elif pr.get("mergeStateStatus") == "BEHIND":
+        flags.append("behind")
+    if cla:
+        flags.append("cla")
+        item["cla"] = cla
+    last = people[-1][0] if people else parse_time(pr.get("createdAt"))
+    item["quiet_days"] = (now - last).days if last else None
+    if item["quiet_days"] is not None and item["quiet_days"] >= quiet_days:
+        flags.append("quiet")
+    item["flags"] = flags
+    return item
+
+
+def gh_graphql(query, variables, retries=4):
+    args = ["gh", "api", "graphql", "-f", f"query={query}"]
+    for k, v in variables.items():
+        if v is not None:
+            args += ["-f", f"{k}={v}"]
+    for attempt in range(retries):
+        r = subprocess.run(args, capture_output=True, text=True)
+        if r.returncode == 0:
+            return json.loads(r.stdout)
+        if attempt + 1 < retries and re.search(r"rate limit|secondary|502|timeout|abuse", r.stderr, re.I):
+            time.sleep(30 * (attempt + 1))
+            continue
+        raise RuntimeError(r.stderr.strip()[:300])
+
+
+def collect(fetch=gh_graphql, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
+    items, after, cost = [], None, 0
+    for _ in range(20):
+        data = fetch(GQL, {"q": QUERY_TERMS, "after": after})["data"]
+        cost += (data.get("rateLimit") or {}).get("cost") or 0
+        for pr in data["search"]["nodes"]:
+            if pr and pr.get("url"):
+                items.append(assess(pr, now))
+        page = data["search"]["pageInfo"]
+        if not page["hasNextPage"]:
+            break
+        after = page["endCursor"]
+    items.sort(key=lambda i: (i["repo"].lower(), i["n"]))
+    return {"generated": iso(now), "query": QUERY_TERMS, "open": len(items), "graphql_cost": cost, "items": items}
+
+
+def write_if_changed(sweep, out):
+    """Write unless only `generated`/`graphql_cost` would change (keeps the state branch from a commit per run),
+    but always rewrite once a day so quiet-day counts stay current."""
+    out = pathlib.Path(out)
+    if out.exists():
+        try:
+            old = json.loads(out.read_text())
+            same = {k: v for k, v in old.items() if k not in ("generated", "graphql_cost")} == \
+                   {k: v for k, v in sweep.items() if k not in ("generated", "graphql_cost")}
+            if same and (old.get("generated") or "")[:10] == sweep["generated"][:10]:
+                return False
+        except ValueError:
+            pass
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(sweep, indent=1, sort_keys=True) + "\n")
+    return True
+
+
+# ---------- report (session) ----------
+
+def load_ledger(path=LEDGER):
+    """{pr_url: [row, ...]} with rows date, pr_url, action, by, note."""
+    out = {}
+    if not pathlib.Path(path).exists():
+        return out
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader((l for l in f if not l.startswith("#")), delimiter="\t"):
+            out.setdefault(row["pr_url"], []).append(row)
+    return out
+
+
+def gemini_repos(path=CSV):
+    repos = set()
+    if pathlib.Path(path).exists():
+        with open(path, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if (row.get("notes") or "").lstrip(" \"'").lower().startswith("pm:gemini"):
+                    repos.add((row.get("repo") or "").lower())
+    return repos
+
+
+def plan(item, ledger_rows, gemini):
+    """What the sweep task does with one item: list of (verb, detail)."""
+    done = {r["action"] for r in ledger_rows}
+    owner = [r for r in ledger_rows if r["action"] == "owner"]
+    if item["repo"].lower() in gemini:
+        return [("skip", "Clara's repo (pm:gemini)")]
+    if "skip" in done:
+        return [("skip", ledger_rows[-1].get("note") or "skipped in ledger")]
+    steps, f = [], set(item["flags"])
+    fix = [x for x in ("changes", "waiting", "conflict", "behind", "red") if x in f]
+    if fix:
+        who = f" (owned by {owner[-1]['by']})" if owner else ""
+        steps.append(("fix", ",".join(fix) + who))
+    if "red" in f and "rerun" not in done:
+        steps.append(("rerun?", "if the red check is flaky, not ours: ask once"))
+    if "cla" in f and "cla" not in done:
+        steps.append(("john-cla", "; ".join(c["url"] or c["name"] for c in item.get("cla", []))))
+    quiet_only = "quiet" in f and not fix and "cla" not in f
+    if (quiet_only or "ci-approval" in f) and "nudge" not in done and not item.get("draft"):
+        steps.append(("nudge", "ask for CI approval" if "ci-approval" in f else f"{item['quiet_days']} quiet days"))
+    return steps
+
+
+def read_sweep(path=None):
+    if path:
+        return json.loads(pathlib.Path(path).read_text())
+    clone = ROOT.parent / "reply-watch"
+    src = ["git", "-C", str(clone)] if (clone / ".git").exists() else None
+    if not src:
+        raise SystemExit(f"no reply-watch clone at {clone}; pass --sweep FILE")
+    subprocess.run(src + ["fetch", "-q", "origin", "watch-state"], check=True)
+    r = subprocess.run(src + ["show", "FETCH_HEAD:tracking/sweep.json"], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit("no tracking/sweep.json on reply-watch's watch-state branch yet")
+    return json.loads(r.stdout)
+
+
+def report(sweep, ledger, gemini, verbose=False):
+    lines = [f"sweep {sweep['generated']}: {sweep['open']} open upstream PRs"]
+    counts, rows = {}, []
+    for item in sweep["items"]:
+        steps = plan(item, ledger.get(item["url"], []), gemini)
+        for verb, _ in steps:
+            counts[verb] = counts.get(verb, 0) + 1
+        if steps and not all(v == "skip" for v, _ in steps):
+            rows.append((item, steps))
+    lines.append("todo: " + (", ".join(f"{k} {v}" for k, v in sorted(counts.items())) or "nothing"))
+    for item, steps in rows:
+        lines.append(f"{item['url']}  [{' '.join(item['flags'])}]  " + " | ".join(f"{v}: {d}" for v, d in steps))
+        if verbose:
+            for c in item.get("red", []):
+                lines.append(f"    red {c['name']}: {c['url']}")
+            if item.get("last_human"):
+                h = item["last_human"]
+                lines.append(f"    last {h['by']} {h['at']}: {h['text'][:200]!r}")
+    return "\n".join(lines)
+
+
+def record(url, action, by, note="", path=LEDGER):
+    if action not in ACTIONS:
+        raise SystemExit(f"action must be one of {sorted(ACTIONS)}")
+    path = pathlib.Path(path)
+    new = not path.exists()
+    with open(path, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter="\t", lineterminator="\n")
+        if new:
+            w.writerow(["date", "pr_url", "action", "by", "note"])
+        w.writerow([dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"), url, action, by, note])
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("collect"); c.add_argument("--out", default="tracking/sweep.json")
+    r = sub.add_parser("report"); r.add_argument("--sweep"); r.add_argument("-v", "--verbose", action="store_true")
+    r.add_argument("--json", action="store_true", help="print the raw items that need action")
+    rc = sub.add_parser("record"); rc.add_argument("url"); rc.add_argument("action"); rc.add_argument("by")
+    rc.add_argument("note", nargs="?", default="")
+    a = p.parse_args(argv)
+    if a.cmd == "collect":
+        sweep = collect()
+        changed = write_if_changed(sweep, a.out)
+        flagged = sum(1 for i in sweep["items"] if i["flags"])
+        print(f"sweep: {sweep['open']} open, {flagged} flagged, cost {sweep['graphql_cost']}, "
+              f"{'written' if changed else 'unchanged'}")
+    elif a.cmd == "report":
+        sweep = read_sweep(a.sweep)
+        if a.json:
+            ledger, gem = load_ledger(), gemini_repos()
+            print(json.dumps([i for i in sweep["items"] if plan(i, ledger.get(i["url"], []), gem)], indent=1))
+        else:
+            print(report(sweep, load_ledger(), gemini_repos(), a.verbose))
+    else:
+        record(a.url, a.action, a.by, a.note)
+        print(f"recorded {a.action} {a.url}")
+
+
+if __name__ == "__main__":
+    main()

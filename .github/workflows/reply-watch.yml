@@ -29,6 +29,18 @@ jobs:
       - run: |
           python3 tools/reply_watch.py --search
           cp reply-watch-young.txt "$RUNNER_TEMP/" 2>/dev/null || true
+      # Ines Calder, 2026-12-11: the merge sweep's listing (tools/merge_sweep.py). Cloud sessions can't read upstream
+      # PRs, so this run reads them (one GraphQL search) and the daily "Merge sweep" task reads tracking/sweep.json
+      # from the watch-state branch. A failure here warns and never stops the reply watch.
+      - name: Merge sweep listing
+        run: |
+          git fetch -q origin watch-state 2>/dev/null && git show FETCH_HEAD:tracking/sweep.json > tracking/sweep.json 2>/dev/null || rm -f tracking/sweep.json
+          if python3 tools/test_merge_sweep.py -q && python3 tools/merge_sweep.py collect --out tracking/sweep.json; then
+            cp tracking/sweep.json "$RUNNER_TEMP/sweep.json"
+          else
+            echo "::warning::merge sweep listing failed"
+          fi
+          rm -f tracking/sweep.json   # untracked here; the save step checks out watch-state, which tracks it
       - name: Tell the inbox
         run: |
           [ -s reply-watch-report.md ] || exit 0
@@ -53,6 +65,7 @@ jobs:
             git checkout -q --orphan watch-state && git rm -rqf --cached . && git clean -qfd -e reply-watch-report.md
           fi
           mkdir -p tracking && cp "$RUNNER_TEMP/state.json" tracking/watch-state.json
+          [ -f "$RUNNER_TEMP/sweep.json" ] && cp "$RUNNER_TEMP/sweep.json" tracking/sweep.json && git add -f tracking/sweep.json
           git add tracking/watch-state.json
           git diff --cached --quiet && exit 0
           git commit -qm "reply watch: state" && git push -q origin HEAD:watch-state
