@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/lancedb/lancedb/issues/5597",
+ "repo": "lancedb/lancedb",
+ "number": 5597,
+ "title": "bug(python): the \"colbert\" embedding function drops ColBERT's projection and returns one mean-pooled vector",
+ "state": "open",
+ "author": "XiaoyuanWang111",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "XiaoyuanWang111"
+  }
+ ],
+ "assignees": [],
+ "body": "### LanceDB version\n\n0.42.1 (the same code is on `main` at 546ce0f)\n\n### What happened?\n\nThank you for LanceDB and for the embedding registry, which makes trying a model very easy.\n\n`get_registry().get(\"colbert\").create()` (and `\"huggingface\"`, whose default model is also `colbert-ir/colbertv2.0`) loads the checkpoint with `transformers.AutoModel`, which builds a plain `BertModel`. That leaves out the checkpoint's ColBERT projection (`linear.weight`, shape [128, 768]), and the function then stores one unnormalized 768-dim mean of `last_hidden_state` per text, the same for queries and documents (`python/python/lancedb/embeddings/transformers.py`, L93). ColBERTv2 is trained to give 128-dim normalized token vectors scored by MaxSim, so these vectors are not ColBERT embeddings, and retrieval quality is far below what the model can give.\n\nMeasured on BEIR SciFact (5,183 documents, 300 test queries) with lancedb 0.42.1, exact search with no index:\n\n| Setup | nDCG@10 |\n|---|---|\n| `\"colbert\"` as shipped, default L2 | 0.211 |\n| `\"colbert\"` as shipped, cosine | 0.261 |\n| Same checkpoint as ColBERTv2 (projection and MaxSim, via PyLate), stored in a LanceDB multivector column and searched with `metric=\"cosine\"` | 0.692 (paper, Table 5: 69.3) |\n| `\"sentence-transformers\"` default `all-MiniLM-L6-v2`, for reference | 0.645 (MTEB: 0.645) |\n\nThe multivector row shows that LanceDB can already serve the correct embeddings, as the \"ColBERT Embeddings\" example in the vector search docs does with PyLate. This came up in #973, where the aim was to embed data with ColBERT v2 models.\n\nSince `REVIEW.md` asks that released names keep their meaning, I wasn't sure which direction you would prefer:\n\n1. a new multivector ColBERT embedding function (for example backed by PyLate, like the docs example), with `\"colbert\"` deprecated or documented as mean-pooled;\n2. an opt-in option on `\"colbert\"` that returns multivectors;\n3. only documenting what `\"colbert\"` and `\"huggingface\"` return.\n\nI'd be glad to open a PR for whichever you prefer, with tests, and to share the SciFact script.\n\n### Are there known steps to reproduce?\n\n```python\nimport numpy as np\nfrom lancedb.embeddings import get_registry\n\nf = get_registry().get(\"colbert\").create()\nprint(f.ndims())  # 768, not ColBERT's 128\nv = np.array(f.compute_query_embeddings(\"what is late interaction?\")[0])\nprint(v.shape, np.linalg.norm(v))  # (768,) 9.30...: one unnormalized vector\nprint([k for k in f._model.state_dict() if k.startswith(\"linear\")])  # []: no projection\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:31Z"
+}

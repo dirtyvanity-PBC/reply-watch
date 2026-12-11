@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/haskell-unordered-containers/unordered-containers/issues/614",
+ "repo": "haskell-unordered-containers/unordered-containers",
+ "number": 614,
+ "title": "`lookupKey` and `HashSet.lookupElement` don't force the key",
+ "state": "open",
+ "author": "sjakobi",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sjakobi"
+  }
+ ],
+ "assignees": [],
+ "body": "\n\n[`Data.HashMap.Lazy`](https://hackage.haskell.org/package/unordered-containers-0.2.21.1/docs/Data-HashMap-Lazy.html#g:1) and [`Data.HashMap.Strict`](https://hackage.haskell.org/package/unordered-containers-0.2.21.1/docs/Data-HashMap-Strict.html#g:1) document that key arguments are evaluated to WHNF. `lookupKey` doesn't do that if `hash` and `==` ignore their arguments:\n\n```haskell\n#!/usr/bin/env cabal\n{- cabal:\nbuild-depends: base, unordered-containers ==0.2.21.1\n-}\nimport Data.Proxy (Proxy (..))\nimport qualified Data.HashMap.Strict as HM\nimport qualified Data.HashSet as HS\n\nmain :: IO ()\nmain = do\n  let k = undefined :: Proxy ()\n  print (HM.lookupKey k (HM.singleton Proxy 'a'))  -- Just Proxy\n  print (HS.lookupElement k (HS.singleton Proxy))  -- Just Proxy\n  print (HM.lookup k (HM.singleton Proxy 'a'))     -- throws\n```\n\n[`lookupKeyInSubtree#`](https://github.com/haskell-unordered-containers/unordered-containers/blob/68ef520fe683201642f69c27f23e56c41f0b6a9d/Data/HashMap/Internal.hs#L838) lacks a bang on the key.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:30Z"
+}
