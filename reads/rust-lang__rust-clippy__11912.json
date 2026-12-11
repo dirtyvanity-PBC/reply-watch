@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/rust-lang/rust-clippy/issues/11912",
+ "repo": "rust-lang/rust-clippy",
+ "number": 11912,
+ "title": "unnecessary_cast: suggestion do not include turbofish on `std::ptr::null{_mut}`",
+ "state": "open",
+ "author": "KisaragiEffective",
+ "assoc": "CONTRIBUTOR",
+ "created": "2023-12-03",
+ "updated": "2025-09-08",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "KisaragiEffective"
+  },
+  {
+   "name": "E-help-wanted",
+   "by": "rustbot"
+  },
+  {
+   "name": "I-suggestion-causes-error",
+   "by": "rustbot"
+  }
+ ],
+ "assignees": [
+  "cocodery"
+ ],
+ "body": "### Summary\n\n`unnecessary_cast` does not insert actual type to `std::ptr::null{_mut}`'s turbofish.\n\n### Reproducer\n\nI tried this code:\n\n```rust\n#![deny(clippy::unnecessary_cast)]\nfn x() {\n    let a = std::ptr::null() as *const u8;\n    let b = std::ptr::null_mut() as *mut u8;\n}\n```\n\nI expected to see this happen:\n\n```\nerror: casting raw pointers to the same type and constness is unnecessary (`*const u8` -> `*const u8`)\n --> src/lib.rs:3:13\n  |\n3 |     let a = std::ptr::null() as *const u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::ptr::null::<u8>()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#unnecessary_cast\nnote: the lint level is defined here\n --> src/lib.rs:1:9\n  |\n1 | #![deny(clippy::unnecessary_cast)]\n  |         ^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: casting raw pointers to the same type and constness is unnecessary (`*mut u8` -> `*mut u8`)\n --> src/lib.rs:4:13\n  |\n4 |     let b = std::ptr::null_mut() as *mut u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::ptr::null_mut::<u8>()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#unnecessary_cast\n```\n\nInstead, this happened:\n\n```\nerror: casting raw pointers to the same type and constness is unnecessary (`*const u8` -> `*const u8`)\n --> src/lib.rs:3:13\n  |\n3 |     let a = std::ptr::null() as *const u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::ptr::null()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#unnecessary_cast\nnote: the lint level is defined here\n --> src/lib.rs:1:9\n  |\n1 | #![deny(clippy::unnecessary_cast)]\n  |         ^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: casting raw pointers to the same type and constness is unnecessary (`*mut u8` -> `*mut u8`)\n --> src/lib.rs:4:13\n  |\n4 |     let b = std::ptr::null_mut() as *mut u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::ptr::null_mut()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#unnecessary_cast\n```\n\n\n### Version\n\n```text\nrustc 1.74.0 (79e9716c9 2023-11-13)\nbinary: rustc\ncommit-hash: 79e9716c980570bfd1f666e3b16ac583f0168962\ncommit-date: 2023-11-13\nhost: x86_64-unknown-linux-gnu\nrelease: 1.74.0\nLLVM version: 17.0.4\n```\n\n\n### Additional Labels\n\n@rustbot labels +I-suggestion-causes-error\n\n<!-- TRIAGEBOT_START -->\n\n<!-- TRIAGEBOT_ASSIGN_START -->\n\n<!-- TRIAGEBOT_ASSIGN_DATA_START$${\"user\":\"cocodery\"}$$TRIAGEBOT_ASSIGN_DATA_END -->\n\n<!-- TRIAGEBOT_ASSIGN_END -->\n<!-- TRIAGEBOT_END -->",
+ "comments": [
+  {
+   "author": "cocodery",
+   "assoc": "CONTRIBUTOR",
+   "date": "2023-12-09",
+   "body": "@rustbot claim\r\n"
+  },
+  {
+   "author": "cocodery",
+   "assoc": "CONTRIBUTOR",
+   "date": "2023-12-15",
+   "body": "It's a generic case more than `std::ptr::null{_mut}`,\r\nbut is there any convenient way to get `callee`'s fn_decl and check whether `callee` is a generic function?\r\nOr check whether `callee` is instanced in `mir`"
+  },
+  {
+   "author": "cocodery",
+   "assoc": "CONTRIBUTOR",
+   "date": "2023-12-15",
+   "body": "@rustbot label +E-help-wanted"
+  },
+  {
+   "author": "ada4a",
+   "assoc": "CONTRIBUTOR",
+   "date": "2025-08-09",
+   "body": "Interestingly enough, [`ptr_as_ptr`](https://rust-lang.github.io/rust-clippy/master/index.html#/ptr_as_ptr) does give the better suggestion. Running it on the reproducer, I get:\n```\nwarning: casting raw pointers to the same type and constness is unnecessary (`*const u8` -> `*const u8`)\n --> src/lib.rs:5:13\n  |\n5 |     let a = std::ptr::null() as *const u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::ptr::null()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#unnecessary_cast\nnote: the lint level is defined here\n --> src/lib.rs:2:9\n  |\n2 | #![warn(clippy::unnecessary_cast, clippy::ptr_as_ptr)]\n  |         ^^^^^^^^^^^^^^^^^^^^^^^^\n\nwarning: `as` casting between raw pointers without changing their constness\n --> src/lib.rs:5:13\n  |\n5 |     let a = std::ptr::null() as *const u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try call directly: `std::ptr::null::<u8>()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#ptr_as_ptr\nnote: the lint level is defined here\n --> src/lib.rs:2:35\n  |\n2 | #![warn(clippy::unnecessary_cast, clippy::ptr_as_ptr)]\n  |                                   ^^^^^^^^^^^^^^^^^^\n\nwarning: casting raw pointers to the same type and constness is unnecessary (`*mut u8` -> `*mut u8`)\n --> src/lib.rs:6:13\n  |\n6 |     let b = std::ptr::null_mut() as *mut u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `std::ptr::null_mut()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#unnecessary_cast\n\nwarning: `as` casting between raw pointers without changing their constness\n --> src/lib.rs:6:13\n  |\n6 |     let b = std::ptr::null_mut() as *mut u8;\n  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try call directly: `std::ptr::null_mut::<u8>()`\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#ptr_as_ptr\n```\nFurthermore, the suggestions of `ptr_as_ptr` are even machine-applicable, so `cargo clippy --fix` does add the `::<u8>`\n\n`ptr_as_ptr` is `pedantic` though, so you won't see its suggestion by default, which is unfortunate"
+  },
+  {
+   "author": "KisaragiEffective",
+   "assoc": "CONTRIBUTOR",
+   "date": "2025-09-08",
+   "body": "`ptr_as_ptr` picks the target type from original code and paste it onto the turbofish of the method:\nhttps://github.com/rust-lang/rust-clippy/blob/847ca731dff5fb7ee00621a1b04c8efb203585bc/clippy_lints/src/casts/ptr_as_ptr.rs#L66-L90\n\nbut `unnecessary_cast` does not, simply erasing a cast:\nhttps://github.com/rust-lang/rust-clippy/blob/847ca731dff5fb7ee00621a1b04c8efb203585bc/clippy_lints/src/casts/unnecessary_cast.rs#L59\n\nPerhaps we need to do same thing on `unnecessary_cast`."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T05:19Z"
+}

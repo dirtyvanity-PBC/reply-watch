@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/DependencyTrack/dependency-track/issues/7434",
+ "repo": "DependencyTrack/dependency-track",
+ "number": 7434,
+ "title": "[Bug] PostgreSQL PSQLException: ERROR: smallint out of range in WorkflowTaskWorker on dex_workflow_task.lock_version",
+ "state": "open",
+ "author": "AsapHogFtw",
+ "assoc": "NONE",
+ "created": "2026-09-23",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "defect",
+   "by": "AsapHogFtw"
+  },
+  {
+   "name": "p2",
+   "by": "nscuro"
+  },
+  {
+   "name": "size/S",
+   "by": "nscuro"
+  }
+ ],
+ "assignees": [],
+ "body": "### Current Behavior\n\n### Environment\n- **Dependency-Track Version:** v5.1.0\n- **Database:** PostgreSQL v15\n- **Deployment Mode:** Containerized / Kubernetes - Split\n\n### Description\nIn deployments running continuously for extended periods (e.g., >30 days), the `WorkflowTaskWorker` background task engine enters an unrecoverable crash loop. The background polling thread repeatedly throws `org.postgresql.util.PSQLException: ERROR: smallint out of range`.\n\nWhen a recurring or long-lived task row reaches 32,767 lock acquisitions, attempting to increment 'lock_version' to 32,768 causes PostgreSQL to reject the update with `ERROR: smallint out of range`.\n\nBecause the transaction aborts, the task is never cleared or updated, leaving it locked/stuck at 'lock_version = 32767'. On the next polling cycle, WorkflowTaskWorker picks up the exact same task row and crashes again, causing an infinite polling failure.\n\nAs a result, the SBOM uploads have halted, and occasionally will fire in bursts, but this log persists.\n\nFor context, we have around 1,000 projects that receive SBOM uploads very frequently, so our workload is relatively heavy. We had been using version 4 and upgraded to version 5 around a month ago, and just noticed this error for the first time today.\n\n### Root Cause\nIn the DEX workflow engine schema (`dex_workflow_task`), `lock_version` and `priority` are typed as `SMALLINT` (signed 16-bit integer, max `32,767`).\n\nDuring task polling, `WorkflowTaskWorker` executes the lock query defined in [WorkflowDao.java](https://github.com/DependencyTrack/dependency-track/blob/main/dex/engine/src/main/java/org/dependencytrack/dex/engine/persistence/WorkflowDao.java#L526-L530) (`pollAndLockWorkflowTasks`):\n```sql\nUPDATE dex_workflow_task AS task\n   SET locked_by = :engineInstanceId,\n       locked_until = NOW() + cte_poll.lock_timeout,\n       lock_version = lock_version + 1\n```\n\n### Likely Cause/Proposed Solution\nThe 'smallint' datatype (16-bits) may be too small for the workload and should instead be increased to 'integer' (32-bits). The `lock_version` (and `priority`) field is set to 'smallint' for the [dex_workflow_task](https://github.com/DependencyTrack/dependency-track/blob/main/dex/engine-migration/src/main/resources/org/dependencytrack/dex/engine/migration/V0.1.0__Init.sql#L56) table during the initial migration. It may be a good idea to make this an 'integer' instead to avoid this issue. The initial setting of this to 'smallint' seems to limit large workloads down the line when this limit is reached.\n\n### Steps to Reproduce\n\n1. Deploy Dependency-Track v5.1.0 using a PostgreSQL database.\n2. Ensure continuous operations with active worker threads polling background tasks (`WorkflowTaskWorker`).\n3. Allow long-running or recurring background workflow tasks (e.g., continuous vulnerability scans or repository metadata syncs) to reside in `dex_workflow_task` without being deleted upon completion.\n4. Let the application run continuously over an extended period (for us we noticed this issue a little over a month after migrating to v5) until a task row accumulates 32,767 lock increments (`lock_version = lock_version + 1`). This query will show its value: `SELECT * FROM dex_workflow_task WHERE lock_version >= 32700;`\n6. Observe that when `lock_version` attempts to transition from `32,767` to `32,768`, PostgreSQL throws `ERROR: smallint out of range`, triggering an infinite polling failure loop on `WorkflowTaskWorker`.\n\n### Expected Behavior\n\n- Background task polling and execution should operate continuously without crashing due to primitive integer data type boundaries.\n- Task locking counters (`lock_version`) and priority fields should accommodate high-frequency polling and multi-month continuous uptime without reaching numerical capacity.\n- If a task accumulates tens or hundreds of thousands of lock increments over long-term operation, PostgreSQL should increment the value seamlessly without throwing an exception.\n\n### Dependency-Track Version\n\n5.x\n\n### Browser\n\nMozilla Firefox\n\n### Checklist\n\n- [x] I have read and understand the [contributing guidelines](https://github.com/DependencyTrack/dependency-track/blob/main/CONTRIBUTING.md#filing-issues)\n- [x] I have checked the [existing issues](https://github.com/DependencyTrack/dependency-track/issues) for whether this defect was already reported",
+ "comments": [
+  {
+   "author": "nscuro",
+   "assoc": "MEMBER",
+   "date": "2026-09-23",
+   "body": "Tasks are supposed to be short-lived. If a task renews its lock so often that it runs into this error, it's likely blocked or caught in an endless loop. Changing it from `smallint` to `integer` will only (temporarily) resolve a symptom and not the issue. Can you figure out what workflow the task belongs to?"
+  },
+  {
+   "author": "AsapHogFtw",
+   "assoc": "NONE",
+   "date": "2026-09-23",
+   "body": "@nscuro - it looks like the 'workflow_name' is 'analyze-project'. I can see the project UUID that seems to be associated with this on the right side:\n\n<img width=\"1524\" height=\"59\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/03a14f17-8201-4a0a-a841-6eff47591153\" />\n\nBased on this, is there a recommended course of action or understanding of what might be causing this?"
+  },
+  {
+   "author": "nscuro",
+   "assoc": "MEMBER",
+   "date": "2026-09-23",
+   "body": "Please check your logs for the associated workflow run ID. Are there any errors or warnings?\n\nAlso please share the result of these queries:\n\n```sql\nselect status, updated_at from dex_workflow_run where id = '<run id>';\nselect count(*) from dex_workflow_inbox where workflow_run_id = '<run id>';\nselect count(*) from dex_workflow_run_history where workflow_run_id = '<run id>';\n```"
+  },
+  {
+   "author": "AsapHogFtw",
+   "assoc": "NONE",
+   "date": "2026-09-23",
+   "body": "@nscuro - Below are the results to each of the above queries that you listed, respectively. I am not seeing any related errors other the recurring one I had mentioned. I see this has a timestamp of 9/11. For context, after we migrated off of 4.13.5 we went to 5.0.2 and noticed some issues with deep backlogs that go sorted out when we upgraded to 5.1.0 on 9/14. So it looks like this job was running ever since we were on 5.0.2, not sure if that is relevant or not. Is there a way for me to remove that job?\n<img width=\"604\" height=\"281\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/d2494a82-daeb-4ed6-ba86-c056137075b5\" />\n\n<img width=\"640\" height=\"276\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/0c41e648-8b82-4467-99c6-03a5ca1e5ac2\" />\n\n<img width=\"713\" height=\"294\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/4ab7d52a-3ab2-4050-b029-415b93e0156e\" />"
+  },
+  {
+   "author": "nscuro",
+   "assoc": "MEMBER",
+   "date": "2026-09-23",
+   "body": "Whoops, the last table is `dex_workflow_history` not `dex_workflow_run_history`.\n\n> I am not seeing any related errors other the recurring one I had mentioned.\n\nThat is really odd, because the `smallint` error doesn't explain why the task got re-polled over 30k times to begin with. Could it be that older logs got rotated? Do your logs go back to 9/11 and earlier?\n\n> Is there a way for me to remove that job?\n\nDelete the corresponding row from `dex_workflow_run`, the FK constraints will cascade the delete to all related tables.\n\nPerhaps do a check as to whether this problem is also showing for other tasks or whether this was just an unlucky blip:\n\n```sql\nselect workflow_run_id\n     , workflow_name\n     , lock_version\n  from dex_workflow_task\n where lock_version > 100\n order by lock_version desc;\n```"
+  },
+  {
+   "author": "AsapHogFtw",
+   "assoc": "NONE",
+   "date": "2026-09-23",
+   "body": "@nscuro - here is the result with the corrected table name: \n\n<img width=\"713\" height=\"294\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/df3b1ffa-08b6-4625-a04c-6c2f7322412b\" />\n\nI tried that query at the bottom of your last message and can confirm it is only happening for this specific workflow_run_id.\n___\nI did find something interesting in the logs from around that timeframe when filtering by that workflow_run_id. It looks like some race condition may have happened? There is mention of a duplicated run:\n\n`2026-09-11 16:21:12.499 \nunk \njava.lang.IllegalStateException: analyze-project/01a09221-3f06-7ceb-ac9a-717e5f45a4e3: Duplicate RunCreated event; Previous event is: id: -1 timestamp { seconds: 1789158047 nanos: 494413154 } run_created { workflow_name: \"analyze-project\" workflow_version: 1 workflow_instance_id: \"analyze-project:bom-upload:01a05801-106c-7e2d-b42b-4b69a3942b56\" argument { proto_content { type_url: \"type.googleapis.com/org.dependencytrack.internal.workflow.v1.AnalyzeProjectWorkflowArg\" value: \"\\n$39917564-394f-43cf-9713-4cec3da5490a\\020\\001\" } } concurrency_key: \"analyze-project:39917564-394f-43cf-9713-4cec3da5490a\" task_queue_name: \"default\" priority: 50 labels { key: \"bom_upload_token\" value: \"01a05801-106c-7e2d-b42b-4b69a3942b56\" } labels { key: \"project_uuid\" value: \"39917564-394f-43cf-9713-4cec3da5490a\" } }; New event is: id: -1 timestamp { seconds: 1789158047 nanos: 494413154 } run_created { workflow_name: \"analyze-project\" workflow_version: 1 workflow_instance_id: \"analyze-project:bom-upload:01a05801-106c-7e2d-b42b-4b69a3942b56\" argument { proto_content { type_url: \"type.googleapis.com/org.dependencytrack.internal.workflow.v1.AnalyzeProjectWorkflowArg\" value: \"\\n$39917564-394f-43cf-9713-4cec3da5490a\\020\\001\" } } concurrency_key: \"analyze-project:39917564-394f-43cf-9713-4cec3da5490a\" task_queue_name: \"default\" priority: 50 labels { key: \"bom_upload_token\" value: \"01a05801-106c-7e2d-b42b-4b69a3942b56\" } labels { key: \"project_uuid\" value: \"39917564-394f-43cf-9713-4cec3da5490a\" } }\\\n \n2026-09-11 16:20:56.874 \nunk \njava.lang.IllegalStateException: analyze-project/01a09221-3f06-7ceb-ac9a-717e5f45a4e3: Duplicate RunCreated event; Previous event is: id: -1 timestamp { seconds: 1789158047 nanos: 494413154 } run_created { workflow_name: \"analyze-project\" workflow_version: 1 workflow_instance_id: \"analyze-project:bom-upload:01a05801-106c-7e2d-b42b-4b69a3942b56\" argument { proto_content { type_url: \"type.googleapis.com/org.dependencytrack.internal.workflow.v1.AnalyzeProjectWorkflowArg\" value: \"\\n$39917564-394f-43cf-9713-4cec3da5490a\\020\\001\" } } concurrency_key: \"analyze-project:39917564-394f-43cf-9713-4cec3da5490a\" task_queue_name: \"default\" priority: 50 labels { key: \"bom_upload_token\" value: \"01a05801-106c-7e2d-b42b-4b69a3942b56\" } labels { key: \"project_uuid\" value: \"39917564-394f-43cf-9713-4cec3da5490a\" } }; New event is: id: -1 timestamp { seconds: 1789158047 nanos: 494413154 } run_created { workflow_name: \"analyze-project\" workflow_version: 1 workflow_instance_id: \"analyze-project:bom-upload:01a05801-106c-7e2d-b42b-4b69a3942b56\" argument { proto_content { type_url: \"type.googleapis.com/org.dependencytrack.internal.workflow.v1.AnalyzeProjectWorkflowArg\" value: \"\\n$39917564-394f-43cf-9713-4cec3da5490a\\020\\001\" } } concurrency_key: \"analyze-project:39917564-394f-43cf-9713-4cec3da5490a\" task_queue_name: \"default\" priority: 50 labels { key: \"bom_upload_token\" value: \"01a05801-106c-7e2d-b42b-4b69a3942b56\" } labels { key: \"project_uuid\" value: \"39917564-394f-43cf-9713-4cec3da5490a\" } } \n\n2026-09-11 16:20:47.900 \ninfo \n2026-09-11 20:20:47,900 INFO [AnalyzeProjectWorkflow] Starting project analysis [workflowName=analyze-project, workflowInstanceId=analyze-project:bom-upload:01a05801-106c-7e2d-b42b-4b69a3942b56, workflowRunId=01a09221-3f06-7ceb-ac9a-717e5f45a4e3, projectUuid=39917564-394f-43cf-9713-4cec3da5490a] `"
+  },
+  {
+   "author": "nscuro",
+   "assoc": "MEMBER",
+   "date": "2026-09-24",
+   "body": "I traced the code yesterday, on my own and with the help of Claude, and I wasn't able to identify any scenario in the current code that could cause identical events to exist in the history. All relevant state transitions and inbox/history movements are atomic. In your case, somehow the exact same event got read twice (i.e. same timestamp).\n\nCan't rule out a defect in versions earlier than 5.1, but it seems the least we should do is to fail the workflow run after a certain amount of attempts / lock version increments on the task, instead of having it run in an endless loop until it hits the `smallint` ceiling."
+  },
+  {
+   "author": "mkranjcic",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Following up on @nscuro's comment above, I'd like to propose a concrete fix for this and pick it up if the approach looks good:\n\nIn `WorkflowDao.pollAndLockWorkflowTasks`, `cte_locked` already increments and returns `lock_version`, and `PolledWorkflowTask` / `WorkflowTask` expose `lockVersion()`. When `WorkflowTaskWorker.process` throws (e.g. due to a corrupted event history), the lock expires and the task is polled repeatedly until `lock_version` hits the `smallint` ceiling (`32767`).\n\nProposed approach:\n1. Enforce a maximum `lockVersion` threshold well below `Short.MAX_VALUE` (e.g. `100`, or a configurable option) in `WorkflowTaskWorker` / `DexEngineImpl`.\n2. When a polled task exceeds that threshold, fail the workflow run (`RunFailed` / mark terminal `FAILED` and remove the stuck `dex_workflow_task` row) and log an error with the run ID and lock version, instead of letting it spin indefinitely.\n3. Add test coverage in `DexEngineImplTest` simulating a task whose `lock_version` exceeds the limit.\n\nBefore implementing:\n- What default threshold would you prefer (e.g. `100`), and should it be configurable or a fixed constant?\n- Is failing the run via `RunFailed` and deleting the `dex_workflow_task` row the expected terminal path here?"
+  }
+ ],
+ "comment_count": 8,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T05:19Z"
+}

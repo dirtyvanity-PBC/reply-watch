@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/dsx-ai-factory/nvke/issues/2480",
+ "repo": "dsx-ai-factory/nvke",
+ "number": 2480,
+ "title": "[Bug]: Finishing a node-agent operation can overwrite newer state on disk",
+ "state": "open",
+ "author": "gpu004",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "TerryHowe"
+  },
+  {
+   "name": "area/agent",
+   "by": "TerryHowe"
+  },
+  {
+   "name": "priority/P2",
+   "by": "TerryHowe"
+  },
+  {
+   "name": "community",
+   "by": "TerryHowe"
+  }
+ ],
+ "assignees": [],
+ "body": "Tested at `bcc4376f`.\n\nIn a package test, I paused the status write for a completing operation, persisted a bundle entry, and verified that the bundle was in `state.json`. Then I let the completion write finish.\n\nSave this as `agent/internal/agent/issue_2480_test.go` and run this from the repository root.\n\n```sh\ncd agent\ngo test -count=1 -timeout=15s -v -run '^TestCompletionWritePreservesNewerBundleStatus$' ./internal/agent\n```\n\n```go\npackage agent\n\nimport (\n\t\"path/filepath\"\n\t\"testing\"\n)\n\ntype delayedCompletionWrite struct {\n\t*JSONFilePersister\n\tentered chan struct{}\n\tresume  chan struct{}\n}\n\nfunc (p *delayedCompletionWrite) Persist(status *NodeStatus) error {\n\tif status.NodeAgentOperations[\"op-1\"].Phase == NodeAgentOperationPhaseSucceeded && len(status.Bundles) == 0 {\n\t\tclose(p.entered)\n\t\t<-p.resume\n\t}\n\treturn p.JSONFilePersister.Persist(status)\n}\n\nfunc TestCompletionWritePreservesNewerBundleStatus(t *testing.T) {\n\tp := &delayedCompletionWrite{\n\t\tJSONFilePersister: &JSONFilePersister{Path: filepath.Join(t.TempDir(), \"state.json\")},\n\t\tentered:           make(chan struct{}),\n\t\tresume:            make(chan struct{}),\n\t}\n\top := NodeAgentOperation{ID: \"op-1\", Type: \"test\", Phase: NodeAgentOperationPhaseRunning}\n\tserver := &NodeAgentServer{\n\t\tPersister:  p,\n\t\tNodeStatus: &NodeStatus{NodeAgentOperations: map[string]NodeAgentOperation{op.ID: op}},\n\t}\n\tdone := make(chan struct{})\n\tgo func() {\n\t\tserver.finishNodeAgentOperation(op.ID, nil)\n\t\tclose(done)\n\t}()\n\n\t<-p.entered\n\tserver.AppendBundleToStatus(&Bundle{Name: \"bundle-1\"})\n\tserver.PersistNodeStatus()\n\n\tbefore, err := p.LoadFromStateFile()\n\tclose(p.resume)\n\t<-done\n\tif err != nil || len(before.Bundles) != 1 {\n\t\tt.Fatalf(\"bundle write failed: status=%+v, err=%v\", before, err)\n\t}\n\tafter, err := p.LoadFromStateFile()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(after.Bundles) != 1 {\n\t\tt.Fatalf(\"bundles before completion write=%d, after=%d\", len(before.Bundles), len(after.Bundles))\n\t}\n}\n```\n\nI expected the bundle entry to remain in `state.json`.\n\nThe bundle was gone after the completion write.\n\n```text\nbundles before completion write=1, after=0\n```\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-25",
+   "body": "<!-- triage-welcome -->\nThanks for opening this issue. A maintainer will look at it within 7 days, and either set its priority or ask here for more detail. Until then it carries `needs-triage`, and there is nothing you need to do.\n\nIf we ask for more detail, the issue gets `needs-info`; your reply puts it back in the queue. The whole process is in [docs/issue-triage.md](https://github.com/dsx-ai-factory/nvke/blob/main/docs/issue-triage.md)."
+  },
+  {
+   "author": "SelvanayakiGurusamy",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "I'm taking this together with #2479, since both write an older `NodeStatus` over a newer one. The plan is in https://github.com/dsx-ai-factory/nvke/issues/2479; your test here becomes the regression test."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "SelvanayakiGurusamy"
+ ],
+ "read_at": "2026-12-11T05:19Z"
+}
