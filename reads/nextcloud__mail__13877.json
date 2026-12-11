@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/nextcloud/mail/issues/13877",
+ "repo": "nextcloud/mail",
+ "number": 13877,
+ "title": "Folders in trash are not visible",
+ "state": "open",
+ "author": "SebastianKrupinski",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-15",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SebastianKrupinski"
+  },
+  {
+   "name": "1. to develop",
+   "by": "SebastianKrupinski"
+  }
+ ],
+ "assignees": [],
+ "body": "### Steps to reproduce\n\n1. Create a folder in root or inside another folder\n2. Delete the created folder\n3. Now try to delete the folder from trash\n\n\n### Expected behavior\n\nShould be able to see the folder in trash to completely delete it.\n\n### Actual behavior\n\nThere is no way to delete the folder from trash as the delete folder is no longer visisble\n\n### Mail app version\n\nDev Main",
+ "comments": [
+  {
+   "author": "madbob",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "Should deleted folders go to Trash?\n\n`OCA\\Mail\\IMAP\\FolderMapper::delete()` just triggers a `DELETE` command to the server, do not move into Trash, and looking at the history seems that always acted in this way."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "muka-dev/muka-mail-plus",
+   "pushed": "2026-12-10",
+   "commits": 118,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "pi0n00r/mail",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "src/components/AccountForm.vue",
+    "src/tests/unit/components/AccountForm.vue.spec.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T17:00Z"
+}

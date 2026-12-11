@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/nextcloud/server/issues/66995",
+ "repo": "nextcloud/server",
+ "number": 66995,
+ "title": "[Bug]: WebDAV uploads accept out-of-range modification and creation timestamps",
+ "state": "open",
+ "author": "zag1productions",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "zag1productions"
+  },
+  {
+   "name": "1. to develop",
+   "by": "susnux"
+  },
+  {
+   "name": "34-feedback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### ⚠️ This issue respects the following points: ⚠️\n\n- [x] This is **not** a troubleshooting question, general support matter, or webserver/proxy problem, but likely a bug _(if unsure, ask the [Community Help Forum](https://help.nextcloud.com))_.\n- [x] This issue is **not** already reported on [Github](https://github.com/nextcloud/server/issues?q=is%3Aissue+label%3Abug) OR solved at the [Community Help Forum](https://help.nextcloud.com/) _(I've searched!)_.\n- [x] I'm using a maintained major version of Nextcloud Server **and** tested against the latest patch level. _([Supported major versions and current patch levels](https://github.com/nextcloud/server/wiki/Maintenance-and-Release-Schedule))_.\n- [x] I agree to follow Nextcloud's [Code of Conduct](https://nextcloud.com/contribute/code-of-conduct/).\n- [x] I've tried my best to provide clear reproduction steps that someone unfamiliar with this bug could use to reproduce it.\n\n### Bug description\n\nDirect WebDAV PUT uploads can store modification timestamps outside the range accepted by the Nextcloud desktop client. We reproduced this end to end on the unmodified Nextcloud Server 34.0.6 (internal version 34.0.6.2), running on Linux/ext4. With a synthetic file and both optional timestamp headers set to `1795523299584` (Unix milliseconds), the server returned HTTP 201 and accepted both headers. PROPFIND then returned `getlastmodified` of Unix `15032385535` (2446-05-10 22:38:55 UTC) and `nc:creation_time` of `1795523299584`. As a control, `1795523299` in seconds was preserved for both fields. The synthetic files were removed.\n\nThe issue was originally observed after real direct PUTs from Nextcloud Android 35.1.0 on Server 34.0.5.1. Nextcloud Desktop 35.0.0 on Windows skipped those files with “Cannot sync due to invalid modification time.” The original Android modification-time header was not logged.\n\n### Steps to reproduce\n\n1. On a disposable Nextcloud Server with local storage, create a synthetic text file.\n2. Upload the file with a direct WebDAV PUT to a fresh destination, setting both `X-OC-MTime` and `X-OC-CTime` to a contemporary Unix millisecond value (for example `1795505771058`).\n3. Read `DAV:getlastmodified` and `nc:creation_time` using PROPFIND. Repeat with the same time in Unix seconds (`1795505771`) as a control.\n4. On ext4, also check the file mtime and try synchronizing the test file with Nextcloud Desktop.\n\n### Expected behavior\n\nValid Unix seconds should be preserved. An out-of-range optional timestamp should be rejected or ignored with a clear outcome, so an accepted upload remains synchronizable. A compatibility conversion for unambiguous millisecond values could also be considered.\n\n### Nextcloud Server version\n\n34\n\n### Operating system\n\nNone\n\n### PHP engine version\n\nNone\n\n### Web server\n\nNone\n\n### Database engine version\n\nNone\n\n### Is this bug present after an update or on a fresh install?\n\nNone\n\n### Are you using the Nextcloud Server Encryption module?\n\nNone\n\n### What user-backends are you using?\n\n- [ ] Default user-backend _(database)_\n- [ ] LDAP/ Active Directory\n- [ ] SSO - SAML\n- [ ] Other\n\n### Configuration report\n\n```json\n\n```\n\n### List of activated Apps\n\n```shell\n\n```\n\n### Nextcloud Signing status\n\n```shell\n\n```\n\n### Nextcloud Logs\n\n```json\n\n```\n\n### Additional info\n\nTest environment: Nextcloud Server 34.0.6, Ubuntu Linux with ext4 local storage, PHP 8.3, Apache and MariaDB. The three DAV sources were checked against the signed 34.0.6 release before the unmodified WebDAV reproduction.\n\nA local candidate change then passed authenticated PUT, PROPFIND and GET on the same 34.0.6 installation. It preserved seconds, normalized plausible millisecond values for both timestamp headers, and ignored a non-millisecond overflow while the file retained its server timestamp. Chunked v2 was covered by isolated PHP tests; the end-to-end HTTP tests covered direct PUT.\n\nNo customer files, raw logs, domains, or identifiers are attached.",
+ "comments": [
+  {
+   "author": "susnux",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Confirmed on current master: `MtimeSanitizer` only rejects non-numeric values and values up to one day, with no upper bound, so a millisecond value is passed to `touch()` (clamped by ext4 to 2446) and stored unclamped as `creation_time`. Chunked uploads v2 use a separate, even weaker check (`ChunkingV2Plugin::sanitizeMtime()`), so both paths should share one sanitizer. The client-side cause (gallery apps handing millisecond timestamps to the Android app) is tracked in nextcloud/android#18130.\n"
+  },
+  {
+   "author": "alperozturk96",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Hello,\n\nRegarding Android client\n\n`MediaColumns.DATE_MODIFIED` must return in seconds. [Documentation](https://developer.android.com/reference/android/provider/MediaStore.MediaColumns#DATE_MODIFIED).\n\nApps like mentioned [here](https://github.com/nextcloud/android/issues/18130) basically not follows the documentation.\n\nNow Android client handles the edge cases specifically for them as well. https://github.com/nextcloud/android/pull/18227"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "artlog/nextcloud_server",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cenjinqing/jscode_nextcloud",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "AUDIT-NOTES.md",
+    "VIDEO-NOTES.md"
+   ]
+  },
+  {
+   "fork": "printminion-co/mk-nc-server",
+   "pushed": "2026-12-10",
+   "commits": 58,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:59Z"
+}

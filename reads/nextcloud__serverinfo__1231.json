@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/nextcloud/serverinfo/issues/1231",
+ "repo": "nextcloud/serverinfo",
+ "number": 1231,
+ "title": "Database checks: ∞% reported as Failing when counter is zero; no way to acknowledge/mute a check",
+ "state": "open",
+ "author": "REggleston27",
+ "assoc": "NONE",
+ "created": "2026-10-24",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "REggleston27"
+  },
+  {
+   "name": "1. to develop",
+   "by": "kesselb"
+  }
+ ],
+ "assignees": [],
+ "body": "### Setup\n- Nextcloud [your version]\n- MariaDB 10.11.18 on Debian 12, same VM as Nextcloud\n\n### 1. Divide-by-zero shown as Failing\nAfter `FLUSH STATUS` (or soon after a restart), \"Table lock contention\" (`Table_locks_waited`) shows **∞% of table locks had to wait** and is marked **Failing**. When the denominator is zero the check should report \"not enough data\" or be skipped.\n\n### 2. No way to acknowledge or mute a check\nSome findings can't be resolved by the admin (e.g. #1224, or join/scan rates caused by Nextcloud core queries). Once investigated, there's no way to dismiss them, so they stay red indefinitely. Please consider a per-check acknowledge/mute option, ideally one that resurfaces if the value changes significantly.\n\nRelated: #1224\n\n\n<!--- Please keep this note for other contributors -->\n\n### How to use GitHub\n\n* Please use the 👍 [reaction](https://blog.github.com/2016-03-10-add-reactions-to-pull-requests-issues-and-comments/) to show that you are affected by the same issue.\n* Please don't comment if you have no relevant information to add. It's just extra noise for everyone subscribed to this issue.\n* Subscribe to receive notifications on status change and new comments.\n\n---\n\n### Steps to reproduce\n1.\n2.\n3.\n\n### Expected behaviour\nTell us what should happen\n\n### Actual behaviour\nTell us what happens instead, if possible also add a screenshot\n\n### Server configuration\n\n**Web server:** Apache/Nginx\n\n**Database:** MySQL/Maria/SQLite/PostgreSQL\n\n**PHP version:** 8.5/8.4/8.3\n\n**Nextcloud version:** (see Nextcloud admin page)\n\n<details>\n<summary>List of activated apps</summary>\n\n```\nIf you have access to your command line run e.g.:\nsudo -u www-data php occ app:list\nfrom within your Nextcloud installation folder\n```\n</details>\n\n<details>\n<summary>Nextcloud configuration</summary>\n\n```\nIf you have access to your command line run e.g.:\nsudo -u www-data php occ config:list system\nfrom within your Nextcloud installation folder\n```\n</details>\n\n### Browser\n\n**Browser name:** Firefox/Chrome/Safari/…\n\n**Browser version:** 124/125/…\n\n**Operating system:** Windows/Ubuntu/Mac/…\n\n<details>\n<summary>Browser log</summary>\n\n```\nInsert your browser log here, this could for example include:\na) The javascript console log\nb) The network log\nc) ...\n```\n\n</details>\n",
+ "comments": [
+  {
+   "author": "kesselb",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-09",
+   "body": "From #1268: besides muting, a configurable limit per check would help. The fixed `pg.cache_hit_ratio < 99` limit fires on small single-user instances (98.3% reported there), where a larger `shared_buffers` is no real improvement."
+  },
+  {
+   "author": "szaimen",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Two more things about `pg.cache_hit_ratio`, reported in https://help.nextcloud.com/t/250585:\n\n1. **The suggested fix is hardcoded.** The apply snippet always recommends `shared_buffers = 256MB`, even when that value is already set. AIO sets exactly 256MB, so AIO users are told to add a line they already have. The suggestion should be based on the current value and the system RAM, or left out.\n   https://github.com/nextcloud/serverinfo/blob/238c0b5580736af4a345c2db824f21862a20188e/lib/Database/RuleSet/Postgres.php#L59-L66\n\n2. **Raising `shared_buffers` doesn't clear the warning.** One user went from 256MB to 4GB and the ratio barely moved. The ratio adds up `blks_hit` and `blks_read` across all databases since the last stats reset. Large sequential reads (`pg_dump`, VACUUM, big seq scans) go through a small ring buffer and count as misses however large `shared_buffers` is. AIO runs a full `pg_dump` every time the database container stops (backups, updates), so the ratio stays at about 97–98% on healthy instances (0.4–2.3 GB databases in that thread).\n   https://github.com/nextcloud/serverinfo/blob/238c0b5580736af4a345c2db824f21862a20188e/lib/Database/DatabaseProbe.php#L226-L242\n\nSo besides a configurable or lower threshold, the recommendation text should not suggest more `shared_buffers` as the fix when the value is already reasonable.\n\n<sub>Assisted by ClaudeCode:claude-opus-5-5</sub>\n"
+  },
+  {
+   "author": "kesselb",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "Thanks, confirmed. A zero denominator ends up as ∞ and fails the check, and `FLUSH STATUS` doesn't reset the uptime, so the uptime gate doesn't catch it.\n\n<sub>Assisted by ClaudeCode:claude-opus-5-5</sub>\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:58Z"
+}

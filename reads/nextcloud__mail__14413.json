@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/nextcloud/mail/issues/14413",
+ "repo": "nextcloud/mail",
+ "number": 14413,
+ "title": "Message permanently missing from cache after sync errors; unread counter shows it but list never does, and normal sync never recovers it",
+ "state": "open",
+ "author": "AlxndrJhn",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kesselb"
+  },
+  {
+   "name": "1. to develop",
+   "by": "kesselb"
+  }
+ ],
+ "assignees": [],
+ "body": "### Steps to reproduce\n\nI can't trigger it on demand, but this is the state I found and how I confirmed it:\n\n1. An IMAP account (mailbox.org) on an instance where mail sync regularly hits connection errors (see log excerpt below).\n2. A new message arrived in INBOX (UID 1777, received 2026-11-17).\n3. Open the INBOX in Mail: the navigation shows an unread counter of **1**, but every message in the list is read.\n4. Click refresh / wait for background sync: nothing changes, the counter stays at 1 and the message never shows up, now for two weeks.\n5. On the IMAP server (provider's webmail) the message is present in INBOX, unseen, with UID 1777. Its neighbours in the cache are UID 1393 and UID 1991, both shown fine in Mail.\n6. The message is not in Mail's cache in any mailbox (searched INBOX, Archive, Trash by subject).\n\n### Expected behavior\n\nMail should recover from an interrupted or failed sync by itself. A message that exists on the server should show up eventually through normal background sync, without an admin running `occ mail:account:sync --force` or the user moving the message to another folder and back.\n\nAt the very least, a mismatch between the IMAP `STATUS` unseen count (what the counter shows) and the cached messages (what the list shows) should make Mail run a full UID comparison for that mailbox.\n\n### Actual behavior\n\nThe message is silently and permanently skipped. Incremental sync only asks the server for changes since the last stored sync token, so once the token has moved past the missing UID, that UID is never fetched again. The unread counter (taken from the server) and the message list (taken from the cache) disagree indefinitely, and the user has no way to fix it from the UI.\n\n### Mail app version\n\n5.13.4\n\n### Nextcloud version\n\n35.0.3\n\n### Mailserver or service\n\nmailbox.org (Dovecot)\n\n### Operating system\n\nLinux (Docker, aarch64 / Alpine)\n\n### PHP engine version\n\nPHP 8.4\n\n### Nextcloud memory caching\n\nAPCu, Redis\n\n### Web server\n\nApache (supported)\n\n### Database\n\nPostgreSQL 18\n\n### Additional info\n\nThe message itself is unremarkable: about 34 KB, multipart/mixed, standard headers, RFC 2047 encoded UTF-8 subject. Nothing that should make the parser skip it.\n\nThe Nextcloud log around the arrival date has already rotated away, so I can't show the exact failure for that sync. The entries that are still there (from three days later on) show that sync on this instance regularly fails partway. The connection errors don't name the account. The cron failures are for a second account on the same instance, not the affected one:\n\n```\nmail: Cron mail sync failed for account 3          (many times, 20 Nov – 1 Dec; other account)\nmail: Error connecting to mail server.             (many times)\nmail: Remote server is temporarily unavailable.    (~20 in a row on 21 Nov)\nmail: An exception occurred while executing a query: SQLSTATE[22P02]: Invalid text representation:\n      7 ERROR: invalid input syntax for type integer: \"2026-11-06\"   (23 Nov)\n```\n\n(The PostgreSQL error looks like a separate bug: a date string passed where an integer is expected. I can open a separate issue if it's useful.)\n\nPossibly the same bug as #10711 (one message with no DB record, picked up only after moving it) and #13078 (messages missing from the list while the folder info shows the right counts; closed without a fix).\n",
+ "comments": [
+  {
+   "author": "kesselb",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Thanks, confirmed. A message delivered while a sync is running can be skipped for good; #14338 fixes that. Until then, \"Clear cache\" in the folder's menu brings it back.\n\n<sub>Assisted by ClaudeCode:claude-opus-5-5</sub>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/nextcloud/mail/pull/14338",
+   "title": "fix(sync): store the sync token read before fetching",
+   "state": "open",
+   "author": "DerDreschner",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "muka-dev/muka-mail-plus",
+   "pushed": "2026-12-10",
+   "commits": 94,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "pi0n00r/mail",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "src/components/AccountForm.vue",
+    "src/tests/unit/components/AccountForm.vue.spec.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T17:00Z"
+}

@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/nextcloud/server/issues/67014",
+ "repo": "nextcloud/server",
+ "number": 67014,
+ "title": "[Bug]: First SSO login of a new user fails in Group::addUser",
+ "state": "open",
+ "author": "scientes",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "scientes"
+  },
+  {
+   "name": "1. to develop",
+   "by": "susnux"
+  },
+  {
+   "name": "35-feedback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### ⚠️ This issue respects the following points: ⚠️\n\n- [x] This is **not** a troubleshooting question, general support matter, or webserver/proxy problem, but likely a bug _(if unsure, ask the [Community Help Forum](https://help.nextcloud.com))_.\n- [x] This issue is **not** already reported on [Github](https://github.com/nextcloud/server/issues?q=is%3Aissue+label%3Abug) OR solved at the [Community Help Forum](https://help.nextcloud.com/) _(I've searched!)_.\n- [x] I'm using a maintained major version of Nextcloud Server **and** tested against the latest patch level. _([Supported major versions and current patch levels](https://github.com/nextcloud/server/wiki/Maintenance-and-Release-Schedule))_.\n- [x] I agree to follow Nextcloud's [Code of Conduct](https://nextcloud.com/contribute/code-of-conduct/).\n- [x] I've tried my best to provide clear reproduction steps that someone unfamiliar with this bug could use to reproduce it.\n\n### Bug description\n\nWhen a user is created just-in-time on their first SSO login and is added to a group that has group shares, the login request fails with an exception thrown inside `OC\\Group\\Group::addUser()`.\n\nThe membership row is already written at that point, but the remaining `UserAddedEvent` listeners never run. One of them is Talk's `GroupMembershipListener`, which adds the user to every conversation that has the group as attendee. On the second login the user is already in the group, `addUser()` returns early and no event is dispatched anymore. The user stays a group member but never receives anything that is derived from the event.\n\n\n`SharesUpdatedListener::markOrRun()` runs the share update immediately as long as less than `files_sharing/update_cutoff_time` (default 3.0 s) has passed in the request. It only catches `UserNotFoundException`. For a brand-new user the home folder does not exist yet, so mounting the group shares throws `OCP\\Files\\NotFoundException`, which propagates through `Group::addUser()` to the controller.\n\nTrace of the first login (trimmed):\n\n```\nOCP\\Files\\NotFoundException: /<uid>/files\n  OCA\\Talk\\Recording\\Listener->getRecordingUploadOwner          (BeforeNodeCreatedEvent)\n  OC\\Files\\View->mkdir\n  OCA\\Deck\\Sharing\\Listener->overwriteMountPoint                (VerifyMountPointEvent)\n  OCA\\Files_Sharing\\ShareTargetValidator->verifyMountPoint\n  OCA\\Files_Sharing\\ShareRecipientUpdater->updateForUser\n  OCA\\Files_Sharing\\Listener\\SharesUpdatedListener->markOrRun   (SharesUpdatedListener.php:154)\n  OCA\\Files_Sharing\\Listener\\SharesUpdatedListener->updateOrMarkUser   (UserAddedEvent)\n  OC\\Group\\Group->addUser                                       (Group.php:165)\n  OCA\\SocialLogin\\Service\\ProviderService->login                (ProviderService.php:545)\n```\n\nOther first logins hit a variant of the same failure, `Node for share not found, fileid: <id>`, via `UserAddedToGroupListener::handleAutoAccept` -> `Manager::acceptShare` -> `DefaultShareProvider::createUserSpecificGroupShare` -> `Share::getNode()`.\n\nGroups without group shares are not affected, because there is nothing to mount and nothing throws.\n\n\n### Steps to reproduce\n\n1. Set up `sociallogin` (third-party app) with an OIDC provider and a groups claim. The IdP returns a group that (a) has at least one group share and (b) is a group attendee of at least one Talk conversation. The group already exists.\n2. Log in as a user that does not exist in Nextcloud yet.\n3. The login ends with an error and `nextcloud.log` contains the trace above.\n4. Log in again; it succeeds.\n5. Open the Talk conversation of the group: the user is not an attendee, and no `user_added` system message exists.\n\n### Expected behavior\n\nA failing share-mount update must not abort `Group::addUser()` or stop the other listeners of the same event. `markOrRun()` should catch the failure, log it and fall back to `markUserForRefresh()`. Alternatively the update could be deferred (mark only) while the user's home folder is not set up.\n\n### Nextcloud Server version\n\n35\n\n### Operating system\n\nDebian/Ubuntu\n\n### PHP engine version\n\nPHP 8.5\n\n### Web server\n\nNginx\n\n### Database engine version\n\nMariaDB\n\n### Is this bug present after an update or on a fresh install?\n\nNone\n\n### Are you using the Nextcloud Server Encryption module?\n\nEncryption is Disabled\n\n### What user-backends are you using?\n\n- [x] Default user-backend _(database)_\n- [ ] LDAP/ Active Directory\n- [ ] SSO - SAML\n- [ ] Other\n\n### Configuration report\n\n```\n{\n    \"system\": {\n        \"htaccess.RewriteBase\": \"/\",\n        \"memcache.local\": \"\\\\OC\\\\Memcache\\\\APCu\",\n        \"apps_paths\": [\n            {\n                \"path\": \"/var/www/html/apps\",\n                \"url\": \"/apps\",\n                \"writable\": false\n            },\n            {\n                \"path\": \"/var/www/html/custom_apps\",\n                \"url\": \"/custom_apps\",\n                \"writable\": true\n            }\n        ],\n        \"datadirectory\": \"***REMOVED SENSITIVE VALUE***\",\n        \"filelocking.enabled\": true,\n        \"memcache.distributed\": \"\\\\OC\\\\Memcache\\\\Redis\",\n        \"memcache.locking\": \"\\\\OC\\\\Memcache\\\\Redis\",\n        \"redis\": {\n            \"host\": \"***REMOVED SENSITIVE VALUE***\",\n            \"password\": \"***REMOVED SENSITIVE VALUE***\",\n            \"port\": 6379\n        },\n        \"instanceid\": \"***REMOVED SENSITIVE VALUE***\",\n        \"passwordsalt\": \"***REMOVED SENSITIVE VALUE***\",\n        \"secret\": \"***REMOVED SENSITIVE VALUE***\",\n        \"trusted_domains\": [\n            \"cloud.example.org\",\n            \"mail.example.org\",\n            \"nextcloud-web\"\n        ],\n        \"trusted_proxies\": \"***REMOVED SENSITIVE VALUE***\",\n        \"dbtype\": \"mysql\",\n        \"version\": \"35.0.3.2\",\n        \"overwriteprotocol\": \"https\",\n        \"overwrite.cli.url\": \"https://cloud.example.org\",\n        \"dbname\": \"***REMOVED SENSITIVE VALUE***\",\n        \"dbhost\": \"***REMOVED SENSITIVE VALUE***\",\n        \"dbport\": \"\",\n        \"activity_expire_days\": 60,\n        \"dbtableprefix\": \"oc_\",\n        \"mysql.utf8mb4\": true,\n        \"dbuser\": \"***REMOVED SENSITIVE VALUE***\",\n        \"dbpassword\": \"***REMOVED SENSITIVE VALUE***\",\n        \"installed\": true,\n        \"mail_smtpmode\": \"smtp\",\n        \"mail_smtpsecure\": \"tls\",\n        \"mail_sendmailmode\": \"smtp\",\n        \"mail_smtpauth\": 1,\n        \"mail_from_address\": \"***REMOVED SENSITIVE VALUE***\",\n        \"mail_domain\": \"***REMOVED SENSITIVE VALUE***\",\n        \"mail_smtphost\": \"***REMOVED SENSITIVEVALUE***\",\"mail_smtpport\": \"587\",\n        \"mail_smtpname\": \"***REMOVED SENSITIVE VALUE***\",\n        \"mail_smtppassword\": \"***REMOVED SENSITIVE VALUE***\",\n        \"mail_smtpauthtype\": \"PLAIN\",\n        \"mail_smtpdebug\": true,\n        \"maintenance\": false,\n        \"loglevel\": \"1\",\n        \"has_rebuilt_cache\": true,\n        \"share_folder\": \"/Geteilte Dateien\",\n        \"theme\": \"\",\n        \"skeletondirectory\": \"\",\n        \"default_phone_region\": \"DE\",\n        \"maintenance_window_start\": 1,\n        \"social_login_auto_redirect\": true,\n        \"enable_lazy_objects\": false,\n        \"session_lifetime\": 1296000,\n        \"token_auth_token_retention\": 15552000\n    }\n}\n```\n\n### List of activated Apps\n\n```\nEnabled:\n - activity: 8.0.0\n - admin_audit: 2.0.0\n - app_api: 35.0.0\n - appointments: 2.8.8\n - appstore: 2.0.0\n - bruteforcesettings: 8.0.0\n - calendar: 6.6.5\n - camerarawpreviews: 1.3.0\n - circles: 35.0.0\n - cloud_federation_api: 2.0.0\n - contacts: 8.10.0\n - contactsinteraction: 2.0.0\n - dashboard: 8.0.0\n - dav: 2.0.1\n - deck: 1.19.2\n - drawio: 4.3.11\n - eurooffice: 11.0.6\n - event_update_notification: 2.10.0\n - external: 10.0.0\n - federatedfilesharing: 2.0.0\n - federation: 2.0.0\n - files: 3.0.0\n - files_downloadlimit: 5.3.0\n - files_fulltextsearch: 35.0.1\n - files_lock: 35.0.1\n - files_pdfviewer: 8.0.0\n - files_reminders: 2.0.0\n - files_sharing: 2.0.1\n - files_trashbin: 2.0.0\n - files_versions: 2.0.0\n - forms: 5.4.2\n - group_default_quota: 0.1.16\n - groupfolders: 23.0.1\n - guests: 4.10.1\n - impersonate: 6.0.0\n - libresign: 15.0.12\n - logreader: 8.0.0\n - lookup_server_connector: 2.0.0\n - nextcloud_announcements: 7.0.0\n - notifications: 8.0.1\n - notify_push: 1.4.2\n - oauth2: 2.0.0\n - office: 1.1.0\n - password_policy: 7.0.0\n - passwords: 2026.11.20\n - polls: 9.3.0\n - privacy: 7.0.0\n - profile: 2.0.0\n - provisioning_api: 2.0.0\n - quota_warning: 1.25.0\n - recommendations: 8.0.0\n - related_resources: 6.0.0\n - serverinfo: 7.0.0\n - settings: 2.0.0\n - sharebymail: 2.0.0\n - sharing: 1.0.5\n - sociallogin: 6.6.3\n - spreed: 25.0.8\n - systemtags: 2.0.0\n - text: 9.0.2\n - theming: 3.0.0\n - twofactor_backupcodes: 2.0.0\n - twofactor_totp: 17.1.0\n - unroundedcorners: 1.1.6\n - updatenotification: 2.0.0\n - user_status: 2.0.0\n - viewer: 8.0.0\n - webhook_listeners: 2.0.0\n - workflowengine: 3.0.0\n - worktime: 0.26.0\nDisabled:\n - apporder: 0.15.0 (installed 0.15.0)\n - comments: 2.0.0 (installed 1.19.0) \n - encryption: 3.0.1\n - files_external: 2.0.0\n - files_markdown: 2.4.1 (installed 2.4.1)\n - files_rightclick: 0.15.1 (installed 1.6.0)\n - files_trackdownloads: 1.11.0 (installed 1.11.0)\n - firstrunwizard: 8.0.0 (installed 2.18.0)\n - formvox: 1.5.0 (installed 1.5.0)\n - onlyoffice: 10.2.1 (installed 10.2.1)\n - photos: 8.0.0 (installed 1.3.0)\n - ransomware_protection: 1.14.0 (installed 1.14.0)\n - sharepermissions: 1.0.1 (installed 1.0.1)\n - support: 7.0.0 (installed 1.4.0)\n - survey_client: 7.0.0 (installed 1.9.0)\n - suspicious_login: 13.0.0 (installed 4.2.1)\n - twofactor_nextcloud_notification: 9.0.0\n - user_ldap: 2.0.0\n - weather_status: 2.0.0 (installed 1.1.0)\n```\n### Nextcloud Signing status\n\n```shell\nTechnical information\n=====================\nThe following list covers which files have failed the integrity check. Please read\nthe previous linked documentation to learn more about the errors and how to fix\nthem.\n\nResults\n=======\n- passwords\n\t- INVALID_HASH\n\t\t- lib/Services/EnvironmentService.php\n\t- EXTRA_FILE\n\t\t- lib/Services/EnvironmentService.php.orig-20261120\n\nRaw output\n==========\nArray\n(\n    [passwords] => Array\n        (\n            [INVALID_HASH] => Array\n                (\n                    [lib/Services/EnvironmentService.php] => Array\n                        (\n                            [expected] => bb31a08257767b6a91aaaf462841c31366d44419eb1ac7c274f110368b5c0d9af9d0d8ae0ade44399cb738b05f910cacee3b976e516754f0baccf0b33fec7f19\n                            [current] => cd98e3c0374d0af4da536071931262fed6fb42563b5b8bfe793cc02a867b11dd4dff22d4199de92ac9e30995c951d5e3dd7b18947cdfcf113853d2405cae05b6\n                        )\n\n                )\n\n            [EXTRA_FILE] => Array\n                (\n                    [lib/Services/EnvironmentService.php.orig-20261120] => Array\n                        (\n                            [expected] => \n                            [current] => bb31a08257767b6a91aaaf462841c31366d44419eb1ac7c274f110368b5c0d9af9d0d8ae0ade44399cb738b05f910cacee3b976e516754f0baccf0b33fec7f19\n                        )\n\n                )\n\n        )\n\n)\n\n(local hotfix for a bug in the passwords app)\n```\n\n### Nextcloud Logs\n\n```json\n\n```\n\n### Additional info\n\n**Workaround:** `occ config:app:set files_sharing update_cutoff_time --value=0 --type=float`. `markOrRun()` then only marks the user for refresh instead of running the update, so nothing throws.",
+ "comments": [
+  {
+   "author": "scientes",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Probably Related to #62368 #57760"
+  },
+  {
+   "author": "susnux",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Confirmed on current master: `SharesUpdatedListener::markOrRun()` only catches `UserNotFoundException`, so any other exception during the immediate share update (here from listeners reacting to the share target validation for a user without a home folder yet) escapes `Group::addUser()` after the membership is stored, and later `UserAddedEvent` listeners are skipped. Falling back to marking the user is safe, as the pending share refresh then runs on the user's first home folder setup; the `update_cutoff_time` workaround is a good stop-gap until this is fixed.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "artlog/nextcloud_server",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cenjinqing/jscode_nextcloud",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "AUDIT-NOTES.md",
+    "VIDEO-NOTES.md"
+   ]
+  },
+  {
+   "fork": "printminion-co/mk-nc-server",
+   "pushed": "2026-12-10",
+   "commits": 58,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T17:00Z"
+}

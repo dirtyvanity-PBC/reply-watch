@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/nextcloud/server/issues/67077",
+ "repo": "nextcloud/server",
+ "number": 67077,
+ "title": "[Bug]: Restoring a file from trash loses version labels and authors, exposing named versions to expiration",
+ "state": "open",
+ "author": "mikeS7",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "mikeS7"
+  },
+  {
+   "name": "1. to develop",
+   "by": "susnux"
+  },
+  {
+   "name": "35-feedback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### ⚠️ This issue respects the following points: ⚠️\n\n- [x] This is **not** a troubleshooting question, general support matter, or webserver/proxy problem, but likely a bug _(if unsure, ask the [Community Help Forum](https://help.nextcloud.com))_.\n- [x] This issue is **not** already reported on [Github](https://github.com/nextcloud/server/issues?q=is%3Aissue+label%3Abug) OR solved at the [Community Help Forum](https://help.nextcloud.com/) _(I've searched!)_.\n- [x] I'm using a maintained major version of Nextcloud Server **and** tested against the latest patch level. _([Supported major versions and current patch levels](https://github.com/nextcloud/server/wiki/Maintenance-and-Release-Schedule))_.\n- [x] I agree to follow Nextcloud's [Code of Conduct](https://nextcloud.com/contribute/code-of-conduct/).\n- [x] I've tried my best to provide clear reproduction steps that someone unfamiliar with this bug could use to reproduce it.\n\n### Bug description\n\n## Bug description\n\nOn Nextcloud Server 35.0.3, deleting a file from a shared folder and restoring it from trash preserves all revision contents but loses version labels and author metadata.\n\nThis is particularly important because named versions are excluded from automatic expiration. Losing a version label may expose a previously protected revision to automatic deletion under the configured retention policy.\n\n## Actual behavior\n\n| Property | Before deletion | After restoration |\n|---|---|---|\n| File ID | 104149 | 104156 |\n| Number of revisions | 3 | 3 |\n| Revision IDs | Original | Preserved |\n| Revision contents | Original | Identical |\n| Version timestamps | Original | Preserved |\n| Named version | Trash-probe-checkpoint | null |\n| Version authors | mcp | null |\n\nAll three revisions were successfully read and compared before and after restoration.\n\n## Environment\n\n- Nextcloud Server 35.0.3\n- Nextcloud All-in-One\n- User-to-user shared folder\n- WebDAV client: nextcloud-mcp-server v0.226.3\n- `versions_retention_obligation`: `\"7, 30\"`\n- `trashbin_retention_obligation`: `\"90, 365\"`\n\n## Possible cause\n\nIn the current implementation, historical version files are moved to trash and subsequently restored.\n\nHowever, `FileEventsListener::remove_hook()` calls `deleteVersionsEntity()`, while `LegacyVersionsBackend::getVersionsForFile()` can recreate missing version database entries with empty metadata.\n\nThis appears to explain why version contents survive while labels and authors are lost.\n\nRelevant source files:\n\n- [FileEventsListener.php](https://github.com/nextcloud/server/blob/v35.0.3/apps/files_versions/lib/Listener/FileEventsListener.php#L381-L417)\n- [LegacyVersionsBackend.php](https://github.com/nextcloud/server/blob/v35.0.3/apps/files_versions/lib/Versions/LegacyVersionsBackend.php#L123-L135)\n- [Trashbin.php](https://github.com/nextcloud/server/blob/v35.0.3/apps/files_trashbin/lib/Trashbin.php#L632-L664)\n\nThe loss of metadata was reproduced experimentally. Subsequent automatic expiration of a previously named revision is a potential consequence and has not yet been tested.\n\nRelated issues: #53152, #2103, #21567.\n\n### Steps to reproduce\n\n1. Create a text file in a folder shared by another local user.\n2. Modify the file twice to create three distinct revisions.\n3. Assign a name to one historical revision.\n4. Verify the version labels, authors and contents.\n5. Delete the file normally.\n6. Restore the file from trash using the same account.\n7. Compare the restored version history with its original state.\n\n### Expected behavior\n\nRestoring a file from trash should preserve its historical revisions, including version labels and author metadata.\n\nNamed versions should retain their protection against automatic expiration.\n\n### Nextcloud Server version\n\n35\n\n### Operating system\n\nOther\n\n### PHP engine version\n\nNone\n\n### Web server\n\nNone\n\n### Database engine version\n\nNone\n\n### Is this bug present after an update or on a fresh install?\n\nNone\n\n### Are you using the Nextcloud Server Encryption module?\n\nNone\n\n### What user-backends are you using?\n\n- [ ] Default user-backend _(database)_\n- [ ] LDAP/ Active Directory\n- [ ] SSO - SAML\n- [ ] Other\n\n### Configuration report\n\n```json\n\n```\n\n### List of activated Apps\n\n```shell\n\n```\n\n### Nextcloud Signing status\n\n```shell\n\n```\n\n### Nextcloud Logs\n\n```json\n\n```\n\n### Additional info\n\n_No response_",
+ "comments": [
+  {
+   "author": "susnux",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Thanks for the detailed report, I can confirm the cause: when the file is moved to the trash bin, the version entries (labels, authors) are deleted from the database, and the trash bin only keeps the version files. On restore the entries are re-created without metadata, so the expiry protection a label gives is lost as well. Fixing this needs the metadata to be kept or carried through the trash bin.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "artlog/nextcloud_server",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cenjinqing/jscode_nextcloud",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "AUDIT-NOTES.md",
+    "VIDEO-NOTES.md"
+   ]
+  },
+  {
+   "fork": "printminion-co/mk-nc-server",
+   "pushed": "2026-12-10",
+   "commits": 34,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:59Z"
+}
