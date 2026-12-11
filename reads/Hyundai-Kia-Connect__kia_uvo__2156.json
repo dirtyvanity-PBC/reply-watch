@@ -1,0 +1,82 @@
+{
+ "url": "https://github.com/Hyundai-Kia-Connect/kia_uvo/issues/2156",
+ "repo": "Hyundai-Kia-Connect/kia_uvo",
+ "number": 2156,
+ "title": "Log entries about \"CCI token refresh failed\" (warning) in the system log",
+ "state": "open",
+ "author": "erikgeurts",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "erikgeurts"
+  },
+  {
+   "name": "Kia",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Europe",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Region\n\nEurope\n\n### Brand of Car\n\nKia\n\n### Version of the Integration\n\n4.2.1\n\n### Version of Home Assistant\n\n2026.11.3\n\n### Describe the Bug\n\nI don't know if it's related to the fact that I switched to another car last week, but in the last couple of days, I'm starting to see frequent warnings in the system log like this: `CCI token refresh failed`. I don't think that ever happened with my previous car (also a Kia). I'm also constantly having to log in on the Kia Connect every morning.\n\nPerhaps it's purely a coincidence that Kia changed something in their back-end at the same time as my switching to another car.\n\n### Debug Logs (if an error occurred)\n\nI don't see any errors in the debug log, just this labeled as 'warning' in the systems log:\n\n> Logger: hyundai_kia_connect_api.KiaUvoApiEU\n> Source: /usr/local/lib/python3.14/site-packages/hyundai_kia_connect_api/KiaUvoApiEU.py:389\n> First occurred: 30 November 2026 at 20:09:13 (19 occurrences)\n> Last logged: 10:26:14\n> \n> CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n> CCI token refresh failed (CCI token refresh failed: HTTP 502 — {\"code\":9001,\"message\":\"External service error\",\"errors\":[]}), falling back to full login\n\n### Diagnostics dump (if available)\n\n_No response_\n\n### To Reproduce\n\nThere's not specific step to reproduce, just have the integration running with a single car (in my case).\n\n### Expected Behavior\n\nI would prefer it if the integration handles these kinds of things silently if they don't require user attention.\n\n### Screenshots\n\n_No response_\n\n### Additional Context\n\n_No response_",
+ "comments": [
+  {
+   "author": "Gazoonky",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Yes I am seeing this and I am also having to re-authenticate every day for the last few days:\n\n`2026-12-03 19:32:14.553+00:00 WARNING (SyncWorker_1) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n2026-12-03 23:32:32.542+00:00 WARNING (SyncWorker_0) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n2026-12-04 03:32:48.493+00:00 WARNING (SyncWorker_3) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n2026-12-04 07:32:35.865+00:00 WARNING (SyncWorker_3) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCS token exchange failed: HTTP 401 — {\"code\":9030,\"message\":\"error.msg.common.jwt-expired\",\"errors\":[{\"message\":\"error.msg.common.jwt-expired\"}]}. This may indicate an API change.), falling back to full login\n2026-12-04 11:32:53.507+00:00 WARNING (SyncWorker_7) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n2026-12-04 12:33:02.664+00:00 WARNING (SyncWorker_4) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 502 — {\"code\":9001,\"message\":\"External service error\",\"errors\":[]}), falling back to full login\n2026-12-04 12:33:06.974+00:00 ERROR (MainThread) [custom_components.kia_uvo.coordinator] Authentication failed while fetching kia_uvo data: CCI token exchange failed: HTTP 502 — {\"code\":9001,\"message\":\"External service error\",\"errors\":[]}. This may indicate an API change.\n2026-12-04 23:06:02.616+00:00 WARNING (SyncWorker_6) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n2026-12-05 03:06:18.614+00:00 WARNING (SyncWorker_5) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 400 — {\"code\":9034,\"message\":\"You have been logged out for safe service use. Please log in to continue using the service.\",\"errors\":[]}), falling back to full login\n2026-12-05 03:06:23.554+00:00 ERROR (MainThread) [custom_components.kia_uvo.coordinator] Authentication failed while fetching kia_uvo data: CCI token exchange failed: HTTP 502 — {\"code\":9001,\"message\":\"External service error\",\"errors\":[]}. This may indicate an API change.`"
+  },
+  {
+   "author": "erikgeurts",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "> Yes I am seeing this and I am also having to re-authenticate every day for the last few days:\n\nThanks for your update on this. I assume in your case it's happening even without having recently switched to another car?\n\n"
+  },
+  {
+   "author": "Gazoonky",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "> > Yes I am seeing this and I am also having to re-authenticate every day for the last few days:\n> \n> Thanks for your update on this. I assume in your case it's happening even without having recently switched to another car?\n> \n> \n\nCorrect. Slightly surprised and a little concerned there aren't more reports on here by now.  "
+  },
+  {
+   "author": "erikgeurts",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-06",
+   "body": "I don't think this is behavior by this integration per se, there appears to have been a change on the Kia side of the API.\n\nI've had at least 1 case in the past week where the integration was also unable to maintain its logged in status and then it presented me with a repair issue.\n\nMy Kia Connect app also logs me out about once a day, which is new behavior, it didn't do that previously:\n\n<img width=\"375\" height=\"835\" alt=\"image\" src=\"https://github.com/user-attachments/assets/c71e4213-f94b-4852-8f74-160418ba1198\" />\n\nLogging back in is simple enough, of course, but it is an inconvenience."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rp1783/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jazzy1133/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "heemankim/kia_uvo",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:06Z"
+}

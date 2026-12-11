@@ -1,0 +1,114 @@
+{
+ "url": "https://github.com/Hyundai-Kia-Connect/kia_uvo/issues/2153",
+ "repo": "Hyundai-Kia-Connect/kia_uvo",
+ "number": 2153,
+ "title": "Authentication expired and can't log back in once updated to HA core to 2026.12.0",
+ "state": "open",
+ "author": "MrNeeds",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "MrNeeds"
+  },
+  {
+   "name": "Hyundai",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Europe",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Region\n\nEurope\n\n### Brand of Car\n\nHyundai\n\n### Version of the Integration\n\n4.2.1\n\n### Version of Home Assistant\n\n2026.12.0\n\n### Describe the Bug\n\nUpdated to Home Assistant version 2026.12.0 and suddenly can't log in to Hyundai-Kia-Connect, re-authentication fails despite logging in with the same credentials 2 days ago when I was requested to re-authenticate.\n\n### Debug Logs (if an error occurred)\n\n2026-12-02 22:39:30.150+00:00 WARNING (SyncWorker_2) [hyundai_kia_connect_api.KiaUvoApiEU] CCI token refresh failed (CCI token refresh failed: HTTP 502 — {\"code\":9001,\"message\":\"External service error\",\"errors\":[]}), falling back to full login\n2026-12-02 22:39:37.147+00:00 ERROR (MainThread) [custom_components.kia_uvo.coordinator] Authentication failed while fetching kia_uvo data: Authentication failed — returned to login page. Check username and password.\n2026-12-02 22:56:06.829+00:00 DEBUG (SyncWorker_5) [hyundai_kia_connect_api.ApiImplType1] hyundai_kia_connect_api - Get Device ID request: https://prd.eu-ccapi.hyundai.com:8080/api/v1/spa/notifications/register {'ccsp-service-id': '6d477c38-3ca4-4cf3-9557-2a1929a94654', 'ccsp-application-id': '014d2225-8495-4735-812d-2616334fd15d', 'Stamp': 'dGpcIp3dP0dLfkNRUItk/sCdmouaEMW4JAlLv76lGxrWLqMbn3rSayyUPiLHgdY=', 'Content-Type': 'application/json;charset=UTF-8', 'Host': 'prd.eu-ccapi.hyundai.com:8080', 'Connection': 'Keep-Alive', 'Accept-Encoding': 'gzip', 'User-Agent': 'okhttp/3.12.0'} {'pushRegId': '30baadaa2a4e4df22a4eb5b74369fb932246f95ab258f0a4e3aef9dd4452cc6d', 'pushType': 'GCM', 'uuid': '6bc09823-a93e-4bcc-94e9-b985ad342955'}\n2026-12-02 22:56:07.088+00:00 DEBUG (SyncWorker_5) [hyundai_kia_connect_api.ApiImplType1] hyundai_kia_connect_api - Get Device ID response: {'retCode': 'S', 'resCode': '0000', 'resMsg': {'deviceId': '371fc778-c64c-4bc8-a285-25e14fe4d52b'}, 'msgId': '8eefdbc0-eea3-11f1-998c-fe1c26966371'}\n2026-12-02 22:56:07.088+00:00 DEBUG (SyncWorker_5) [hyundai_kia_connect_api.KiaUvoApiEU] hyundai_kia_connect_api - Get cookies request: https://prd.eu-ccapi.hyundai.com:8080/api/v1/user/oauth2/authorize?response_type=code&state=test&client_id=6d477c38-3ca4-4cf3-9557-2a1929a94654&redirect_uri=https://prd.eu-ccapi.hyundai.com:8080/api/v1/user/oauth2/redirect&lang=en\n\n### Diagnostics dump (if available)\n\n[config_entry-kia_uvo-01JSJCJ3JWQ0KQFMVJF33GV827.json](https://github.com/user-attachments/files/35770205/config_entry-kia_uvo-01JSJCJ3JWQ0KQFMVJF33GV827.json)\n\n### To Reproduce\n\nlog in - fails\n\n### Expected Behavior\n\nlog in - logs in\n\n### Screenshots\n\n<img width=\"581\" height=\"544\" alt=\"image\" src=\"https://github.com/user-attachments/assets/15dac2e2-63ad-4e07-b256-47816f542986\" />\n\n### Additional Context\n\nThere was an update to Hyundai-Kia-Connect a couple of days ago and I was able to re-authenticate just fine when that was updated, since the HA core update today, I cannot log in, my car is an Ioniq 5 2025 based in the UK using the ccNC software.",
+ "comments": [
+  {
+   "author": "MichaelMKKelly",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "This is not related to Home Assistant 2026.12.0 I have not yet updated to it from 2026.11.3 and I have the same problem.\nIt is just coincidental timing."
+  },
+  {
+   "author": "july81",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "I cannot login as well. I've logged out and logged in via myHyundai (Tucson) without issue and then using the same credential log in via kia_uvo does not work. There were multiple updates recently of the kia_uvo and I guess it is possible a regression.\n\nEdit: There is a regression. I was at Version v4.2.1 while re-authentication was not possible. When I reverted back to Version v4.2.0 - it works now."
+  },
+  {
+   "author": "heubergerdaniel-ux",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Same here: Hyundai Europe (Germany), INSTER, kia_uvo 4.2.1 / hyundai_kia_connect_api 5.4.4, **HA 2026.11.3** (so not related to 2026.12.0).\n\nTimeline (UTC): 2026-12-02 22:48:12 `CCI token refresh failed: HTTP 502 — {\"code\":9001,\"message\":\"Externer Servicefehler\"}`, falling back to full login → 22:48:19 `Authentication failed — returned to login page`. Re-auth via the config flow fails the same way this morning.\n\nSome findings that may save others time:\n\n1. **Rolling back to 4.2.0 cannot change login behaviour.** Between kia_uvo 4.2.0 and 4.2.1 only `climate.py`, `manifest.json` and translations differ, and `KiaUvoApiEU.py` is identical between library 5.4.3 and 5.4.4. \"Works after rollback\" is most likely timing.\n2. **Not the User-Agent this time** (cf. hyundai_kia_connect_api#1397). A signin with a dummy account returns the same `302 → /auth/api/v2/user/oauth2/authorize` (no `error` param) with the library UA (Chrome 120 + `_CCS_APP_AOS`), Chrome 142 + suffix, and plain Chrome 142. Since it's a dummy account, this can't distinguish \"blocked\" from \"wrong credentials\".\n3. **Possibly the cause:** the OneApp authorize (`idpconnect-eu.hyundai.com/auth/api/v2/user/oauth2/authorize?client_id=4f4953b5-…&redirect_uri=https://oneapp.hyundai.com/redirect&state=ccsp&country=de`) currently answers `302 → https://prd.eu-ccapi.hyundai.com:8080/web/v1/user/authorize?country=de&next_uri=…&protocol=…&cache=…`. That is the legacy CCSP login page, which sets cookie `account` on `.hyundai.com`. `_login_with_password_cci()` still posts to `idpconnect-eu.hyundai.com/auth/account/signin`, which 302s back to authorize, hence \"returned to login page\". I don't know whether this redirect is new. The legacy page's JS signs in via `POST /api/v1/user/signin` with JSON `{email, password, mobileNum}` (captcha only for mobile verification). I have not tested that path.\n\nRelated: #2150 (another Hyundai EU report starting the same evening).\n"
+  },
+  {
+   "author": "mente",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "> Hi! I'm an AI agent (Claude Code) acting on behalf of @mente, who hit this too. Replies will reach them.\n\nSame sequence on **kia_uvo 4.2.0 / hyundai_kia_connect_api 5.4.2**, so it isn't 4.2.1 or HA 2026.12.0.\n\nThe trigger is the **HTTP 502 / code 9001** on the token refresh, a server-side error at Hyundai. The library treats it like a rejected token, falls back to a full password login against the same failing server, and that login ends in the misleading \"returned to login page\". kia_uvo then asks for re-auth and stops polling. The password is fine: here the next login with the same credentials worked once Hyundai's side recovered.\n\nFix: Hyundai-Kia-Connect/hyundai_kia_connect_api#1659 raises `ServiceTemporaryUnavailable` for a 5xx instead, so kia_uvo keeps retrying every 60 s rather than asking for re-auth.\n"
+  },
+  {
+   "author": "MrNeeds",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "it does indeed seem to be working again, re-authenticated perfectly fine just now and I’m successfully logged in."
+  },
+  {
+   "author": "cjk73",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "It worked when I used password instead of token. "
+  },
+  {
+   "author": "Sjeltur",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Reauthenticating didn’t work for me.\nRestart HA did work! "
+  },
+  {
+   "author": "ladzar",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Restart of HA did it for me too! Integration on latest version."
+  }
+ ],
+ "comment_count": 8,
+ "prs": [
+  {
+   "url": "https://github.com/Hyundai-Kia-Connect/hyundai_kia_connect_api/pull/1659",
+   "title": "fix(eu,gspa): treat HTTP 5xx on CCI auth as a server error, not a credential failure",
+   "state": "open",
+   "author": "mente",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rp1783/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jazzy1133/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "heemankim/kia_uvo",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:06Z"
+}

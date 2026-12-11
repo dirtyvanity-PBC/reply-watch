@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/Hyundai-Kia-Connect/kia_uvo/issues/2154",
+ "repo": "Hyundai-Kia-Connect/kia_uvo",
+ "number": 2154,
+ "title": "EU Kia – Two separate accounts return identical vehicle IDs, causing entity conflicts in v4.2.1",
+ "state": "open",
+ "author": "magdy84",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "magdy84"
+  },
+  {
+   "name": "Kia",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Europe",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Region\n\nEurope\n\n### Brand of Car\n\nKia\n\n### Version of the Integration\n\n4.2.1\n\n### Version of Home Assistant\n\n2026.11.3\n\n### Describe the Bug\n\n\nI have two Kia EV6 vehicles configured in Home Assistant using two separate Kia Connect accounts.\n\nBoth accounts are successfully added, but the entities are not assigned correctly.\n\nInitially:\n- Vehicle 1: 104 entities\n- Vehicle 2: 2 entities\n\nAfter reloading:\n- Vehicle 1: 0 entities\n- Vehicle 2: 106 entities\n\nThe total number of entities remains unchanged.\n\nAfter comparing both diagnostic files, I discovered that both accounts return the exact same internal vehicle ID, despite reporting different current vehicle states.\n\nFor example:\n- Battery SOC: 100% vs. 66%\n- Remaining range: 396 km vs. 219 km\n- Charging cable connected: Yes vs. No\n\nHowever, both accounts report identical odometer readings, registration dates and historical energy consumption data.\n\n**Error message**\n\nPlatform kia_uvo does not generate unique IDs. ID already exists – ignoring entity.\n\n**Troubleshooting already performed**\n- Reloading the integration\n- Removing and re-adding the second account\n- Restarting Home Assistant\n- Comparing both diagnostic files\n\nThe problem persists.\n\n**Expected behavior**\n\nBoth accounts should have independent vehicle identifiers and their own entities without conflicts or mixed vehicle data.\n\n**Question**\n\nCould there be a shared cache, incorrect vehicle ID mapping or an account isolation issue in KiaUvoApiEU or VehicleManager?\n\nThank you for investigating this issue.\n\n### Debug Logs (if an error occurred)\n\nPlatform kia_uvo does not generate unique IDs. ID kia_uvo_18d7128b-b5ac-43c0-8dac-1ab491a6b063_ev_off_peak_start_time already exists - ignoring time.garage_ev6_stephan_ev6_off_peak_charge_start_time\nPlatform kia_uvo does not generate unique IDs. ID kia_uvo_18d7128b-b5ac-43c0-8dac-1ab491a6b063_ev_off_peak_end_time already exists - ignoring time.garage_ev6_stephan_ev6_off_peak_charge_end_time\n\n### Diagnostics dump (if available)\n\n[config_entry-kia_uvo-01M8XE2XMMYSS0YA7M6FQF84QJ.json](https://github.com/user-attachments/files/35788953/config_entry-kia_uvo-01M8XE2XMMYSS0YA7M6FQF84QJ.json)\n[config_entry-kia_uvo-01M7X3RBJQJFSKB5W3H2RZC7CT(1).json](https://github.com/user-attachments/files/35788954/config_entry-kia_uvo-01M7X3RBJQJFSKB5W3H2RZC7CT.1.json)\n\n### To Reproduce\n\n1. Install Hyundai / Kia Connect integration version 4.2.1\n2. Add the first Kia Connect account (Europe, Kia EV6).\n3. Add a second, separate Kia Connect account with another Kia EV6.\n4. Open Settings → Devices & Services → Hyundai / Kia Connect.\n5. Observe that the first vehicle has 104 entities, while the second vehicle has only 2 entities.\n6. Reload the integration entries.\n7. Observe that the entity assignment changes: the first vehicle now has 0 entities, while the second vehicle has 106 entities.\n8. Download and compare the diagnostic files for both accounts.\n9. Observe that both accounts report the same internal vehicle ID, despite different battery levels, remaining ranges and vehicle states.\n\nRemoving and re-adding the second account and restarting Home Assistant does not resolve the issue.\n\n### Expected Behavior\n\nBoth Kia EV6 vehicles, connected through two separate Kia Connect accounts, should be recognized and managed independently.\n\nEach vehicle should have its own unique vehicle identifier and a complete set of independent entities.\n\nVehicle data, including battery state of charge, range, odometer, charging status and historical energy consumption, should be correctly assigned to the corresponding vehicle.\n\nReloading or restarting the integration should not cause entities to disappear, switch between accounts or overwrite each other.\n\nRemote control commands should always be directed to the correct vehicle.\n\nNo duplicate unique ID errors should occur.\n\n### Screenshots\n\n<img width=\"1001\" height=\"558\" alt=\"Screenshot 2026-12-03 083431\" src=\"https://github.com/user-attachments/assets/fa89e0c7-fde2-41da-b474-8152f03c1f46\" />\n\n### Additional Context\n\n_No response_",
+ "comments": [
+  {
+   "author": "magdy84",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "It works with V 4.2.0"
+  },
+  {
+   "author": "rossburton",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "I have a potentially related problem. I have a Kia and a Hyundia, and previously had two hubs, one for each brand. With 4.2.1 my Hyundia account shows both cars but all of the entities are unavailable, while the Kia account correctly shows just the Kia with entities."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rp1783/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jazzy1133/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "heemankim/kia_uvo",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:05Z"
+}

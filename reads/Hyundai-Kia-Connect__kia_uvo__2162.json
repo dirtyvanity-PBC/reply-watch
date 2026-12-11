@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/Hyundai-Kia-Connect/kia_uvo/issues/2162",
+ "repo": "Hyundai-Kia-Connect/kia_uvo",
+ "number": 2162,
+ "title": "Fuel Driving Range sensor no longer created (Hyundai EU, Tucson PHEV, v4.2.1) although library returns the value",
+ "state": "open",
+ "author": "Idefix38150",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Idefix38150"
+  },
+  {
+   "name": "Hyundai",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Europe",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Region\n\nEurope\n\n### Brand of Car\n\nHyundai\n\n### Version of the Integration\n\n4.2.1\n\n### Version of Home Assistant\n\n2026.12.0\n\n### Describe the Bug\n\n**Region / brand:** Europe / Hyundai\n**Vehicle:** Tucson PHEV (engine_type PHEV)\n**Integration version:** 4.2.1 (hyundai_kia_connect_api 5.4.4)\n**Home Assistant:** 2026.12.0 (HAOS)\n\n### Problem\nSince 7 December 2026, `sensor.tucson_fuel_driving_range` (Fuel Driving Range) is no longer provided by the integration. The entity is `unavailable` with `restored: true`. All other sensors work, including EV Range and Total Driving Range.\n\n\n### Debug Logs (if an error occurred)\n\n_No response_\n\n### Diagnostics dump (if available)\n\n_No response_\n\n### To Reproduce\n\n -\n\n### Expected Behavior\n\n### Timeline\n- Until 5 Dec: normal values (e.g. 254 km, 219 km, 105 km)\n- 6 Dec ~02:54: value suddenly drops to 0 (fuel tank at 100%)\n- 7 Dec 11:23: integration updated to v4.2.1 via HACS\n- 7 Dec 12:49: sensor becomes `unknown`\n- 7 Dec 20:03 (HA restart): sensor becomes `unavailable` / restored, never comes back\n\n### What the diagnostics show\nThe library parses the value correctly. Both the raw API payload and the parsed vehicle data contain it:\n\n    \"drvDistance\": [{\"rangeByFuel\": {\n        \"gasModeRange\": {\"value\": 530, \"unit\": 1},\n        \"evModeRange\": {\"value\": 59, \"unit\": 1},\n        \"totalAvailableRange\": {\"value\": 589, \"unit\": 1}}, \"type\": 2}]\n\n    \"_fuel_driving_range\": 530,\n    \"_fuel_driving_range_value\": 530,\n    \"_fuel_driving_range_unit\": \"km\"\n\nSo the data is there, but the sensor entity is not created/updated. My guess is that the value was None/0 at setup time after the restart (possibly related to the 5.4.3/5.4.4 change \"unknown distance units are now treated as unknown\" in the EU legacy parser), so the entity was skipped and is never added afterwards.\n\nNote: `_fuel_driving_range` is an int (530) while EV/total ranges are floats (59.0 / 589.0), in case that matters.\n\nPossibly related: #2087 (Kia, 4.0.0).\n\nFull diagnostics available on request.\n\nUpdate: reloading the integration brings the sensor back (530 km), which confirms the entity is skipped when the value is None at setup and never added later.\nSide note: unlike EV Range and Total Driving Range, the Fuel Driving Range sensor has no `state_class: measurement`, so no long-term statistics are recorded for it.\n\n\n### Screenshots\n\n_No response_\n\n### Additional Context\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Hyundai-Kia-Connect/kia_uvo/pull/2163",
+   "title": "fix(sensor): create the fuel driving range sensor when the range is unknown at setup",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rp1783/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jazzy1133/kia_uvo",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "heemankim/kia_uvo",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:06Z"
+}
