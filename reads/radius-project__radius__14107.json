@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14107",
+ "repo": "radius-project/radius",
+ "number": 14107,
+ "title": "DocumentDB cluster create answers an AWS 400 with 500, so the deploy retries it",
+ "state": "open",
+ "author": "kachawla",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "kachawla"
+  },
+  {
+   "name": "bug",
+   "by": "kachawla"
+  }
+ ],
+ "assignees": [
+  "kachawla"
+ ],
+ "body": "### Steps to reproduce\n\n1. On Radius v0.63.0 with an AWS provider, deploy a Bicep template with an `AWS.DocDB/DBCluster` whose `MasterUserPassword` contains a space, for example `Abcdefg 1`.\n2. Watch the deploy.\n\n### Observed behavior\n\nDocumentDB rejects the create:\n\n```\noperation error DocDB: CreateDBCluster, https response error StatusCode: 400, api error InvalidParameterValue: The parameter MasterUserPassword is not a valid password. Only printable ASCII characters besides '/', '@', '\"', ' ' may be used.\n```\n\nUCP answers the PUT with 500, and the Deployment Engine sends it again about once a minute. After about 10 minutes the deploy fails with a retryable 500 error, and AWS's message isn't shown to the user.\n\n### Desired behavior\n\nAWS applied nothing, so UCP answers 400 with AWS's message and the deploy fails at once, as `awsapi.Rejected` describes for RDS's `InvalidParameterValue`.\n\n### Workaround\n\nCheck the values before the deploy. The DocumentDB Recipe in radius-project/resource-types-contrib#558 checks the password itself.\n\n### rad Version\n\nv0.63.0\n\n### Operating system\n\n_No response_\n\n### Additional context\n\n`Create` in `pkg/ucp/aws/native/handlers/docdb/cluster.go` returns the SDK error as it is, while other handlers pass write errors through `awsapi.Rejected`. The instance handler and the cluster's `Update` and `Delete` look the same. Seen in us-west-2 while testing radius-project/resource-types-contrib#438.\n",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": ":wave: @kachawla Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:05Z"
+}

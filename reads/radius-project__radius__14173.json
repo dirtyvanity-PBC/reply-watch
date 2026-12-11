@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14173",
+ "repo": "radius-project/radius",
+ "number": 14173,
+ "title": "AWS types with native handlers may not resolve existing references through Cloud Control when identifiers differ",
+ "state": "open",
+ "author": "kachawla",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "kachawla"
+  },
+  {
+   "name": "bug",
+   "by": "kachawla"
+  }
+ ],
+ "assignees": [
+  "kachawla"
+ ],
+ "body": "### Steps to reproduce\n\nUnverified. Found by code reading while investigating #14166.\n\n1. In a region where Cloud Control serves `AWS::DMS::ReplicationInstance` (FULLY_MUTABLE in us-west-2, us-east-1, eu-central-1, and ap-northeast-1 as of Dec 10, 2026), deploy a replication instance through Radius.\n2. Reference it from another template with `existing` and its properties, or read it with UCP's `POST :get`.\n\n### Observed behavior\n\nWhen Cloud Control serves a type that has a native handler, UCP still uses the native schema, including its `primaryIdentifier` (`routeType` in `pkg/ucp/frontend/controller/awsproxy/native.go`). For three types, that identifier differs from the one in AWS's schema:\n\n| Type | Native schema | AWS's schema |\n|---|---|---|\n| `AWS::DMS::ReplicationInstance` | `Id` (the instance name) | `ReplicationInstanceArn` |\n| `AWS::DocDB::DBInstance` | `Id` | `DBInstanceIdentifier` |\n| `AWS::LakeFormation::DataLakeSettings` | `Id` | `CatalogId` and `UniqueId` |\n\nCreate, redeploy, and delete probably work, because UCP saves the identifier Cloud Control returns on the record and reuses it. Paths that build the identifier from template properties with the schema (`identifierFromProperties` in `pkg/ucp/frontend/controller/awsproxy/engine.go`), such as `existing` references and `POST :get`, may send Cloud Control the native `Id` value. For DMS, that's the name where Cloud Control expects the ARN, so the read would come back not found.\n\n### Desired behavior\n\n`existing` references and `POST :get` resolve these types through Cloud Control.\n\n### Workaround\n\nNone known.\n\n### rad Version\n\n`main` (7f57b6775)\n\n### Operating system\n\nN/A\n\n### Additional context\n\nFound while sweeping native handlers for #14166 ([sweep](https://github.com/radius-project/radius/issues/14166#issuecomment-7571876428)). Possible fixes: use AWS's `primaryIdentifier` when Cloud Control serves a type, or declare these types to keep their native handler (#14168 adds that per-handler routing declaration).",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": ":wave: @kachawla Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:05Z"
+}

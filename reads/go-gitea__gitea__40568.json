@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40568",
+ "repo": "go-gitea/gitea",
+ "number": 40568,
+ "title": "Editing a wiki page with a raw non-ASCII file name creates a duplicate page",
+ "state": "open",
+ "author": "pearlab0x",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-27",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "pearlab0x"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\n28.4.0 (also on main)\n\n### What happened?\n\n1. Push a wiki page with git using a raw UTF-8 file name, e.g. `Café-menu.md`.\n2. Open the page in the web UI (it displays fine) and save an edit.\n\nExpected: `Café-menu.md` is updated.\n\nActual: the edit is committed as a new file `Caf%C3%A9-menu.md` and the original is left untouched. The page list shows two \"Café menu\" entries, both opening the new content. Deleting the original page from the UI fails with \"not found\".\n\nThe viewer falls back to the unescaped file name (`findEntryForFile`), but `prepareGitPath`, used by edit and delete, does not.\n\nRelated: #26630\n\n### How are you running Gitea?\n\nDocker (`gitea/gitea:28.4.0`), Linux, PostgreSQL.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40566",
+   "title": "feat(wiki)!: new wiki (sub-directory support, better filename, org-mode render)",
+   "state": "open",
+   "author": "pearlab0x",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:04Z"
+}

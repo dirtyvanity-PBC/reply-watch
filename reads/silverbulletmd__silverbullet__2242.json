@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/silverbulletmd/silverbullet/issues/2242",
+ "repo": "silverbulletmd/silverbullet",
+ "number": 2242,
+ "title": "Problem with special chars in page names on Windows",
+ "state": "open",
+ "author": "ivangretsky",
+ "assoc": "NONE",
+ "created": "2026-11-14",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "zefhemel"
+  },
+  {
+   "name": "sync",
+   "by": "zefhemel"
+  }
+ ],
+ "assignees": [
+  "zefhemel"
+ ],
+ "body": "The description below is an AI expansion of my [forum post](https://community.silverbullet.md/t/silverbullet-windows-report-issues-requests/4064/38).\n\nSilverBullet currently allows page names containing characters that are illegal in the Windows filesystem (such as :, \", *, ?, <, >, |, \\). When using SilverBullet Desktop on Windows or syncing a space from a non-Windows server (e.g., Linux), these filenames break synchronization, corrupt local state, and cause UI hangs.\n\n## Problems\n\n1. Sync Failures from Non-Windows Servers: Spaces hosted on Linux or macOS can contain valid filenames with characters like colons (:) or quotes (\"). Attempting to sync these spaces to a Windows client fails unless the files are manually renamed on the server beforehand.\n2. Conflict Files Break Sync by Design: System-generated sync conflict files include colons (:) in their timestamps/filenames. On Windows, creating or syncing these conflict files fails immediately, breaking the sync loop.\n3. Broken UI State on Local Creation: If a user creates a page on Windows using forbidden characters (e.g., Test: Page), the underlying file fails to write to disk, leaving a ghost entry in the UI that cannot be renamed or deleted and causes the interface to hang.\n\n## Proposed Solutions\n\n1. Default Safe Conflict Naming: Change the filename format for sync conflict files to avoid Windows-restricted characters (e.g., replacing : with - or _ in timestamps) so conflict resolution works cross-platform out of the box.\n2. Input Validation on Windows: Prevent or warn users when creating/renaming pages with characters disallowed by the host OS filesystem so the UI does not get stuck in an unrecoverable state.\n3. Configurable Filename Sanitization / Substitution Rules: Introduce optional, configurable regex or character-mapping rules applied on page creation or sync (e.g., mapping : to - or stripping \"), ideally bundled with built-in presets such as \"Windows-compatible\".",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "bitcoinRph/silverbullet-startos",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "GOXF/silverbullet",
+   "pushed": "2026-12-03",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "AGENTS.md",
+    "client/boot.ts",
+    "client/config_management/schema_lua.test.ts",
+    "client/workbench/configuration/configuration_view.tsx",
+    "client/workbench/configuration/schema.test.ts",
+    "docs/README.md",
+    "docs/zh-CN-localization-plan.md",
+    "docs/zh-CN-string-inventory.json",
+    "docs/zh-CN-work-orders.md",
+    "handoff/decisions.md",
+    "handoff/log.md",
+    "handoff/state.md",
+    "libraries/Library/Std/Config.md",
+    "package.json",
+    "plug-api/lib/i18n.test.ts",
+    "plug-api/lib/i18n.ts",
+    "plug-api/lib/locales/zh.ts",
+    "scripts/extract-i18n-strings.ts"
+   ]
+  },
+  {
+   "fork": "denospace/denospace",
+   "pushed": "2026-12-02",
+   "commits": 47,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "endosome/silverbullet",
+   "pushed": "2026-12-02",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:04Z"
+}

@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14071",
+ "repo": "radius-project/radius",
+ "number": 14071,
+ "title": "helm upgrade fails with a \"rad\" field-ownership conflict when it changes any ConfigMap value after rad install",
+ "state": "open",
+ "author": "alopsing",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "DariuszPorowski"
+  },
+  {
+   "name": "bug",
+   "by": "DariuszPorowski"
+  }
+ ],
+ "assignees": [
+  "willdavsmith"
+ ],
+ "body": "### Steps to reproduce\n\nTested on `main` at 3f324ad (chart `0.42.42-dev`, images `edge`), Helm v4.2.3, kind v0.33.0 (Kubernetes 1.37.0).\n\n1. Install with the CLI: `rad install kubernetes --chart deploy/Chart`\n2. Run a plain Helm upgrade that changes a value rendered into a ConfigMap, for example:\n\n   ```bash\n   helm upgrade radius deploy/Chart -n radius-system --reuse-values \\\n     --set rp.workerServer.dequeueInterval=2s --wait\n   ```\n\n### Expected behavior\n\nThe upgrade succeeds and `applications-rp-config` contains `dequeueInterval: \"2s\"`. The chart README documents this flow, for example \"add one of these values to your Helm upgrade\" for `rp.profilerEnabled=true` under Control plane profiling.\n\n### Observed behavior\n\n```text\nError: UPGRADE FAILED: conflict occurred while applying object radius-system/applications-rp-config /v1, Kind=ConfigMap: Apply failed with 1 conflict: conflict with \"rad\": .data.radius-self-host.yaml\n```\n\nChanging `global.prometheus.port=9091` fails the same way on `controller-config`, `dynamic-rp-config` and `applications-rp-config`.\n\nWhat I checked:\n\n- A same-values `helm upgrade --reuse-values` succeeds, so the release-verification flow fixed in #14035 still passes. The conflict only appears when a value changes.\n- `rad install` applies with field manager `rad` (`pkg/cli/helm/helmclient.go:59`). A plain Helm 4 upgrade then applies server-side under a different field manager and doesn't force conflicts, so any field whose value changes is owned by `rad` and rejected.\n- Adding `--force-conflicts` to the same command succeeds and the ConfigMap shows `dequeueInterval: \"2s\"`.\n- `rad upgrade kubernetes --set ...` with a changed value works.\n\n#14029 / #14035 fixed this for `.spec.strategy.rollingUpdate` on the controller Deployment. This is the same ownership conflict, but for every value change, so it isn't limited to one field.\n\n### Possible directions\n\nEither document that installations created with `rad` must be upgraded with `rad upgrade` (or `helm upgrade --force-conflicts`), or have `rad` apply with the same field manager Helm uses so that later `helm upgrade` runs don't conflict. I'm happy to help with either once a direction is chosen.\n\n### System information\n\n- rad CLI: built from `main` at 3f324ad\n- Helm: v4.2.3\n- Cluster: kind v0.33.0, Kubernetes v1.37.0, macOS arm64",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": ":wave: @alopsing Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/14070",
+   "title": "fix(chart): pass global.terraform.loglevel to the resource providers",
+   "state": "closed",
+   "author": "alopsing",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/radius-project/radius/pull/14116",
+   "title": "fix(helm): allow standalone Helm to change values after rad install",
+   "state": "open",
+   "author": "willdavsmith",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:05Z"
+}

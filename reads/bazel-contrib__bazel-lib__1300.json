@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/bazel-contrib/bazel-lib/issues/1300",
+ "repo": "bazel-contrib/bazel-lib",
+ "number": 1300,
+ "title": "2.x jq toolchain still selects jq 1.7 and cannot select 1.8.2",
+ "state": "open",
+ "author": "EricLiu2000",
+ "assoc": "NONE",
+ "created": "2026-10-15",
+ "updated": "2026-10-15",
+ "labels": [],
+ "assignees": [],
+ "body": "The `2.x` branch and release 2.22.5 still register jq 1.7 by default through `lib/private/jq_toolchain.bzl`. Its version table contains only 1.7, so callers cannot select jq 1.8.2 through the existing `jq(version = ...)` extension tag.\n\nThe renamed `bazel_lib` 3.x module removed this toolchain, but it can coexist with `aspect_bazel_lib` 2.x in a module graph. Upgrading `jq.bzl` therefore does not update the legacy binary registered by 2.x.\n\nFor example, `printf 'NAN123\\n' | jq '8 != .'` is accepted by jq 1.7 but is rejected as invalid JSON by jq 1.8.2. Applications that use the legacy toolchain should receive the corrected parser behavior without patching the version table locally.\n\nPlease add the jq 1.8.2 integrity entries for the five existing platforms and select it by default on `2.x`. The existing 1.7 entry can remain available for callers that explicitly request it. This is a narrow maintenance change; it does not require changing the legacy toolchain API or migrating consumers to a new module.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/bazel-contrib/bazel-lib/pull/1301",
+   "title": "fix(2.x): update the default jq toolchain to 1.8.2",
+   "state": "open",
+   "author": "EricLiu2000",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:03Z"
+}

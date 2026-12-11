@@ -1,0 +1,133 @@
+{
+ "url": "https://github.com/bazel-contrib/bazel-lib/issues/1312",
+ "repo": "bazel-contrib/bazel-lib",
+ "number": 1312,
+ "title": "`CopyToDirectory` action broken in v3.8.0 for workspaces with `aspect_bazel_lib@^2.20.2`",
+ "state": "open",
+ "author": "Silic0nS0ldier",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-13",
+ "updated": "2026-12-09",
+ "labels": [],
+ "assignees": [],
+ "body": "On attempting to upgrade to `bazel_lib@3.8.0` I came across an issue.\n\n```\n~/__wksp_path__ ❯ bazel build //__pkg__:pkg\n...\nINFO: Analyzed target //__pkg__:pkg (262 packages loaded, 7799 targets configured).\nERROR: /__wksp_path__/__pkg__/BUILD.bazel:6:12: Copying files to directory __pkg__/pkg failed: (Exit 1): copy_to_directory failed: error executing CopyToDirectory command (from _npm_package rule target //__pkg__:pkg) external/aspect_bazel_lib++toolchains+copy_to_directory_linux_amd64/copy_to_directory @bazel-out/k8-fastbuild/bin/__pkg__/pkg-0.params\n...\n2026/11/13 06:40:30 failed to open config file: open @bazel-out/k8-fastbuild/bin/__pkg__/pkg-0.params: no such file or directory\nTarget //__pkg__:pkg failed to build\n```\n\nFrom my investigation:\n\n1. v3 renamed `aspect_bazel_lib` to `bazel_lib`, making it easy for the 2 versions to co-exist.\n2. Since v2.20.2 (#1216) `aspect_bazel_lib` aliases the copy toolchain types from `bazel_lib`.\n   Its own toolchain registrations _were not_ removed. Depending on the order of registration, either v3 or v2 toolchain implementations are picked.\n3. v3.8.0 (#1310) `bazel_lib` changed the command line arguments provided to the `copy_to_directory` tool (uses a param file), which broke our workspace where `aspect_bazel_lib`'s toolchain registrations won out.\n\nSince 2.22.4 (#1229) `aspect_bazel_lib` forwards `copy_to_directory` to the `bazel_lib` implementation, so the fixing this should be as simple as removing v2's overlapping toolchain registrations.\n\n`copy_directory` may have also been broken (untested), the suggested workaround also removes the v2 toolchain registration for it.\n\n### Workaround\n\n```bzl\nbazel_dep(name = \"aspect_bazel_lib\", version = \"2.22.5\")\nsingle_version_override(\n    module_name = \"aspect_bazel_lib\",\n    patch_strip = 1,\n    patches = [\n        \"//:aspect_bazel_lib.patch\",\n    ],\n)\n```\n\n```diff\nFrom 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001\nFrom: Jordan Mele <redacted@example.com>\nDate: Fri, 13 Nov 2026 19:11:54 +1100\nSubject: [PATCH] Stop registering toolchains for aliased copy toolchain types\n\nSee https://github.com/bazel-contrib/bazel-lib/issues/1312\n---\n MODULE.bazel | 2 --\n 1 file changed, 2 deletions(-)\n\ndiff --git a/MODULE.bazel b/MODULE.bazel\nindex 0d38d9b..a377607 100644\n--- a/MODULE.bazel\n+++ b/MODULE.bazel\n@@ -36,8 +36,6 @@ bazel_lib_toolchains.bats()\n use_repo(bazel_lib_toolchains, \"bats_toolchains\", \"bsd_tar_toolchains\", \"copy_directory_toolchains\", \"copy_to_directory_toolchains\", \"coreutils_toolchains\", \"expand_template_toolchains\", \"jq\", \"jq_toolchains\", \"yq\", \"yq_toolchains\", \"zstd_toolchains\")\n \n register_toolchains(\n-    \"@copy_directory_toolchains//:all\",\n-    \"@copy_to_directory_toolchains//:all\",\n     \"@jq_toolchains//:all\",\n     \"@yq_toolchains//:all\",\n     \"@coreutils_toolchains//:all\",\n\n```",
+ "comments": [
+  {
+   "author": "fmeum",
+   "assoc": "MEMBER",
+   "date": "2026-11-13",
+   "body": "Could you send a PR?"
+  },
+  {
+   "author": "Silic0nS0ldier",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-19",
+   "body": "@fmeum Any chance of a new v2 release being cut, so this fix is out in the wild without needing to be patched in?"
+  },
+  {
+   "author": "fmeum",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "Sure, I need approval on https://github.com/bazel-contrib/bazel-lib/pull/1315 to get the release unstuck. I don't have a sufficient level of access to the repo to change repo settings."
+  },
+  {
+   "author": "njlr",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "https://github.com/bazel-contrib/bazel-lib/pull/1315 is now merged so this is unstuck?"
+  },
+  {
+   "author": "fmeum",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "Not completely, turns out we also need https://github.com/bazel-contrib/bazel-lib/issues/1327."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/bazel-contrib/bazel-lib/pull/1313",
+   "title": "fix: Remove toolchain registrations that can shadow `bazel_lib`'s",
+   "state": "closed",
+   "author": "Silic0nS0ldier",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/dfinity/ic/pull/12155",
+   "title": "chore(bazel): upgrade aspect_bazel_lib from 2.19.3 to 2.22.5",
+   "state": "closed",
+   "author": "basvandijk",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/dfinity/ic/pull/12157",
+   "title": "chore(bazel): upgrade rules_oci from 2.0.0 to 2.3.5",
+   "state": "closed",
+   "author": "basvandijk",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/devhusdk/rules_dx/pull/15072",
+   "title": "patches: register aspect_bazel_lib's aliased toolchains only once",
+   "state": "closed",
+   "author": "TrapsterDK",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/bazelbuild/bazel-central-registry/pull/12280",
+   "title": "aspect_bazel_lib@2.22.7",
+   "state": "closed",
+   "author": "fmeum",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/bazel-contrib/bazel-lib/pull/1327",
+   "title": "chore(2.x): create releases as drafts until published to the BCR",
+   "state": "open",
+   "author": "fmeum",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "d855adb6c8befce0d4f3965d69fddc010911cd5d",
+   "repo": "bazel-contrib/bazel-lib",
+   "by": "fmeum",
+   "date": "2026-11-14"
+  },
+  {
+   "sha": "769d982d02a80cf7adb8270fc428a5dff2507a60",
+   "repo": "dfinity/ic",
+   "by": "basvandijk",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "d1f97a50b65bca194479cd80004907b68feb90cf",
+   "repo": "dfinity/ic",
+   "by": "basvandijk",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "82443d8542355c8100c7a82a86419ceb93406f22",
+   "repo": "dfinity/ic",
+   "by": "basvandijk",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "53c10d95f5b10b42908cb6c8c1801196c74c9f5e",
+   "repo": "AleDema/ic",
+   "by": "AleDema",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "9065fe73c2b1275da5c7a49f0c23e935a6820b15",
+   "repo": "robin-liquidium/ic",
+   "by": "robin-liquidium",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:03Z"
+}

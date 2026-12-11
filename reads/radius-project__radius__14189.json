@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14189",
+ "repo": "radius-project/radius",
+ "number": 14189,
+ "title": "Test_AWS_ListResources returns 400 when the AWS LogGroup handler reports a missing group",
+ "state": "open",
+ "author": "nicolejms",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "nicolejms"
+  },
+  {
+   "name": "bug",
+   "by": "nicolejms"
+  },
+  {
+   "name": "flaky-test",
+   "by": "nicolejms"
+  }
+ ],
+ "assignees": [
+  "nicolejms"
+ ],
+ "body": "## Bug information\r\n\r\n### Steps to reproduce\r\n\r\nRun `Test_AWS_ListResources` in the cloud functional suite. It creates a unique CloudWatch log group, waits for creation, then lists the LogGroup collection through UCP. This failure is intermittent; no deterministic reproduction is known.\r\n\r\nObserved run: https://github.com/radius-project/radius/actions/runs/48656686773/attempts/1\r\nFailed job: https://github.com/radius-project/radius/actions/runs/48656686773/job/149554114926\r\nStep: `Run functional tests`\r\nCommit: `836d717f98bd3a3010ad61bf39827a44b4653891`\r\nPR: #13480\r\nExact test: `Test_AWS_ListResources`\r\n\r\n### Observed behavior\r\n\r\nThe assertion expects HTTP 200 but gets HTTP 400:\r\n\r\n```text\r\nInvalidRequestException\r\nAWS::Logs::LogGroup Handler returned status FAILED:\r\nThe specified log group does not exist.\r\n(Service: CloudWatchLogs, Status Code: 400)\r\n```\r\n\r\nOne matching failure was found among the 34 failed workflow runs inspected in the run-creation window 2026-12-10 00:09:14 UTC through 2026-12-11 00:09:14 UTC. This is a failure inventory, not a flake rate; it excludes successful test executions.\r\n\r\n### Desired behavior\r\n\r\nA valid list request succeeds. If AWS rejects it, service logs provide the AWS resource type, region, operation, HTTP status, error code, and outer AWS request ID, linked to the existing UCP request context. This should let us trace the AWS call without logging credentials, resource properties, request bodies, or headers.\r\n\r\n### Workaround\r\n\r\nNo verified workaround for this recurrence. Do not retry every HTTP 400 or weaken the assertion.\r\n\r\n## System information\r\n\r\n### rad Version\r\n\r\nCI build at `836d717f98bd3a3010ad61bf39827a44b4653891`.\r\n\r\n### Operating system\r\n\r\nGitHub Actions Linux runner; AWS test region `us-west-2`.\r\n\r\n### Additional context\r\n\r\nThis is a new defect for the recurrence discussed on closed #10556:\r\nhttps://github.com/radius-project/radius/issues/10556#issuecomment-7603833678\r\n\r\nThe old issue establishes recurrence of the test/status pair, not proof of the same root cause. The AWS response identifies a CloudWatch Logs handler failure. A shared-account create/delete visibility race is plausible but unproved. Product versus test defect, and causality from #13480, remain unresolved.\r\n\r\nThe PR changes shared authorization and request handling, so unchanged list-controller code alone cannot rule out an indirect effect. A nearby main-queue run had a successful UCP cloud job: https://github.com/radius-project/radius/actions/runs/48654442774/job/149545330583. This is suite-level evidence, not proof that this exact test executed.\r\n\r\nThe maintainer requested this defect and a diagnostics-only draft PR in the current investigation. This session owns that bounded change. The PR will preserve response handling and retries and will not close this root-cause defect. Live cloud reproduction is outside the authorized scope.\r\n",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": ":wave: @nicolejms Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Automatic assignment to the Copilot coding agent is not configured (missing `COPILOT_ASSIGN_PAT` repository secret — see [Automatic triggering](https://github.com/radius-project/radius/blob/main/docs/contributing/contributing-code/contributing-code-tests/investigating-flaky-tests.md#automatic-triggering)). Run the [`radius-investigate-flaky-test`](https://github.com/radius-project/radius/blob/main/.github/skills/radius-investigate-flaky-test/SKILL.md) skill manually to investigate this flake."
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "nicolejms",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "<!-- radius-ci-monitor:48656686773:attempt-1:listresources-diagnostics -->\r\n\r\nDraft diagnostics PR: #14190. This keeps the root-cause defect open.\r\n\r\n**Evidence:** [Run 48656686773, attempt 1](https://github.com/radius-project/radius/actions/runs/48656686773/attempts/1), commit `836d717f98bd3a3010ad61bf39827a44b4653891`, [Run ucp-cloud functional tests, job 149554114926](https://github.com/radius-project/radius/actions/runs/48656686773/job/149554114926), step `Run functional tests`. Exact test: `Test_AWS_ListResources`, expected HTTP 200, got 400. AWS returned `InvalidRequestException` from the LogGroup handler: `The specified log group does not exist`.\r\n\r\n**Frequency:** The earlier [findings on closed #10556](https://github.com/radius-project/radius/issues/10556#issuecomment-7603833678) report **1 / 100 completed success-or-failure workflow runs inspected**, for runs created 2026-12-09 23:07:14 UTC through 2026-12-10 23:07:14 UTC. This is a workflow-run proxy, not a confirmed test execution rate. The only counted matching failure is [48656686773](https://github.com/radius-project/radius/actions/runs/48656686773). This diagnostic change reuses that documented sample; it does not claim a new measurement or count repeated unit tests as live flake executions.\r\n\r\n**Root cause:** Still unresolved. AWS fails while listing the shared LogGroup collection. The logs do not identify the missing group or prove a concurrent delete or visibility delay. Product versus test defect, and causality from #13480, are not established. The existing list controller returns the error through `HandleAWSError`; its client-fault path returns HTTP 400 without the server-fault diagnostic log. That explains a gap in our diagnostics, not the AWS failure itself.\r\n\r\n**Options and recommendation:** Do not retry every HTTP 400, suppress the error, or change the assertion. First capture the outer Cloud Control request metadata and use it to trace the failing AWS call. If evidence later confirms a transient test dependency, apply `pkg/retry` only to that condition. If Radius mishandles a valid list operation, make a product fix with regression coverage.\r\n\r\n**Applied diagnostic change:** Commit `f8a9e2d97f32b321925a9d29c2a2dfeb2825d869` adds an info-level `AWS Cloud Control list failed` entry at the Cloud Control list call site. It records service, operation, resource type, region, and available HTTP status, error code, and outer AWS request ID. It preserves the logger's request context. It does not record raw errors, bodies, headers, or resource properties; it makes no additional AWS calls and does not change response handling or retries.\r\n\r\n**Validation:**\r\n\r\n- `go test ./pkg/ucp/frontend/controller/awsproxy -run Test_ListAWSResources_Diagnostics -count=100 -race -timeout=5m`: passed on WSL Linux arm64. All 100 iterations passed, with all four cases per iteration. These verify diagnostics, not a fix for the live failure.\r\n- `CGO_ENABLED=0 go test ./pkg/ucp/frontend/controller/awsproxy -count=1 -timeout=5m`: passed on native Windows arm64.\r\n- `CGO_ENABLED=0 go test ./pkg/ucp/... -timeout=30m`: passed on native Windows arm64, including UCP integration packages.\r\n- `make test-unit-ucp GOTEST_OPTS=-race`: did not complete in WSL. Subsequent WSL commands failed with `Wsl/Service/WSAETIMEDOUT`; the waiting command was stopped. Windows excludes Linux-only tests, so its successful suite is not a Linux race-suite pass.\r\n- `make spellcheck`: passed, 300 files checked and no issues.\r\n- Pinned Markdown table check and `git diff --check`: passed. Pinned Markdown lint reports the same seven MD004/MD032 violations at lines 8-13 in both the current AWS doc and its unchanged HEAD version; no new violations were introduced.\r\n\r\nNo shell scripts changed. No cloud resources were changed, and no CI workflow was rerun. The live test and its repeated cloud validation were not run. The issue remains assigned to @nicolejms; the automatic workflow confirmed that Copilot assignment is unavailable. No competing fix was started.\r\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/14190",
+   "title": "fix(ucp): log metadata for failed Cloud Control list calls",
+   "state": "open",
+   "author": "nicolejms",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T07:04Z"
+}
