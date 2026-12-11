@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/keploy/keploy/issues/5593",
+ "repo": "keploy/keploy",
+ "number": 5593,
+ "title": "[bug]: keploy contract generate emits a non-nullable object schema for a recorded JSON null body",
+ "state": "open",
+ "author": "rishav-raj-genx",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rishav-raj-genx"
+  },
+  {
+   "name": "keploy",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### 👀 Is there an existing issue for this?\n\n- [x] I have searched and didn't find similar issue\n\n### 👍 Current behavior\n\nWhen generating an OpenAPI 3 contract from a recorded HTTP test case whose body is a valid JSON `null` document (for example, a `200 OK` response with body `null`), `SchemaForBody` in `pkg/service/contract/utils.go:375-397` emits a non-nullable `object` schema (`type: object`, `nullable: false`) that rejects the recorded `null` value during schema validation.\n\n**Why this happens (`pkg/service/contract/utils.go`):**\n1. `decodeJSONBody` (`utils.go:87-104`) decodes an empty recorded body (`\"\"`) into an empty `map[string]interface{}{}`, whereas a recorded JSON `\"null\"` decodes via `json.Decoder` to `nil`.\n2. In `SchemaForBody` (`utils.go:378-382`), `body == nil` is grouped into the same branch as `map[string]interface{}`:\n   ```go\n   if _, isObject := body.(map[string]interface{}); isObject || body == nil {\n       return models.Schema{Type: \"object\", Properties: objectProps}\n   }\n   ```\n3. As a result, `Nullable` remains `false`. OpenAPI document-level validation passes only because `kin-openapi` skips `nil` examples, while validating the recorded `null` response directly against the generated response schema via `schema.VisitJSON(nil)` fails with `Value is not nullable`.\n\n*(Note: PR #4466 fixed scalar root bodies in `SchemaForBody` but kept `body == nil` returning a non-nullable object schema.)*\n\n**Expected Behavior:**\n- A recorded JSON `null` body (including whitespace-padded `null`) should produce a nullable schema (`nullable: true`) so `schema.VisitJSON(nil)` accepts the recorded payload.\n- Empty/absent bodies and regular JSON objects (`{}`) should remain non-nullable (`nullable: false`).\n\n### 👟 Steps to Replicate\n\n1. Construct a recorded `models.HTTPDoc` for a `GET` request returning HTTP `200` with `Content-Type: application/json` and body `\"null\"`.\n2. Convert the recorded test case into an OpenAPI document using Keploy's contract generator (`pkg/service/contract`).\n3. Load the generated OpenAPI document with `kin-openapi` (`openapi3.NewLoader().LoadFromData(...)`) and validate the recorded `nil` JSON payload against the `200` response schema using `schema.VisitJSON(nil)`.\n4. Observe that the generated schema has `type: object` and `nullable: false`, and `VisitJSON(nil)` fails with `Value is not nullable`.\n\n### 📜 Logs (if any)\n\n```text\n$ go test -v -count=1 ./pkg/service/contract -run '^TestContractRepro.*Null'\n=== RUN   TestContractReproNullResponse\n    contract_repro_test.go:85: OpenAPI document validation: PASS (nil examples are skipped)\n    contract_repro_test.go:87: recorded HTTP 200 body: null; schema type: &[object]; nullable: false\n    contract_repro_test.go:93: recorded response validation: Value is not nullable\n    Schema:\n      {\n        \"type\": \"object\"\n      }\n\n    Value:\n      null\n--- FAIL: TestContractReproNullResponse (0.00s)\nFAIL\nFAIL\tgo.keploy.io/server/v3/pkg/service/contract\t0.805s\nFAIL\n```\n\n<img width=\"1440\" height=\"482\" alt=\"image\" src=\"https://github.com/user-attachments/assets/139190c9-0f54-40df-b3d1-c8b0de0ef899\" />\n\n<!-- Drag and drop Screenshot 2026-12-11 at 11.29.14 AM.png right below this line -->\n\n### 💻 Operating system\n\nMacOS\n\n### 🧾 System Info (`uname -a`)\n\nDarwin GenX-Knight-4 25.6.0 Darwin Kernel Version arm64\n\n### 📦 OS Release Info (`cat /etc/os-release`)\n\nN/A (macOS arm64; OS-independent OpenAPI schema generation in pkg/service/contract)\n\n### 🐳 Docker Info (if applicable)\n\nN/A (Reproduced directly via Go unit test on pkg/service/contract)\n\n### 🧱 Your Environment\n\nLocal development machine (macOS Apple Silicon darwin/arm64, Go 1.24+)\n\n### 🎲 Version\n\nmain branch (commit f4b6a10c / v3-dev)\n\n### 📦 Repository\n\nkeploy\n\n### 🤔 What use case were you trying? (optional)\n\nGenerating OpenAPI contracts with `keploy contract generate` from recorded HTTP endpoints that return a valid JSON `null` response body and validating recorded responses against the generated schema.",
+ "comments": [
+  {
+   "author": "rishav-raj-genx",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "### Issue Understanding\nIn `pkg/service/contract/utils.go`, `decodeJSONBody` decodes an empty recorded body into an empty `map[string]interface{}{}`, whereas a recorded JSON `null` body decodes to `nil`. `SchemaForBody` currently handles both `map[string]interface{}` and `body == nil` in the same branch (`models.Schema{Type: \"object\", Properties: objectProps}`), leaving `Nullable: false`. Validating the recorded `null` payload against the generated OpenAPI schema with `schema.VisitJSON(nil)` therefore fails with `Value is not nullable`.\n\n### Proposed Approach\n1. **Separate `body == nil` (JSON `null`) from empty/object maps in `SchemaForBody` (`pkg/service/contract/utils.go`):**\n   - Handle `body == nil` explicitly by returning `models.Schema{Type: \"object\", Nullable: true}`, while keeping `map[string]interface{}` (including empty recorded bodies and `{}`) non-nullable.\n   - Verify all callers of `decodeJSONBody` and `SchemaForBody` across `pkg/service/contract` (including whitespace-only empty bodies and both request/response body paths) so empty bodies never inadvertently pass `nil` and non-null schemas remain unchanged in serialized OpenAPI output.\n2. **Unit Tests (`pkg/service/contract/`):**\n   - Add regression tests verifying JSON `null` and whitespace-padded `null` bodies produce a nullable schema that passes both OpenAPI document validation and `schema.VisitJSON(nil)`, while empty bodies, `{}`, scalar roots, and arrays stay non-nullable.\n\n### Claim\nI have verified the reproduction and fix locally on `pkg/service/contract` and am opening the linked PR shortly."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/keploy/keploy/pull/5594",
+   "title": "fix(contract): mark OpenAPI schema nullable for recorded JSON null bodies",
+   "state": "open",
+   "author": "rishav-raj-genx",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:03Z"
+}

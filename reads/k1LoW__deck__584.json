@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/k1LoW/deck/issues/584",
+ "repo": "k1LoW/deck",
+ "number": 584,
+ "title": "bug: reordering images on a slide is not applied to an existing slide",
+ "state": "open",
+ "author": "k1LoW",
+ "assoc": "OWNER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "k1LoW"
+  }
+ ],
+ "assignees": [],
+ "body": "### Version\n\n1.24.6\n\n### What happened?\n\nOn a slide that `deck apply` has already created, changing only the order of its images (for example swapping two `![alt](path)` images) is not reflected on the next `deck apply`. The images stay in the image placeholders they were first placed into. `deck apply --watch` also reports that nothing changed.\n\nI expected the images to be placed into the placeholders in the new order, the same way a newly created slide gets them.\n\n#### Cause\n\nBoth comparisons that decide whether a slide changed ignore the order of images.\n\n- `Slide.Equal` (`compare.go`) compares images with `imagesEquivalent`, which sorts both lists by link and checksum before comparing them. `generateUpdateActions` (`action.go`) then sees the slide as unchanged and emits no update.\n- `contentEqual` (`md/md.go`), used by `--watch` to detect changed pages, also sorts the image checksums before comparing them.\n\nSince images are placed into the image placeholders in order, the order is part of what the slide shows, but a reorder alone produces an \"equal\" slide. This also applies to images converted from code blocks with `codeBlockToImageCommand`, for example when a code block is moved across a Markdown image.\n\nThis was found in Copilot's review of #583 (https://github.com/k1LoW/deck/pull/583#discussion_r4884759087, https://github.com/k1LoW/deck/pull/583#discussion_r4884759128). It predates that PR and is out of its scope.\n\n#### Steps to reproduce\n\n1. Use a layout with two image placeholders.\n2. `deck apply` a page with two images, `![a](a.png)` then `![b](b.png)`.\n3. Swap the two images in the Markdown.\n4. `deck apply` again (or save while `deck apply --watch` is running).\n5. The slide keeps `a.png` in the first placeholder and `b.png` in the second.\n\n### error.json\n\nN/A (no error occurs)",
+ "comments": [
+  {
+   "author": "Beehtrix",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "A PR is up for this: #586 (order-sensitive image comparison in `Slide.Equal` and `contentEqual`, with tests that fail on the current main)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/k1LoW/deck/pull/586",
+   "title": "fix: apply image reordering to an existing slide",
+   "state": "open",
+   "author": "Beehtrix",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:03Z"
+}

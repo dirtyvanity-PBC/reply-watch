@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/google/adk-go/issues/2916",
+ "repo": "google/adk-go",
+ "number": 2916,
+ "title": "workflow: a panic in a node wrapped by ParallelWorker causes the whole process to exit",
+ "state": "open",
+ "author": "Trainingcqy",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "indurireddy-TF"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the Bug:**\n\nAt [`workflow/parallel_worker.go:157`](https://github.com/google/adk-go/blob/0759cf309ff654fa6425f046e5ab6041b9c210d8/workflow/parallel_worker.go#L157), `ParallelWorker.Run` starts a goroutine for each item, and the goroutine has no recover:\n\n```go\ngo n.runWorker(itemCtx, i, item, sem, resCh, &wg, reportFailure)\n```\n\nWhen a node that the scheduler runs directly panics, the recover at [`workflow/scheduler.go:533-543`](https://github.com/google/adk-go/blob/0759cf309ff654fa6425f046e5ab6041b9c210d8/workflow/scheduler.go#L533-L543) turns the panic into the node's error `node \"<name>\" panicked`. When the same node is wrapped by `ParallelWorker`, its panic causes the whole process to exit.\n\nFor example, when a function node runs `doc[\"title\"].(string)` on each item and one item has no `title`, the process exits.\n\n**Steps to Reproduce:**\n\n1. Check out main at `0759cf30` and save the test from Minimal Reproduction Code as `internal/reprotest/parallel_worker_panic_test.go`.\n2. Run `go test -count=1 -v -run TestParallelWorkerNodePanic ./internal/reprotest/`.\n\n**Expected Behavior:**\n\nAs when the scheduler runs this node directly, only this run fails: the run ends with the error `node \"title\" panicked`, and the process keeps running.\n\n**Observed Behavior:**\n\nThe test process exits because of the panic and prints:\n\n```text\npanic: interface conversion: interface {} is nil, not string\n```\n\n**Environment Details:**\n\n - ADK Library Version: main `0759cf30`\n - OS: Windows 11\n - Go Version: 1.26.11\n\n**Model Information:**\n - Which model is being used: N/A\n\n---\n\n**Logs:**\n\n<details>\n<summary>Log</summary>\n\n```text\n=== RUN   TestParallelWorkerNodePanic\npanic: interface conversion: interface {} is nil, not string\n\ngoroutine 13 [running]:\ngoogle.golang.org/adk/v2/internal/reprotest.TestParallelWorkerNodePanic.func2({0xa0?, 0x7ff61d7ef5e0?}, 0xf6b82a22820?)\n\t.../internal/reprotest/parallel_worker_panic_test.go:21 +0x5c\ngoogle.golang.org/adk/v2/internal/reprotest.TestParallelWorkerNodePanic.NewFunctionNode[...].func5({0x7ff61d0201e0, 0xf6b82a20cc0})\n\t.../workflow/function_node.go:265 +0x1ad\ngoogle.golang.org/adk/v2/workflow.(*FunctionNode).Run.func1(0xf6b82a144e0)\n\t.../workflow/function_node.go:326 +0x63\ngoogle.golang.org/adk/v2/workflow.(*ParallelWorker).runWrappedOnce(0xf6b829d6b80, {0x7ff61d17f500, 0xf6b82a22640}, {0x7ff61d0201e0, 0xf6b82a20cc0})\n\t.../workflow/parallel_worker.go:259 +0x1c2\ngoogle.golang.org/adk/v2/workflow.(*ParallelWorker).runWorker(0xf6b829d6b80, {0x7ff61d17f500, 0xf6b82a22640}, 0x1, {0x7ff61d0201e0, 0xf6b82a20cc0}, 0x0?, 0xf6b82a0b8f0, 0x0?, 0xf6b82a14460)\n\t.../workflow/parallel_worker.go:211 +0x105\ncreated by google.golang.org/adk/v2/workflow.(*ParallelWorker).Run.func1 in goroutine 11\n\t.../workflow/parallel_worker.go:157 +0x805\nFAIL\tgoogle.golang.org/adk/v2/internal/reprotest\t0.579s\nFAIL\n```\n\n</details>\n\n**Additional Context:**\n\nA [review of #2187](https://github.com/google/adk-go/pull/2187#pullrequestreview-5812838733) mentioned this problem.\n\n**Minimal Reproduction Code:**\n\n```go\npackage reprotest\n\nimport (\n\t\"testing\"\n\n\t\"google.golang.org/genai\"\n\n\t\"google.golang.org/adk/v2/agent\"\n\t\"google.golang.org/adk/v2/agent/workflowagent\"\n\t\"google.golang.org/adk/v2/runner\"\n\t\"google.golang.org/adk/v2/session\"\n\t\"google.golang.org/adk/v2/workflow\"\n)\n\nfunc TestParallelWorkerNodePanic(t *testing.T) {\n\tdocs := workflow.NewFunctionNode(\"docs\", func(agent.Context, any) ([]map[string]any, error) {\n\t\t// The second document has no title.\n\t\treturn []map[string]any{{\"title\": \"ADK\"}, {}}, nil\n\t}, workflow.NodeConfig{})\n\ttitle := workflow.NewFunctionNode(\"title\", func(_ agent.Context, doc map[string]any) (string, error) {\n\t\treturn doc[\"title\"].(string), nil\n\t}, workflow.NodeConfig{})\n\ttitles, err := workflow.NewParallelWorker(\"titles\", title, 0, workflow.NodeConfig{})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\twf, err := workflowagent.New(workflowagent.Config{Name: \"wf\", Edges: workflow.Chain(workflow.Start, docs, titles)})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tr, err := runner.New(runner.Config{AppName: \"app\", Agent: wf, SessionService: session.InMemoryService(), AutoCreateSession: true})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tfor _, err := range r.Run(t.Context(), \"u\", \"s\", genai.NewContentFromText(\"go\", genai.RoleUser), agent.RunConfig{}) {\n\t\tif err != nil {\n\t\t\tt.Logf(\"run error: %v\", err)\n\t\t}\n\t}\n}\n```\n\n**How often has this issue occurred?:**\n\n - Always (100%)\n",
+ "comments": [
+  {
+   "author": "indurireddy-TF",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "Hi @Trainingcqy, thank you for reporting this issue and opening PR #2917.\n\nI reproduced this locally using your example. When the second document omits the title field, doc[\"title\"].(string) panics inside ParallelWorker.runWrappedOnce() (called from runWorker() in a separate goroutine):\n\n```\npanic: interface conversion: interface {} is nil, not string\n\ngoroutine 13 [running]:\ngoogle.golang.org/adk/v2/internal/reprotest.TestParallelWorkerNodePanic.func2({0xb3fd6e?, 0x5?}, 0x0?)\n\t/usr/local/google/home/indurireddy/adk-go_local/internal/reprotest/TEST_test.go:21 +0x5c\ngoogle.golang.org/adk/v2/workflow.newFunctionNodeWithResolvedSchemas[...].func1({0x1229550, 0x179037c1bf0})\n\t/usr/local/google/home/indurireddy/adk-go_local/workflow/function_node.go:265 +0x1ad\ngoogle.golang.org/adk/v2/workflow.(*FunctionNode).Run.func1(0x179037d4180)\n\t/usr/local/google/home/indurireddy/adk-go_local/workflow/function_node.go:326 +0x63\ngoogle.golang.org/adk/v2/workflow.(*ParallelWorker).runWrappedOnce(0x17903796b80, {0x135b158, 0x179037a7e00}, {0x1229550, 0x179037c1bf0})\n\t/usr/local/google/home/indurireddy/adk-go_local/workflow/parallel_worker.go:259 +0x1e3\ngoogle.golang.org/adk/v2/workflow.(*ParallelWorker).runWorker(0x17903796b80, {0x135b158, 0x179037a7e00}, 0x1, {0x1229550, 0x179037c1bf0}, 0x0?, 0x179037c3880, 0x0?, 0x179037d4100)\n\t/usr/local/google/home/indurireddy/adk-go_local/workflow/parallel_worker.go:211 +0x105\ncreated by google.golang.org/adk/v2/workflow.(*ParallelWorker).Run.func1 in goroutine 11\n\t/usr/local/google/home/indurireddy/adk-go_local/workflow/parallel_worker.go:157 +0x7ea\nFAIL\tgoogle.golang.org/adk/v2/internal/reprotest\t0.028s\nFAIL\n\n```\nBecause that worker goroutine runs outside the scheduler's recovery boundary, the unrecovered panic causes the entire process to exit. we will review the fix in #2917 and follow up there."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/google/adk-go/pull/2917",
+   "title": "fix(workflow): recover a panic in a node wrapped by ParallelWorker",
+   "state": "open",
+   "author": "Trainingcqy",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:03Z"
+}

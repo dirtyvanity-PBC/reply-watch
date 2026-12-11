@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/keploy/keploy/issues/5595",
+ "repo": "keploy/keploy",
+ "number": 5595,
+ "title": "[bug]: ClearTestCaseResults drops sibling test-set results in reportdb and StringToTestSetStatus rejects IGNORED and SCRIPT_FAULT",
+ "state": "open",
+ "author": "rishav-raj-genx",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rishav-raj-genx"
+  },
+  {
+   "name": "keploy",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### 👀 Is there an existing issue for this?\n\n- [x] I have searched and didn't find similar issue\n\n### 👍 Current behavior\n\nTwo report-state bugs reproduce on `main` (`adbf546983d7eb6125fd9f2c14611f2d46027ba7`):\n\n1. **`ClearTestCaseResults` wipes all sibling test sets in the same run (`pkg/platform/yaml/reportdb/db.go:60-65`):**\n   `ClearTestCaseResults(ctx, testRunID, testSetID)` takes a `testSetID` parameter so a test set can clear its previous attempt's in-memory results (called before every attempt in `pkg/service/replay/replay.go:1602-1610`), but ignores `testSetID` and replaces the entire run map:\n   ```go\n   func (fe *TestReport) ClearTestCaseResults(_ context.Context, testRunID string, testSetID string) {\n       fe.m.Lock()\n       defer fe.m.Unlock()\n\n       fe.tests[testRunID] = make(map[string][]models.TestResult)\n   }\n   ```\n   When `test-set-0` has already recorded results in `test-run-0`, clearing `test-set-1` (even before its first attempt) removes `test-set-0`'s in-memory results as well. A subsequent `GetTestCaseResults(ctx, \"test-run-0\", \"test-set-0\")` returns an empty slice and a `\"found no test results for test set with id: test-set-0\"` error.\n\n2. **`StringToTestSetStatus` omits defined `IGNORED` and `SCRIPT_FAULT` statuses (`pkg/models/testrun.go:1401-1422`):**\n   `pkg/models/testrun.go:1373-1384` defines both constants:\n   ```go\n   TestSetStatusFaultScript TestSetStatus = \"SCRIPT_FAULT\"\n   TestSetStatusIgnored     TestSetStatus = \"IGNORED\"\n   ```\n   Report writers persist these values directly via `string(status)` (for example, `pkg/service/replay/replay.go:2708-2718`). However, `StringToTestSetStatus` omits both cases and returns `invalid TestSetStatus value`. When `GetTestSetStatus` (`pkg/service/replay/replay.go:9458-9467`) reads a persisted report with status `IGNORED` or `SCRIPT_FAULT`, it returns `FAILED` along with a wrapped conversion error.\n\n**Expected Behavior:**\n- `ClearTestCaseResults` should remove only the specified `testSetID` entry under `testRunID`, preserving sibling test sets and other runs.\n- `StringToTestSetStatus` should parse all defined `TestSetStatus` constants (including `IGNORED` and `SCRIPT_FAULT`), while still returning an error for unknown values, so `GetTestSetStatus` returns the persisted status without error.\n\n### 👟 Steps to Replicate\n\n1. **Sibling test-set loss (`pkg/platform/yaml/reportdb/db.go`):**\n   - Create a `reportdb.New(...)` instance and insert a `models.TestResult` for `(\"test-run-0\", \"test-set-0\")` and optionally an earlier attempt for `(\"test-run-0\", \"test-set-1\")`.\n   - Call `db.ClearTestCaseResults(ctx, \"test-run-0\", \"test-set-1\")`.\n   - Call `db.GetTestCaseResults(ctx, \"test-run-0\", \"test-set-0\")` and observe that `test-set-0`'s result is gone and an error (`found no test results for test set with id: test-set-0`) is returned.\n\n2. **Status deserialization failure (`pkg/models/testrun.go` & `pkg/service/replay/replay.go`):**\n   - Call `models.StringToTestSetStatus(\"IGNORED\")` and `models.StringToTestSetStatus(\"SCRIPT_FAULT\")`; both fail with `invalid TestSetStatus value`.\n   - Persist a `models.TestReport` with `Status: string(models.TestSetStatusIgnored)` (or `TestSetStatusFaultScript`) via `reportdb.InsertReport`, then read it back via `replayer.GetTestSetStatus`; observe it returns `FAILED` with `failed to convert string to test set status: invalid TestSetStatus value`.\n\n### 📜 Logs (if any)\n\n```text\n$go test -v ./pkg/platform/yaml/reportdb -run '^TestReportStateRepro$' -count=1\n=== RUN   TestReportStateRepro/A7_ClearPreservesSiblingResults/retry\n    report_state_repro_test.go:41: A7: clear test-set-1: sibling test-set-0 before=1 after=0 err=🐰 Keploy: found no test results for test set with id: test-set-0\n=== RUN   TestReportStateRepro/A7_ClearPreservesSiblingResults/first_attempt\n    report_state_repro_test.go:41: A7: clear test-set-1: sibling test-set-0 before=1 after=0 err=🐰 Keploy: found no test results for test set with id: test-set-0\n=== RUN   TestReportStateRepro/A14_AllDefinedStatusesParse/SCRIPT_FAULT\n    report_state_repro_test.go:71: A14: parse(\"SCRIPT_FAULT\") = \"\", err=invalid TestSetStatus value; want \"SCRIPT_FAULT\", nil\n=== RUN   TestReportStateRepro/A14_AllDefinedStatusesParse/IGNORED\n    report_state_repro_test.go:71: A14: parse(\"IGNORED\") = \"\", err=invalid TestSetStatus value; want \"IGNORED\", nil\n=== RUN   TestReportStateRepro/A14_PersistedStatusLookup/IGNORED\n    report_state_repro_test.go:94: A14: persisted=\"IGNORED\" GetTestSetStatus=\"FAILED\" err=failed to convert string to test set status: invalid TestSetStatus value\n=== RUN   TestReportStateRepro/A14_PersistedStatusLookup/SCRIPT_FAULT\n    report_state_repro_test.go:94: A14: persisted=\"SCRIPT_FAULT\" GetTestSetStatus=\"FAILED\" err=failed to convert string to test set status: invalid TestSetStatus value\n--- FAIL: TestReportStateRepro (0.03s)\nFAIL\nFAIL\tgo.keploy.io/server/v3/pkg/platform/yaml/reportdb\t0.804s\n```\n\n<img width=\"1540\" height=\"1470\" alt=\"image\" src=\"https://github.com/user-attachments/assets/9f2a2ce2-697e-4d81-bc07-4392c8aeda11\" />\n\n### 💻 Operating system\n\nMacOS\n\n### 🧾 System Info (`uname -a`)\n\nDarwin GenX-Knight-4 25.6.0 Darwin Kernel Version arm64\n\n### 📦 OS Release Info (`cat /etc/os-release`)\n\nN/A (macOS arm64; OS-independent logic in pkg/platform/yaml/reportdb and pkg/models)\n\n### 🐳 Docker Info (if applicable)\n\nN/A (Reproduced directly via Go unit tests on pkg/platform/yaml/reportdb and pkg/models)\n\n### 🧱 Your Environment\n\nLocal development machine (macOS Apple Silicon darwin/arm64, Go 1.24+)\n\n### 🎲 Version\n\nmain branch (commit adbf546983d7eb6125fd9f2c14611f2d46027ba7 / v3-dev)\n\n### 📦 Repository\n\nkeploy\n\n### 🤔 What use case were you trying? (optional)\n\nRunning multi-test-set replays with retries/attempts while preserving completed sibling test-set results in `reportdb`, and querying persisted `IGNORED` or `SCRIPT_FAULT` test-set report statuses through `GetTestSetStatus`.",
+ "comments": [
+  {
+   "author": "rishav-raj-genx",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "### Issue Understanding\n1. **`ClearTestCaseResults` (`pkg/platform/yaml/reportdb/db.go:60-65`):** Replaces the entire `fe.tests[testRunID]` map with an empty map instead of clearing only `testSetID`. Because replay clears a set before every attempt (`pkg/service/replay/replay.go:1602-1610`), clearing `test-set-1` discards previously recorded in-memory results for sibling `test-set-0` in the same run.\n2. **`StringToTestSetStatus` (`pkg/models/testrun.go:1401-1422`):** Omits `SCRIPT_FAULT` (`TestSetStatusFaultScript`) and `IGNORED` (`TestSetStatusIgnored`) even though both constants are defined in `pkg/models/testrun.go:1373-1384` and persisted to report files. As a result, `GetTestSetStatus` (`pkg/service/replay/replay.go:9458-9467`) returns `FAILED` with an `invalid TestSetStatus value` error for valid persisted reports.\n\n### Proposed Approach\n1. **Scope `ClearTestCaseResults` to `testSetID` (`pkg/platform/yaml/reportdb/db.go`):**\n   - Replace `fe.tests[testRunID] = make(map[string][]models.TestResult)` with `delete(fe.tests[testRunID], testSetID)` under the existing mutex (verifying all `ClearTestCaseResults` implementations and `fe.tests` map initialization in `InsertTestCaseResult`/`GetTestCaseResults`).\n2. **Parse All Defined `TestSetStatus` Values (`pkg/models/testrun.go`):**\n   - Add `case \"SCRIPT_FAULT\": return TestSetStatusFaultScript, nil` and `case \"IGNORED\": return TestSetStatusIgnored, nil` to `StringToTestSetStatus`, confirming no other defined `TestSetStatus` constant is omitted.\n3. **Regression Tests (`pkg/platform/yaml/reportdb/`, `pkg/models/`):**\n   - Add `-race`-safe unit tests covering first-attempt and retry clearing with sibling sets and separate runs preserved, re-insertion after clear, parsing of all defined `TestSetStatus` constants plus invalid inputs, and round-trip `GetTestSetStatus` lookup for persisted `IGNORED` and `SCRIPT_FAULT` reports.\n\n### Claim\nI have verified the reproduction and fix locally across `pkg/platform/yaml/reportdb` and `pkg/models` and am opening the linked PR shortly."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/keploy/keploy/pull/5596",
+   "title": "fix(reportdb,models): scope ClearTestCaseResults to testSetID and parse IGNORED/SCRIPT_FAULT statuses",
+   "state": "open",
+   "author": "rishav-raj-genx",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:03Z"
+}
