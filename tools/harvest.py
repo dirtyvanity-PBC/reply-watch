@@ -10,6 +10,8 @@ for the most-downloaded packages' repos, and screeners read the cached list inst
   harvest.py fetch  [--repos harvest/repos.tsv] [--state harvest/state.json] [--out harvest/issues.json] [--budget 900]
       In the Action: open issues (sorted by update) and recent PRs for the stalest repos, with ETags.
       Keeps unassigned issues from the last year; marks issues a PR references, counts outside merges.
+  harvest.py read   <issue url>... [--out reads]
+      In the Action (issue-read.yml): one issue whole (body, label setters, every comment, PRs that reference it).
   harvest.py pick   [--issues FILE|-] [--top 60]
       Here: drop screened, contributed, skipped and backoff repos, score the rest, print issue URLs best first.
 
@@ -44,7 +46,8 @@ NOT_USER = re.compile(r"internal|untriaged|needs.?triage|known.?build.?error|blo
                       r"infrastructure|\bci\b|flaky|upstream|\brelease\b|backlog.?tracker|\bmeta\b|\bchore\b", re.I)
 CLAIM = re.compile(r"(i'?d like to|can i|could i|may i|let me|i'?ll|i will|i want to|i can)\s+(work on|take|pick|"
                    r"fix|tackle|handle|try)|working on (this|it|a fix)|assign (it |this )?to me|assign me|"
-                   r"i have a (fix|patch|branch)|pr (is )?(coming|incoming)|opened a pr", re.I)
+                   r"i have a (fix|patch|branch)|pr (is )?(coming|incoming)|opened a pr|"
+                   r"i'?m (taking|picking up|on) (this|it)", re.I)
 MAINTAINER = {"OWNER", "MEMBER", "COLLABORATOR"}
 REF = re.compile(r"(?:#|/issues/)(\d+)\b")
 
@@ -510,6 +513,76 @@ def load_known():
     return screened.known()
 
 
+# ---------- read one issue whole ----------
+
+ISSUE_URL = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)")
+
+
+def read_issue(url, token, get=gh_get):
+    """Everything a builder needs from one upstream issue: body, labels and who added them, assignees, every comment
+    with its author's role, and every PR that references it, open or closed. Cloud sessions can't read upstream
+    issues through the API and the page fetcher serves stale copies (12-11: three queued issues held a claim and an
+    owner fix in comments nobody could read), so the public Action reads them for us."""
+    m = ISSUE_URL.match(url or "")
+    if not m:
+        return {"url": url, "error": "not an issue url"}
+    repo, n = m.group(1), m.group(2)
+    st, it, _, _ = get(f"/repos/{repo}/issues/{n}", None, token)
+    if st != 200 or not it:
+        return {"url": url, "error": f"HTTP {st}"}
+    comments, events, page = [], [], 1
+    while page <= 5:
+        st, batch, _, _ = get(f"/repos/{repo}/issues/{n}/comments?per_page=100&page={page}", None, token)
+        if st != 200 or not batch:
+            break
+        comments += batch
+        page += 1
+        if len(batch) < 100:
+            break
+    page = 1
+    while page <= 5:
+        st, batch, _, _ = get(f"/repos/{repo}/issues/{n}/timeline?per_page=100&page={page}", None, token)
+        if st != 200 or not batch:
+            break
+        events += batch
+        page += 1
+        if len(batch) < 100:
+            break
+    labeled = {}
+    for e in events:
+        if e.get("event") == "labeled":
+            labeled[(e.get("label") or {}).get("name")] = (e.get("actor") or {}).get("login", "")
+    refs = {}
+    for e in events:
+        src = (e.get("source") or {}).get("issue") or {}
+        if e.get("event") == "cross-referenced" and "pull_request" in src:
+            refs[src.get("html_url")] = {"url": src.get("html_url"), "title": src.get("title", ""),
+                                         "state": src.get("state", ""), "author": (src.get("user") or {}).get("login", ""),
+                                         "merged": bool((src.get("pull_request") or {}).get("merged_at"))}
+        elif e.get("event") == "connected":
+            refs.setdefault("connected", {"url": "", "title": "a PR or branch was linked", "state": "", "author": "",
+                                          "merged": False})
+    claims = [c["user"]["login"] for c in comments
+              if c.get("author_association") not in MAINTAINER and CLAIM.search(c.get("body") or "")]
+    return {
+        "url": url, "repo": repo, "number": int(n), "title": it.get("title", ""), "state": it.get("state", ""),
+        "author": (it.get("user") or {}).get("login", ""), "assoc": it.get("author_association", ""),
+        "created": (it.get("created_at") or "")[:10], "updated": (it.get("updated_at") or "")[:10],
+        "labels": [{"name": l.get("name"), "by": labeled.get(l.get("name"), "")} for l in it.get("labels", [])],
+        "assignees": [a.get("login") for a in it.get("assignees") or []],
+        "body": it.get("body") or "",
+        "comments": [{"author": (c.get("user") or {}).get("login", ""), "assoc": c.get("author_association", ""),
+                      "date": (c.get("created_at") or "")[:10], "body": c.get("body") or ""} for c in comments],
+        "comment_count": it.get("comments", 0), "prs": list(refs.values()), "claims": claims,
+        "read_at": utcnow().strftime("%Y-%m-%dT%H:%MZ"),
+    }
+
+
+def read_name(url):
+    m = ISSUE_URL.match(url or "")
+    return f"{m.group(1).replace('/', '__')}__{m.group(2)}.json" if m else None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -529,6 +602,9 @@ def main(argv=None):
     d.add_argument("--out", default="harvest/scouted.tsv")
     d.add_argument("--extra", default="harvest/extra.txt")
     d.add_argument("--queries", type=int, default=24)
+    r = sub.add_parser("read")
+    r.add_argument("urls", nargs="+")
+    r.add_argument("--out", default="reads")
     c = sub.add_parser("pick")
     c.add_argument("--issues", default="-")
     c.add_argument("--top", type=int, default=60)
@@ -550,6 +626,18 @@ def main(argv=None):
         op.write_text(dump_lines(issues))
         n = sum(len(e["issues"]) for e in issues.values())
         print(f"{calls} calls; {len(issues)} repos cached, {n} open unassigned issues")
+    elif args.cmd == "read":
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for url in " ".join(args.urls).split():
+            name = read_name(url)
+            if not name:
+                print(f"skip {url}: not an issue url")
+                continue
+            got = read_issue(url, os.environ.get("GH_TOKEN"))
+            (out / name).write_text(json.dumps(got, indent=1, ensure_ascii=False) + "\n")
+            print(f"{url}: {len(got.get('comments', []))} of {got.get('comment_count', '?')} comments, "
+                  f"{len(got.get('prs', []))} PRs, {got.get('error', 'ok')}")
     elif args.cmd == "scout":
         sp, op = Path(args.state), Path(args.out)
         state = json.loads(sp.read_text()) if sp.exists() else {}

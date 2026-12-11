@@ -299,5 +299,50 @@ class Pick(unittest.TestCase):
             self.assertIn(want, names)
 
 
+class ReadIssue(unittest.TestCase):
+    def fake(self, routes):
+        calls = []
+
+        def get(path, etag, token):
+            calls.append(path)
+            for k, v in routes.items():
+                if path.startswith(k):
+                    return 200, v, None, 999
+            return 404, None, None, 999
+        return get, calls
+
+    def test_reads_comments_label_setters_claims_and_closed_prs(self):
+        it = issue(7, labels=[{"name": "bug"}, {"name": "help wanted"}], comments=2,
+                   user={"login": "rep"}, body="it breaks")
+        comments = [{"user": {"login": "maint"}, "author_association": "MEMBER", "created_at": "2026-12-04T1",
+                     "body": "Confirmed, PRs welcome"},
+                    {"user": {"login": "sam"}, "author_association": "NONE", "created_at": "2026-12-05T1",
+                     "body": "I'm taking this together with #6"}]
+        timeline = [{"event": "labeled", "label": {"name": "bug"}, "actor": {"login": "maint"}},
+                    {"event": "cross-referenced", "source": {"issue": {
+                        "html_url": "https://github.com/o/r/pull/9", "title": "fix 7", "state": "closed",
+                        "user": {"login": "x"}, "pull_request": {"merged_at": None}}}},
+                    {"event": "cross-referenced", "source": {"issue": {"html_url": "https://github.com/o/r/issues/3"}}}]
+        get, calls = self.fake({"/repos/o/r/issues/7/comments": comments, "/repos/o/r/issues/7/timeline": timeline,
+                                "/repos/o/r/issues/7": it})
+        got = h.read_issue("https://github.com/o/r/issues/7", None, get=get)
+        self.assertEqual([c["author"] for c in got["comments"]], ["maint", "sam"])
+        self.assertEqual(got["comments"][0]["assoc"], "MEMBER")
+        self.assertEqual(got["labels"], [{"name": "bug", "by": "maint"}, {"name": "help wanted", "by": ""}])
+        self.assertEqual(got["claims"], ["sam"])
+        self.assertEqual(got["prs"], [{"url": "https://github.com/o/r/pull/9", "title": "fix 7", "state": "closed",
+                                       "author": "x", "merged": False}])
+        self.assertEqual(got["comment_count"], 2)
+
+    def test_bad_url_and_missing_issue_say_so(self):
+        get, _ = self.fake({})
+        self.assertEqual(h.read_issue("https://example.com/x", None, get=get)["error"], "not an issue url")
+        self.assertEqual(h.read_issue("https://github.com/o/r/issues/1", None, get=get)["error"], "HTTP 404")
+
+    def test_file_name(self):
+        self.assertEqual(h.read_name("https://github.com/o/r.js/issues/12"), "o__r.js__12.json")
+        self.assertIsNone(h.read_name("https://github.com/o/r"))
+
+
 if __name__ == "__main__":
     unittest.main()
