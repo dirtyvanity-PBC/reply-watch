@@ -45,19 +45,19 @@ FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE"}
 ACTIONS = {"owner", "nudge", "rerun", "cla", "fixed", "skip"}
 
 GQL = """
-query($q: String!, $after: String) {
+query($q: String!, $after: String, $first: Int!) {
   rateLimit { cost remaining resetAt }
-  search(query: $q, type: ISSUE, first: 25, after: $after) {
+  search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest {
       url number title isDraft createdAt updatedAt mergeable mergeStateStatus reviewDecision
       repository { nameWithOwner }
       commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state
-        contexts(first: 60) { nodes { __typename
+        contexts(first: 40) { nodes { __typename
           ... on CheckRun { name conclusion status detailsUrl title }
           ... on StatusContext { context state targetUrl description } } } } } } }
-      reviews(last: 20) { nodes { author { login __typename } state body submittedAt url } }
-      comments(last: 20) { nodes { author { login __typename } body createdAt url } }
+      reviews(last: 10) { nodes { author { login __typename } state body submittedAt url } }
+      comments(last: 10) { nodes { author { login __typename } body createdAt url } }
     } }
   }
 }
@@ -188,26 +188,38 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
     return item
 
 
+class Overloaded(RuntimeError):
+    """GitHub timed out on the query (HTTP 502/503/504): ask for fewer PRs per page."""
+
+
 def gh_graphql(query, variables, retries=4):
     args = ["gh", "api", "graphql", "-f", f"query={query}"]
     for k, v in variables.items():
         if v is not None:
-            args += ["-f", f"{k}={v}"]
+            args += ["-F" if isinstance(v, int) else "-f", f"{k}={v}"]
     for attempt in range(retries):
         r = subprocess.run(args, capture_output=True, text=True)
         if r.returncode == 0:
             return json.loads(r.stdout)
-        if attempt + 1 < retries and re.search(r"rate limit|secondary|502|timeout|abuse", r.stderr, re.I):
+        if attempt + 1 < retries and re.search(r"rate limit|secondary|timeout|abuse", r.stderr, re.I):
             time.sleep(30 * (attempt + 1))
             continue
+        if re.search(r"HTTP 50[234]", r.stderr):
+            raise Overloaded(r.stderr.strip()[:300])
         raise RuntimeError(r.stderr.strip()[:300])
 
 
 def collect(fetch=gh_graphql, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
-    items, after, cost = [], None, 0
-    for _ in range(20):
-        data = fetch(GQL, {"q": QUERY_TERMS, "after": after})["data"]
+    items, after, cost, first = [], None, 0, 10
+    for _ in range(60):
+        try:
+            data = fetch(GQL, {"q": QUERY_TERMS, "after": after, "first": first})["data"]
+        except Overloaded:
+            if first <= 2:
+                raise
+            first //= 2   # a 504 on a heavy page: same cursor, smaller page
+            continue
         cost += (data.get("rateLimit") or {}).get("cost") or 0
         for pr in data["search"]["nodes"]:
             if pr and pr.get("url"):

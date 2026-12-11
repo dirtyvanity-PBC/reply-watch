@@ -102,6 +102,16 @@ class Collect(unittest.TestCase):
         self.assertEqual([i["repo"] for i in s["items"]], ["o/r", "z/z"])
         self.assertEqual((s["open"], s["graphql_cost"]), (2, 2))
 
+    def test_halves_page_on_timeout(self):
+        sizes = []
+        def fetch(q, v):
+            sizes.append(v["first"])
+            if v["first"] > 2:
+                raise ms.Overloaded("HTTP 504")
+            return {"data": {"search": {"pageInfo": {"hasNextPage": False}, "nodes": [pr()]}}}
+        self.assertEqual(ms.collect(fetch, NOW)["open"], 1)
+        self.assertEqual(sizes, [10, 5, 2])
+
     def test_write_skips_same_day_no_change(self):
         s = ms.collect(lambda q, v: {"data": {"search": {"pageInfo": {"hasNextPage": False}, "nodes": [pr()]}}}, NOW)
         with tempfile.TemporaryDirectory() as d:
