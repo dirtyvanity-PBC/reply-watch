@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/TanStack/router/issues/9084",
+ "repo": "TanStack/router",
+ "number": 9084,
+ "title": "[vue-router] incomplete typings for `head` route option",
+ "state": "open",
+ "author": "btfash-believer-1976",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "types",
+   "by": "schiller-manuel"
+  }
+ ],
+ "assignees": [],
+ "body": "### Which project does this relate to?\n\nRouter\n\n### Describe the bug\n\ntypes for the return value of the `head` route option are incomplete in the `vue-router` package.\n\n### Complete minimal reproducer\n\nhttps://stackblitz.com/edit/github-gh29iojz?file=src%2Froutes%2Fediting-a.ts\n\n### Steps to Reproduce the Bug\n\n1. create a new file-based route\n2. add a `head` function to the route options\n3. try to autocomplete properties of an object in the `meta`/`scripts`/`links`/`styles` array(s)\n4. see that the array's elements are typed as `any`\n\n### Expected behavior\n\ni expected there to be actual enforcement of valid HTML attributes at the type level. nothing is stopping me from passing a completely bogus attribute to a `script` tag, for example.\n\n### Screenshots or Videos\n\n_No response_\n\n### Platform\n\n- Router / Start Version: 1.170.43\n- OS: Windows\n- Browser: Firefox\n- Browser Version: 161.0\n- Bundler: vite\n- Bundler Version: 8.4.0\n\n\n### Additional context\n\nfor what it's worth, here is the correct way to type these attributes:\n\n```diff\n--- ./packages/vue-router/src/Matches.tsx\t2026-12-05 22:31:16.227319900 -0500\n+++ ./packages/vue-router/src/Matches.tsx\t\t2026-12-05 22:33:51.885411900 -0500\n@@ -26,10 +26,11 @@\n \n declare module '@tanstack/router-core' {\n   export interface RouteMatchExtensions {\n-    meta?: Array<Vue.ComponentOptions['meta'] | undefined>\n-    links?: Array<Vue.ComponentOptions['link'] | undefined>\n-    scripts?: Array<Vue.ComponentOptions['script'] | undefined>\n-    headScripts?: Array<Vue.ComponentOptions['script'] | undefined>\n+    meta?: Array<Vue.MetaHTMLAttributes | undefined>;\n+    links?: Array<Vue.LinkHTMLAttributes | undefined>;\n+    scripts?: Array<Vue.ScriptHTMLAttributes | undefined>;\n+    headScripts?: Array<Vue.ScriptHTMLAttributes | undefined>;\n   }\n }\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/TanStack/router/pull/9085",
+   "title": "fix(vue-router): type route head HTML attributes",
+   "state": "open",
+   "author": "NginxL",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/TanStack/router/pull/9109",
+   "title": "fix(vue-router): type head meta, links, and scripts with Vue HTML attributes",
+   "state": "open",
+   "author": "mahbubulalamrifat",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "RentnerKev/router",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:00Z"
+}
