@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-11T09:14:00Z",
- "graphql_cost": 10,
+ "generated": "2026-12-11T09:33:34Z",
+ "graphql_cost": 15,
  "items": [
   {
    "draft": false,
@@ -21,6 +21,16 @@
    "repo": "agda/agda",
    "title": "Fix #5008: goal ranges after give account for leading whitespace",
    "url": "https://github.com/agda/agda/pull/9015"
+  },
+  {
+   "draft": false,
+   "flags": [],
+   "n": 9016,
+   "opened": "2026-12-11T09:25:44Z",
+   "quiet_days": 0,
+   "repo": "agda/agda",
+   "title": "Fix #8911: split strings by code point in the JS string primitives",
+   "url": "https://github.com/agda/agda/pull/9016"
   },
   {
    "draft": false,
@@ -911,17 +921,25 @@
   {
    "draft": false,
    "flags": [
-    "waiting"
+    "waiting",
+    "red"
    ],
    "last_human": {
-    "at": "2026-12-11T09:11:52Z",
+    "at": "2026-12-11T09:17:19Z",
     "by": "bewithgaurav",
     "text": "/azp run",
-    "url": "https://github.com/microsoft/mssql-django/pull/639#issuecomment-7615679513"
+    "url": "https://github.com/microsoft/mssql-django/pull/639#issuecomment-7615801943"
    },
    "n": 639,
    "opened": "2026-12-07T21:17:34Z",
    "quiet_days": 0,
+   "red": [
+    {
+     "name": "coverage-report",
+     "summary": "",
+     "url": "https://github.com/microsoft/mssql-django/actions/runs/48724524901/job/149869060216"
+    }
+   ],
    "repo": "microsoft/mssql-django",
    "title": "FIX: Terminate DECLARE before a CTE in GROUP BY queries with parameters",
    "url": "https://github.com/microsoft/mssql-django/pull/639"
@@ -1455,7 +1473,15 @@
   },
   {
    "draft": false,
-   "flags": [],
+   "flags": [
+    "waiting"
+   ],
+   "last_human": {
+    "at": "2026-12-11T09:27:15Z",
+    "by": "robertbastian",
+    "text": "> One thing to be aware of: data exported with this change is deduplicated against the new chain, so a fallbacker that doesn't load its parents from that same data (for example an older LocaleFallbacker::new() with compiled data, wrapped around a newly exported blob) would resolve the deduplicated zh-MO entries to zh-Hant. A fallbacker built from the exported data gets the fix, including on existing 2.x code.\n\nThis is fine. Changes to the fallback *algorithm* would be problematic, as it's harder to sync that with data.",
+    "url": "https://github.com/unicode-org/icu4x/pull/8885#pullrequestreview-6263771374"
+   },
    "n": 8885,
    "opened": "2026-12-09T08:09:16Z",
    "quiet_days": 0,
@@ -1480,6 +1506,6 @@
    "url": "https://github.com/uxlfoundation/oneDNN/pull/6774"
   }
  ],
- "open": 93,
+ "open": 94,
  "query": "is:pr is:open author:dirtyvanity archived:false -user:dirtyvanity -user:dirtyvanity-PBC"
 }
