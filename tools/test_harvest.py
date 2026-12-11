@@ -196,7 +196,11 @@ class Fetch(unittest.TestCase):
         self.assertEqual(found, [("big/one", 900)])
         self.assertEqual(state["_scout"]["i"], 2)  # the limited query is retried next run
         self.assertTrue(all(c.startswith("/search/repositories") for c in calls))
-        self.assertIn("stars:500..1999", h.scout_queries(NOW.date())[0])
+        qs = h.scout_queries(NOW.date())
+        self.assertIn("stars:500..1999", qs[0][0])
+        self.assertEqual({sort for _, sort in qs}, {"updated", "stars"})
+        self.assertTrue(any("topic:home-assistant" in q for q, _ in qs))
+        self.assertTrue(any("sort=stars" in c for c in calls) or len(calls) < len(qs) // 2)
 
 
 class Files(unittest.TestCase):
