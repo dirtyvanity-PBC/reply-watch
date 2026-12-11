@@ -15,7 +15,11 @@ Flags per PR (all from one query):
               approver checks are listed under `gates` without a flag). `red_since` is when this run first saw it
               red at this head commit: tools/owed.py turns it into a claim block and an escalation (EFCorePowerTools
               3586, 2026-12-11: a format check sat red about 2 hours until John saw it on his phone)
-  red-base    every failing check also fails on the base branch's tip: not ours to fix, listed only
+  red-base    every failing check also fails on the base branch now (its latest result over the last 8 base commits;
+              check runs from any app, Azure Pipelines included, and commit statuses such as AppVeyor; "/pr" and
+              "/branch", "(pull_request)" and "(push)" count as one check): not ours to fix, listed only
+  red-transient  the rest failed on the network or the runner (a 502 from PSGallery, a reset, a lost runner), read
+              from the check's text, annotations and log tail: ask for one rerun, not a fix
   ci-approval checks wait for a maintainer to approve running them (first-time contributor)
   conflict    GitHub says the branch conflicts with its base
   behind      the base moved and the repo requires an up-to-date branch
@@ -232,37 +236,117 @@ def gh_rest(path):
     return json.loads(r.stdout)
 
 
-def base_failures(repo, base, rest=gh_rest):
-    """Names of the checks failing on the base branch's tip (check runs and commit statuses). None if unreadable."""
+BASE_DEPTH = 8  # base commits read back: a tip whose CI hasn't reported (Azure, AppVeyor) still has an answer
+# A failure that is the network or the runner, not the change (PSGallery 502s on SqlServerDsc, 2026-12-11).
+TRANSIENT_RE = re.compile(
+    r"\b50[234]\b.{0,40}(gateway|unavailable|server error|time-?out)|(?:HTTP(?:/[\d.]+)?|status(?: code)?:?) ?50[234]\b"
+    r"|\((50[234])\)|bad gateway|service unavailable|gateway time-?out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN"
+    r"|could not resolve host|temporary failure in name resolution|TLS handshake timeout|connection (reset|refused|timed out)"
+    r"|failed to download|unable to download|unable to access '?https|429 too many requests|rate limit exceeded"
+    r"|no space left on device|runner has received a shutdown signal|lost communication with the server"
+    r"|PackageManagement\\?(Install-Package|Find-Package)|unable to resolve package source|NoMatchFoundForCriteria"
+    r"|PSGallery.{0,80}(unavailable|unreachable|could not|unable|50[234])", re.I)
+LOCAL_RE = re.compile(r"localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0", re.I)  # a refused local service is the change's own
+
+
+def is_transient(text):
+    """A line of the text names a network or runner failure, and not against a service on the runner itself."""
+    return any(TRANSIENT_RE.search(line) and not LOCAL_RE.search(line) for line in (text or "").splitlines())
+
+
+def check_key(name):
+    """One name for a check on a PR and on a push: "ci/appveyor/pr" = "ci/appveyor/branch", "build (pull_request)" =
+    "build (push)", case ignored."""
+    n = (name or "").strip().lower()
+    n = re.sub(r"\s*\((pull_request|pull_request_target|push|merge_group)\)$", "", n)
+    n = re.sub(r"/(pr|pull|pull_request|branch|push)$", "", n)
+    return n
+
+
+def base_failures(repo, base, rest=gh_rest, depth=BASE_DEPTH, wanted=None):
+    """Check keys (check_key) failing on the base branch now: for each check, its latest completed result over the last
+    `depth` base commits (check runs from any app, Azure Pipelines included, and commit statuses such as AppVeyor).
+    Stops at the first commit by which every `wanted` key has an answer (2 calls a commit; the token has 1000 an hour).
+    None if unreadable."""
     ref = urllib.parse.quote(base, safe="")
     try:
-        runs = rest(f"repos/{repo}/commits/{ref}/check-runs?per_page=100").get("check_runs", [])
-        statuses = rest(f"repos/{repo}/commits/{ref}/status").get("statuses", [])
-    except (RuntimeError, ValueError):
+        commits = rest(f"repos/{repo}/commits?sha={ref}&per_page={depth}")
+        latest = {}
+        for c in commits if isinstance(commits, list) else []:
+            if wanted and all(k in latest for k in wanted):
+                break
+            sha = c.get("sha")
+            if not sha:
+                continue
+            for r in rest(f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", []):
+                concl = (r.get("conclusion") or "").upper()
+                if (r.get("status") or "").lower() == "completed" and concl not in ("CANCELLED", "SKIPPED", "STALE", "NEUTRAL"):
+                    latest.setdefault(check_key(r.get("name")), (r.get("conclusion") or "").upper() in FAILED)
+            for st in rest(f"repos/{repo}/commits/{sha}/status").get("statuses", []):
+                state = (st.get("state") or "").upper()
+                if state != "PENDING":
+                    latest.setdefault(check_key(st.get("context")), state in FAILED)
+    except (RuntimeError, ValueError, AttributeError, TypeError):
         return None
-    names = {c.get("name") for c in runs if (c.get("conclusion") or "").upper() in FAILED}
-    names |= {s.get("context") for s in statuses if (s.get("state") or "").upper() in FAILED}
-    return names - {None}
+    return {k for k, failed in latest.items() if failed and k}
 
 
-def mark_base(items, rest=gh_rest):
-    """A red check also failing on the base tip is not ours: mark it, and drop `red` when every one is (red-base).
-    One REST pair per red repo and base; an unreadable base keeps the PR red (we look rather than miss one)."""
+def job_text(repo, url, rest=gh_rest):
+    """A GitHub Actions job's annotations and the tail of its log (the job id is its check run id), for TRANSIENT_RE.
+    Empty when it isn't an Actions job or can't be read."""
+    m = re.search(r"/actions/runs/\d+/job/(\d+)", url or "")
+    if not m:
+        return ""
+    out = []
+    try:
+        out += [a.get("message") or "" for a in rest(f"repos/{repo}/check-runs/{m.group(1)}/annotations")]
+    except (RuntimeError, ValueError, AttributeError, TypeError):
+        pass
+    if rest is gh_rest:  # gh follows the redirect to the text log; bytes that aren't UTF-8 must not stop the sweep
+        try:
+            r = subprocess.run(["gh", "api", f"repos/{repo}/actions/jobs/{m.group(1)}/logs"], capture_output=True,
+                               text=True, errors="replace", timeout=120)
+            if r.returncode == 0:
+                out += r.stdout.splitlines()[-400:]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "\n".join(out)
+
+
+def mark_base(items, rest=gh_rest, read_job=None, old=None):
+    """Not ours, so not red: a check also failing on the base branch (`on_base`, flag red-base when every red is), or
+    one that failed on the network or the runner (`transient`, flag red-transient: ask for a rerun, don't fix).
+    An unreadable base keeps the PR red (we look rather than miss one). A job already read as transient in the
+    previous sweep (`old`, same job url) isn't read again."""
+    read_job = read_job or (lambda repo, url: job_text(repo, url, rest))
     cache = {}
+    before = {i.get("url"): i for i in (old or {}).get("items", [])}
+    known = {c.get("url") for i in (old or {}).get("items", []) for c in i.get("red") or [] if c.get("transient")} - {None}
+    wanted = {}
+    for item in items:
+        if "red" in item["flags"] and item.get("base"):
+            wanted.setdefault((item["repo"], item["base"]), set()).update(check_key(c["name"]) for c in item["red"])
     for item in items:
         if "red" not in item["flags"] or not item.get("base"):
             continue
         key = (item["repo"], item["base"])
         if key not in cache:
-            cache[key] = base_failures(*key, rest=rest)
+            cache[key] = base_failures(*key, rest=rest, wanted=wanted[key])
         failing = cache[key]
+        prev = before.get(item["url"]) or {}
         if failing is None:
             item["base_unknown"] = True
-            continue
+            if prev.get("head") == item.get("head"):  # a rate limit or 5xx: keep the last answer at this head
+                failing = {check_key(c["name"]) for c in prev.get("red") or [] if c.get("on_base")}
         for c in item["red"]:
-            c["on_base"] = c["name"] in failing
-        if all(c["on_base"] for c in item["red"]):
+            c["on_base"] = failing is not None and check_key(c["name"]) in failing
+        for c in [c for c in item["red"] if not c["on_base"]][:4]:
+            c["transient"] = bool(c.get("url") in known or is_transient(c.get("summary"))
+                                  or is_transient(read_job(item["repo"], c.get("url"))))
+        if failing is not None and all(c["on_base"] for c in item["red"]):
             item["flags"] = ["red-base" if f == "red" else f for f in item["flags"]]
+        elif all(c["on_base"] or c.get("transient") for c in item["red"]):
+            item["flags"] = ["red-transient" if f == "red" else f for f in item["flags"]]
 
 
 def carry_red_since(items, old, now):
@@ -296,7 +380,7 @@ def collect(fetch=gh_graphql, now=None, rest=gh_rest, old=None):
             break
         after = page["endCursor"]
     items.sort(key=lambda i: (i["repo"].lower(), i["n"]))
-    mark_base(items, rest)
+    mark_base(items, rest, old=old)
     carry_red_since(items, old, now)
     return {"generated": iso(now), "query": QUERY_TERMS, "open": len(items), "graphql_cost": cost, "items": items}
 
@@ -355,7 +439,7 @@ def plan(item, ledger_rows, gemini):
     if fix:
         who = f" (owned by {owner[-1]['by']})" if owner else ""
         steps.append(("fix", ",".join(fix) + who))
-    if "red" in f and "rerun" not in done:
+    if ("red" in f or "red-transient" in f) and "rerun" not in done:
         steps.append(("rerun?", "if the red check is flaky, not ours: ask once"))
     if "cla" in f and "cla" not in done:
         steps.append(("john-cla", "; ".join(c["url"] or c["name"] for c in item.get("cla", []))))
