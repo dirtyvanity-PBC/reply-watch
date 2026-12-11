@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/aspect-build/rules_ts/issues/1008",
+ "repo": "aspect-build/rules_ts",
+ "number": 1008,
+ "title": "[Bug]: npm_typescript downloads the native packages of all 20 platforms for TypeScript 7",
+ "state": "open",
+ "author": "djungelorm",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "djungelorm"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nWith TypeScript 7, the `npm_typescript` repository downloads every `@typescript/typescript-<platform>` package in the `optionalDependencies` of typescript. That is 20 packages of about 9 MB each, 180 MB in all. A build runs `tsc` on one execution platform, so it needs one of them.\n\n`_link_native_packages` in `ts/private/npm_repositories.bzl` downloads each package inside the one repository rule, so Bazel cannot skip the ones the build does not use.\n\nFor projects using `rules_ts` with GitHub actions and its restrictive 10GB cache limit, these extra unnecessary downloads can use a significant amount of the limit.\n\n### Version\n\nDevelopment (host) and target OS/architectures: linux\n\nOutput of `bazel --version`: bazel 9.3.2\n\nVersion of the Aspect rules, or other relevant rules from your\n`WORKSPACE` or `MODULE.bazel` file: rules_ts 3.10.1\n\nLanguage(s) and/or frameworks involved:TypeScript 7.0.2\n\n\n### How to reproduce\n\nIn `MODULE.bazel`:\n\n```starlark\nbazel_dep(name = \"aspect_rules_ts\", version = \"3.10.1\")\n\ntypescript = use_extension(\"@aspect_rules_ts//ts:extensions.bzl\", \"typescript\")\ntypescript.deps(version = \"7.0.2\")\nuse_repo(typescript, \"npm_typescript\")\n```\n\nThen:\n\n```\nbazel fetch --repo=@npm_typescript\nls \"$(bazel info output_base)/external/aspect_rules_ts++typescript+npm_typescript/native_packages\"\n```\n\nThe directory holds all 20 packages.\n\n### Any other information?\n\nA fix could make each native package its own repository, and have `npm_typescript` pick one with a `select()` on the `@platforms//os` and `@platforms//cpu` constraints of the execution platform. Bazel would then fetch only the selected repository. rules_js already works this way for platform-specific npm packages, through their os and cpu fields.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:20Z"
+}

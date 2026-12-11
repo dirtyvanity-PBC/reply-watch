@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/sequelize/sequelize/issues/18649",
+ "repo": "sequelize/sequelize",
+ "number": 18649,
+ "title": "PostgreSQL: showIndex() throws TypeError when an index uses INCLUDE columns",
+ "state": "open",
+ "author": "PaoJirawat",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "pending-approval",
+   "by": "PaoJirawat"
+  }
+ ],
+ "assignees": [],
+ "body": "# PostgreSQL: `showIndex()` throws TypeError when an index uses INCLUDE columns\n\n## Bug Description\n\nWhen running migrations with Sequelize 6.37.8 on PostgreSQL, Sequelize throws a `TypeError` if a table contains an index created with PostgreSQL's `INCLUDE` clause.\n\nThe error occurs while Sequelize processes the results of `showIndexesQuery()` in `lib/dialects/postgres/query.js`.\n\n### Error\n\n```text\nTypeError: Cannot read properties of undefined (reading 'match')\n    at sequelize/lib/dialects/postgres/query.js\n```\n\n## Environment\n\n- Sequelize: 6.37.8\n- Database: PostgreSQL\n- Dialect: postgres\n\n## Steps to Reproduce\n\n1. Create a table:\n\n```sql\nCREATE TABLE public.users (\n    id SERIAL PRIMARY KEY,\n    users_created_at TIMESTAMP\n);\n```\n\n2. Create an index using PostgreSQL's `INCLUDE` clause:\n\n```sql\nCREATE INDEX IF NOT EXISTS users_created_at_key\nON public.users\nUSING btree (users_created_at_key)\nINCLUDE (id);\n```\n\n3. Run Sequelize migration or execute an operation that calls `showIndex()` / `showIndexesQuery()` for the `users` table.\n\n## Expected Behavior\n\nSequelize should successfully retrieve and parse the index definition, including indexes that contain PostgreSQL `INCLUDE` columns.\n\nThe included columns should not be treated as regular index key attributes.\n\n## Actual Behavior\n\nSequelize throws a `TypeError` while parsing the index definition.\n\nThe issue appears to be related to the following code in `lib/dialects/postgres/query.js`:\n\n```javascript\nconst attributes = /ON .*? (?:USING .*?\\s)?\\(([^]*)\\)/gi\n  .exec(row.definition)[1]\n  .split(\",\");\n```\n\nAnd:\n\n```javascript\nattribute.match(/COLLATE \"(.*?)\"/)\n```\n\nFor an index definition such as:\n\n```sql\nCREATE INDEX users_created_at_key\nON public.users USING btree (users_created_at) INCLUDE (id)\n```\n\nThe regular expression captures both the index key and the included column:\n\n```javascript\n[\n  \"users_created_at) INCLUDE (id\"\n]\n```\n\nHowever, `row.indkey` contains attribute numbers for both the index key and the included column.\n\nAs a result, when Sequelize iterates over `row.indkey`, `attributes[index]` becomes `undefined` for the included column, causing `attribute.match()` to throw a TypeError.\n\n## Suggested Fix\n\nPostgreSQL provides `pg_index.indnkeyatts`, which represents the number of actual index key attributes, excluding included columns.\n\nSequelize could retrieve this value in `showIndexesQuery()`:\n\n```sql\nix.indnkeyatts AS indnkeyatts\n```\n\nThen limit the `row.indkey` processing to actual index key attributes:\n\n```javascript\nrow.fields = row.indkey\n  .split(\" \")\n  .slice(0, Number(row.indnkeyatts))\n  .map((indKey, index) => {\n    // Existing attribute processing\n  });\n```\n\nThis would prevent included columns from being incorrectly parsed as regular index attributes.\n\n",
+ "comments": [
+  {
+   "author": "farisbasha",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I reproduced this on `sequelize@6.37.8` + `pg` against PostgreSQL 17 (Docker, Node 22).\n\n```sql\ncreate table users (id serial primary key, users_created_at timestamp);\ncreate index users_created_at_key on users using btree (users_created_at) include (id);\n```\n(Small note: step 2 in the report indexes `users_created_at_key`, which is the index name. The key column is `users_created_at`.)\n\nResults:\n- Before the INCLUDE index: `queryInterface.showIndex('users')` works.\n- After it: `TypeError: Cannot read properties of undefined (reading 'match')` at `lib/dialects/postgres/query.js:111`.\n- `User.sync()` and `User.sync({ alter: true })` fail with the same error, because both call `showIndex`. So any app using `sync` on a table with such an index breaks, not only migrations.\n\nYour suggested fix works. I patched my local install with exactly that change:\n- Add `ix.indnkeyatts AS indnkeyatts` to the select and to the `GROUP BY` in `showIndexesQuery` ([v6 query-generator.js](https://github.com/sequelize/sequelize/blob/516c6635a86152270471fbfad11d38cc91e9ee15/src/dialects/postgres/query-generator.js#L389)).\n- Use `.slice(0, Number(row.indnkeyatts))` on `row.indkey` before the `.map` ([v6 query.js](https://github.com/sequelize/sequelize/blob/516c6635a86152270471fbfad11d38cc91e9ee15/src/dialects/postgres/query.js#L165)).\n\nWith that, both `sync` calls pass, and `showIndex` returns `users_created_at_key -> [users_created_at]` and `users_pkey -> [id]`. (`pg_index.indnkeyatts` exists since PostgreSQL 11.)\n\nFYI, v7 (`main`) already handles this. Its query uses `ix.indkey[:ix.indnkeyatts-1] AS index_fields` and `ix.indkey[ix.indnkeyatts:] AS include_fields` ([query-generator-typescript.internal.ts#L216-L227](https://github.com/sequelize/sequelize/blob/6f4cca6a74639b5d057f3823359489b52902191e/packages/postgres/src/query-generator-typescript.internal.ts#L216-L227)). So this is mostly a v6 backport. Until a release has it, `patch-package` with the two-line change above is a workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/sequelize/sequelize/pull/18650",
+   "title": "fix(postgres): ignore INCLUDE columns when reading indexes",
+   "state": "open",
+   "author": "MIbtehajNasar",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/sequelize/sequelize/pull/18652",
+   "title": "fix(postgres): ignore INCLUDE columns when parsing showIndexes() output",
+   "state": "closed",
+   "author": "mayur-dhavan",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:20Z"
+}
