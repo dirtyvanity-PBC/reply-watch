@@ -1,0 +1,98 @@
+{
+ "url": "https://github.com/payloadcms/payload/issues/20019",
+ "repo": "payloadcms/payload",
+ "number": 20019,
+ "title": "website template: the seed button fails intermittently with a deadlock, because the seed clears collections in parallel",
+ "state": "open",
+ "author": "brunoccalmeida",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "area: templates",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "db: postgres",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Bug",
+   "by": "linear[bot]"
+  },
+  {
+   "name": "Payload OSS",
+   "by": "linear[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nThe `website` template's seed (`src/endpoints/seed/index.ts`, behind `POST /next/seed`) clears its collections with `Promise.all(collections.map((collection) => payload.db.deleteMany({ collection, req, where: {} })))`. There is no transaction, so each delete runs on its own pool connection, all at once. On Postgres this fails in two ways:\n\n1. **Deadlock (`40P01`), even with only the seed's own data.** `delete from \"media\"` sets the references in `pages_blocks_media_block` and `posts` to null (`ON DELETE SET NULL`), while `delete from \"pages\"` / `delete from \"posts\"` deletes the same rows in a different order. The Postgres log shows `deadlock detected` while deleting tuples in `pages_blocks_media_block` and `posts`.\n2. **Not-null violation (`23502`) once the contact form has a submission.** When `forms` is cleared before `form-submissions`, it hits #11177.\n\nMeasured on a new app, production build (`pnpm build && pnpm start`), Postgres 18:\n\n| Scenario | Failed runs |\n| --- | --- |\n| Seed button pressed again, seed data only | 4 of 30 (`40P01`) |\n| One contact form submission before each run | 4 of 8 (three `23502`, one `40P01`) |\n\nEach delete commits on its own, so a failed run leaves the collections partly cleared. After one failed run, `pages` still had 2 rows, the contact page among them, while `forms`, `posts` and `media` were empty; the contact page's form block then points at nothing, and the next `pnpm build` fails prerendering `/contact` with `TypeError: Cannot destructure property 'id' of '{}' as it is null`.\n\n**Suggested fix** (measured: 0 failures in the same 38 runs). Clear the collections one at a time, with `form-submissions` before `forms`. That is the PostgreSQL manual's own advice on deadlocks: take locks in a consistent order (https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-DEADLOCKS).\n\n```diff\n@@ -16,6 +16,6 @@ const collections: CollectionSlug[] = [\n   'pages',\n   'posts',\n-  'forms',\n   'form-submissions',\n+  'forms',\n   'search',\n ]\n@@ -60,7 +60,8 @@ export const seed = async ({\n   )\n \n-  await Promise.all(\n-    collections.map((collection) => payload.db.deleteMany({ collection, req, where: {} })),\n-  )\n+  // One at a time: parallel deletes of related tables deadlock, and a form can only go after its submissions.\n+  for (const collection of collections) {\n+    await payload.db.deleteMany({ collection, req, where: {} })\n+  }\n```\n\nThe same code is on `main` today (https://github.com/payloadcms/payload/blob/1b1a9ca2040202def9004f379207bd17dd230443/templates/website/src/endpoints/seed/index.ts#L63-L65). I can open a PR with this change if that helps.\n\n### Link to the code that reproduces this issue\n\nhttps://github.com/brunoccalmeida/payload-website-seed-race (untouched app from `create-payload-app@3.94.2 -t website --db postgres` plus the generated migration on `main`; the suggested fix is on the [`fix/seed-sequential`](https://github.com/brunoccalmeida/payload-website-seed-race/compare/main...fix/seed-sequential) branch)\n\n### Reproduction Steps\n\n1. `npx create-payload-app@3.94.2 -t website --db postgres`, pointing at an empty Postgres 18 database.\n2. `pnpm payload migrate:create && pnpm payload migrate`, then `pnpm build && pnpm start`.\n3. Create the first admin user, then click \"Seed your database\" on the dashboard.\n4. Click it again a few times. Some clicks fail with `Error seeding data.` and the log shows `deadlock detected`.\n5. Optionally, submit the form on `/contact` before clicking: about half the clicks then fail, mostly with `23502`.\n\n### Which area(s) are affected?\n\narea: templates, db: postgres\n\n### Environment Info\n\n```text\nBinaries:\n  Node: 26.13.1\n  npm: N/A\n  Yarn: N/A\n  pnpm: 11.28.9\nRelevant Packages:\n  payload: 3.94.2\n  next: 16.4.6\n  @payloadcms/db-postgres: 3.94.2\n  @payloadcms/drizzle: 3.94.2\n  @payloadcms/graphql: 3.94.2\n  @payloadcms/live-preview: 3.94.2\n  @payloadcms/live-preview-react: 3.94.2\n  @payloadcms/next/utilities: 3.94.2\n  @payloadcms/plugin-form-builder: 3.94.2\n  @payloadcms/plugin-nested-docs: 3.94.2\n  @payloadcms/plugin-redirects: 3.94.2\n  @payloadcms/plugin-search: 3.94.2\n  @payloadcms/plugin-seo: 3.94.2\n  @payloadcms/richtext-lexical: 3.94.2\n  @payloadcms/translations: 3.94.2\n  @payloadcms/ui/shared: 3.94.2\n  react: 19.2.9\n  react-dom: 19.2.9\nOperating System:\n  Platform: win32\n  Arch: x64\n  Version: Windows 11 Pro\n  Available memory (MB): 32689\n  Available CPU cores: 20\nPostgreSQL: 18 (Docker)\n```\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/brunoccalmeida/playwright-nextjs-e2e-ci/pull/74",
+   "title": "docs: link the upstream reports for the seed button defects (#60)",
+   "state": "closed",
+   "author": "brunoccalmeida",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/payloadcms/payload/pull/20036",
+   "title": "fix(templates): clear website template seed collections sequentially to avoid Postgres deadlocks",
+   "state": "open",
+   "author": "zacyungblut",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/brunoccalmeida/playwright-nextjs-e2e-ci/pull/135",
+   "title": "docs(summary): record audit 7/10 and queue #107",
+   "state": "closed",
+   "author": "brunoccalmeida",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "08d3e16b680c5d8e9ec2039222b392f68a75cf7f",
+   "repo": "brunoccalmeida/playwright-nextjs-e2e-ci",
+   "by": "brunoccalmeida",
+   "date": "2026-11-28"
+  },
+  {
+   "sha": "dca3dc1f2f76dc179cf3fadd0e6ca16b53bad5d3",
+   "repo": "brunoccalmeida/playwright-nextjs-e2e-ci",
+   "by": "brunoccalmeida",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "Veritas-Analytics-AI/payload",
+   "pushed": "2026-12-10",
+   "commits": 32,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "extropysk/payloadcms",
+   "pushed": "2026-12-10",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Pooyahmti/payload",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "packages/payload/src/utilities/logger.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T12:13Z"
+}

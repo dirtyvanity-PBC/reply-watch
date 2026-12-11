@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/directus/directus/issues/28577",
+ "repo": "directus/directus",
+ "number": 28577,
+ "title": "@directus/memory sends UNLINK commands without keys when clearing a Redis cache",
+ "state": "open",
+ "author": "joggienl",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-03",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Engine",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Low Impact",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Med Reach",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Cache",
+   "by": "ComfortablyCoding"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nWhen clearing a Redis-backed cache, @directus/memory can send an UNLINK command without any keys when a SCAN iteration returns an empty batch.\n\nRedis and Valkey reject this command:\n\n```\nERR wrong number of arguments for 'unlink' command\n```\n\nWhile cache invalidation itself continues to work correctly, the command is unnecessary. We discovered this behavior because Sentry's Redis instrumentation causes the rejected command to surface as an unhandled promise rejection.\n\nI would suggest two changes:\n\nSkip UNLINK calls when the batch of keys is empty.\n\nUpdate ioredis, as newer versions provide native tracing support.\n\nRegarding the dependency update, would you prefer upgrading to ioredis 5.11 or moving directly to 6.x? My preference would be the latter, given the additional fixes and improvements.\n\nI'd be happy to provide a PR for both changes!\n\n### To Reproduce\n\nA minimal reproduction, including tests against Redis and Valkey and a separate reproduction demonstrating the impact of Sentry instrumentation, is available at:\n\nhttps://github.com/joggienl/directus-redis-cache-clear-repro\n\n### Directus Version\n\nv12.7.0\n\n### Hosting Strategy\n\nSelf-Hosted (Docker Image)\n\n### Database\n\n_No response_",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/directus/issue/CMS-3340\">CMS-3340</a></p>"
+  },
+  {
+   "author": "joggienl",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "I've already prepared the changes that I think solve this issue 😊, including the update to ioredis 6.1.1. The latter might also resolve #27190, although I haven't been able to fully verify that.\n\nI'm currently waiting for my PR permissions to be sorted out. Once that's resolved, I'll open the PR!\n\nIn the meantime, the changes are available here: https://github.com/joggienl/directus/compare/main...fix/redis-cache-clear"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:12Z"
+}

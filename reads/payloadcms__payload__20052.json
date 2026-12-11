@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/payloadcms/payload/issues/20052",
+ "repo": "payloadcms/payload",
+ "number": 20052,
+ "title": "with-cloudflare-d1 template: first admin fails on Workers (no passwordHashIterations), lint and int tests crash, local deploy embeds .env",
+ "state": "open",
+ "author": "vecyang1",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "area: templates",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "db: d1-sqlite",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Bug",
+   "by": "linear[bot]"
+  },
+  {
+   "name": "Payload OSS",
+   "by": "linear[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nA fresh `with-cloudflare-d1` project (v3.94.2) has four defects that each block or silently weaken a normal workflow. I hit all four on one scaffold; the fixes are small.\n\n**1. The first admin cannot be created on Workers (blocking).** Payload 3.9x hashes passwords with 600,000 PBKDF2 iterations, and the Workers runtime rejects more than 100,000 (#18274). #19074 added `auth.passwordHashIterations` for exactly this case and #18274 was closed. But the template's `payload.config.ts` still does not set it (checked on `v3.94.2`, `3.x` and `main`), so `first-register` and every login fail after a deploy. With `auth: { passwordHashIterations: 100000 }` added, first-register and login succeed on a deployed Worker, and `/api/users/me` reads back the new admin. I set it before the first deploy, so I did not re-trigger the failure myself; the error text is in #18274.\n\n**2. `pnpm lint` crashes.** `eslint.config.mjs` wraps `next/core-web-vitals` and `next/typescript` in `FlatCompat`. With `eslint-config-next@16.4.6`, which ships native flat configs, ESLint dies with `TypeError: Converting circular structure to JSON ... property 'react' closes the circle`. Importing the flat configs directly works:\n```js\nimport nextVitals from 'eslint-config-next/core-web-vitals'\nimport nextTs from 'eslint-config-next/typescript'\nexport default [...nextVitals, ...nextTs, /* overrides */]\n```\n\n**3. `pnpm test:int` crashes before running a test.** `vitest.config.mts` sets `environment: 'jsdom'`. `tests/int/api.int.spec.ts` calls `getPayload`, which reaches wrangler's `getPlatformProxy`, and esbuild aborts with `Invariant violation: \"new TextEncoder().encode(\"\") instanceof Uint8Array\" is incorrectly false`. The fix is to run integration tests in the `node` environment (`// @vitest-environment node`, or `environment: 'node'`).\n\n**4. A local `pnpm run deploy` uploads the `.env` values inside the Worker.** `@opennextjs/cloudflare` compiles every `.env*` file into `.open-next/cloudflare/next-env.mjs`, for the `production`, `development` and `test` modes alike (`dist/cli/build/open-next/compile-env-files.js`). The template's README has users put `PAYLOAD_SECRET` in `.env`, so a deploy from the developer's machine ships that value in the bundle. At runtime it also acts as a fallback when no Worker secret is set (`process.env[key] ??= ...`), so nothing looks wrong. Moving `.env` aside, or building where no `.env` exists, produced `export const production = {}; export const development = {}; export const test = {};`. A README note, or a pre-build check that refuses secret-shaped keys in `.env*`, would help.\n\nRelated but separate: `next build` evaluates `payload.config.ts` in each page-data worker process, and every one of them calls `getPlatformProxy` with remote bindings. That makes builds need Cloudflare credentials and D1 access, and locally I also saw `SQLITE_BUSY` from parallel workerd instances. When every route is dynamic, skipping bindings during the build (an env flag checked before `getCloudflareContextFromWrangler()`) makes the build credential-free.\n\n### Link to the code that reproduces this issue\n\nhttps://github.com/payloadcms/payload/tree/v3.94.2/templates/with-cloudflare-d1\n\n### Reproduction Steps\n\n1. `npx create-payload-app@3.94.2 -n repro -t with-cloudflare-d1 --use-pnpm --no-agent && cd repro && pnpm install`\n2. `pnpm lint`: circular structure crash (item 2)\n3. `pnpm test:int`: esbuild TextEncoder invariant (item 3)\n4. Deploy (`pnpm run deploy`), then `POST /api/users/first-register`: fails on Workers without `passwordHashIterations` (item 1, as reported in #18274)\n5. With a `.env` present, `pnpm exec opennextjs-cloudflare build`, then inspect `.open-next/cloudflare/next-env.mjs` (item 4)\n\n### Which area(s) are affected?\n\narea: templates, db: d1-sqlite\n\n### Environment Info\n\n```\npayload / @payloadcms/*: 3.94.2\n@opennextjs/cloudflare: 1.20.19 (template pins 1.20.1)\nnext: 16.4.6, eslint-config-next: 16.4.6, vitest: 4.0.18\nwrangler: 4.169.1\nNode: 26.13.1, pnpm 11.29.0, macOS\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/payloadcms/payload/pull/20109",
+   "title": "templates: set passwordHashIterations for Workers, run int tests in node (with-cloudflare-d1, 3.x)",
+   "state": "open",
+   "author": "harpreetkbadhan",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Veritas-Analytics-AI/payload",
+   "pushed": "2026-12-10",
+   "commits": 31,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "extropysk/payloadcms",
+   "pushed": "2026-12-10",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Pooyahmti/payload",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "packages/payload/src/utilities/logger.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T12:12Z"
+}
