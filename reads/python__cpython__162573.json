@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/python/cpython/issues/162573",
+ "repo": "python/cpython",
+ "number": 162573,
+ "title": "Imports in a `finally` or `else` clause are lazy under `__lazy_modules__`",
+ "state": "open",
+ "author": "Robertboy18",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-24",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "NekoAsakura"
+  },
+  {
+   "name": "interpreter-core",
+   "by": "NekoAsakura"
+  },
+  {
+   "name": "topic-lazy-imports",
+   "by": "NekoAsakura"
+  }
+ ],
+ "assignees": [],
+ "body": "# Bug report\n\n### Bug description:\n\nThe docs say \"Imports inside functions, class bodies, or try/except/finally blocks are always eager, regardless of `__lazy_modules__`\" ([Compatibility via `__lazy_modules__`](https://docs.python.org/dev/reference/simple_stmts.html#lazy-modules-compat)), and `lazy import` in a `finally` or `else` clause is a SyntaxError (\"lazy import not allowed inside try/except blocks\"). Imports in the `try` and `except` bodies are eager, but one in the `finally` clause, on the normal path, or in the `else` clause of a `try` without `finally` is lazy:\n\n```python\n__lazy_modules__ = [\"ast\", \"json\"]\ntry:\n    pass\nexcept ImportError:\n    pass\nelse:\n    import ast\ntry:\n    raise KeyError\nexcept KeyError:\n    pass\nfinally:\n    import json\nprint(type(globals()[\"ast\"]).__name__, type(globals()[\"json\"]).__name__)\n```\n\n```\nlazy_import lazy_import\n```\n\nI expected `module module`. The normal-path copy of the `finally` body (`codegen_try_finally` in `Python/codegen.c`) and the `else` body are compiled outside the fblocks that `_PyCompile_InExceptionHandler` checks. I found it while writing a Lean spec of Python.\n\n### CPython versions tested on:\n\n3.15, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n",
+ "comments": [
+  {
+   "author": "vyankateshk97",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Hi @Robertboy18, \n\nI would like to work on this  #162573 issue. I plan to reproduce the behavior on the CPython Fork branch, investigate the compiler handling of imports in else and finally clauses, and implement a fix with regression tests. Please let me know if anyone is already working on this. \nThank you!"
+  },
+  {
+   "author": "Robertboy18",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "Hi @vyankateshk97, nobody is working on it as far as I know, so please go ahead!\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "vyankateshk97",
+  "Robertboy18"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 131,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:57Z"
+}

@@ -1,0 +1,89 @@
+{
+ "url": "https://github.com/python/cpython/issues/162153",
+ "repo": "python/cpython",
+ "number": 162153,
+ "title": "zlib._ZlibDecompressor.decompress() drops input when given more than 4 GiB with max_length",
+ "state": "open",
+ "author": "dommyrock",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "aisk"
+  },
+  {
+   "name": "extension-modules",
+   "by": "aisk"
+  }
+ ],
+ "assignees": [],
+ "body": "# Bug report\n\n### Bug description:\n\n`zlib._ZlibDecompressor.decompress(data, max_length)` loses input when `data` is larger than `UINT_MAX` bytes and the output limit is reached in the same call. About 4 GiB of input is dropped without an error: `eof` stays `False`, `needs_input` becomes `True`, and the output comes out short. If the caller then feeds the rest of the stream, inflate continues at the wrong position, which shows up later as e.g. `zlib.error: Error -3 while decompressing data: invalid stored block lengths`.\n\nReproducer. It writes a ~4.3 GB file to the given directory (default: current); the data is memory-mapped, not loaded into RAM:\n\n```python\n\"\"\"zlib._ZlibDecompressor drops input when one decompress() call gets more than\n4 GiB of input together with max_length. Needs ~4.3 GB of free disk; the data\nis memory-mapped, not loaded into RAM.\nusage: python3 cpython_zlib_4gib.py [work dir]\"\"\"\nimport mmap, os, sys, zlib\n\nSIZE = 4 * 2**30 + 256 * 2**20  # 4.25 GiB: just over UINT_MAX\npath = os.path.join(sys.argv[1] if len(sys.argv) > 1 else \".\", \"zlib_4gib.deflate\")\n\n# A raw deflate stream of stored blocks, so the compressed input is > 4 GiB too.\nc = zlib.compressobj(0, zlib.DEFLATED, -15)\nblock = bytes(64 << 20)\nwith open(path, \"wb\") as f:\n    left = SIZE\n    while left:\n        n = min(len(block), left)\n        f.write(c.compress(block[:n]))\n        left -= n\n    f.write(c.flush())\n\ntry:\n    with open(path, \"rb\") as f:\n        data = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)\n    d = zlib._ZlibDecompressor(wbits=-15)\n    out = len(d.decompress(data, 65536))   # all input at once, output capped\n    while not d.eof and not d.needs_input:  # drain what the decompressor kept\n        out += len(d.decompress(b\"\", 65536))\n    print(f\"Python {sys.version.split()[0]}, zlib {zlib.ZLIB_RUNTIME_VERSION}\")\n    print(f\"input {len(data)} B; expected output {SIZE} B; got {out} B; \"\n          f\"lost {SIZE - out} B; eof={d.eof} needs_input={d.needs_input}\")\nfinally:\n    os.remove(path)\n```\n\nOutput:\n\n```\nPython 3.13.9, zlib 1.3.1.zlib-ng\ninput 4563751257 B; expected output 4563402752 B; got 268828973 B; lost 4294573779 B; eof=False needs_input=True\n```\n\nCause, in `decompress_buf()` in `Modules/zlibmodule.c` (main):\n\n- Each pass of the outer loop calls `arrange_input_buffer(&self->zst, &self->avail_in_real)`, which sets `zst.avail_in = min(avail_in_real, UINT_MAX)` and subtracts it from `avail_in_real`.\n- When the output buffer is full (`obuflen == -2`) the inner loop breaks, but the outer loop runs again while `avail_in_real != 0`. `arrange_input_buffer()` then overwrites `zst.avail_in` without adding back the input `inflate()` did not consume.\n- After the loop, `self->avail_in_real += self->zst.avail_in;` adds back only the last chunk.\n\nSo the unconsumed part of the earlier `UINT_MAX` chunk drops out of the count, while `next_in` still points at it.\n\n`BZ2Decompressor` in `Modules/_bz2module.c` has the same structure but adds `bzs->avail_in` back to `bzs_avail_in_real` after every `BZ2_bzDecompress()` call. `zlib.Decompress` computes the leftover from pointers in `save_unconsumed_input()`. Neither is affected. Doing what bz2 does (add `zst.avail_in` back to `avail_in_real` after each `inflate()`), or leaving the outer loop once the output limit is reached, should fix it.\n\nHow it came up: unblob's gzip reader kept passing more compressed input to the decompressor while it still had buffered input. A 12 GB `.tar.gz` firmware image hit this and was rejected as an invalid gzip. unblob has since fixed its reader (onekey-sec/unblob#1699). The `gzip` module itself is not affected, because it reads in small chunks and respects `needs_input`.\n\nSeen on 3.13.9 (above) and 3.12.14 (same loss with a gzip member over 4 GiB). The same code is on main; I checked that by reading, not by running it.\n\nPossibly related: #159999 (`needs_input` while output is still buffered), #158169.\n\n### CPython versions tested on:\n\n3.12, 3.13\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162228\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "aisk",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "I can reproduce this on main (4497fe98891) on macOS 15.7.7 (x86_64) with the system zlib, using the reproducer above:\n\n```\nPython 3.16.0a2+dev, zlib 1.2.12\ninput 4563751257 B; expected output 4563402752 B; got 268828973 B; lost 4294573779 B; eof=False needs_input=True\n```"
+  },
+  {
+   "author": "pawangopallavudya-commits",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Hi, I’d be interested in investigating this zlib input-loss bug and, if I can confirm a fix with regression coverage, submitting a PR. I see it reproduces on main and haven’t found an open PR for it. I’ll follow CPython’s Developer Guide for the contribution and testing workflow."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162228",
+   "title": "gh-162153: Fix zlib._ZlibDecompressor dropping input over 4 GiB when max_length is reached",
+   "state": "open",
+   "author": "Aathi-27",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "0c3c398afb428b002b9d162c6a7f1887743aa799",
+   "repo": "Aathi-27/cpython",
+   "by": "Aathi-27",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "a7463baabc58b45739c655417a1c7fdbb6a77de9",
+   "repo": "Aathi-27/cpython",
+   "by": "Aathi-27",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "94c7048941d6e88fdc9f663d192d5d82368b71cf",
+   "repo": "Aathi-27/cpython",
+   "by": "Aathi-27",
+   "date": "2026-11-18"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 176,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "Lib/test/test_profiling/test_tracing_profiler.py",
+    "Misc/NEWS.d/next/Tests/2026-11-21-20-11-58.gh-issue-131178.cprofile.rst"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:56Z"
+}

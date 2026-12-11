@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/python/cpython/issues/162074",
+ "repo": "python/cpython",
+ "number": 162074,
+ "title": "PyCode_Addr2Location always returns 1",
+ "state": "open",
+ "author": "xionghul",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "picnixz"
+  },
+  {
+   "name": "interpreter-core",
+   "by": "aisk"
+  },
+  {
+   "name": "topic-C-API",
+   "by": "aisk"
+  }
+ ],
+ "assignees": [],
+ "body": "`PyCode_Addr2Location` returns `int`, but both paths in `Objects/codeobject.c` return 1:\n\n- a negative `addrq` stores `co_firstlineno` and column 0, then returns 1\n- any other `addrq` walks the line table and returns 1\n\nNo path returns 0. A caller that treats 0 as failure never takes that branch. `code._co_position_at` in gh-161800 has this check:\n\n```c\nif (!PyCode_Addr2Location(code, addrq, &start_line, &start_column,\n                          &end_line, &end_column)) {\n    PyErr_SetString(PyExc_SystemError, \"PyCode_Addr2Location failed\");\n    return NULL;\n}\n```\n\nThat `SystemError` cannot be raised. This is separate from gh-161799, so it was left unchanged in that pull request.\n\nThe header in `Include/cpython/code.h` does not say what the return value means.",
+ "comments": [
+  {
+   "author": "aisk",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "This is a public API, and it is also [documented behavior](https://docs.python.org/3/c-api/code.html#c.PyCode_Addr2Location). Changing it would introduce some unnecessary breaks for users. And in the future we may introduce an error path, so I think changing its return type to `void` is not a good choice."
+  },
+  {
+   "author": "picnixz",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "I think the error was that it returned 1 if addr was negative instead of 0\n\n> Returns 1 if the function succeeds and 0 otherwise.\n\nBut I am no longer really sure about it. So either it is meant for reimplementors or docs should be updated."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/161800",
+   "title": "gh-161799: Look up one bytecode position in inspect and traceback",
+   "state": "open",
+   "author": "xionghul",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 186,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "Lib/test/test_profiling/test_tracing_profiler.py",
+    "Misc/NEWS.d/next/Tests/2026-11-21-20-11-58.gh-issue-131178.cprofile.rst"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:57Z"
+}

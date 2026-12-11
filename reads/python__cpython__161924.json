@@ -1,0 +1,91 @@
+{
+ "url": "https://github.com/python/cpython/issues/161924",
+ "repo": "python/cpython",
+ "number": 161924,
+ "title": "iconv codec: encoding names that glibc strips to nothing resolve to the locale encoding",
+ "state": "open",
+ "author": "jseop-lim",
+ "assoc": "NONE",
+ "created": "2026-11-13",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "jseop-lim"
+  },
+  {
+   "name": "stdlib",
+   "by": "aisk"
+  },
+  {
+   "name": "topic-unicode",
+   "by": "aisk"
+  },
+  {
+   "name": "3.16",
+   "by": "aisk"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\n### Bug description\n\nSince the iconv-based codec (gh-152997, GH-153001) landed, `codecs.lookup()` on Linux/glibc accepts encoding names whose charset part glibc's `iconv_open()` reduces to nothing, and returns a codec for the current locale's encoding. Before 3.16 these names raise `LookupError`.\n\n```python\n>>> 'é'.encode('!!!')\nb'\\xc3\\xa9'                    # 3.16.0a2, LC_ALL=C.UTF-8;  3.15: LookupError: unknown encoding: !!!\n>>> bytes('é', '한글')\nb'\\xc3\\xa9'\n>>> import codecs; codecs.lookup('@').name\n'@'\n```\n\nThe result depends on the environment: with `LC_ALL=C` the same call fails with ``UnicodeEncodeError: '!!!' codec can't encode character '\\xe9'``, because the codec is now ASCII.\n\n| name | 3.15.2 | 3.16.0a2 (Linux, UTF-8 locale) |\n|---|---|---|\n| `'!!!'`, `'@'`, `'()'`, `'é'`, `'한글'` | `LookupError` | codec for the locale encoding |\n| `'iconv:한글'` | `LookupError` | codec for the locale encoding |\n| `','`, `'/'`, `'//TRANSLIT'`, `'//abc'` | `LookupError` | codec for the locale encoding |\n| `'no-such-codec'`, `'8'`, `'ü8'` | `LookupError` | `LookupError` |\n\n### Cause\n\n`iconv_search_function` in `Lib/encodings/__init__.py` rejects only the empty name and then probes the name with `_iconv_encode(name, '')`. glibc's `iconv_open()` first removes trailing whitespace, `/` and `,` and any `//`-suffix such as `//TRANSLIT` (`gconv_parse_code()` in `iconv/gconv_charset.c`), then drops every remaining character that is not an ASCII alphanumeric, `/` or one of `_-.,:` (`strip()` in `iconv/gconv_charset.h`), and treats the resulting empty name as the charset of the current locale (`__gconv_open` in `iconv/gconv_open.c`: \"If the string is empty define this to mean the charset of the currently selected locale\"). So the probe succeeds for any name made only of dropped characters, and also for names whose charset part is empty once the suffix is removed, such as `','`, `'/'`, `'//TRANSLIT'` and `'//abc'`.\n\n```python\n    def iconv_search_function(encoding):\n        ...\n        if not name:\n            return None\n        # Test if the encoding is supported by iconv.\n        try:\n            _iconv_encode(name, '')\n        except (LookupError, OSError):\n            return None\n```\n\n### Possible fix\n\nBefore probing, reject a name unless the part before its first `/` or `,` contains an ASCII alphanumeric. Requiring an alphanumeric anywhere in the name is not enough: `'//TRANSLIT'` and `'//abc'` contain one and still resolve to the locale encoding.\n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162229\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "Abhishekpandey123-git",
+   "assoc": "NONE",
+   "date": "2026-11-14",
+   "body": "Hi @jseop-lim, I’d like to work on this issue.\n\nI can reproduce the behavior described on Linux/glibc and will investigate the validation performed by `iconv_search_function` before `_iconv_encode()` is called. I plan to add regression tests covering names whose charset portion is stripped to an empty string, including cases such as `!!!`, `@`, `//TRANSLIT`, and `//abc`, and then implement the validation needed to preserve the previous `LookupError` behavior.\n\nIf there are no objections, I’d like to take this issue."
+  },
+  {
+   "author": "vstinner",
+   "assoc": "MEMBER",
+   "date": "2026-11-15",
+   "body": "cc @serhiy-storchaka "
+  },
+  {
+   "author": "jseop-lim",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "@Abhishekpandey123-git No objection from me, and I'm not planning a PR myself. CPython doesn't assign issues, so you don't need my sign-off. That said, since Serhiy has been cc'd, it may be worth waiting for his view on where the check should live before writing the patch."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162229",
+   "title": "gh-161924: Reject iconv encoding names with empty stripped charset",
+   "state": "open",
+   "author": "Abhishekpandey123-git",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "de83125f1e28d82546a12f11f2d99371cff3a82d",
+   "repo": "Abhishekpandey123-git/cpython",
+   "by": "Abhishekpandey123-git",
+   "date": "2026-11-19"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 215,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "Lib/test/test_profiling/test_tracing_profiler.py",
+    "Misc/NEWS.d/next/Tests/2026-11-21-20-11-58.gh-issue-131178.cprofile.rst"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:57Z"
+}

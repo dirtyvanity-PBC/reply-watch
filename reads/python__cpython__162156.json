@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/python/cpython/issues/162156",
+ "repo": "python/cpython",
+ "number": 162156,
+ "title": "MemoryError raised in a subinterpreter is silently ignored",
+ "state": "open",
+ "author": "aisk",
+ "assoc": "MEMBER",
+ "created": "2026-11-17",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "aisk"
+  },
+  {
+   "name": "extension-modules",
+   "by": "aisk"
+  },
+  {
+   "name": "topic-subinterpreters",
+   "by": "aisk"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\n```python\nfrom concurrent import interpreters\n\ninterp = interpreters.create()\nprint(interp.exec(\"raise MemoryError\"))  # None\n```\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162157\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "cmaloney",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "I think this is a duplicate of gh-151126. To fix this comprehensively there are a lot of paths in the interpreters code where memory allocation errors aren't propagated currently but need to be; needs a comprehensive design."
+  },
+  {
+   "author": "aisk",
+   "assoc": "MEMBER",
+   "date": "2026-11-18",
+   "body": "Thanks for taking a look, but I think this is not a duplicate. gh-151126 is about not checking the error after malloc calls, while this one is caused by ignoring the `MemoryError` raised by a subinterpreter when propagating it to the main interpreter. The related PR has more details."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162157",
+   "title": "gh-162156: Fix MemoryError being ignored in subinterpreters",
+   "state": "open",
+   "author": "aisk",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 176,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "Lib/test/test_profiling/test_tracing_profiler.py",
+    "Misc/NEWS.d/next/Tests/2026-11-21-20-11-58.gh-issue-131178.cprofile.rst"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:56Z"
+}

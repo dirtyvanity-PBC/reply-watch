@@ -1,0 +1,88 @@
+{
+ "url": "https://github.com/python/cpython/issues/162597",
+ "repo": "python/cpython",
+ "number": 162597,
+ "title": "`SystemError: no locals found` when a type parameter bound names a later private type parameter of a class",
+ "state": "open",
+ "author": "Robertboy18",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "type-bug",
+   "by": "picnixz"
+  },
+  {
+   "name": "interpreter-core",
+   "by": "picnixz"
+  },
+  {
+   "name": "topic-typing",
+   "by": "picnixz"
+  },
+  {
+   "name": "topic-parser",
+   "by": "picnixz"
+  }
+ ],
+ "assignees": [],
+ "body": "# Bug report\n\n### Bug description:\n\nIn `class C[T: __U, __U]` the bound of `T` names the type parameter `__U` that comes after it. Evaluating the bound raises `SystemError`, while with the order reversed it gives the type parameter:\n\n```python\nclass C[T: __U, __U]:\n    pass\nclass D[__U, T: __U]:\n    pass\nprint(D.__type_params__[1].__bound__)\ntry:\n    print(C.__type_params__[0].__bound__)\nexcept SystemError as e:\n    print(\"SystemError:\", e)\n```\n\nCPython 3.15.2 and main (639c34b):\n\n```\n__U\nSystemError: no locals found\n```\n\n`SystemError` is for internal errors ([SystemError](https://docs.python.org/dev/builtins/exceptions.html#SystemError)). The symbol table adds a private type parameter to `ste_mangled_names` only when it reaches it, so the earlier bound records `__U` unmangled; the compiler then mangles it with the complete set (`_Py_MaybeMangle`), finds no symbol for `_C__U` and emits `LOAD_NAME` in the bound's function scope, which has no locals. Here the name belongs to a later type parameter; gh-162574 concerns a private name from an enclosing class. I found it while writing a Lean spec of Python.\n\n### CPython versions tested on:\n\n3.15, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162842\n<!-- /gh-linked-prs -->\n",
+ "comments": [
+  {
+   "author": "bedevere-app[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Thank you for taking the time to open this issue. Python is a community-driven project, and we want it to be a welcoming place to learn and collaborate.\n\nThis issue appears to have been written with AI assistance. Please explain your issue in your own words and describe how you checked the information you provided. This helps us understand your issue and leaves more time to address other issues.\n\nPlease read our [guidelines for using AI tools](https://devguide.python.org/getting-started/ai-tools/index.html).\n\n<!-- bedevere: AI-needs-explanation -->"
+  },
+  {
+   "author": "picnixz",
+   "assoc": "MEMBER",
+   "date": "2026-11-25",
+   "body": "cc @JelleZijlstra "
+  },
+  {
+   "author": "a-reich",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "FWIW, the (static) type system [doesn't consider it valid](https://typing.python.org/en/latest/spec/generics.html#type-variables-with-an-upper-bound) for a type param's bound to reference another type param. Of course, CPython can make its own decision how much to support this at runtime."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/python/cpython/pull/162842",
+   "title": "gh-162597: Mangle a private type parameter used before its definition",
+   "state": "open",
+   "author": "JakeHuneau",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/RustPython/RustPython/pull/10239",
+   "title": "Seed private class type parameter names before scanning bounds",
+   "state": "closed",
+   "author": "youknowone",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DimaSerebrich/python-on-steroids",
+   "pushed": "2026-12-11",
+   "commits": 107,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sivasaiboggu/cpython",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T16:58Z"
+}
