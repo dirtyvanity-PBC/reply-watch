@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/pimcore/pimcore/issues/15767",
+ "repo": "pimcore/pimcore",
+ "number": 15767,
+ "title": "[Bug]: Overriding many to one fields with empty values",
+ "state": "open",
+ "author": "thampe",
+ "assoc": "NONE",
+ "created": "2023-08-17",
+ "updated": "2026-10-30",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "thampe"
+  },
+  {
+   "name": "PR Welcome",
+   "by": "dvesh3"
+  },
+  {
+   "name": "Pimcore:Idea",
+   "by": "fashxp"
+  }
+ ],
+ "assignees": [],
+ "body": "### Pimcore version\n\n10.6+\n\n### Steps to reproduce\n\n* Create a dataobject with inheritance enabled a many to one field\r\n* Add an entity in the many to one field\r\n* Create a second data object that inherits the values from the first data object\r\n* Now override the many to field with an empty list.\n\n### Actual Behavior\n\nThe empty list gets replaced with the inherited value. This makes sense but it should also be possible to override an existing value with an empty one. How would one do that?\n\n### Expected Behavior\n\nCreate a way to override many to one values with empty values.",
+ "comments": [
+  {
+   "author": "fashxp",
+   "assoc": "MEMBER",
+   "date": "2023-08-18",
+   "body": "This is a general behavior for all data fields. \r\nRight now, empty means inherit, there is no option to overwrite with empty. \r\nWould be a bigger change where we need to distinguish e.g. between null (inherit) and empty - but for relation fields that will be an extra challenge. "
+  },
+  {
+   "author": "thampe",
+   "assoc": "NONE",
+   "date": "2023-09-01",
+   "body": "Ok, got it. Maybe you could put a warning/notice in the documentation and save other people some time when they run into the same problem.\r\n\r\nThanks for the clarification."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Verivox/pimcore",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "models/DataObject/ClassDefinition/Data.php",
+    "models/DataObject/ClassDefinition/Data/Hotspotimage.php",
+    "models/DataObject/ClassDefinition/Helper/Dao.php",
+    "tests/Unit/Models/DataObject/ClassDefinition/SetNameValidationTest.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:00Z"
+}

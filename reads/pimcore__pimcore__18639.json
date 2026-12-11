@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/pimcore/pimcore/issues/18639",
+ "repo": "pimcore/pimcore",
+ "number": 18639,
+ "title": "[Bug]: `PreGetValueHookInterface` not usable with localized fields in different language",
+ "state": "open",
+ "author": "jdreesen",
+ "assoc": "CONTRIBUTOR",
+ "created": "2025-08-22",
+ "updated": "2026-10-29",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "jdreesen"
+  },
+  {
+   "name": "PR Welcome",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Pimcore:Idea",
+   "by": "fashxp"
+  }
+ ],
+ "assignees": [],
+ "body": "### Pimcore version\n\n11.5\n\n### Steps to reproduce\n\n1. Create a custom `DataObject` with a localized field.\n\n2. Implement `preGetValue()` [as stated in the docs](https://docs.pimcore.com/platform/2024.4/Pimcore/Objects/Object_Classes/Class_Settings/Inheritance/#hooks-available-when-using-class-inheritance).\n\n### Actual Behavior\n\nWhen the getter of the localized field is called and the desired language is passed as the first argument, it is not forwarded to `preGetValue()`, so we do not have all the information we need to calculate the field there.\n\n### Expected Behavior\n\n`preGetValue()` does not only have a `$key` parameter for the field name, but also an optional `$language` parameter.",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2025-09-12",
+   "body": "Thanks a lot for reporting the issue. We did not consider the issue as \"Pimcore:Priority\", \"Pimcore:ToDo\" or \"Pimcore:Backlog\", so we're not going to work on that anytime soon. Please create a pull request to fix the issue if this is a bug report. We'll then review it as quickly as possible. If you're interested in contributing a feature, please contact us first here before creating a pull request. We'll then decide whether we'd accept it or not. Thanks for your understanding."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Verivox/pimcore",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "models/DataObject/ClassDefinition/Data.php",
+    "models/DataObject/ClassDefinition/Data/Hotspotimage.php",
+    "models/DataObject/ClassDefinition/Helper/Dao.php",
+    "tests/Unit/Models/DataObject/ClassDefinition/SetNameValidationTest.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:00Z"
+}

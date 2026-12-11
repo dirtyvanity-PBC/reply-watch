@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/pimcore/pimcore/issues/12751",
+ "repo": "pimcore/pimcore",
+ "number": 12751,
+ "title": "[Bug]: Video Preview Button uses seconds instead of frames",
+ "state": "open",
+ "author": "danielerne",
+ "assoc": "CONTRIBUTOR",
+ "created": "2022-07-25",
+ "updated": "2026-10-23",
+ "labels": [
+  {
+   "name": "Improvement",
+   "by": "dvesh3"
+  },
+  {
+   "name": "Bug",
+   "by": "danielerne"
+  },
+  {
+   "name": "PR Welcome",
+   "by": "fashxp"
+  },
+  {
+   "name": "Pimcore:Backlog",
+   "by": "fashxp"
+  }
+ ],
+ "assignees": [],
+ "body": "### Expected behavior\n\nSetting a video preview thumbnail on a current time frame, saves the current position as a preview image.\n\n### Actual behavior\n\nThe preview image is not at the right position. It seems the thumbnail generator uses seconds instead of frames.\n\n### Steps to reproduce\n\nUpload a mp4 video and set a position inside the video.\r\nClick on set current position as preview image.\r\nThe image is at the wrong position.",
+ "comments": [
+  {
+   "author": "kingjia90",
+   "assoc": "CONTRIBUTOR",
+   "date": "2022-07-26",
+   "body": "Confirmed, since it is typecasted to `int` here, the seek will be moved to the \"exact\" second of the video and not any precise frame (sub-seconds?) due the rounding\r\nhttps://github.com/pimcore/pimcore/blob/557b7ebc88de1218918f2cdd1f25a92211b69dad/bundles/AdminBundle/Controller/Admin/Asset/AssetController.php#L1474"
+  },
+  {
+   "author": "kingjia90",
+   "assoc": "CONTRIBUTOR",
+   "date": "2022-08-02",
+   "body": "Just leaving some further notes here:\r\n\r\n- The sub-seconds accuracy is currently up to 6 decimal point from video player seek.\r\n- could potentailly fix this by:\r\n  - changing all `int` to `float` OR\r\n  -  keep as `int` but multiply by 1000 and consider the values/parameters unit format as `ms` instead of `s` OR \r\n  -  check if it's possible to pass the specific frame.\r\n - This issue is not strictly a bug for a bugfix release, to fix this the potential PR would look like more as an improvement with some potential BC break and at least requires to regenerate the thumbnails name with the new format.\r\n- By also considering the sub-seconds may make this asset-cache `video_original_image/time_x.png` \"obsolete\", as it would be hard to find the same exact frame again to be anyhow reused and it would be more probable that it would end up with lots of images if user attempts to get a specific frame. \r\nhttps://github.com/pimcore/pimcore/blob/bc483848fba6f3c937676361d634ecedb9d0247c/models/Asset/Video/ImageThumbnail.php#L125-L132\r\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Verivox/pimcore",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "models/DataObject/ClassDefinition/Data.php",
+    "models/DataObject/ClassDefinition/Data/Hotspotimage.php",
+    "models/DataObject/ClassDefinition/Helper/Dao.php",
+    "tests/Unit/Models/DataObject/ClassDefinition/SetNameValidationTest.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T07:01Z"
+}

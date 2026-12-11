@@ -1,0 +1,210 @@
+{
+ "url": "https://github.com/wp-graphql/wp-graphql/issues/4538",
+ "repo": "wp-graphql/wp-graphql",
+ "number": 4538,
+ "title": "An empty clone field with Prefix Field Names turned on causes a fatal error",
+ "state": "open",
+ "author": "ChristinaSpyrou98",
+ "assoc": "NONE",
+ "created": "2024-07-23",
+ "updated": "2026-10-23",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "josephfusco"
+  },
+  {
+   "name": "scope: extensions",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "effort: low",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "impact: med",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "status: actionable",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "dep: acf",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "has: workaround",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "plugin: acf",
+   "by": "jasonbahl"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nDear all,\r\nLatelty I'm facing an issue with the ''WPGraphQL for ACF''. Once I'm activating this plug-in, I can't open the settings drop-down of any field inside a field group. Also I dont see the custom fields inside the pages.\r\n\r\nCan I ask for your contribution to the solution of the bug?\r\nKindly,\r\nChristina\r\n\r\n<img width=\"1104\" alt=\"Screenshot 2024-07-23 104432\" src=\"https://github.com/user-attachments/assets/74277342-f05d-4c2d-b04e-5e42f4a61b64\">\r\n\n\n### Steps to reproduce\n\nActivate ''WPGraphQL for ACF''\n\n### PHP or JSON export of the ACF Field Group(s)\n\n[acf-export-2024-07-23.json](https://github.com/user-attachments/files/16346078/acf-export-2024-07-23.json)\r\n\n\n### Additional context\n\n_No response_\n\n### WPGraphQL Version\n\n1.27.2\n\n### WPGraphQL For ACF Version\n\n2.2.0\n\n### ACF (Advanced Custom Fields) Version. Free or Pro?\n\n6.3.4 (PRO)\n\n### WordPress Version\n\n6.6\n\n### PHP Version\n\n8.3.9 (Supports 64bit values)\n\n### Additional enviornment details\n\n_No response_\n\n### Please confirm that you have searched existing issues in the repo.\n\n- [X] Yes\n\n### Please confirm that you have disabled ALL plugins except for WPGraphQL, WPGraphQL For ACF, ACF, etc.\n\n- [X] Yes\n- [X] My issue is with compatibility with a specific WordPress plugin, and I have listed all my installed plugins (and version info) above.",
+ "comments": [
+  {
+   "author": "josephfusco",
+   "assoc": "MEMBER",
+   "date": "2024-07-23",
+   "body": "Hey @ChristinaSpyrou98 thank you for opening this issue and providing an export! We will be looking at this soon and will provide updates here!"
+  },
+  {
+   "author": "jonmichaeldarby",
+   "assoc": "NONE",
+   "date": "2024-07-23",
+   "body": "I'm also experiencing this issue immediately after activating `wpgraphql-acf`. It occurs on Advanced Custom Fields Pro `6.3.4` and `6.3.2.1` (other versions may be affected, but I tested these specifically).\r\n\r\nFurther, I have the following in my error log:\r\n```\r\n[23-Jul-2024 19:23:44 UTC] PHP Fatal error:  Uncaught TypeError: array_map(): Argument wp-graphql/wpgraphql-acf#2 ($array) must be of type array, string given in /wp-content/plugins/wpgraphql-acf/src/FieldType/CloneField.php:26\r\nStack trace:\r\n#0 /wp-content/plugins/wpgraphql-acf/src/FieldType/CloneField.php(26): array_map(Object(Closure), '')\r\nwp-graphql/wpgraphql-acf#1 /wp-content/plugins/wpgraphql-acf/src/AcfGraphQLFieldType.php(317): WPGraphQL\\Acf\\FieldType\\CloneField::WPGraphQL\\Acf\\FieldType\\{closure}(Object(WPGraphQL\\Acf\\FieldConfig), Object(WPGraphQL\\Acf\\AcfGraphQLFieldType))\r\nwp-graphql/wpgraphql-acf#2 /wp-content/plugins/wpgraphql-acf/src/FieldConfig.php(237): WPGraphQL\\Acf\\AcfGraphQLFieldType->get_resolve_type(Object(WPGraphQL\\Acf\\FieldConfig))\r\nwp-graphql/wpgraphql-acf#3 /wp-content/plugins/wpgraphql-acf/src/Registry.php(521): WPGraphQL\\Acf\\FieldConfig->get_graphql_field_config()\r\nwp-graphql/wpgraphql-acf#4 /wp-content/plugins/wpgraphql-acf/src/Registry.php(504): WPGraphQL\\Acf\\Registry->map_acf_field_to_graphql(Array, Array)\r\nwp-graphql/wpgraphql-acf#5 /wp-content/plugins/wpgraphql-acf/src/Registry.php(705): WPGraphQL\\Acf\\Registry->get_fields_for_field_group(Array)\r\nwp-graphql/wpgraphql-acf#6 /wp-content/plugins/wpgraphql-acf/src/FieldType/FlexibleContent.php(85): WPGraphQL\\Acf\\Registry->register_acf_field_groups_to_graphql(Array)\r\nwp-graphql/wpgraphql-acf#7 /wp-content/plugins/wpgraphql-acf/src/AcfGraphQLFieldType.php(317): WPGraphQL\\Acf\\FieldType\\FlexibleContent::WPGraphQL\\Acf\\FieldType\\{closure}(Object(WPGraphQL\\Acf\\FieldConfig), Object(WPGraphQL\\Acf\\AcfGraphQLFieldType))\r\nwp-graphql/wpgraphql-acf#8 /wp-content/plugins/wpgraphql-acf/src/FieldConfig.php(237): WPGraphQL\\Acf\\AcfGraphQLFieldType->get_resolve_type(Object(WPGraphQL\\Acf\\FieldConfig))\r\nwp-graphql/wpgraphql-acf#9 /wp-content/plugins/wpgraphql-acf/src/Registry.php(521): WPGraphQL\\Acf\\FieldConfig->get_graphql_field_config()\r\nwp-graphql/wpgraphql-acf#10 /wp-content/plugins/wpgraphql-acf/src/Registry.php(504): WPGraphQL\\Acf\\Registry->map_acf_field_to_graphql(Array, Array)\r\nwp-graphql/wpgraphql-acf#11 /wp-content/plugins/wpgraphql-acf/src/Registry.php(705): WPGraphQL\\Acf\\Registry->get_fields_for_field_group(Array)\r\nwp-graphql/wpgraphql-acf#12 /wp-content/plugins/wpgraphql-acf/src/WPGraphQLAcf.php(112): WPGraphQL\\Acf\\Registry->register_acf_field_groups_to_graphql(Array)\r\nwp-graphql/wpgraphql-acf#13 /wp-includes/class-wp-hook.php(324): WPGraphQLAcf->init_registry(Object(WPGraphQL\\Registry\\TypeRegistry))\r\nwp-graphql/wpgraphql-acf#14 /wp-includes/class-wp-hook.php(348): WP_Hook->apply_filters(NULL, Array)\r\nwp-graphql/wpgraphql-acf#15 /wp-includes/plugin.php(517): WP_Hook->do_action(Array)\r\nwp-graphql/wpgraphql-acf#16 /wp-content/plugins/wp-graphql/src/Registry/TypeRegistry.php(601): do_action('graphql_registe...', Object(WPGraphQL\\Registry\\TypeRegistry))\r\nwp-graphql/wpgraphql-acf#17 /wp-includes/class-wp-hook.php(324): WPGraphQL\\Registry\\TypeRegistry->init_type_registry(Object(WPGraphQL\\Registry\\TypeRegistry))\r\nwp-graphql/wpgraphql-acf#18 /wp-includes/class-wp-hook.php(348): WP_Hook->apply_filters('', Array)\r\nwp-graphql/wpgraphql-acf#19 /wp-includes/plugin.php(517): WP_Hook->do_action(Array)\r\nwp-graphql/wpgraphql-acf#20 /wp-content/plugins/wp-graphql/src/Registry/TypeRegistry.php(262): do_action('init_graphql_ty...', Object(WPGraphQL\\Registry\\TypeRegistry))\r\nwp-graphql/wpgraphql-acf#21 /wp-content/plugins/wp-graphql/src/Registry/SchemaRegistry.php(36): WPGraphQL\\Registry\\TypeRegistry->init()\r\nwp-graphql/wpgraphql-acf#22 /wp-content/plugins/wp-graphql/src/WPGraphQL.php(722): WPGraphQL\\Registry\\SchemaRegistry->get_schema()\r\nwp-graphql/wpgraphql-acf#23 /wp-content/plugins/wp-graphql/src/Request.php(155): WPGraphQL::get_schema()\r\nwp-graphql/wpgraphql-acf#24 /wp-content/plugins/wp-graphql/src/Router.php(461): WPGraphQL\\Request->__construct()\r\nwp-graphql/wpgraphql-acf#25 /wp-content/plugins/wp-graphql/src/Router.php(257): WPGraphQL\\Router::process_http_request()\r\nwp-graphql/wpgraphql-acf#26 /wp-includes/class-wp-hook.php(324): WPGraphQL\\Router::resolve_http_request(Object(WP))\r\nwp-graphql/wpgraphql-acf#27 /wp-includes/class-wp-hook.php(348): WP_Hook->apply_filters(NULL, Array)\r\nwp-graphql/wpgraphql-acf#28 /wp-includes/plugin.php(565): WP_Hook->do_action(Array)\r\nwp-graphql/wpgraphql-acf#29 /wp-includes/class-wp.php(418): do_action_ref_array('parse_request', Array)\r\nwp-graphql/wpgraphql-acf#30 /wp-includes/class-wp.php(813): WP->parse_request('')\r\nwp-graphql/wpgraphql-acf#31 /wp-includes/functions.php(1336): WP->main('')\r\nwp-graphql/wpgraphql-acf#32 /wp-blog-header.php(16): wp()\r\nwp-graphql/wpgraphql-acf#33 /index.php(17): require('...')\r\nwp-graphql/wpgraphql-acf#34 {main}\r\n  thrown in /wp-content/plugins/wpgraphql-acf/src/FieldType/CloneField.php on line 26\r\n```\r\n\r\nIf I stop execution of the problematic `array_map` in /wp-content/plugins/wpgraphql-acf/src/FieldType/CloneField.php on line 26 via:\r\n```\r\nif ( !is_array($sub_field_group['clone']) ) {\r\n  return 'NULL';\r\n}\r\n```\r\nI can once again expand the field groups. This workaround introduces another class of problems (I now have a fresh set of graphQL errors related to types and interfaces), but hopefully is useful in narrowing down the problem."
+  },
+  {
+   "author": "josephfusco",
+   "assoc": "MEMBER",
+   "date": "2024-07-24",
+   "body": "Thanks for the extra information @jonmichaeldarby. We will look into reproducing this and post updates here."
+  },
+  {
+   "author": "jasonbahl",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-23",
+   "body": "Thanks for the report and the export, and thanks @jonmichaeldarby for the stack trace, which pointed right at the problem. Sorry this sat for so long.\n\nDevelopment has moved to the WPGraphQL monorepo, so I've moved this issue here.\n\nThe crash comes from a Clone field that has no fields selected. In your export that's the `content` clone inside the `content` repeater in the \"Page - Sustainability\" field group. When a clone's \"Fields\" setting is empty, ACF stores an empty string instead of a list, and the clone field code passed it straight to `array_map()`. That happens while the GraphQL schema is being built, so it takes down `/graphql`, and the ACF field group edit screen stops rendering partway through, which is why the field settings wouldn't open.\n\nI imported your export into the current development version of WPGraphQL for ACF (3.0.0) with WPGraphQL 2.25.0, ACF PRO 6.8.4, WordPress 7.0 and PHP 8.3, and your exact setup no longer crashes. All 27 field group edit screens render completely, the schema builds, and a full introspection query returns no errors. Version 2.3.0 added an early return for clone fields that don't prefix their field names, so your clone never reaches `array_map()` anymore.\n\nThe same crash still happens when the empty clone has \"Prefix Field Names\" turned on, though. A field group with one text field and an empty, prefixed clone produces the identical `TypeError` (now at [`CloneField.php` line 33](https://github.com/wp-graphql/wp-graphql/blob/f5d5f32b25e71147155dcbaf93699557f96dba4e/plugins/wp-graphql-acf/src/FieldType/CloneField.php#L28-L52)), and it breaks both `/graphql` and the field group edit screen. So I'm keeping this open to guard that path and add a regression test for it. Clone field work as a whole is tracked in #4530.\n\nUntil the fix ships, the workaround is to select at least one field in the clone, remove the empty clone, or turn off \"Prefix Field Names\" on it.\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "enricofiabeschi/wp-graphql",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/release-dist.yml"
+   ]
+  },
+  {
+   "fork": "josephfusco/wp-graphql",
+   "pushed": "2026-10-08",
+   "commits": 230,
+   "mentions": [],
+   "files": [
+    ".wp-env.json",
+    "CLAUDE.md",
+    "package-lock.json",
+    "plugins/wp-graphql-ide/ACCESS_FUNCTIONS.md",
+    "plugins/wp-graphql-ide/ACTIONS_AND_FILTERS.md",
+    "plugins/wp-graphql-ide/CONTRIBUTING.md",
+    "plugins/wp-graphql-ide/README.md",
+    "plugins/wp-graphql-ide/includes/settings.php",
+    "plugins/wp-graphql-ide/package.json",
+    "plugins/wp-graphql-ide/plugins/help-panel/src/components/HelpCard.jsx",
+    "plugins/wp-graphql-ide/plugins/help-panel/src/components/HelpIcon.jsx",
+    "plugins/wp-graphql-ide/plugins/help-panel/src/components/HelpPanel.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/AbstractArgView.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/ArrowClosed.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/ArrowOpen.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/Checkbox.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/ExplorerView.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/ExplorerWrapper.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/FieldView.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/QueryComposer.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/RootView.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/components/ScalarInput.jsx",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/query-composer-panel.js",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/style.css",
+    "plugins/wp-graphql-ide/plugins/query-composer-panel/src/utils.js",
+    "plugins/wp-graphql-ide/seeds/example-documents.json",
+    "plugins/wp-graphql-ide/src/access-functions.js",
+    "plugins/wp-graphql-ide/src/api/documents.js",
+    "plugins/wp-graphql-ide/src/api/history.js",
+    "plugins/wp-graphql-ide/src/api/preferences.js",
+    "plugins/wp-graphql-ide/src/components/ActivityBar.jsx",
+    "plugins/wp-graphql-ide/src/components/ActivityBarPanels.jsx",
+    "plugins/wp-graphql-ide/src/components/ActivityBarUtilities.jsx",
+    "plugins/wp-graphql-ide/src/components/ActivityPanel.jsx",
+    "plugins/wp-graphql-ide/src/components/App.jsx",
+    "plugins/wp-graphql-ide/src/components/AppDrawer.jsx",
+    "plugins/wp-graphql-ide/src/components/AppWrapper.jsx",
+    "plugins/wp-graphql-ide/src/components/DocsExplorerPanel.jsx",
+    "plugins/wp-graphql-ide/src/components/DocumentTabs.jsx",
+    "plugins/wp-graphql-ide/src/components/EditorGroup.jsx",
+    "plugins/wp-graphql-ide/src/components/EditorToolbar.jsx",
+    "plugins/wp-graphql-ide/src/components/ErrorsPanel.jsx",
+    "plugins/wp-graphql-ide/src/components/GraphiQL.jsx",
+    "plugins/wp-graphql-ide/src/components/HeadersPanel.jsx",
+    "plugins/wp-graphql-ide/src/components/HistoryPanel.jsx",
+    "plugins/wp-graphql-ide/src/components/IDELayout.jsx",
+    "plugins/wp-graphql-ide/src/components/Logo.jsx",
+    "plugins/wp-graphql-ide/src/components/ResponseTableView.jsx",
+    "plugins/wp-graphql-ide/src/components/SavedQueriesPanel.jsx",
+    "plugins/wp-graphql-ide/src/components/SettingsDialog.jsx",
+    "plugins/wp-graphql-ide/src/components/ShortKeysDialog.jsx",
+    "plugins/wp-graphql-ide/src/components/dialogs/DeleteCollectionDialog.jsx",
+    "plugins/wp-graphql-ide/src/components/dialogs/DialogProvider.jsx",
+    "plugins/wp-graphql-ide/src/components/dialogs/ExportDialog.jsx",
+    "plugins/wp-graphql-ide/src/components/dialogs/SaveDialog.jsx",
+    "plugins/wp-graphql-ide/src/components/dialogs/ShareDialog.jsx",
+    "plugins/wp-graphql-ide/src/components/editors/GraphQLEditor.jsx",
+    "plugins/wp-graphql-ide/src/components/editors/JSONEditor.jsx",
+    "plugins/wp-graphql-ide/src/components/editors/ResponseViewer.jsx",
+    "plugins/wp-graphql-ide/src/components/ide-layout.css",
+    "plugins/wp-graphql-ide/src/components/response-extensions/DebugExtensionTab.jsx",
+    "plugins/wp-graphql-ide/src/components/response-extensions/QueryAnalyzerExtensionTab.jsx",
+    "plugins/wp-graphql-ide/src/components/response-extensions/QueryLogExtensionTab.jsx",
+    "plugins/wp-graphql-ide/src/components/response-extensions/TracingExtensionTab.jsx",
+    "plugins/wp-graphql-ide/src/components/settings/SettingsField.jsx",
+    "plugins/wp-graphql-ide/src/components/settings/SettingsWorkspaceTab.jsx",
+    "plugins/wp-graphql-ide/src/hooks/useCopyToClipboard.js",
+    "plugins/wp-graphql-ide/src/hooks/useExecution.js",
+    "plugins/wp-graphql-ide/src/hooks/useSchema.js",
+    "plugins/wp-graphql-ide/src/registry/editor-toolbar-buttons/copy-query-button.js",
+    "plugins/wp-graphql-ide/src/registry/editor-toolbar-buttons/index.js",
+    "plugins/wp-graphql-ide/src/registry/editor-toolbar-buttons/merge-fragments-button.js",
+    "plugins/wp-graphql-ide/src/registry/editor-toolbar-buttons/prettify-button.js",
+    "plugins/wp-graphql-ide/src/registry/editor-toolbar-buttons/share-button.js",
+    "plugins/wp-graphql-ide/src/registry/editor-toolbar-buttons/toggle-auth-button.js",
+    "plugins/wp-graphql-ide/src/registry/index.js",
+    "plugins/wp-graphql-ide/src/stores/activity-bar/activity-bar-actions.js",
+    "plugins/wp-graphql-ide/src/stores/activity-bar/activity-bar-reducer.js",
+    "plugins/wp-graphql-ide/src/stores/activity-bar/activity-bar-selectors.js",
+    "plugins/wp-graphql-ide/src/stores/app/app-store-actions.js",
+    "plugins/wp-graphql-ide/src/stores/app/app-store-reducer.js",
+    "plugins/wp-graphql-ide/src/stores/app/app-store-selectors.js",
+    "plugins/wp-graphql-ide/src/stores/document-editor/document-editor-store-actions.js",
+    "plugins/wp-graphql-ide/src/stores/document-editor/document-editor-store-reducer.js",
+    "plugins/wp-graphql-ide/src/stores/document-editor/document-editor-store-selectors.js",
+    "plugins/wp-graphql-ide/src/stores/document-editor/unsaved-tabs-storage.js",
+    "plugins/wp-graphql-ide/src/stores/index.js",
+    "plugins/wp-graphql-ide/src/stores/primary-sidebar/index.js",
+    "plugins/wp-graphql-ide/src/stores/primary-sidebar/primary-sidebar-actions.js",
+    "plugins/wp-graphql-ide/src/stores/primary-sidebar/primary-sidebar-reducer.js",
+    "plugins/wp-graphql-ide/src/stores/primary-sidebar/primary-sidebar-selectors.js",
+    "plugins/wp-graphql-ide/src/stores/response-extensions/index.js",
+    "plugins/wp-graphql-ide/src/stores/response-extensions/response-extensions-actions.js",
+    "plugins/wp-graphql-ide/src/stores/response-extensions/response-extensions-reducer.js",
+    "plugins/wp-graphql-ide/src/stores/response-extensions/response-extensions-selectors.js",
+    "plugins/wp-graphql-ide/src/wpgraphql-ide-render.js",
+    "plugins/wp-graphql-ide/src/wpgraphql-ide.js",
+    "plugins/wp-graphql-ide/styles/wpgraphql-ide.css",
+    "plugins/wp-graphql-ide/tests/e2e/specs/drawer.spec.js",
+    "plugins/wp-graphql-ide/tests/unit/jest.config.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/GraphiQLToolbar.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/Help.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/Logo.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/editors/GraphQLEditor.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/editors/JSONEditor.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/editors/ResponseViewer.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/hooks/useExecution.test.js",
+    "plugins/wp-graphql-ide/tests/unit/specs/hooks/useSchema.test.js",
+    "plugins/wp-graphql-ide/wpgraphql-ide.php",
+    "plugins/wp-graphql/src/Admin/Settings/Settings.php",
+    "plugins/wp-graphql/src/Admin/Settings/SettingsRegistry.php",
+    "plugins/wp-graphql/src/Experimental/Experimental.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T06:59Z"
+}
