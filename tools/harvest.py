@@ -5,7 +5,7 @@ Search allows 30 queries a minute; the REST issues endpoint allows 1,000 an hour
 answers to an ETag cost nothing. So a GitHub Action in the public reply-watch repo (free minutes) pulls issue lists
 for the most-downloaded packages' repos, and screeners read the cached list instead of searching.
 
-  harvest.py repos  [--out harvest/repos.tsv] [--per-registry 800]
+  harvest.py repos  [--out harvest/repos.tsv] [--per-registry 1500]
       Top packages by downloads on each registry (ecosyste.ms), deduped to GitHub repos.
   harvest.py fetch  [--repos harvest/repos.tsv] [--state harvest/state.json] [--out harvest/issues.json] [--budget 900]
       In the Action: open issues (sorted by update) and recent PRs for the stalest repos, with ETags.
@@ -32,7 +32,8 @@ import collab_only  # noqa: E402
 
 UA = "oss-issue-ranker/0.1"
 REGISTRIES = ["npmjs.org", "pypi.org", "crates.io", "nuget.org", "proxy.golang.org", "rubygems.org",
-              "packagist.org", "repo1.maven.org", "hex.pm"]
+              "packagist.org", "repo1.maven.org", "hex.pm", "pub.dev", "cocoapods.org", "swiftpackageindex.com",
+              "cran.r-project.org", "hackage.haskell.org", "metacpan.org"]
 BLOCKING = re.compile(r"unconfirmed|wontfix|won't fix|duplicate|invalid|question|needs.?(info|repro|design|discussion)|"
                       r"blocked|on.?hold|stale|discussion|proposal|rfc|epic|tracking", re.I)
 STRONG = re.compile(r"help.?wanted|up.?for.?grabs|accepting.?prs|contributions?.?welcome|"
@@ -354,15 +355,28 @@ def read_repos(path, *extras):
 # rotating repository searches under the Action token (500+ stars, open help-wanted issues), and appends them to scouted.tsv,
 # which fetch reads like extra.txt, so every scouted repo goes through the same timeline, claim and /pulls gates.
 SCOUT_LANGS = ["Go", "Rust", "TypeScript", "JavaScript", "Java", "C#", "C++", "C", "Kotlin", "PHP", "Ruby",
-               "Python", "Swift", "Dart", "Elixir", "Scala", "Haskell", "Zig", "Lua", "Shell"]
+               "Python", "Swift", "Dart", "Elixir", "Scala", "Haskell", "Zig", "Lua", "Shell",
+               "Objective-C", "R", "Julia", "OCaml", "Clojure", "Erlang", "F#", "PowerShell", "Vue", "Svelte",
+               "HCL", "Perl", "Groovy", "Nim", "Crystal", "Fortran", "Vim Script", "Emacs Lisp", "Nix", "Gleam"]
 SCOUT_KINDS = ["help-wanted-issues"]  # not good-first: those are for human newcomers
 SCOUT_STARS = ["500..1999", "2000..9999", ">=10000"]
+# Each query runs twice: newest-pushed first, then most-starred first, so each pass reaches a different top 100
+# (2026-12-11: the updated-only rotation had cycled 3 times and stopped finding new repos).
+SCOUT_SORTS = ["updated", "stars"]
+# Topics John cares about (12-08 interests; 12-09 aviation, navigation and maps), any language, 200+ stars.
+SCOUT_TOPICS = ["home-assistant", "homeassistant", "dotnet", "csharp", "sql-server", "powershell", "windows",
+                "garmin", "motorcycle", "aviation", "navigation", "maps", "gis", "openstreetmap", "accessibility",
+                "a11y", "screen-reader", "self-hosted", "database", "cli", "terminal", "developer-tools"]
 
 
 def scout_queries(today):
+    """(query, sort) pairs, rotated through by scout()."""
     since = (today - dt.timedelta(days=30)).isoformat()
-    return [f"stars:{st} {kind}:>1 pushed:>{since} archived:false fork:false language:\"{lang}\""
-            for kind in SCOUT_KINDS for st in SCOUT_STARS for lang in SCOUT_LANGS]
+    langs = [f"stars:{st} {kind}:>1 pushed:>{since} archived:false fork:false language:\"{lang}\""
+             for kind in SCOUT_KINDS for st in SCOUT_STARS for lang in SCOUT_LANGS]
+    topics = [f"stars:>=200 help-wanted-issues:>0 pushed:>{since} archived:false fork:false topic:{t}"
+              for t in SCOUT_TOPICS]
+    return [(q, sort) for sort in SCOUT_SORTS for q in langs + topics]
 
 
 def scout(state, known, token, n=24, get=gh_get, today=None, pause=8.0):
@@ -374,8 +388,8 @@ def scout(state, known, token, n=24, get=gh_get, today=None, pause=8.0):
     sc = state.setdefault("_scout", {"i": 0, "seen": {}})
     seen, found = sc["seen"], []
     for _ in range(min(n, len(qs))):
-        q = qs[sc["i"] % len(qs)]
-        code, res, _, _ = get("/search/repositories?per_page=100&sort=updated&q=" + urllib.parse.quote(q), None, token)
+        q, sort = qs[sc["i"] % len(qs)]
+        code, res, _, _ = get(f"/search/repositories?per_page=100&sort={sort}&q=" + urllib.parse.quote(q), None, token)
         if code in (403, 429):
             break  # rate limited: resume at this query next run
         sc["i"] += 1
@@ -501,7 +515,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("repos")
     a.add_argument("--out", default="harvest/repos.tsv")
-    a.add_argument("--per-registry", type=int, default=800)
+    a.add_argument("--per-registry", type=int, default=1500)
     b = sub.add_parser("fetch")
     b.add_argument("--repos", default="harvest/repos.tsv")
     b.add_argument("--state", default="harvest/state.json")
