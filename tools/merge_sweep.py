@@ -19,7 +19,8 @@ Flags per PR (all from one query):
               check runs from any app, Azure Pipelines included, and commit statuses such as AppVeyor; "/pr" and
               "/branch", "(pull_request)" and "(push)" count as one check): not ours to fix, listed only
   red-transient  the rest failed on the network or the runner (a 502 from PSGallery, a reset, a lost runner), read
-              from the check's text, annotations and log tail: ask for one rerun, not a fix
+              from the check's text, annotations and log tail: ask for one rerun, not a fix. Still red after that
+              rerun (a new job at the same head) is `red` again (`after_rerun`): ours, gated and escalated
   ci-approval checks wait for a maintainer to approve running them (first-time contributor)
   conflict    GitHub says the branch conflicts with its base
   behind      the base moved and the repo requires an up-to-date branch
@@ -137,9 +138,11 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
     if pr.get("baseRefName"):
         item["base"] = pr["baseRefName"]
     committed, ctxs = contexts(pr)
-    red, cla, approval, gates = [], [], [], []
+    red, cla, approval, gates, running = [], [], [], [], set()
     for c in ctxs:
         name, out, url, summary = check_state(c)
+        if out == "pending":
+            running.add(check_key(name))
         if CLA_RE.search(name):
             if out in ("failed", "pending", "approval"):
                 cla.append({"name": name, "url": url, "summary": short(summary, 200)})
@@ -185,6 +188,8 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
         item["last_human"] = {"by": a["login"], "at": iso(t), "url": url, "text": short(body)}
     if theirs and (not ours or theirs[-1][0] > ours[-1][0]):
         flags.append("waiting")
+    if running:
+        item["running"] = sorted(running)   # for mark_base only, which drops it: a rerun under way keeps its memory
     if red:
         flags.append("red")
         item["red"] = red
@@ -317,7 +322,11 @@ def mark_base(items, rest=gh_rest, read_job=None, old=None):
     """Not ours, so not red: a check also failing on the base branch (`on_base`, flag red-base when every red is), or
     one that failed on the network or the runner (`transient`, flag red-transient: ask for a rerun, don't fix).
     An unreadable base keeps the PR red (we look rather than miss one). A job already read as transient in the
-    previous sweep (`old`, same job url) isn't read again."""
+    previous sweep (`old`, same job url) isn't read again.
+    `transient_jobs` ({check key: [job urls]}) remembers the jobs read as transient at this head while the check is
+    red or running, so a sweep that lands during the rerun doesn't forget it; a green check or a new head drops it.
+    A new red job for a check whose remembered job is gone failed again after its rerun: `after_rerun`, ours.
+    Two checks may share a key (the same job name in two workflows, "/pr" and "/branch"), so jobs match by url."""
     read_job = read_job or (lambda repo, url: job_text(repo, url, rest))
     cache = {}
     before = {i.get("url"): i for i in (old or {}).get("items", [])}
@@ -327,22 +336,42 @@ def mark_base(items, rest=gh_rest, read_job=None, old=None):
         if "red" in item["flags"] and item.get("base"):
             wanted.setdefault((item["repo"], item["base"]), set()).update(check_key(c["name"]) for c in item["red"])
     for item in items:
+        prev = before.get(item["url"]) or {}
+        same_head = bool(item.get("head")) and prev.get("head") == item.get("head")
+        live = set(item.pop("running", None) or []) | {check_key(c["name"]) for c in item.get("red") or []}
+        seen = {k: list(v) for k, v in (prev.get("transient_jobs") or {}).items() if same_head and k in live}
+        if seen:
+            item["transient_jobs"] = seen
         if "red" not in item["flags"] or not item.get("base"):
             continue
         key = (item["repo"], item["base"])
         if key not in cache:
             cache[key] = base_failures(*key, rest=rest, wanted=wanted[key])
         failing = cache[key]
-        prev = before.get(item["url"]) or {}
         if failing is None:
             item["base_unknown"] = True
-            if prev.get("head") == item.get("head"):  # a rate limit or 5xx: keep the last answer at this head
+            if same_head:  # a rate limit or 5xx: keep the last answer at this head
                 failing = {check_key(c["name"]) for c in prev.get("red") or [] if c.get("on_base")}
         for c in item["red"]:
             c["on_base"] = failing is not None and check_key(c["name"]) in failing
+        earlier = {c.get("url"): c for c in prev.get("red") or [] if c.get("url")} if same_head else {}
+        now_red = {c.get("url") for c in item["red"]}
+        gone = {k for k, urls in seen.items() if any(u not in now_red for u in urls)}  # its transient job was replaced
         for c in [c for c in item["red"] if not c["on_base"]][:4]:
-            c["transient"] = bool(c.get("url") in known or is_transient(c.get("summary"))
-                                  or is_transient(read_job(item["repo"], c.get("url"))))
+            k, url = check_key(c["name"]), c.get("url")
+            e = earlier.get(url)
+            # Still red after its one rerun (a new job at the same head, or already judged so): ours, not the network.
+            if (e or {}).get("after_rerun") or (url and e is None and k in gone and url not in seen[k]):
+                c["transient"], c["after_rerun"] = False, True
+                continue
+            c["transient"] = bool(url in known or is_transient(c.get("summary"))
+                                  or is_transient(read_job(item["repo"], url)))
+            if c["transient"] and url and url not in seen.setdefault(k, []):
+                seen[k].append(url)
+        seen = {k: sorted(v) for k, v in seen.items() if v}
+        item.pop("transient_jobs", None)
+        if seen:
+            item["transient_jobs"] = seen
         if failing is not None and all(c["on_base"] for c in item["red"]):
             item["flags"] = ["red-base" if f == "red" else f for f in item["flags"]]
         elif all(c["on_base"] or c.get("transient") for c in item["red"]):
