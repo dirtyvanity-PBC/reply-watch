@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/craftcms/cms/issues/20150",
+ "repo": "craftcms/cms",
+ "number": 20150,
+ "title": "[5.x]: Link fields can't be eager-loaded, and each linked element costs a query",
+ "state": "open",
+ "author": "rutgerbakker95",
+ "assoc": "NONE",
+ "created": "2026-10-28",
+ "updated": "2026-10-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rutgerbakker95"
+  },
+  {
+   "name": "repo:cms",
+   "by": "shinybrad"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\n### Description\n\nLink fields fetch each linked element with its own query, and they can't be eager-loaded. Adding a Link field to `with()` makes things worse: the field's value becomes an empty `ElementCollection` instead of a `LinkData` object.\n\nThe cause is that `BaseElementLinkType::element()` runs `$query->one()` once per distinct link value. Results are memoised, but never batched. `Link` doesn't implement `EagerLoadingFieldInterface`, so there is no way to batch them.\n\nOn a content site, every entry or asset link in a Matrix or Content Block field (buttons, teasers, steps) adds one element query per page. On the Craft 6 site where we found this, that was one extra query per distinct link. A page with 20 entry links runs 20 single-row element queries, which nothing can batch.\n\nThe Craft 5 docs say that \"it is not currently possible to eager-load link field relationships, as their element type is not known until the field data is loaded\" ([link.md](https://github.com/craftcms/docs/blob/main/docs/5.x/reference/field-types/link.md#relations)). Since Craft 5, though, the field data is loaded with the source elements. An `EagerLoadingFieldInterface` map can also return one set per element type, so the element type is known when the map is built.\n\nCraft 6 has the same per-link query. It also gained `LinkElementLoader` / `BaseElementLinkType::preloadElements()` for Table link cells in #19998, but Link fields don't use them.\n\n### Steps to reproduce\n\n1. Add a Link field `linkField` that allows entry links to an entry type.\n2. Create three entries that each link to a different entry.\n3. Run `Entry::find()->id($ids)->all()` and read `$entry->linkField->getElement()` (or `getUrl()` / `getLabel()`) on each of them. That runs one element query per entry.\n4. Run `Entry::find()->id($ids)->with(['linkField'])->all()` and read `$entry->linkField`. It is an empty `ElementCollection`, not a `LinkData`.\n\n### Expected behavior\n\n- `with(['linkField'])`, including nested paths such as `linkField.image`, eager-loads the linked elements, and the field value stays a `LinkData`.\n- Without `with()`, reading the first link loads the linked elements of every element from the same query together. Entry authors (`Entry::getAuthors()`) and Content Block fields already work this way.\n\n### Actual behavior\n\n- Each `getElement()`, `getUrl()` or `getLabel()` call on a link to an element runs its own element query (one per distinct link value).\n- With `with(['linkField'])`, `$entry->linkField` is an empty `ElementCollection` instead of a `LinkData`.\n\n### Proposed fix (PRs ready)\n\n- `Link` implements `EagerLoadingFieldInterface`. The map is built from the field values that are already loaded, with one map per link type and site. It uses the same criteria as `BaseElementLinkType::element()` (`status(null)`, `drafts(null)`, `revisions(null)`, and either `siteId` or `site('*')->unique()->preferSites()`), so the resolved elements don't change.\n- The eager-loaded elements are handed to the `LinkData` objects through the existing `SetEagerLoadedElements` event, with `handled` set, so `getFieldValue()` keeps returning links.\n- `LinkData` falls back to `Elements::eagerLoadElements()` across `elementQueryResult` when no `with()` was given, the same way as `Entry::getAuthors()`.\n- Links to different sites or link types each need their own map, which uncovered a separate bug: `normalizeEagerLoadingMaps()` merges a list of maps with `+=`, so only the first map is used. The PRs append them instead.\n- On 6.x, a separate small fix: `BaseElementLinkType::$fetchedElements` is a static array that outlives the request. Queue workers and Octane return elements fetched by earlier jobs, and `TestCase` resets it with reflection. It moves to a `#[Scoped]` holder.\n\nI've prepared PRs against `5.12` and `6.x`, with regression tests that fail without the change, and will open them once you're OK with the approach. Let me know if you'd prefer different target branches.\n\n### Craft CMS version\n\n5.12 (branch 5.12) and 6.x (branch 6.x, and 6.0.0-alpha.20)\n\n### PHP version\n\n8.5\n\n### Operating system and version\n\nLinux (Docker)\n\n### Database type and version\n\nPostgreSQL 16 (also reproduced with SQLite in the 6.x test suite)\n\n### Image driver and version\n\nn/a\n\n### Installed plugins and versions\n\n-\n\n",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-28",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/craftcms/issue/CMS-2585\">CMS-2585</a></p>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/craftcms/cms/pull/20841",
+   "title": "[6.x] Eager-load Link fields",
+   "state": "open",
+   "author": "rutgerbakker95",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/craftcms/cms/pull/20842",
+   "title": "[5.13] Eager-load Link fields",
+   "state": "open",
+   "author": "rutgerbakker95",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:09Z"
+}

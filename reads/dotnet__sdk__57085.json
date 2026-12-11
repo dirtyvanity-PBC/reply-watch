@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/dotnet/sdk/issues/57085",
+ "repo": "dotnet/sdk",
+ "number": 57085,
+ "title": "CA1508 false positive: Union switch in class gives warning",
+ "state": "open",
+ "author": "dnperfors",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Area-Microsoft.CodeAnalysis.NetAnalyzers",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [
+  "Evangelink"
+ ],
+ "body": "### Describe the bug\n\nI have a union with a struct and a class, and when using the switch expression I get the CA1508 warning on the leg that uses the class. I believe this is incorrect, since the warning is not given for structs.\nUsing a full blown switch statement doesn't give this warning.\n\n### Steps to reproduce\n\n```C#\nusing System;\nusing System.Diagnostics;\nusing System.Net;\nusing System.Net.Http;\n\ninternal record struct Any;\ninternal sealed record MyVersion(int Major, int Minor);\ninternal readonly union VersionOrAny(Any, MyVersion);\n\ninternal sealed class TestClass : IEquatable<Version>\n{\n    public VersionOrAny Version { get; init; }\n\n    public bool Equals(Version? other)\n    {\n        if (other is null)\n        {\n            return false;\n        }\n\n        bool versionMatches = Version switch\n        {\n            Any => true,\n            MyVersion value => other.Major == value.Major,\n            _ => throw new UnreachableException()\n        };\n\n        return versionMatches;\n    }\n}\n\ninternal static class Program\n{\n    private static void Main()\n    {\n        TestClass test = new()\n        {\n            Version = new MyVersion(1, 1)\n        };\n\n        if (test.Equals(HttpVersion.Version10))\n        {\n            throw new InvalidOperationException(\"A different version should not match.\");\n        }\n    }\n}\n```\n\n### Expected behavior\n\nNo warning expected on the line saying `MyVersion version => other.Major == value.Major,`\n\n### Actual behavior\n\nCA1508 warning on the line saying `MyVersion version => other.Major == value.Major,`\n\n### Is this a regression?\n\nI can't say, older SDK's didn't support unions.\n\n### Are there any workarounds?\n\nA workaround would be to use a switch statement instead...\n\n### dotnet --info output\n\n```console\n#@❯  dotnet --info                                                                                                                      ❮  4s 280ms    \n.NET SDK:\n Version:           11.0.100\n Commit:            297acf930f\n Workload version:  11.0.100-manifests.5d612b92\n MSBuild version:   18.12.2-1.26529.118+297acf930\n\nRuntime Environment:\n OS Name:     Windows\n OS Version:  10.0.26300\n OS Platform: Windows\n RID:         win-x64\n Base Path:   C:\\Program Files\\dotnet\\sdk\\11.0.100\n\n.NET workloads installed:\n [maui-windows]\n   Installation Source: VS 18.12.12405.243\n   Manifest Version:    11.0.0/11.0.100\n   Manifest Path:       C:\\Program Files\\dotnet\\sdk-manifests\\11.0.100\\microsoft.net.sdk.maui\\11.0.0\\WorkloadManifest.json\n   Install Type:              Msi\n\n [maccatalyst]\n   Installation Source: VS 18.12.12405.243\n   Manifest Version:    27.2.11039/11.0.100\n   Manifest Path:       C:\\Program Files\\dotnet\\sdk-manifests\\11.0.100\\microsoft.net.sdk.maccatalyst\\27.2.11039\\WorkloadManifest.json\n   Install Type:              Msi\n\n [ios]\n   Installation Source: VS 18.12.12405.243\n   Manifest Version:    27.2.11039/11.0.100\n   Manifest Path:       C:\\Program Files\\dotnet\\sdk-manifests\\11.0.100\\microsoft.net.sdk.ios\\27.2.11039\\WorkloadManifest.json\n   Install Type:              Msi\n\n [android]\n   Installation Source: VS 18.12.12405.243\n   Manifest Version:    37.2.29/11.0.100\n   Manifest Path:       C:\\Program Files\\dotnet\\sdk-manifests\\11.0.100\\microsoft.net.sdk.android\\37.2.29\\WorkloadManifest.json\n   Install Type:              Msi\n\nConfigured to use workload sets when installing new manifests.\nNo workload sets are installed. Run \"dotnet workload restore\" to install a workload set.\n\nHost:\n  Version:      11.0.0\n  Architecture: x64\n  Commit:       297acf930f\n\n.NET SDKs installed:\n  5.0.301 [C:\\Program Files\\dotnet\\sdk]\n  6.0.202 [C:\\Program Files\\dotnet\\sdk]\n  6.0.402 [C:\\Program Files\\dotnet\\sdk]\n  7.0.202 [C:\\Program Files\\dotnet\\sdk]\n  11.0.100 [C:\\Program Files\\dotnet\\sdk]\n\n.NET runtimes installed:\n  Microsoft.AspNetCore.App 3.1.21 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 3.1.28 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 3.1.30 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 5.0.7 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 6.0.5 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 6.0.8 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 6.0.10 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 8.0.34 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 9.0.23 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 10.0.15 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.AspNetCore.App 11.0.0 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]\n  Microsoft.NETCore.App 3.1.21 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 3.1.28 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 3.1.30 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 5.0.7 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 6.0.4 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 6.0.5 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 6.0.8 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 6.0.10 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 6.0.15 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 8.0.34 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 9.0.23 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 10.0.15 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.NETCore.App 11.0.0 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]\n  Microsoft.WindowsDesktop.App 3.1.21 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 3.1.28 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 3.1.30 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 5.0.7 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 6.0.4 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 6.0.5 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 6.0.8 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 6.0.10 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 6.0.15 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 8.0.34 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 9.0.23 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 10.0.15 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n  Microsoft.WindowsDesktop.App 11.0.0 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\nOther architectures found:\n  x86   [C:\\Program Files (x86)\\dotnet]\n    registered at [HKLM\\SOFTWARE\\dotnet\\Setup\\InstalledVersions\\x86\\InstallLocation]\n\nEnvironment variables:\n  DOTNET_CLI_TELEMETRY_OPTOUT              [1]\n  DOTNET_HTTPREPL_TELEMETRY_OPTOUT         [1]\n  DOTNET_NOLOGO                            [1]\n  DOTNET_UPGRADEASSISTANT_TELEMETRY_OPTOUT [1]\n\nglobal.json file:\n  Not found\n\nLearn more:\n  https://aka.ms/dotnet/info\n\nDownload .NET:\n  https://aka.ms/dotnet/download\n```\n\n### IDE version\n\nVisual Studio 2026 Community 18.12.0\n\n### Other details\n\n_No response_",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-12",
+   "body": "### 🎯 Agentic Issue Triage\n\n**Triage Assessment:**\n\n- **🏷️ Labels:** [https://github.com/dotnet/sdk/labels/Area-Microsoft.CodeAnalysis.NetAnalyzers](https://github.com/dotnet/sdk/labels/Area-Microsoft.CodeAnalysis.NetAnalyzers) [https://github.com/dotnet/sdk/labels/Bug](https://github.com/dotnet/sdk/labels/Bug)\n- **💻 Assignment:** `@Evangelink` \\| @dotnet/dotnet-analyzers\n- **🟩 Confidence:** `high` - CA1508 is a NetAnalyzers rule and the CODEOWNERS section is unambiguous.\n\n**Similar issues:** [https://github.com/dotnet/sdk/issues/53545](https://github.com/dotnet/sdk/issues/53545) (`potentially related`)\n\n➡️ **Summary**: CA1508 is reported as a false positive on a class arm of a switch expression over a C\\# union, while a switch statement is fine. Analyzer owners should confirm and check whether union switch lowering confuses dataflow analysis.\n\n> Generated by [🏷️ Issue Triage](https://github.com/dotnet/sdk/actions/runs/43198501754) for #57085 · copilot · auto · \\~15 AIC · ⌖ \\~1 AIC · ⊞ 14.6K · [◷](https://github.com/search?q=repo%3Adotnet%2Fsdk+%22gh-aw-workflow-call-id%3A+dotnet%2Fsdk%2Fissue-triage%22&type=issues)\n\n<!-- gh-aw-workflow-call-id: dotnet/sdk/issue-triage -->\n\n<!-- gh-aw-agentic-workflow: Issue Triage, engine: copilot, model: auto, id: 43198501754, workflow_id: issue-triage, run: https://github.com/dotnet/sdk/actions/runs/43198501754 -->\n\n<!-- gh-aw-execution: {\"version\":1,\"repo_id\":\"63984307\",\"repository\":\"dotnet/sdk\",\"aw_workflow_id\":\"issue-triage\",\"run_id\":\"43198501754\",\"run_attempt\":\"1\",\"run_url\":\"https://github.com/dotnet/sdk/actions/runs/43198501754\",\"publishing_job\":{\"key\":\"safe_outputs\",\"check_run_id\":\"131118870333\"}} -->"
+  },
+  {
+   "author": "dnperfors",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "Addition: The same happens when using pattern matching, like:\n```\nVersion is MyVersion value\n```"
+  },
+  {
+   "author": "ColinBradley",
+   "assoc": "NONE",
+   "date": "2026-11-24",
+   "body": "Had the same issue. Made a repro that you can check simply with `dotnet build repro.cs` using SDK 11.0.100\n\n```csharp\n#:property AnalysisLevel=latest-all\n#:property OutputType=Library\n\npublic static class Repro\n{\n    // CA1508: 'union is string text' is always 'true'.\n    public static string? TextOf(TextOrNumber union) =>\n        union is string text ? text : null;\n\n    // No report for a value-type case.\n    public static int? NumberOf(TextOrNumber union) =>\n        union is int number ? number : null;\n}\n\npublic union TextOrNumber(string, int);\n```\nThe main warning that comes from that is:\n> repro.cs(8,9): warning CA1508: 'union is string text' is always 'true'. Remove or refactor the condition(s) to avoid dead code. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1508)"
+  },
+  {
+   "author": "Romfos",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "please fix it. 11.0.101 is still relevant"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "springmin/sdk-ohos",
+   "pushed": "2026-12-11",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "marcpopMSFT/sdk",
+   "pushed": "2026-12-09",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".github/scripts/bot-pr-readiness.js",
+    ".github/scripts/bot-pr-readiness.test.js",
+    ".github/workflows/bot-pr-readiness.lock.yml",
+    ".github/workflows/bot-pr-readiness.md",
+    ".github/workflows/fake-build-analysis.yml",
+    ".github/workflows/stale-reference-check-tests.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T15:11Z"
+}

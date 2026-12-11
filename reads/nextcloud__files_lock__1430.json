@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/nextcloud/files_lock/issues/1430",
+ "repo": "nextcloud/files_lock",
+ "number": 1430,
+ "title": "Desktop client file locks persist after deletion and cannot be unlocked via OCC (NotFoundException)",
+ "state": "open",
+ "author": "Nakamura-ops",
+ "assoc": "NONE",
+ "created": "2026-11-13",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Nakamura-ops"
+  },
+  {
+   "name": "1. to develop",
+   "by": "juliusknorr"
+  },
+  {
+   "name": "client: 💻 desktop",
+   "by": "juliusknorr"
+  },
+  {
+   "name": "medium",
+   "by": "juliusknorr"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nNextcloud Desktop clients created file edit locks that remained in the database. Some of these locks were associated with files already moved to the trash.\n\nWe also observed synchronization errors affecting certain files. Removing their edit locks through the Nextcloud web interface resolved those errors.\n\nWhen attempting to remove the remaining locks using the OCC command, unlocking regular files succeeded, but unlocking trashed files failed with `OCP\\Files\\NotFoundException`.\n\n## Environment\n\n**Server configuration**\n- Operating system: Ubuntu 24.04 LTS\n- Nextcloud Server: 35.0.2.2\n- Deployment: Docker\n- Database: MariaDB 10.11\n- Redis: Enabled\n- Files Lock app: 35.0.1\n- Two independent Nextcloud servers (Server A and Server B)\n\n**Client configuration**\n- Operating system: Windows 11\n- Nextcloud Desktop: 33.0.7 and versions 34.x or later\n\n## Steps to reproduce / Observations\n\nThe exact steps that originally caused the persistent locks are unknown.\n\n1. Synchronization errors occurred for certain files.\n2. Unlocking the affected files through the Nextcloud web interface resolved the errors.\n3. We inspected the `oc_files_lock` database table on Server A.\n4. Nine edit-lock records were found:\n   - User A: 8 locks\n   - User B: 1 lock\n5. All nine records identified the desktop client as the lock owner.\n6. Six locks associated with regular files were successfully removed using OCC.\n7. Three locks associated with files in the trash remained.\n8. Attempting to unlock these trashed files using OCC resulted in `NotFoundException`.\n\nExample command (identifiers anonymized):\n\n`php occ files:lock --unlock <file_id> <user_id>`\n\nError:\n\n```text\nIn FileService.php line 40:\n\n  [OCP\\Files\\NotFoundException]\n```\n\nThe affected file records had paths under `files_trashbin/files/` in `oc_filecache`.\n\n## Expected behaviour\n\n- Edit locks should be released appropriately when no longer required.\n- Files moved to the trash should not retain unnecessary edit locks indefinitely.\n- Administrators should be able to remove remaining locks using the supported OCC command, including locks associated with trashed files.\n\n## Actual behaviour\n\n- Desktop-client edit locks remained in the database.\n- Some synchronization errors were resolved only after manually removing edit locks.\n- OCC successfully unlocked six regular files but failed to unlock three trashed files with `NotFoundException`.\n\n## Comparison with another server\n\nServer B was running the same Files Lock app version (35.0.1).\n\nThe `oc_files_lock` table contained zero records on Server B at the time of inspection.\n\nTherefore, the issue was observed on Server A but not on Server B.\n\n## Workaround\n\nOn Server A, we successfully removed six regular-file locks using OCC.\n\nWe subsequently disabled the Files Lock app:\n\n`php occ app:disable files_lock`\n\nOutput:\n\n```text\nfiles_lock 35.0.1 disabled\n```\n\nA direct database cleanup command was prepared for the three remaining trashed-file locks, but successful execution has not been verified.\n\n## Questions for maintainers\n\n1. Why can edit-lock records remain associated with files moved to the trash?\n2. Is `NotFoundException` expected when using `files:lock --unlock` on a trashed file?\n3. Is there a supported way to clean up orphaned edit locks without directly modifying the database?\n4. Under what conditions is the Files Lock app enabled automatically during a Nextcloud Server upgrade?\n5. Could persistent desktop-client edit locks cause synchronization errors under these conditions?\n\n## Additional observation: Desktop synchronization performance\n\nSeparately, we observed significantly increased and inconsistent synchronization preparation times with Nextcloud Desktop **34.x and later**.\n\n| Desktop version | Observed synchronization preparation time |\n|---|---|\n| 33.0.7 | Approximately 10 seconds |\n| 34.x and later | Approximately 11–400 seconds |\n| After reverting to 33.0.7 | Preparation time improved |\n\nThe delay occurs during the \"Preparing synchronization\" stage.\n\nWe have not established whether this performance issue is related to the persistent edit locks. It may require a separate report in the Nextcloud Desktop repository.\n\n## Request\n\nWe would appreciate an investigation into persistent edit locks, especially the inability to remove locks associated with trashed files using the supported OCC command.\n\nThank you for your work on Nextcloud.",
+ "comments": [
+  {
+   "author": "juliusknorr",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "Thanks. Moving a file to the trash keeps its file id, and nothing removes the lock row, so it stays until someone unlocks it. Locks also never expire by default. The occ failure came from 35.0.1 looking the file up in the owner's files, which excludes the trash. 35.0.3 changed that (#1362). Could you retry `occ files:lock --unlock <id>` on 35.0.3? Until then, setting `occ config:app:set files_lock lock_timeout --value=<minutes>` makes old locks expire. The desktop 34.x slowness is better reported in nextcloud/desktop."
+  },
+  {
+   "author": "Nakamura-ops",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Thank you for your explanation.\n\nMy current environment is:\n\n- Nextcloud Server: 35.0.2 (35.0.2.2)\n- Files Lock: 35.0.1 (currently disabled)\n\nI checked for updates using:\n\nocc app:update --showonly files_lock\n\nThe result was:\n\nfiles_lock is up-to-date or no updates could be found\n\nTherefore, I have not yet been able to test version 35.0.3.\n\nIs Files Lock 35.0.3 available for Nextcloud Server 35.0.2?\n\nCould you please advise how to update to version 35.0.3?\n\nThank you."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:09Z"
+}

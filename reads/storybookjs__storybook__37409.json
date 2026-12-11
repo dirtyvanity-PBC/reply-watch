@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/storybookjs/storybook/issues/37409",
+ "repo": "storybookjs/storybook",
+ "number": 37409,
+ "title": "[Bug]: @storybook/react-vite 10.x -> @joshwooding/vite-plugin-react-docgen-typescript 0.7.0 -> glob 13.x has CVE-2026-118773",
+ "state": "open",
+ "author": "JanErikGunnar",
+ "assoc": "NONE",
+ "created": "2026-11-13",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "JanErikGunnar"
+  },
+  {
+   "name": "react",
+   "by": "storybook-contribution-review[bot]"
+  },
+  {
+   "name": "builder-vite",
+   "by": "storybook-contribution-review[bot]"
+  },
+  {
+   "name": "sev:S2",
+   "by": "storybook-contribution-review[bot]"
+  },
+  {
+   "name": "docgen",
+   "by": "storybook-contribution-review[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\n@storybook/react-vite 10.6.7 (latest 10.x) has dependency to \"@joshwooding/vite-plugin-react-docgen-typescript\" \"^0.7.0\".\nAll version of \"@joshwooding/vite-plugin-react-docgen-typescript\" below 0.9.1 has a dependency of glob 13.x which has CVE-2026-118773: https://github.com/advisories/GHSA-3g3m-2fjr-6pw4.\nSince 0.7.0 is < 1.0.0, semver does not resolve ^0.7.0 to 0.9.1.\n\nUpping the dependency to \"@joshwooding/vite-plugin-react-docgen-typescript\" \"^0.9.1\" should resolve the issue.\n\n\n### Reproduction link\n\nhttps://stackblitz.com/edit/github-wjw2udq1-injpvml2?file=package.json,package-lock.json&preset=node\n\n### Reproduction steps\n\n1. Create new npm repo.\n2. Add dependency to @storybook/react-vite 10.6.7.\n3. Run npm update.\n4. Check lock file or node_modules for instances of glob 13.0.7 which has vulnerability CVE-2026-118773.\n\n### System\n\n```bash\n│  System:\n│  OS: Linux 5.0 undefined\n│  CPU: (8) x64 Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz\n│  Shell: 1.0 - /bin/jsh\n│  Binaries:\n│  Node: 24.22.2 - /usr/local/bin/node\n│  Yarn: 1.22.19 - /usr/local/bin/yarn\n│  npm: 10.8.2 - /usr/local/bin/npm <----- active\n│  pnpm: 8.15.6 - /usr/local/bin/pnpm\n│  npmPackages:\n│  @storybook/addon-a11y: ^10.6.7 => 10.6.7\n│  @storybook/addon-docs: ^10.6.7 => 10.6.7\n│  @storybook/addon-vitest: ^10.6.7 => 10.6.7\n│  @storybook/react-vite: ^10.6.7 => 10.6.7\n│  storybook: ^10.6.7 => 10.6.7\n```\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "CaliLuke",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Confirmed with `@storybook/react-vite@10.6.7` and Bun 1.4.4: its `^0.7.0` constraint resolves `@joshwooding/vite-plugin-react-docgen-typescript@0.7.0`, pulling `glob@13.0.6` and `minimatch@10.2.6`. `bun audit` reports both GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249, and `bun audit fix --latest` cannot update them through the dependent ranges.\n\nSelecting the released docgen plugin 0.9.1 with a package override removes both affected packages from this dependency path and clears these advisories. A static React/Vite Storybook build passes with TypeScript docgen disabled. This validates that configuration only; it does not establish compatibility for consumers that enable TypeScript docgen.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/kpool09122/kpool-frontend/pull/627",
+   "title": "chore(deps): update frontend devdependencies",
+   "state": "closed",
+   "author": "renovate[bot]",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/hyvvs/lyceum/pull/5",
+   "title": "feat(ui): accessible Button and Storybook browser gates (M0-003 slice)",
+   "state": "closed",
+   "author": "hyvvs",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:08Z"
+}

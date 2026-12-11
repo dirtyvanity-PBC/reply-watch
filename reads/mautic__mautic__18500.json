@@ -1,0 +1,181 @@
+{
+ "url": "https://github.com/mautic/mautic/issues/18500",
+ "repo": "mautic/mautic",
+ "number": 18500,
+ "title": "A contact deleted during a segment batch stops the timeline write",
+ "state": "open",
+ "author": "SirLouen",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "T2",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "segments",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "contacts",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Mautic Version\n\n7.2.x series\n\n### What happened?\n\nWhen contacts are added to or removed from a segment in a batch, the timeline subscriber writes one \"segment\" timeline row per contact through the ORM. If another process deletes one of those contacts in the meantime, the insert into `lead_event_log` fails on the foreign key to `leads`. Doctrine closes the entity manager and `mautic:segments:update` stops.\n\n### How can we reproduce this issue?\n\nIt needs a contact deleted between its segment change and the timeline write, so it is hard to hit by hand. `TimelineEventLogSegmentSubscriberFunctionalTest` in the pull request that fixes this reproduces it with a batch of one live and one deleted contact.\n\nExpected: the deleted contact gets no timeline row, and the rest of the batch is logged.\n\n\n<br /><hr>\nCare about this issue? Want to get it resolved sooner? If you are a <a href='https://www.mautic.org/become-a-member-of-mautic'>member of Mautic</a>, you can add some funds to the <a href='https://opencollective.com/mautic/projects/bounties'>Bounties Project</a> so that the person who completes this task can claim those funds once it is merged by a member of the core team! Read the docs <a href='https://contribute.mautic.org/product-team/mautic-bounty-programme'>here.</a>",
+ "comments": [
+  {
+   "author": "coderabbitai[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated issue plan by CodeRabbit -->\n<details>\n<summary>🔗 Related PRs</summary>\n<dl>\n<dd>\n<br>\n\nmautic/mautic#18501 - Skip deleted contacts when logging a segment batch [open]\nmautic/mautic#18499 - Skip a contact deleted during a segment rebuild [open]\n</dd>\n</dl>\n</details>\n\n---\n<details>\n<summary>📝 Issue Planner</summary>\n<dl>\n<dd>\n<br>\n\n<sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n\n- [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n</dd>\n</dl>\n</details>\n\n\n---\n<details>\n<summary> 🧪 Issue enrichment is currently in open beta.</summary>\n<dl>\n<dd>\n<br>\n\n\nYou can configure auto-planning by selecting labels in the issue_enrichment configuration.\n\nTo disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n```yaml\nissue_enrichment:\n  auto_enrich:\n    enabled: false\n```\n</dd>\n</dl>\n</details>\n\n💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/mautic/mautic/pull/18501",
+   "title": "Skip deleted contacts when logging a segment batch",
+   "state": "open",
+   "author": "SirLouen",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "dhennig-lf/mautic7-demo",
+   "pushed": "2026-12-10",
+   "commits": 24,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "millioncapitalhq-lu26/mautic",
+   "pushed": "2026-12-10",
+   "commits": 111,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "msuitcase/mautic",
+   "pushed": "2026-12-09",
+   "commits": 111,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "lucasbuilds416/mautic",
+   "pushed": "2026-12-09",
+   "commits": 111,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nagadharsai/mautic",
+   "pushed": "2026-12-08",
+   "commits": 101,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "tuffchinrecords/mautic",
+   "pushed": "2026-12-08",
+   "commits": 101,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "selroby91/mautic",
+   "pushed": "2026-12-08",
+   "commits": 101,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "tejaskadam2028/mautic",
+   "pushed": "2026-12-08",
+   "commits": 35,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Nouveau-Riche-Systems/mautic",
+   "pushed": "2026-12-08",
+   "commits": 35,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cfrazie/mautic",
+   "pushed": "2026-12-08",
+   "commits": 35,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ekkeguembel/mautic",
+   "pushed": "2026-12-07",
+   "commits": 24,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ZainnQureshii/mautic",
+   "pushed": "2026-12-07",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "thomaslock90/mautic",
+   "pushed": "2026-12-06",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "udayasree25/mautic",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Apexcoreagency/mautic",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "shieldsjudy34-crypto/mautic",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "NginxL/mautic",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "trianity/mautic",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T15:10Z"
+}

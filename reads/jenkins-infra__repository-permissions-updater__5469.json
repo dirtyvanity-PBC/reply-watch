@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/jenkins-infra/repository-permissions-updater/issues/5469",
+ "repo": "jenkins-infra/repository-permissions-updater",
+ "number": 5469,
+ "title": "`githubPermissionsDryRun` default is inverted from documented value",
+ "state": "open",
+ "author": "TobiX",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "TobiX"
+  }
+ ],
+ "assignees": [],
+ "body": "### Reproduction steps\n\n1. Run the command from the README (https://github.com/jenkins-infra/repository-permissions-updater#testing-the-diff-report-locally-for-one-component)\n2. Be confused that it does change things on GitHub\n3. Check in https://github.com/jenkins-infra/repository-permissions-updater/blob/master/src/main/java/io/jenkins/infra/repository_permissions_updater/cli/commands/GitHubSyncCommand.java#L44 that indeed, the default is to NOT dryRun.\n4. Panic.\n\n### Expected Results\n\ndryRun\n\n### Actual Results\n\nNot dryRun\n\n### Anything else?\n\nEither the documentation or the default value needs to be adjusted.",
+ "comments": [
+  {
+   "author": "timja",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "documenting passing dryRun I think would be fine"
+  },
+  {
+   "author": "kccrcodes",
+   "assoc": "NONE",
+   "date": "2026-11-20",
+   "body": "Hi! I'd like to pick this up if no one's on it already. Following @timja's suggestion, I'd add -DgithubPermissionsDryRun=true explicitly to the README's first github-sync example and reword the \"By default…\" paragraph to say that unset means changes are applied, so nobody touches GitHub by accident. Is anyone already working on this?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "kccrcodes"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "reder9/repository-permissions-updater",
+   "pushed": "2026-12-10",
+   "commits": 16,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ambarox/repository-permissions-updater",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T15:11Z"
+}

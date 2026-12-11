@@ -1,0 +1,87 @@
+{
+ "url": "https://github.com/nextcloud/server/issues/66696",
+ "repo": "nextcloud/server",
+ "number": 66696,
+ "title": "[Bug]: Popover overlaps textarea when commenting on file",
+ "state": "open",
+ "author": "jeppebundsgaard",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jeppebundsgaard"
+  },
+  {
+   "name": "1. to develop",
+   "by": "susnux"
+  },
+  {
+   "name": "feature: sharing",
+   "by": "joshtrichards"
+  },
+  {
+   "name": "feature: comments",
+   "by": "joshtrichards"
+  },
+  {
+   "name": "35-feedback",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### ⚠️ This issue respects the following points: ⚠️\n\n- [x] This is **not** a troubleshooting question, general support matter, or webserver/proxy problem, but likely a bug _(if unsure, ask the [Community Help Forum](https://help.nextcloud.com))_.\n- [x] This issue is **not** already reported on [Github](https://github.com/nextcloud/server/issues?q=is%3Aissue+label%3Abug) OR solved at the [Community Help Forum](https://help.nextcloud.com/) _(I've searched!)_.\n- [x] I'm using a maintained major version of Nextcloud Server **and** tested against the latest patch level. _([Supported major versions and current patch levels](https://github.com/nextcloud/server/wiki/Maintenance-and-Release-Schedule))_.\n- [x] I agree to follow Nextcloud's [Code of Conduct](https://nextcloud.com/contribute/code-of-conduct/).\n- [x] I've tried my best to provide clear reproduction steps that someone unfamiliar with this bug could use to reproduce it.\n\n### Bug description\n\nWhen writing a comment to a shared file, the footer Nextcloud - a home ... overlaps the comment textarea.\n\n<img width=\"1844\" height=\"157\" alt=\"Skærmbillede fra 2026-11-17 13-27-27\" src=\"https://github.com/user-attachments/assets/ebfae39b-dc66-4458-bc6b-0ac9ae09e0d4\" />\n\n### Steps to reproduce\n\n1. Share file and go to url\n2. Try to write comment - the start is hidden\n3.\n\n\n### Expected behavior\n\nThe textbox for the comment should be visible.\n\n### Nextcloud Server version\n\n35\n\n### Operating system\n\nDebian/Ubuntu\n\n### PHP engine version\n\nPHP 8.4\n\n### Web server\n\nApache (supported)\n\n### Database engine version\n\nPostgreSQL\n\n### Is this bug present after an update or on a fresh install?\n\nUpgraded to a MAJOR version (ex. 31 to 32)\n\n### Are you using the Nextcloud Server Encryption module?\n\nNone\n\n### What user-backends are you using?\n\n- [x] Default user-backend _(database)_\n- [ ] LDAP/ Active Directory\n- [ ] SSO - SAML\n- [ ] Other\n\n### Configuration report\n\n```json\n\n```\n\n### List of activated Apps\n\n```shell\n\n```\n\n### Nextcloud Signing status\n\n```shell\n\n```\n\n### Nextcloud Logs\n\n```json\n\n```\n\n### Additional info\n\nIf the footer tag is moved into div id=app-content-vue, the problem would be solved. Or maybe the footer guest-box should be fixed below the content-vue div.\n",
+ "comments": [
+  {
+   "author": "agru",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "The footer does not only overlap the textarea when commenting on file. It also overlaps when sharing folders, and the folders contain a lot of directories and files, so that the listing is longer then the display area of the browser. In this case the listing is overlapped by the footer. Files that are overlapped by the footer can NOT be reached. This is a serious problem when sharing such folders.\n\nHere's a visual example. The file \"Testdokument.odt\" can not be reached by users that only have the share link of the folder.\n\n<img width=\"1044\" height=\"183\" alt=\"grafik\" src=\"https://github.com/user-attachments/assets/f579dd57-73a4-415c-8efa-671ea3817c6d\" />"
+  },
+  {
+   "author": "susnux",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Thanks, also for the screenshot of the folder listing. One cause we found: the script reserving space for the public page footer (`core/src/public.ts`) measures the footer without its padding, so the content always ends a few pixels below the footer's top edge (reported separately). Could you tell us the exact 35.x version, the browser and window size, and whether the last file stays hidden after scrolling to the very bottom?\n"
+  },
+  {
+   "author": "agru",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "In my case this ...\n\n<img width=\"1116\" height=\"96\" alt=\"grafik\" src=\"https://github.com/user-attachments/assets/df9ecaeb-3f8b-4e08-967a-92cf9e6a4503\" />\n\n... is a Nextcloud with version 35.0.3. The screenshot of my previous comment is a Nextcloud with version 34.0.6. Both versions show the same behavior. Used Browsers in both versions are Chromium and Firefox, both show the same.\n\nThe window size does not matter, because the effect is the same in all sizes. The problem starts at the moment when the directory listing is longer than the screen height. Just test it with a directory that has enough entries of folders and files. You can also force it if you reduce the window size in its height.\n\nAnd yes, the last file stays semi hidden, but not clickable, after scrolling to the very bottom. If the window size is very wide, there is the possibility to click the hidden file on the left side, but only on some pixels that are not covered by the footer."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "artlog/nextcloud_server",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cenjinqing/jscode_nextcloud",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "AUDIT-NOTES.md",
+    "VIDEO-NOTES.md"
+   ]
+  },
+  {
+   "fork": "printminion-co/mk-nc-server",
+   "pushed": "2026-12-10",
+   "commits": 58,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T15:09Z"
+}

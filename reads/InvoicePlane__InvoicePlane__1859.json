@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/InvoicePlane/InvoicePlane/issues/1859",
+ "repo": "InvoicePlane/InvoicePlane",
+ "number": 1859,
+ "title": "PDF invoices/quotes render without CSS in 1.7.2 when the server cannot fetch its own HTTPS URL (mPDF 8.3 regression)",
+ "state": "open",
+ "author": "1icarus2",
+ "assoc": "NONE",
+ "created": "2026-11-06",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "1icarus2"
+  }
+ ],
+ "assignees": [
+  "nielsdrost7"
+ ],
+ "body": "### Title\n\nAfter upgrading to 1.7.2 (bundled mPDF 8.3.1), generated PDFs lose all template styling: default serif font, no table layout, unaligned totals.\n\n### Expected Behavior\n\nGenerated invoice and quote PDFs use the template stylesheets (`assets/<theme>/css/templates.css` and `assets/core/css/custom-pdf.css`), the same as on 1.7.1, regardless of whether the server can make an HTTPS request to its own `IP_URL`.\n\n### Current Behavior\n\nOn 1.7.2 the PDF is rendered with no CSS at all:\n\n- default DejaVu Serif font instead of the template's sans-serif\n- item table without column widths, padding or borders\n- totals block not right-aligned\n\nContent, logo and data are correct; only the stylesheets are missing. No error is shown because mPDF swallows stylesheet fetch errors unless `debug` is enabled.\n\nThe default templates link their stylesheets with absolute URLs via `_theme_asset()` / `_core_asset()` (`base_url()`), e.g. `https://invoices.example.com/assets/invoiceplane/css/templates.css?v=1.7.2`. mPDF first tries to fetch this URL over HTTP(S). On 1.7.1 (mPDF 8.2.7), when that fetch failed, mPDF fell back to reading the file from `DOCUMENT_ROOT`. On 1.7.2 (mPDF 8.3.1) that fallback no longer works, so the stylesheet is silently dropped.\n\n### Steps to Reproduce\n\n1. Run InvoicePlane 1.7.2 with `IP_URL` set to an HTTPS address, on a server where PHP cannot complete an HTTPS request to that address. The simplest case is Windows PHP with no `curl.cainfo` / `openssl.cafile` configured (the default). The same happens with self-signed certificates, hairpin NAT / split DNS, or containers that can't reach the public URL.\n2. Open any invoice using the default `InvoicePlane` PDF template and click Download PDF.\n3. The PDF has no styling.\n4. With `ENABLE_DEBUG=true`, or by setting `$mpdf->debug = true` in `pdf_create()`, the request fails with:\n   `Mpdf\\MpdfException: cURL error: \"SSL certificate OpenSSL verify result: unable to get local issuer certificate (20)\"`\n5. On the same server and PHP configuration, 1.7.1 (mPDF 8.2.7) rendered the same invoices with full styling.\n\n### Screenshots (Optional)\n\n```textarea\n\n```\n\n### Possible Solution (Optional)\n\nRoot cause is an inverted condition in mPDF 8.3, introduced in the \"Refactor CssManager\" commit (mpdf/mpdf eeae96b3) and still present on mPDF's `development` branch. `src/Css/CssLoader.php`, line 51:\n\n```php\n$data = $this->assetFetcher->fetchDataFromPath($path);\nif (!$data) {\n    $path = !$this->mpdf->basepathIsLocal ? Path::normalizeLocalFilePath($path) : $path;\n    $data = $this->assetFetcher->fetchDataFromPath($path);\n}\n```\n\nIn 8.2.7 (`CssManager::normalizePath()`), the URL was mapped to `DOCUMENT_ROOT` only when `basepathIsLocal` was **true**. The negation means the fallback just retries the same failed remote URL. The upstream fix is a one-character change:\n\n```diff\n- $path = !$this->mpdf->basepathIsLocal ? Path::normalizeLocalFilePath($path) : $path;\n+ $path = $this->mpdf->basepathIsLocal ? Path::normalizeLocalFilePath($path) : $path;\n```\n\nI'm reporting this to mPDF separately. On the InvoicePlane side, any of these would avoid the problem regardless of the mPDF version:\n\n- Load the template CSS from disk instead of over HTTP, e.g. inline it with `<style><?php echo file_get_contents(FCPATH . 'assets/...'); ?></style>` or pass it to `$mpdf->WriteHTML($css, \\Mpdf\\HTMLParserMode::HEADER_CSS)` in `pdf_create()`. This also avoids a network round trip for every PDF.\n- Mention in the 1.7.2 upgrade notes that PHP needs a working CA bundle (`curl.cainfo`) when `IP_URL` is HTTPS.\n\nWorkaround for affected users: set `curl.cainfo` (and `openssl.cafile`) in php.ini to a CA bundle such as https://curl.se/ca/cacert.pem and restart PHP. The remote fetch then succeeds and PDFs are styled again.\n\n### Context (Environment)\n\n- InvoicePlane 1.7.2 (upgraded from 1.7.1; on 1.7.1 PDFs were styled correctly)\n- Bundled mPDF 8.3.1 (1.7.1 shipped mPDF 8.2.7)\n- PHP 8.3.36 NTS x64 via FastCGI\n- IIS 10 on Windows Server 2022\n- MySQL 8.0\n- `IP_URL` is HTTPS; php.ini had no `curl.cainfo` / `openssl.cafile` set\n- Default `InvoicePlane` PDF templates, no customisations\n\nNot IIS-specific: it applies on any OS where the HTTPS fetch of the site's own asset URL fails.\n\n### Failure Logs (Optional)\n\nWith mPDF debug enabled:\n\n```\n[debug] Fetching remote content of file \"https://invoices.example.com/assets/invoiceplane/css/templates.css\"\n[debug] Fetching (cURL) content of remote URL \"https://invoices.example.com/assets/invoiceplane/css/templates.css\"\n[error] cURL error: \"SSL certificate OpenSSL verify result: unable to get local issuer certificate (20)\"\nMpdf\\MpdfException: cURL error: \"SSL certificate OpenSSL verify result: unable to get local issuer certificate (20)\"\n```\n\nWith `curl.cainfo` pointing to a CA bundle, the same test renders the stylesheet correctly.",
+ "comments": [
+  {
+   "author": "nielsdrost7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "@1icarus2 thanks, man!\nMy initial thought is to pin mpdf to an earlier version and of course look at your suggestions.\n\nWhat are your thoughts on that?"
+  },
+  {
+   "author": "1icarus2",
+   "assoc": "NONE",
+   "date": "2026-11-06",
+   "body": "@nielsdrost7 Pinning to `~8.2.7` works as a stopgap:\n\n- 1.7.1 shipped mPDF 8.2.7 and rendered the PDFs correctly on the same server and templates.\n- 1.7.2 doesn't use any 8.3-only API, so the downgrade is drop-in.\n- The 8.3 changelog contains no security fixes. It's mostly the CSS refactor that caused this, plus AVIF support and a few minor fixes.\n\nTwo caveats:\n\n1. 8.2.7 lacks the PHP 8.5 compatibility fix (\"conditional calls to functions removed in PHP 8.5\") that landed in 8.3.\n2. The pin needs to be reverted once mpdf/mpdf#2244 is fixed, otherwise InvoicePlane stays on 8.2.x indefinitely.\n\n```json\n\"mpdf/mpdf\": \"~8.2.7\",\n```\n\nLonger term, I'd load the template CSS from disk in `pdf_create()` rather than relying on mPDF fetching it over HTTP, for example:\n\n```php\n$css = file_get_contents(FCPATH . 'assets/' . get_setting('system_theme', 'invoiceplane') . '/css/templates.css')\n     . file_get_contents(FCPATH . 'assets/core/css/custom-pdf.css');\n$mpdf->WriteHTML($css, \\Mpdf\\HTMLParserMode::HEADER_CSS);\n```\n\n(and drop the two `<link rel=\"stylesheet\">` tags from the PDF templates).\n\nEven 8.2.7's fallback only guesses the local path from `DOCUMENT_ROOT` + the URL path, which breaks behind reverse proxies, in containers or with IIS virtual directories. Reading from disk works on every mPDF version and avoids a network round trip for every PDF.\n\nHappy to test the 1.7.3 beta."
+  },
+  {
+   "author": "nielsdrost7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "@1icarus2 can you tackle me on Discord please https://discord.gg/PPzD2hTrXt\nI need your help with some stuff"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "beeonlinecy/InvoicePlane-oscarnet",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "chris-x-tra/InvoicePlaneXtra17",
+   "pushed": "2026-11-22",
+   "commits": 15,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T15:08Z"
+}

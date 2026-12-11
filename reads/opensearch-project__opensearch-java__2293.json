@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/opensearch-project/opensearch-java/issues/2293",
+ "repo": "opensearch-project/opensearch-java",
+ "number": 2293,
+ "title": "[BUG] 3.11.0: org.opensearch.client.json.jackson3 not visible to Kotlin compiler (multi-release JAR)",
+ "state": "open",
+ "author": "sebastianfuss",
+ "assoc": "NONE",
+ "created": "2026-11-14",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sebastianfuss"
+  },
+  {
+   "name": "v3.11.1",
+   "by": "reta"
+  }
+ ],
+ "assignees": [
+  "reta"
+ ],
+ "body": "What is the bug?\nSince 3.11.0 the org.opensearch.client.json.jackson3 classes exist only under META-INF/versions/21/ of the multi-release JAR. The Kotlin compiler does not resolve classes from versioned MR-JAR entries, so Kotlin projects using the Jackson 3 mapper no longer compile after upgrading from 3.10.0:\n\nUnresolved reference 'jackson3'.\nUnresolved reference 'JacksonJsonpMapper'.\n\nAdding -Xjdk-release=21 to the Kotlin compiler arguments does not help.\n\nHow can one reproduce the bug?\n1. Kotlin 2.3.21 project, jvmTarget 21, Maven kotlin-maven-plugin\n2. Depend on org.opensearch.client:opensearch-java:3.11.0 and Jackson 3\n3. import org.opensearch.client.json.jackson3.JacksonJsonpMapper → compile fails (works with 3.10.0)\n\nWhat is the expected behavior?\nThe Jackson 3 integration stays usable from Kotlin, e.g. via a separate artifact (opensearch-java-jackson3) or by keeping the classes in the base JAR root.\n\nEnvironment: opensearch-java 3.11.0, Kotlin 2.3.21, JDK 25 (target 21), Jackson 3.1.7",
+ "comments": [
+  {
+   "author": "jochen-schuettler",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "IntelliJ JPS also affected"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/opensearch-project/opensearch-java/pull/2297",
+   "title": "Fix org.opensearch.client.json.jackson3 not visible to Kotlin compiler (multi-release JAR)",
+   "state": "open",
+   "author": "reta",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/opensearch-project/opensearch-java/pull/2301",
+   "title": "Branch off Java and Kotlin based samples",
+   "state": "closed",
+   "author": "reta",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:11Z"
+}

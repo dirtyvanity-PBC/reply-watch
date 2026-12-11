@@ -1,0 +1,117 @@
+{
+ "url": "https://github.com/MyIntervals/PHP-CSS-Parser/issues/1737",
+ "repo": "MyIntervals/PHP-CSS-Parser",
+ "number": 1737,
+ "title": "Non-ASCII identifiers throw \"The CSS is not valid UTF-8.\" without multibyte support",
+ "state": "open",
+ "author": "samipuro",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "oliverklee"
+  },
+  {
+   "name": "investigation needed",
+   "by": "oliverklee"
+  }
+ ],
+ "assignees": [],
+ "body": "_(Found during automatic code review.)_\n\nSince 9.1.0 (#1370), this throws `RuntimeException: The CSS is not valid UTF-8.`, while 9.0.0 parsed it:\n\n```php\n$settings = Settings::create()->withMultibyteSupport(false);\n(new Parser('.a {font-family: Café;}', $settings))->parse();\n```\n\nThe same happens with a single-byte charset, e.g. `withDefaultCharset('ISO-8859-1')` and `\"Caf\\xE9\"`.\n\nIn these modes, `ParserState` checks single bytes with `/u` regexes, which fail for any non-ASCII byte.\n\nA PR is available: it matches bytes in these modes and drops `/u` from the ASCII-only checks. It updates the tests from #1616 that expect the exception. But I wish to confirm first if you wish the PR to be done on this?",
+ "comments": [
+  {
+   "author": "JakeQZ",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-26",
+   "body": "Ah, I see this issue.\n\nThe code in `parseIdentifier()` is determining whether to reinsert the escaping `\\` for characters that need to be escaped in identifiers.  But it does not take clear account of the possibility of a single-byte charset.  Prior to #1370, `preg_match()` was returning `false` for single-byte non-ASCII characters that would otherwise be part of a UTF-8 multibyte sequence; `false !== 0`, so a backslash was not inserted, and the resultant behaviour was correct (except for U+0080&ndash;U+009F where a backslash would be required).  But since that change, an exception is thrown.\n\nThere seem to be several other similar situations where UTF-8 is assumed and an exception is now thrown when `preg_match()` returns false.  I think we should deal with them on a case-by-case basis (i.e. separate PRs).\n\nAssuming that the example in the OP results in an exception in `parseIdentifier()` (with code 1787112617), I would suggest an initial plan of attack:\n1. Get #1736 merged;\n1. Extract a method from the newly modified `if ($isForIdentifier)` branch of `parseCharacter()`, such as `isValidUnescapedCharacterForIdentifier()`;\n1. Also use that in `parseIdentifier()` to determine whether the character needs escaping;\n1. Review other potentially incorrect exception throws (search for \"The CSS is not valid UTF-8\").\n\nPRs are always welcome; your contributions have been excellent so far :).  Thanks <3."
+  },
+  {
+   "author": "JakeQZ",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-26",
+   "body": "Added #1738 to separately capture similar potential issue with selector validation."
+  },
+  {
+   "author": "samipuro",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-26",
+   "body": "Yep, once #1736 is merged, I'll extract `isValidUnescapedCharacterForIdentifier()` and use it in `parseIdentifier()`.\n\nThe other throws only need `/u` dropped from ASCII-only patterns, so I can send them as separate small PRs."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/MyIntervals/PHP-CSS-Parser/pull/1739",
+   "title": "[BUGFIX] Do not throw for non-ASCII identifiers without UTF-8 splitting",
+   "state": "closed",
+   "author": "samipuro",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/MyIntervals/PHP-CSS-Parser/pull/1741",
+   "title": "[BUGFIX] Do not throw for non-ASCII characters in `consumeWhiteSpace()`",
+   "state": "closed",
+   "author": "samipuro",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/MyIntervals/PHP-CSS-Parser/pull/1742",
+   "title": "[BUGFIX] Do not throw for non-ASCII characters in unquoted strings",
+   "state": "closed",
+   "author": "samipuro",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/MyIntervals/PHP-CSS-Parser/pull/1745",
+   "title": "[BUGFIX] Do not throw for an escaped non-ASCII character in `parseCharacter()`",
+   "state": "closed",
+   "author": "samipuro",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/MyIntervals/PHP-CSS-Parser/pull/1746",
+   "title": "[BUGFIX] Do not throw for non-ASCII characters after an incomplete Unicode escape",
+   "state": "closed",
+   "author": "samipuro",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "f3f657ace63721a39d07a6ee4f230e4551f75c79",
+   "repo": "MyIntervals/PHP-CSS-Parser",
+   "by": "JakeQZ",
+   "date": "2026-11-27"
+  },
+  {
+   "sha": "1e5930f8abb4f9ffbb94328c5d6cf12e956335a1",
+   "repo": "MyIntervals/PHP-CSS-Parser",
+   "by": "JakeQZ",
+   "date": "2026-11-27"
+  },
+  {
+   "sha": "007807e6b29ca235bc854e13ad9bf75e697c10cc",
+   "repo": "MyIntervals/PHP-CSS-Parser",
+   "by": "JakeQZ",
+   "date": "2026-11-27"
+  },
+  {
+   "sha": "04ae3ce86b44254677aa0592407fc6c952e9053a",
+   "repo": "MyIntervals/PHP-CSS-Parser",
+   "by": "JakeQZ",
+   "date": "2026-11-29"
+  },
+  {
+   "sha": "66c85401d16a1556f8d8b30ed287d5fa8fcea92b",
+   "repo": "MyIntervals/PHP-CSS-Parser",
+   "by": "JakeQZ",
+   "date": "2026-11-29"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:12Z"
+}
