@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/gitbutlerapp/gitbutler/issues/17570",
+ "repo": "gitbutlerapp/gitbutler",
+ "number": 17570,
+ "title": "Cannot open a submodule that was initialized inside a linked worktree (\"worktree state must be read from the main worktree\")",
+ "state": "open",
+ "author": "wangym1551",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "wangym1551"
+  }
+ ],
+ "assignees": [],
+ "body": "### Version\n\n0.23.5\n\n### Operating System\n\nmacOS\n\n### Distribution Method\n\ndmg (Mac OS - Apple Silicon)\n\n### Describe the issue\n\nGitButler cannot open a submodule repository that was initialized inside a linked worktree of its superproject.\n\nWhen `git submodule update --init` runs inside a linked worktree, git stores the submodule's gitdir under the worktree's private directory:\n\n    <superproject>/.git/worktrees/<worktree-name>/modules/<submodule>\n\ngix's path-based classification (`gix_discover::path::repository_kind()` in gix-discover) decides the repository kind from the gitdir path component directly below the first `.git` segment: `modules` -> Submodule, `worktrees` -> LinkedWorktree. For the path above that component is `worktrees`, so this submodule checkout is misclassified as `Kind::LinkedWorkTree` - even though it is not a linked worktree at all.\n\n`but_db::worktrees::worktrees_with_state()` (crates/but-db/src/worktrees.rs) then refuses to open it:\n\n    if repo.kind() == gix::repository::Kind::LinkedWorkTree {\n        anyhow::bail!(\n            \"worktree state must be read from the main worktree - \\\n             a linked-worktree context has its own database, letting adoption \\\n             and archived state diverge\"\n        );\n    }\n\nso the project can never be opened.\n\nWhat I see:\n\n- Desktop app, when adding the project as a new one: a dialog with\n  \"Couldn't read the target's history - Worktree state must be read from the main worktree - a linked-worktree context has its own database, letting adoption and archived state diverge\".\n  The broken project entry persists in the project list afterwards.\n- CLI:\n\n      $ but status\n      Initiated a background sync...\n      Error: worktree state must be read from the main worktree - a linked-worktree context has its own database, letting adoption and archived state diverge\n\nThe very same submodule initialized in the main checkout (gitdir `<superproject>/.git/modules/<submodule>`) opens without any problem, so the failure is caused solely by where git stores the gitdir in the worktree case.\n\nThis hits a fairly common monorepo workflow - a superproject with submodules plus one linked worktree per task (my case: an Android monorepo with a Flutter submodule, working in a per-feature worktree).\n\n<img width=\"296\" height=\"500\" alt=\"image\" src=\"https://github.com/user-attachments/assets/d1844e16-3c86-4c0c-999e-44ef3c39e56f\" />\n\n\n### How to reproduce (Optional)\n\nVerified with git 2.54.0 (Apple Git-157) and but 0.23.5 on macOS:\n\n    # 1. a superproject with one submodule\n    mkdir repro && cd repro\n    git init -b main sub && (cd sub && echo hi > file && git add . && git commit -m init)\n    git init -b main parent && cd parent\n    git -c protocol.file.allow=always submodule add ../sub sub\n    git commit -m \"add submodule\"\n\n    # 2. a linked worktree, with the submodule initialized inside it\n    git worktree add ../parent-wt\n    cd ../parent-wt\n    git -c protocol.file.allow=always submodule update --init sub\n\n    # git places the submodule gitdir in the worktree's private area:\n    cat sub/.git\n    # gitdir: ../../parent/.git/worktrees/parent-wt/modules/sub\n\n    # 3. open it with GitButler\n    cd sub && but status\n\nOutput:\n\n    Initiated a background sync...\n    Error: worktree state must be read from the main worktree - a linked-worktree context has its own database, letting adoption and archived state diverge\n\nControl: run `git submodule update --init sub` in the main checkout instead (gitdir becomes `../.git/modules/sub`) - `but status` there shows a normal, empty workspace with no error.\n\nNote: the trigger is precisely the gitdir location under `.git/worktrees/<name>/modules/`, which is what git 2.54.0 produces here. If a different git version stores the submodule gitdir in the shared `.git/modules/` instead, this won't trigger.\n\n### Expected behavior (Optional)\n\nA submodule whose gitdir git stored under `<superproject>/.git/worktrees/<name>/modules/**` is a submodule checkout of the linked worktree, not a linked worktree itself. It should be classified as `Kind::Submodule` - exactly like the same submodule initialized in the main checkout - and open normally.\n\n\n# Workaround (verified)\n\nConvert the submodule to the old-form layout (a real gitdir directory at `<submodule>/.git`) before opening it in GitButler:\n\n    cd <worktree>/<submodule>\n    GD=$(git rev-parse --absolute-git-dir)   # <parent>/.git/worktrees/<wt>/modules/<sub>\n    rm .git                                  # the gitdir pointer file\n    mv \"$GD\" ./.git\n    # then delete the core.worktree line from .git/config\n\nAfter this, `but status` opens the project normally. Two caveats:\n\n- If the project was already (unsuccessfully) added, remove the broken project from the project list first. The failed add persists an entry keyed by the old gitdir, and GitButler then fails with:\n  `\"...worktrees/<wt>/modules/<sub>\" does not appear to be a git repository - Missing HEAD at \".git/HEAD\"`.\n- `git submodule absorbgitdirs` run in that worktree moves the gitdir back and reintroduces the failure.\n\n# Possible fix\n\n`gix_discover::path::repository_kind()` (gix-discover) could recognize the `.git/worktrees/<name>/modules/**` shape as `Submodule` - for example, when the component below `.git` is `worktrees`, additionally check whether the path continues into `modules/<name>`. Happy to re-file this against gitoxide if that is the better place for the fix.\n\n\n### Relevant log output (Optional)\n\n```shell\n$ but status\n    Initiated a background sync...\n    Error: worktree state must be read from the main worktree - a linked-worktree context has its own database, letting adoption and archived state diverge\n\nDesktop dialog (screenshot can be attached):\n\n    Couldn't read the target's history\n    Worktree state must be read from the main worktree - a linked-worktree context has its own database, letting adoption and archived state diverge\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/gitbutlerapp/gitbutler/pull/17571",
+   "title": "fix(but-db): open submodules initialized inside a linked work tree",
+   "state": "open",
+   "author": "pcbeingused33",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "magicxor/GitCthulhu",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:42Z"
+}

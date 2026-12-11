@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/gitbutlerapp/gitbutler/issues/17574",
+ "repo": "gitbutlerapp/gitbutler",
+ "number": 17574,
+ "title": "CLI: `but resolve apply` leaves .auto-resolution/.conflict-* files in a squashed commit's tree",
+ "state": "open",
+ "author": "clemenswasser",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "clemenswasser"
+  }
+ ],
+ "assignees": [],
+ "body": "### Version\n\n0.23.5 (but CLI)\n\n### Operating System\n\nWindows\n\n### Distribution Method\n\nmsi (Windows)\n\n### Describe the issue\n\nAfter `but squash` makes a commit conflicted and the conflict is resolved with `but resolve apply`, the squashed commit's tree still contains GitButler's conflict representation (`.auto-resolution`, `.conflict-base-0`, `.conflict-files`, `.conflict-side-0`, `.conflict-side-1`). `resolve apply` reports \"All conflicts in this commit are resolved.\", `but status` shows nothing conflicted and the `[conflict]` prefix is gone from the message, so nothing hints at it.\n\nIt only happens for the commit created by `but squash`, when it gets its conflict from resolving its parent. Clean in comparison: a commit conflicted directly by the operation, the same setup done with `but move`, and resolves that leave a commit empty. It doesn't matter whether a remote exists or whether `--ours`, `--theirs` or piped content is used.\n\n### How to reproduce (Optional)\n\n```bash\ncd \"$(mktemp -d)\"\nbut init\nprintf 'a\\nb\\n'    > f.txt && but commit -m base\nprintf 'a\\nX\\nb\\n' > f.txt && but commit -b feat -m X\nprintf 'a\\nX\\nB\\n' > f.txt && but commit -b feat -m B\nprintf 'a\\nB\\n'    > f.txt && but commit -b feat -m R\nid() { git log --format=%h --grep=\"$1\" main..feat; }\nbut squash $(id '^X$') -t $(id 'R$') -m R                # B is now conflicted\nbut resolve apply f.txt:1 --theirs --commit $(id 'B$')   # now R is conflicted\nbut resolve apply f.txt:1 --ours --commit $(id 'R$')\ngit ls-tree --name-only feat\n```\n\n### Expected behavior (Optional)\n\n`git ls-tree --name-only feat` lists only `f.txt`.\n\n### Relevant log output (Optional)\n\n```shell\n$ git ls-tree --name-only feat\n.auto-resolution\n.conflict-base-0\n.conflict-files\n.conflict-side-0\n.conflict-side-1\nf.txt\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/gitbutlerapp/gitbutler/pull/17575",
+   "title": "Squash keeps its commit conflicted when the target conflicts",
+   "state": "open",
+   "author": "quatrecentdouze",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "magicxor/GitCthulhu",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:42Z"
+}
