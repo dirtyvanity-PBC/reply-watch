@@ -1,0 +1,77 @@
+{
+ "url": "https://github.com/dotnet/aspnetcore/issues/69902",
+ "repo": "dotnet/aspnetcore",
+ "number": 69902,
+ "title": "JsonPatch (Newtonsoft.Json): `copy`, `test` and dictionary keys ignore the document's `ContractResolver`",
+ "state": "open",
+ "author": "AdCodicem",
+ "assoc": "NONE",
+ "created": "2026-10-16",
+ "updated": "2026-10-23",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "oroztocil"
+  },
+  {
+   "name": "area-mvc",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [X] I have searched the existing issues\n\n### Describe the bug\n\nIn `Microsoft.AspNetCore.JsonPatch` (the Newtonsoft.Json-based package), #40966 (for #16690) made `add`, `replace` and `test` values go through `ConversionResultProvider.ConvertTo` with the document's `ContractResolver`. Three places still serialize under Newtonsoft.Json's defaults, so a type whose JSON form comes from the resolver (here, a contract converter it assigns) gets silently wrong results:\n\n- **`copy`**: `ObjectAdapter.Copy` deep-copies through [`ConversionResultProvider.CopyTo`](https://github.com/dotnet/aspnetcore/blob/b63914031c4d795130a5a7873f6e8e4865139358/src/Features/JsonPatch/src/Internal/ConversionResultProvider.cs#L58-L79), which is `JsonConvert.DeserializeObject(JsonConvert.SerializeObject(value), targetType)` with no resolver. A type that writes `{}` under the defaults is copied as its default instance, with no error.\n- **`test`**: [`PocoAdapter.TryTest`](https://github.com/dotnet/aspnetcore/blob/b63914031c4d795130a5a7873f6e8e4865139358/src/Features/JsonPatch/src/Internal/PocoAdapter.cs#L167), [`ListAdapter.TryTest`](https://github.com/dotnet/aspnetcore/blob/b63914031c4d795130a5a7873f6e8e4865139358/src/Features/JsonPatch/src/Internal/ListAdapter.cs#L184), [`DictionaryAdapter.TryTest`](https://github.com/dotnet/aspnetcore/blob/b63914031c4d795130a5a7873f6e8e4865139358/src/Features/JsonPatch/src/Internal/DictionaryAdapterOfTU.cs#L168) (and `DynamicObjectAdapter.TryTest`) compare `JsonConvert.SerializeObject(currentValue)` with `JsonConvert.SerializeObject(convertedValue)`, again without the resolver. Two different values that both write `{}` compare equal, so the `test` passes.\n- **Dictionary keys**: [`DictionaryAdapter.TryConvertKey`](https://github.com/dotnet/aspnetcore/blob/b63914031c4d795130a5a7873f6e8e4865139358/src/Features/JsonPatch/src/Internal/DictionaryAdapterOfTU.cs#L211-L226) calls the public `ConvertTo(key, typeof(TKey))` overload, which passes no resolver, while `TryConvertValue` right below it passes one. An `add` to a dictionary keyed and valued by the same type converts the value and refuses the key.\n\nThe repro reads the document under settings holding an application resolver and assigns that resolver to `document.ContractResolver`, as `NewtonsoftJsonPatchInputFormatter` does. It applies the document with an error callback, as `ApplyTo(model, ModelState)` does. `Sku` is a struct whose converter the resolver assigns:\n\n```\n== 2. CopyTo, TryConvertKey and TryTest ignore the document's contract resolver\n  JsonConvert.SerializeObject(sku)                -> {}\n  JsonConvert.SerializeObject(sku, resolver)      -> \"ABCD1234\"\n2a. copy (CopyTo)\n  patch [{\"op\":\"copy\",\"from\":\"/sku\",\"path\":\"/backupSku\"}] -> sku ABCD1234, backupSku (default)\n2b. a dictionary key (TryConvertKey); the value, of the same type, converts\n  patch [{\"op\":\"add\",\"path\":\"/replacements/ABCD1234\",\"value\":\"EFGH5678\"}] -> JsonPatchError: The provided path segment 'ABCD1234' cannot be converted to the target type. (operation path '/replacements/ABCD1234', from '')\n2c. test (TryTest compares JsonConvert.SerializeObject of both values)\n  patch [{\"op\":\"test\",\"path\":\"/sku\",\"value\":\"ZZZZZZZZ\"}] -> test passed, sku is ABCD1234\n```\n\nThe output is the same on 11.0.0-rc.1, and with the 11.0.0-rc.2 package.\n\n### Expected Behavior\n\nAll three use the document's `ContractResolver`, as `add` and `replace` do:\n\n- `copy` writes `ABCD1234` to `backupSku`. `CopyTo` could take the resolver through an internal overload, as `ConvertTo` does. `Microsoft.AspNetCore.JsonPatch.SystemTextJson` already passes its `JsonSerializerOptions` to both `ConvertTo` and `CopyTo`.\n- The `test` fails, because the two values differ under the resolver.\n- The key `ABCD1234` is converted as the value is.\n\n### Steps To Reproduce\n\nhttps://github.com/AdCodicem/dotnet-upstream-repros/tree/main/aspnetcore-jsonpatch-newtonsoft (section 2 of the output). It is a console app referencing only `Microsoft.AspNetCore.JsonPatch`. Run it with `./repro.sh` for .NET 10, or with `REPRO_TFM=net11.0 ./repro.sh` for .NET 11 RC1. The output of both runs is committed next to it.\n\n### Exceptions (if any)\n\nNone: each case gives a wrong result or a wrong error, with no exception.\n\n### .NET Version\n\n10.0.402\n\n### Anything else?\n\n- Microsoft.AspNetCore.JsonPatch 10.0.13 with Newtonsoft.Json 13.0.3 on .NET 10. Microsoft.AspNetCore.JsonPatch 11.0.0-rc.1.26425.128 (and 11.0.0-rc.2.26504.105) with Newtonsoft.Json 13.0.4 on SDK 11.0.100-rc.1.26425.128. Windows 11.\n- Related: #16690 / #40966 flowed the resolver into `ConvertTo` and missed these three call sites. #3498 (2018) reported the `test` half, a resolver that hid a property, and was closed for lack of community interest. #54178 is about a property-level `JsonProperty.Converter`, which is a different gap.\n\nInvestigation and write-up assisted by Claude (Anthropic); the linked repro was run on Windows 11 (10.0.26200) with .NET SDK 10.0.402, Microsoft.AspNetCore.JsonPatch 10.0.13 and Newtonsoft.Json 13.0.3, and with .NET SDK 11.0.100-rc.1.26425.128, Microsoft.AspNetCore.JsonPatch 11.0.0-rc.1.26425.128 and Newtonsoft.Json 13.0.4, and I reviewed this report.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-16",
+   "body": "### Triage Summary\n\n**Area:** `area-mvc` (Newtonsoft.Json-based `Microsoft.AspNetCore.JsonPatch`, used by `NewtonsoftJsonPatchInputFormatter`)\n**Type:** `Bug` (`copy`, `test` and dictionary key conversion behave differently from `add`/`replace` with the document's `ContractResolver`)\n\n#### Potential Duplicates\n- #54178 - JSON Patch PocoAdapter does not utilize the contract resolver when converting values. (similarity: medium)\n- #69903 - JsonPatch (Newtonsoft.Json): values are converted under the `ContractResolver` alone, and the converter's error is swallowed (similarity: low; related)\n\n> Generated by [Issue Triage Agent for dotnet/aspnetcore](https://github.com/dotnet/aspnetcore/actions/runs/38970011168) for #69902 · copilot · auto · 20.7 AIC · ⌖ 1.01 AIC · ⊞ 30.5K · [◷](https://github.com/search?q=repo%3Adotnet%2Faspnetcore+%22gh-aw-workflow-call-id%3A+dotnet%2Faspnetcore%2Fissue-triage-agent%22&type=issues)\n\n\n<!-- gh-aw-workflow-call-id: dotnet/aspnetcore/issue-triage-agent -->\n\n<!-- gh-aw-agentic-workflow: Issue Triage Agent for dotnet/aspnetcore, engine: copilot, model: auto, id: 38970011168, workflow_id: issue-triage-agent, run: https://github.com/dotnet/aspnetcore/actions/runs/38970011168 -->\n<!-- gh-aw-execution: {\"version\":1,\"repo_id\":\"17620347\",\"repository\":\"dotnet/aspnetcore\",\"aw_workflow_id\":\"issue\\u002dtriage\\u002dagent\",\"run_id\":\"38970011168\",\"run_attempt\":\"1\",\"run_url\":\"https://github.com/dotnet/aspnetcore/actions/runs/38970011168\",\"publishing_job\":{\"key\":\"safe_outputs\",\"check_run_id\":\"117207205212\"}} -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/AdCodicem/AdCodicem.ValueObjects/pull/180",
+   "title": "docs: link each upstream workaround to its report, and correct the notes the reproductions disproved",
+   "state": "closed",
+   "author": "AdCodicem",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/dotnet/aspnetcore/pull/70701",
+   "title": "JsonPatch (Newtonsoft): use the document's ContractResolver for copy and test",
+   "state": "open",
+   "author": "armin-azar",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/AdCodicem/AdCodicem.ValueObjects/pull/307",
+   "title": "docs: link each upstream workaround to its report, and correct the notes the reproductions disproved",
+   "state": "closed",
+   "author": "AdCodicem",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "f0642ef45d151fe80bfaa8d53d8f3403b6670540",
+   "repo": "AdCodicem/AdCodicem.ValueObjects",
+   "by": "AdCodicem",
+   "date": "2026-12-09"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "sapparen/aspnetcore-kernel2-security-scan",
+   "pushed": "2026-12-11",
+   "commits": 37,
+   "mentions": [],
+   "files": [
+    ".github/workflows/rdg-filter-r4-isolation.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T17:52Z"
+}

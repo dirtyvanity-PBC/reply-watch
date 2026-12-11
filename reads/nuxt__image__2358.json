@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/nuxt/image/issues/2358",
+ "repo": "nuxt/image",
+ "number": 2358,
+ "title": "[@nuxt/image 2.2.0] `/_ipx` route returns 500 on Vercel: ERR_REQUIRE_ESM when ipx 4 requires `srvx/node` (Nitro v2 legacy route)",
+ "state": "open",
+ "author": "giticon",
+ "assoc": "NONE",
+ "created": "2026-10-19",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "luc122c"
+  }
+ ],
+ "assignees": [],
+ "body": "### Environment\n\n- Runtime: Vercel Serverless Functions, Node.js 24.x\n- Build: Vercel (preset `vercel`, 2 vCPU / 8 GB build machine); local dev machine: Windows 11, Node 24.21.0\n- Package manager: npm\n- Framework: nuxt@4.6.2 (nitropack@2.13.4, Nitro v2)\n- Affected package: @nuxt/image@2.2.0\n- Resolved: ipx@4.0.0, srvx@1.0.5, sharp@0.35.5\n- Last working combination (no ESM error): @nuxt/image@2.0.0 with ipx@3.1.1\n\n### Steps to reproduce\n\n1. Use a Nuxt 4.6 app (Nitro v2) with `@nuxt/image` and the `ipx` provider, deployed to Vercel.\n2. Upgrade `@nuxt/image` to 2.2.0:\n\n```bash\nnpm install @nuxt/image@2.2.0 --save-exact\nnpm ls ipx srvx sharp\n```\n\n3. Deploy to Vercel (the build succeeds).\n4. Request an image size that was not prerendered, so the `/_ipx` server route runs inside the function:\n\n```bash\ncurl -i \"https://my-app.vercel.app/_ipx/q_70&s_123x38/img/example.png\"\n```\n\n### Describe the bug\n\nSince 2.2.0 (upgrade to ipx v4, #2352), every runtime request to the `/_ipx` route on Vercel fails with a 500 `ERR_REQUIRE_ESM`. Prerendered `/_ipx` URLs are served as static files and still work.\n\nWith Nitro v2, `@nuxt/image` uses the legacy route `dist/runtime/server/routes/_ipx.legacy.js`, which calls `createIPXNodeHandler()` from ipx. In ipx 4.0.0, `createIPXNodeHandler()` loads the ESM-only `srvx` package synchronously through `createRequire`:\n\n```javascript\n// node_modules/ipx/dist/_chunks/node-fs.mjs (ipx@4.0.0)\nfunction requireModule(id) {\n\tconst { createRequire } = globalThis.process.getBuiltinModule(\"node:module\");\n\treturn createRequire(import.meta.url)(id);\n}\n\nfunction createIPXNodeHandler(ipx, opts) {\n\tconst { toNodeHandler } = requireModule(\"srvx/node\");\n\treturn toNodeHandler(createIPXFetchHandler(ipx, opts));\n}\n```\n\n`srvx@1.0.5` is `\"type\": \"module\"` and `./node` maps to `./dist/adapters/node.mjs`. On plain Node 24 this works, because `require(esm)` is supported: locally the same `createRequire(...)(\"srvx/node\")` call returns `toNodeHandler` without errors. On Vercel the module load goes through the platform loader (`/opt/rust/nodejs.js`), which throws `ERR_REQUIRE_ESM` instead. The traced file is present in the function bundle (`/var/task/node_modules/srvx/dist/adapters/node.mjs`), so this is not a tracing or missing-file problem.\n\nThe non-legacy route (`_ipx.js`) uses `createIPXFetchHandler()`, which does not touch `srvx`, so Nitro v3 setups are probably not affected. I have not verified this.\n\nPossible fixes (suggestions only):\n\n```javascript\n// ipx: load srvx with a dynamic import instead of createRequire\nasync function createIPXNodeHandler(ipx, opts) {\n\tconst { toNodeHandler } = await import(\"srvx/node\");\n\treturn toNodeHandler(createIPXFetchHandler(ipx, opts));\n}\n\n// or @nuxt/image legacy route: use createIPXFetchHandler with h3 v1's fromWebHandler,\n// avoiding the srvx Node adapter entirely\n```\n\n### Logs\n\n```bash\nλ GET /_ipx/q_70&s_123x38/img/example.png\n[request error] [unhandled] [GET] https://my-app.vercel.app/_ipx/q_70&s_123x38/img/example.png\nError [ERR_REQUIRE_ESM]: require() of ES Module /var/task/node_modules/srvx/dist/adapters/node.mjs from /var/task/node_modules/ipx/dist/_chunks/node-fs.mjs not supported.\nInstead change the require of /var/task/node_modules/srvx/dist/adapters/node.mjs to a dynamic import() which is available in all CommonJS modules.\n    at /opt/rust/nodejs.js:2:14747\n    at Function._o (/opt/rust/nodejs.js:2:15125)\n    at e.<computed>.pt._load (/opt/rust/nodejs.js:2:14717) {\n  cause: Error [ERR_REQUIRE_ESM]: require() of ES Module /var/task/node_modules/srvx/dist/adapters/node.mjs from /var/task/node_modules/ipx/dist/_chunks/node-fs.mjs not supported.\n  ...\n    code: 'ERR_REQUIRE_ESM'\n  },\n  statusCode: 500,\n  fatal: false,\n  unhandled: true\n}\n```\n\n```bash\n+-- @nuxt/image@2.2.0\n| `-- ipx@4.0.0\n|   +-- sharp@0.35.5 deduped\n|   `-- srvx@1.0.5\n`-- nuxt@4.6.2\n  +-- @nuxt/nitro-server@4.6.2\n  | +-- nitropack@2.13.4\n```\n\n### Additional context\n\n- @nuxt/image v2.2.0 release notes (\"upgrade to released ipx v4\", #2352): https://github.com/nuxt/image/releases/tag/v2.2.0\n- The affected code is in ipx (`createIPXNodeHandler` in `dist/_chunks/node-fs.mjs`). It may need to be fixed there (https://github.com/h3js/ipx) as well as in the `@nuxt/image` legacy route.\n- The build and all prerendered images work fine: about 150 prerendered `/_ipx` URLs on the deployed site return 200. Only image sizes generated on demand at runtime are affected.\n- With @nuxt/image 2.0.0 / ipx 3.1.1, the same runtime route loaded correctly. It returned 404 `IPX_FILE_NOT_FOUND` because `public/` files are not available inside the Vercel function, but there was no ESM error.\n",
+ "comments": [
+  {
+   "author": "simonmaass",
+   "assoc": "NONE",
+   "date": "2026-10-26",
+   "body": "i can confirm this also on vercel"
+  },
+  {
+   "author": "sabira-khan",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "This looks fixed by #2336, which was released in v2.2.1. On Nitro v2 the legacy `/_ipx` route now uses `createIPXFetchHandler()` with h3's `fromWebHandler`, so `srvx/node` is no longer loaded at runtime. Could you confirm after upgrading to 2.2.1?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/nuxt/image/pull/2394",
+   "title": "chore(deps): update all non-major dependencies",
+   "state": "closed",
+   "author": "renovate[bot]",
+   "merged": true,
+   "updated": "2026-11-23",
+   "head": "nuxt:renovate/all-minor-patch"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:53Z"
+}
