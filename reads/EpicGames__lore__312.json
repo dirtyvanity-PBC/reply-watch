@@ -7,7 +7,7 @@
  "author": "dirtyvanity",
  "assoc": "NONE",
  "created": "2026-12-08",
- "updated": "2026-12-08",
+ "updated": "2026-12-11",
  "labels": [],
  "assignees": [],
  "body": "## Motivation\n\n`lore --json status --scan` reports each path the ignore or view rules leave out with a `filterExclude` event that carries only `reason` and `path`. A client can't tell an ignored file from an ignored directory without reading the disk again. `repositoryStatusFile` already carries `type`.\n\nWith a `.loreignore` of `*.log` and `build/`, and an untracked `debug.log` and `build/out.o`:\n\n```\n# main\n{\"tagName\":\"filterExclude\",\"data\":{\"reason\":0,\"path\":\"debug.log\"}}\n{\"tagName\":\"filterExclude\",\"data\":{\"reason\":0,\"path\":\"build\"}}\n# this change\n{\"tagName\":\"filterExclude\",\"data\":{\"reason\":0,\"path\":\"debug.log\",\"type\":\"file\"}}\n{\"tagName\":\"filterExclude\",\"data\":{\"reason\":0,\"path\":\"build\",\"type\":\"directory\"}}\n```\n\nCloses #159\n\n## Summary\n\n`LoreFilterExcludeEventData` (`lore_filter_exclude_event_data_t`) gains a `type` field, a `LoreNodeType`, after its existing fields, in the same form as `repositoryStatusFile`. As agreed in #159, this needs no LEP. The release note is `breaking`: a C program that reads the event rebuilds against the new `lore.h`, and a running Lore service is stopped with `lore service stop` after upgrading, since the event's wire schema changes.\n\n`Filter::emit` and the functions that call it take the kind beside the `is_directory` they already take, because the filter asks about a link as a directory in some walks. Every sender fills the field:\n\n- A sender that holds the tree's node reports its node type, so a link is reported as `link`. `State::relative_path_tracked_as` now returns the node type, so a tracked path named below a directory a view leaves out is reported the same way.\n- A sender that reads the working tree reports the file or directory it found.\n- Where Lore doesn't read the kind, the event reports `directory`:\n  - a path that neither the working tree nor the tree holds, as in `lore dirty missing.log`;\n  - an untracked path named below a directory the rules leave out. `lore status --scan build/out.o` and `lore dirty build/out.o` leave it out without reading the working tree, which `a_path_below_an_ignored_directory_is_left_out_unread` requires, so `build/out.o` is reported as `directory` although it is a file;\n  - a path a lock command names that the tree doesn't track, since lock commands read only the tree (`lore lock acquire debug.log` reports `directory`);\n  - an untracked path a view leaves out in a listed SWFS diff.\n\n@mjansson, a question about these cases: is `directory` the right value where Lore doesn't read the kind, or do you want a new `LoreNodeType` variant such as `Unknown`? In the second and third cases, `directory` can be wrong for a file that exists. `repositoryStatusFile` and other events share `LoreNodeType`, so I didn't add a variant without asking. I'll change it if you prefer the variant.\n\n## Test Plan\n\n- `cargo test --release -p lore-revision --test dirty a_status_scan_or_a_dirty_mark_reports_the_kind_of_each_path_it_leaves_out`: a status scan of the whole tree, and of `debug.log` and `build` named, reports `debug.log` as a file and `build` as a directory. A scan of `build/out.o` and a dirty mark of it report `directory`, the value for a path left out unread.\n- `uv run pytest scripts/test/test_urcignore.py::test_status_scan_json_reports_the_kind_of_each_ignored_path --lore-client-binary=release --lore-server-binary=release`: the whole-tree case through `lore --json status --scan`.\n- Without the field, the Rust test doesn't compile and the smoke test fails.\n- `cargo test --release -p lore-revision --test unit --test dirty --test filter_gitignore --test sync_views --test diff_views`: every test passes except the timing test `fs::fuse::write_mount::reconciliation_is_linear_in_new_directories`, which failed once in the full `unit` run on a loaded 4-core machine (4,000 directories took 626 ms against 45 ms for 500) and passed in three runs on its own.\n- Smoke tests for the commands that send the event pass: `test_urcignore.py`, `test_dirty.py`, `test_dirty_complex.py`, `test_filter.py`, `test_status.py`, `test_json_output.py`, `test_info.py`, `test_lock.py`, `test_lock_query.py`, `test_lock_release.py`, `test_unstage.py`, `test_view.py`, `test_view_directories.py` and `test_file.py`.\n- Not run: the full `cargo test --release` and the full smoke suite. SWFS runs only on Windows and the machine has no `fusermount3`, so no test mounted either provider; the new tests use the OS provider. No test drives a link's or a lock command's exclusion.\n- Future sizes against the base are in the commit message.\n\n## Checklist\n\n- [x] The description states the problem, or links the issue or LEP that does\n- [x] Commit messages use the imperative mood (\"Add sparse sync\", not \"Added sparse sync\"), keep the subject under 72 characters, explain the reason in a body when the subject doesn't, and reference the issue (`Fixes #123`)\n- [x] Every commit carries a `Signed-off-by:` line (DCO -- see [CONTRIBUTING.md](https://github.com/EpicGames/lore/blob/main/CONTRIBUTING.md#dco-sign-off))\n- [x] `cargo +nightly fmt --all` produces no changes\n- [x] `cargo clippy --all-targets -- -D warnings --no-deps` passes\n- [ ] `cargo test --release` passes (only the `lore-revision` suites in the test plan)\n- [ ] `uv run pytest scripts/test/ --lore-client-binary=release --lore-server-binary=release` passes (only the files in the test plan)\n- [ ] Each behavior the change adds or changes has a test, and a fix has a test that fails without it ([testing.md](https://github.com/EpicGames/lore/blob/main/docs/developing/code-standards/testing.md#what-a-change-tests)) (no test drives the link, lock, SWFS or FUSE senders; see the test plan)\n- [x] The change was reviewed against [code-review.md](https://github.com/EpicGames/lore/blob/main/docs/developing/code-standards/code-review.md) before opening this PR\n- [x] A change to async code reports its future sizes against the base, and its allocation counts when it adds or removes a box, in its commit message ([async-futures.md](https://github.com/EpicGames/lore/blob/main/docs/developing/code-standards/async-futures.md#10-measurement-and-tests))\n- [x] A change to shipped behavior adds a note to [`docs/release-notes/`](https://github.com/EpicGames/lore/blob/main/docs/release-notes/README.md)\n- [x] Docs under `docs/` updated where behavior changed (no page lists the event's fields)\n- [ ] If this change affects the wire protocol, the on-disk format or a public API, adds new functionality, spans multiple subsystems, or is a breaking change, its [LEP](https://github.com/EpicGames/lore/blob/main/CONTRIBUTING.md#lore-enhancement-proposals) has been accepted (not needed: see #159)\n- [ ] If this change makes a decision that is hard to reverse or establishes a pattern, it adds an [ADR](https://github.com/EpicGames/lore/blob/main/docs/developing/decisions/README.md) (not applicable)\n\nI used Claude (an AI assistant) to write and review this change; I reviewed and tested it.\n",
@@ -17,9 +17,15 @@
    "assoc": "NONE",
    "date": "2026-12-08",
    "body": "CI note: after merging main (a test added in 2cfacc25 called `seed_sides` with the old `(bool, bool)` argument), Lint and the unit job pass. The smoke job still fails at the same step on PRs that don't touch code, for example dependabot's #302 ([run 47882643221](https://github.com/EpicGames/lore/actions/runs/47882643221)), so I think that failure predates this change. I can't open the job logs, so if it does point at this change, tell me and I'll fix it.\n"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "The `unit (linux-x86_64)` failure looks unrelated to this change. The one failing test is `auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally` in `lore-transport` (exchange.rs:641, `requested_session_starts_per_connection()` returned `[]` where `[0]` was expected). This PR doesn't touch `lore-transport`. Locally, at this branch's tip, that test failed in 3 of 5 runs and passed in 2, so it looks timing-dependent. `smoke` is the same job that is red on other PRs, as noted above.\n\nCould someone re-run `unit (linux-x86_64)` when convenient? Thanks!\n\n_Written by Claude, an AI agent; a human maintainer of this account oversees the work._\n"
   }
  ],
- "comment_count": 1,
+ "comment_count": 2,
  "prs": [
   {
    "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
@@ -32,5 +38,50 @@
  "claims": [
   "dirtyvanity"
  ],
- "read_at": "2026-12-11T05:23Z"
+ "commits": [],
+ "forks": [
+  {
+   "fork": "madesroches-ubi/lore",
+   "pushed": "2026-12-11",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "out-of-the-ordinary/lore",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kalpu-24/lore",
+   "pushed": "2026-12-08",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nollbit/lore",
+   "pushed": "2026-12-08",
+   "commits": 23,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TrogonStack/lore",
+   "pushed": "2026-12-08",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "uv.lock"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T20:30Z"
 }

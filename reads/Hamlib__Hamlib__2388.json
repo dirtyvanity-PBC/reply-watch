@@ -30,5 +30,61 @@
   }
  ],
  "claims": [],
- "read_at": "2026-12-11T06:12Z"
+ "commits": [],
+ "forks": [
+  {
+   "fork": "jonsnow1357/Hamlib",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [
+  {
+   "author": "dchristle",
+   "assoc": "COLLABORATOR",
+   "state": "CHANGES_REQUESTED",
+   "date": "2026-12-10",
+   "body": "",
+   "url": "https://github.com/Hamlib/Hamlib/pull/2388#pullrequestreview-6273981840"
+  }
+ ],
+ "review_comments": [
+  {
+   "id": 4867623636,
+   "in_reply_to": null,
+   "author": "dchristle",
+   "assoc": "COLLABORATOR",
+   "path": "tests/rotctl_parse.c",
+   "line": 2600,
+   "date": "2026-12-10",
+   "body": "One framing hole here: `arg1` can contain a literal newline when it comes from a single argv value. `rotctl ... w $'HE\\nq'` becomes `w HE\\nq\\n`, so rotctld forwards only `HE` and then executes `q` as a second protocol command. Please reject literal `\\n` before wrapping; the textual `\\0x0a` form can still carry an intentional data byte through rotctld. A small negative test would keep this from regressing.",
+   "url": "https://github.com/Hamlib/Hamlib/pull/2388#discussion_r4867623636"
+  },
+  {
+   "id": 4867623639,
+   "in_reply_to": null,
+   "author": "dchristle",
+   "assoc": "COLLABORATOR",
+   "path": "tests/rotctl_parse.c",
+   "line": 2616,
+   "date": "2026-12-10",
+   "body": "Now that this is a rotctld protocol transaction, the receive side also needs to understand protocol errors. If the daemon-side `send_cmd` fails, rotctld returns `RPRT -N`; the existing loop prints that as device output, waits for its timeout, and then converts the timeout to `RIG_OK`. That leaves rotctl exiting successfully after a failed send. Please recognize an exact `RPRT ` line for `ROT_MODEL_NETROTCTL` and return its status while leaving normal raw reply lines alone.",
+   "url": "https://github.com/Hamlib/Hamlib/pull/2388#discussion_r4867623639"
+  },
+  {
+   "id": 4867623643,
+   "in_reply_to": null,
+   "author": "dchristle",
+   "assoc": "COLLABORATOR",
+   "path": "tests/testrotctlsendcmd.sh",
+   "line": 50,
+   "date": "2026-12-10",
+   "body": "The loop can reach 50 failed probes with rotctld still alive, and this check then treats “alive” as “ready.” On a slow or wedged startup, the actual assertion runs even though readiness was never observed, so the test fails for the wrong reason. Track a successful `_` probe explicitly and only break on that; otherwise stop and wait for this child, then retry or report a readiness timeout.",
+   "url": "https://github.com/Hamlib/Hamlib/pull/2388#discussion_r4867623643"
+  }
+ ],
+ "read_at": "2026-12-11T20:30Z"
 }
