@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/perber/leafwiki/issues/1919",
+ "repo": "perber/leafwiki",
+ "number": 1919,
+ "title": "Switching between light and dark mode reloads images and media",
+ "state": "open",
+ "author": "frankcwl",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "perber"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\n### What happened?\n\nSwitching between light and dark mode re-loads the images embedded in a page. With DevTools' Network panel open you can see each image requested again (and the image flickers) on every theme switch.\n\nOther embedded media is affected the same way: videos restart from the beginning, and embedded PDFs reload their frame.\n\n### Version\n\n0.15.1\n\n### Platform\n\n* [x] Desktop Web\n* [x] Mobile Web\n\n### Browser\n\n* [x] Chrome\n* [ ] Firefox\n* [ ] Safari\n* [ ] Edge\n* [ ] Other (please specify):\n\n<!-- please tick the browser(s) you reproduced this in -->\n\n### Client OS\n\n<!-- The device/OS you're browsing from, not the server. -->\n\n* [ ] Windows\n* [ ] MacOS\n* [x] Linux\n* [ ] iOS\n* [ ] Android\n* [ ] Other (please specify):\n\n<!-- please tick the OS you reproduced this in -->\n\n### Server OS\n\n<!-- The machine/container running your LeafWiki instance, not the device you're browsing from. -->\n\n* [ ] Docker\n* [x] linux amd64\n* [ ] windows amd64\n* [ ] linux arm64\n* [ ] linux 386 (32-bit x86)\n* [ ] MacOS\n\n<!-- adjust the tick if your instance is Docker / arm64 / etc. -->\n\n### Steps to reproduce\n\n1. Open a page containing an image.\n2. Open DevTools.\n3. Toggle the theme (light and dark) in the UI.\n4. The image is requested again and briefly disappears/flickers.\n\n### Expected behavior\n\nSwitching the theme only changes how the page looks. Images, videos, PDF embeds and other page content stay loaded and are not requested or decoded again; a video keeps its playback position.\n\n### Screenshots / recording\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/perber/leafwiki/pull/1945",
+   "title": "fix(preview): keep images and media loaded when the theme switches",
+   "state": "open",
+   "author": "jmichelsen",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "FrisbeeSBP/leafwiki",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:08Z"
+}

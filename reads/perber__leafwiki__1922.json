@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/perber/leafwiki/issues/1922",
+ "repo": "perber/leafwiki",
+ "number": 1922,
+ "title": "Obsidian import: [[Note]] links break when the note's first heading isn't its file name",
+ "state": "open",
+ "author": "jayhemnani9910",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "perber"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\n### What happened?\n\nAfter importing an Obsidian vault, a plain `[[Note]]` link is listed as broken whenever the note's title in LeafWiki ends up different from its file name. In Obsidian `[[Roadmap 2025]]` always means `Roadmap 2025.md`, but the importer keeps the link as `[[Roadmap 2025]]` and leaves it to title lookup. The title comes from the first `# ` line, so a note that starts with `# Roadmap` is titled \"Roadmap\" and the link doesn't find it.\n\nA note without an H1 but with a commented code block is worse. `C++ Tips.md` containing\n\n````\nSome tips.\n\n```bash\n# install deps\napt install g++\n```\n````\n\nis imported with the title \"install deps\", because the first line starting with `# ` is taken even inside a fenced code block. Its links break, and the tree and search show the shell comment as the page name.\n\n### Version\n\nmain at e5c7ffa. v0.15.1 behaves the same.\n\n### Server OS\n\n* [x] linux amd64\n\n### Steps to reproduce\n\n1. Make a vault with `Home.md` linking `[[Roadmap 2025]] [[C++ Tips]] [[Meeting Notes]]`, `Projects/Roadmap 2025.md` starting with `# Roadmap`, `C++ Tips.md` as above, and `Meeting Notes.md` starting with `# Meeting Notes`.\n2. Zip it and import it.\n3. Open the broken links list.\n\nAll notes import as \"created\". `[[Roadmap 2025]]` and `[[C++ Tips]]` are broken, and only `[[Meeting Notes]]` (H1 equal to the file name) resolves. The same happens for daily notes (`2024-01-15.md` with `# day`) and for notes like `Q&A.md` with `# QA`.\n\n### Expected behavior\n\nEach `[[Name]]` link opens the page imported from `Name.md`, and a note without an H1 is titled by its file name.\n\nTwo places are involved:\n- In `internal/importer/content_transformer.go` the plain-link branch already resolves the target page (`href`), but it writes `[[Name]]` back for links without a `/`. When the planned title differs from `Name`, it could write the resolved path, as it already does for path-hinted links: `[[projects/roadmap-2025|Roadmap 2025]]`.\n- `extractTitleFromFirstHeading` in `internal/core/markdown/markdown.go` could skip fenced code blocks.\n\nI can send a PR for this if the approach sounds right.\n\nAI tools assisted with this contribution.\n",
+ "comments": [
+  {
+   "author": "perber",
+   "assoc": "OWNER",
+   "date": "2026-12-08",
+   "body": "Hi @jayhemnani9910, \nyes. Please create a PR. It will take some time until I'm able to review it. "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/perber/leafwiki/pull/1944",
+   "title": "fix(importer): link [[Name]] to Name.md when the page title differs",
+   "state": "open",
+   "author": "jayhemnani9910",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "FrisbeeSBP/leafwiki",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:08Z"
+}
