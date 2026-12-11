@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/quarkusio/quarkus/issues/58856",
+ "repo": "quarkusio/quarkus",
+ "number": 58856,
+ "title": "Avro ClassSecurityValidator is reset during shutdown before Kafka consumers stop, causing SecurityException for Avro-generated classes",
+ "state": "open",
+ "author": "cmouwer",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "geoand"
+  },
+  {
+   "name": "area/security",
+   "by": "quarkus-bot[bot]"
+  },
+  {
+   "name": "area/kubernetes",
+   "by": "quarkus-bot[bot]"
+  },
+  {
+   "name": "area/kafka",
+   "by": "quarkus-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nSince Quarkus 3.40.1.x (Avro 1.12.2, #56487), the Avro extension installs a global `ClassSecurityValidator` that trusts Avro-generated classes. It also registers a shutdown task that resets the validator to `ClassSecurityValidator.DEFAULT`:\n\n```java\n// io.quarkus.avro.runtime.AvroRecorder#setupClassSecurityValidator\nClassSecurityValidator.setGlobal(ClassSecurityValidator.composite(predicate, ClassSecurityValidator.getGlobal()));\nshutdownContext.addShutdownTask(() -> ClassSecurityValidator.setGlobal(ClassSecurityValidator.DEFAULT));\n```\n\nShutdown tasks run in reverse registration order, so this reset runs before ArC is shut down. SmallRye Reactive Messaging stops the Kafka connector in `KafkaConnector#terminate`, which observes `@BeforeDestroyed(ApplicationScoped.class)`, so it stops only when ArC shuts down. In between, the Kafka consumers keep polling. Any record whose reader class has not been resolved yet then fails with a `SecurityException`, even though the class is `@AvroGenerated` and was trusted a moment earlier.\n\nWe see this in production every time a pod is scaled down. The consumer has continuous traffic and uses `specific.avro.reader=true`.\n\n### Expected behavior\n\nAvro-generated classes stay trusted until all messaging consumers have stopped, so a graceful shutdown does not cause deserialization errors.\n\n### Actual behavior\n\nDuring shutdown:\n\n```\norg.apache.kafka.common.errors.RecordDeserializationException: Error deserializing VALUE for partition my-topic-0 at offset 601638. If needed, please seek past the record to continue consumption.\nCaused by: org.apache.kafka.common.errors.SerializationException: Error deserializing Avro message for id SchemaId{schemaType='AVRO', id=503, guid='null', messageIndexes=null}\n\tat io.confluent.kafka.serializers.AbstractKafkaAvroDeserializer$DeserializationContext.read(AbstractKafkaAvroDeserializer.java:696)\n\t...\nCaused by: com.google.common.util.concurrent.UncheckedExecutionException: java.lang.SecurityException: Forbidden com.example.MyAvroRecord! This class is not trusted to be included in Avro schemas. You may either use the system properties org.apache.avro.SERIALIZABLE_CLASSES and org.apache.avro.SERIALIZABLE_PACKAGES to set the comma separated list of the classes or packages you trust, or you can set them via the API (see org.apache.avro.util.ClassSecurityValidator).\n\tat com.google.common.cache.LocalCache$Segment.get(LocalCache.java:2077)\n\tat io.confluent.kafka.serializers.AbstractKafkaAvroDeserializer.getDatumReader(AbstractKafkaAvroDeserializer.java:320)\n\t...\nCaused by: java.lang.SecurityException: Forbidden com.example.MyAvroRecord! ...\n\tat org.apache.avro.util.ClassSecurityValidator$ClassSecurityPredicate.forbiddenClass(ClassSecurityValidator.java:106)\n\tat org.apache.avro.util.ClassSecurityValidator.validate(ClassSecurityValidator.java:60)\n\tat org.apache.avro.util.ClassUtils.forName(ClassUtils.java:99)\n\tat org.apache.avro.util.ClassUtils.forName(ClassUtils.java:72)\n\tat org.apache.avro.specific.SpecificData.lambda$getClass$2(SpecificData.java:393)\n\tat java.base/java.util.concurrent.ConcurrentHashMap.computeIfAbsent(Unknown Source)\n\tat org.apache.avro.specific.SpecificData.getClass(SpecificData.java:391)\n\tat io.confluent.kafka.serializers.AbstractKafkaAvroDeserializer.getSpecificReaderSchema(AbstractKafkaAvroDeserializer.java:426)\n\t...\n```\n\nfollowed by `SRMSG18217: Unable to read a record from Kafka topics '[my-topic]'` and `SRMSG00201: Error caught while processing a message in method ...#consume`.\n\n### How to Reproduce?\n\n1. Create a Quarkus app with `quarkus-avro`, `quarkus-messaging-kafka` and `quarkus-confluent-registry-avro`. Add an `@Incoming` consumer of an Avro-generated record with `specific.avro.reader=true`.\n2. Optionally set `quarkus.shutdown.delay-enabled=true` and `quarkus.shutdown.delay=15s` to widen the window.\n3. Produce records continuously to the topic.\n4. Stop the application with SIGTERM while records are being consumed.\n5. The `SecurityException` above is logged during shutdown.\n\nI have not built a standalone reproducer yet. The analysis comes from production logs and the 3.40.1.2 sources.\n\n### Output of `uname -a` or `ver`\n\nLinux (Kubernetes), container image `gcr.io/distroless/java25-debian13`\n\n### Output of `java -version`\n\nJava 25\n\n### Quarkus version or git rev\n\n3.40.1.2 (Avro 1.12.2, smallrye-reactive-messaging-kafka 4.37.0)\n\n### Build tool (ie. output of `mvnw --version` or `gradlew --version`)\n\nMaven\n\n### Additional information\n\nWorkaround: set `-Dorg.apache.avro.SERIALIZABLE_PACKAGES=<our packages>` on the JVM. `ClassSecurityValidator.DEFAULT` then still trusts them after the reset.\n\nPossible fixes:\n- Only reset the validator in dev/test mode. The reset exists to avoid nesting validators on dev-mode reloads, and production does not need it.\n- Or reset the validator after ArC and the messaging connectors have shut down.\n\n#57357 (4.0.0.Beta2) moves the reset into a service stop handler. I have not checked whether that service stops after the messaging connectors, so 4.0 may have the same problem.\n",
+ "comments": [
+  {
+   "author": "quarkus-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "/cc @alesj (kafka), @cescoffier (kafka), @geoand (kubernetes), @metacosm (kubernetes), @ozangunalp (kafka), @sberyozkin (security), @xstefank (kubernetes)"
+  },
+  {
+   "author": "Basavaraj8143",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Hi, I'd like to investigate this issue and work on a fix.\n\nI'll first try to reproduce the shutdown behavior and trace the lifecycle ordering between the Avro validator reset and Kafka consumer termination.\n\nI'll share my findings before proposing a change."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:11Z"
+}

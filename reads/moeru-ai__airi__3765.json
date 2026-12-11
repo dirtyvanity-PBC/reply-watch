@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/moeru-ai/airi/issues/3765",
+ "repo": "moeru-ai/airi",
+ "number": 3765,
+ "title": "bug(provider-inference): Anthropic connectivity check gets HTTP 400 without anthropic-version",
+ "state": "open",
+ "author": "rezangit",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "scope/providers",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "bug/providers",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\n- Request: While testing #3764, the user saw an error from the Anthropic connectivity check. They asked to report it as an issue, not a PR, so the maintainers can choose the fix.\n- Scenario: Live requests to the Anthropic API with an Anthropic API key, in the request shape that `providerAnthropic` uses.\n- Scope: No code change. The fix is open.\n\n### Describe the bug\n\nThe connectivity validator of the Anthropic provider sends `GET https://api.anthropic.com/v1/models` with these headers:\n\n- `Authorization: Bearer <api key>`\n- `anthropic-dangerous-direct-browser-access: true`\n\nIt does not send `anthropic-version`. The Anthropic API rejects the request:\n\n```text\nHTTP 400  anthropic-version: header is required\n```\n\nThe check still passes. `createOpenAICompatibleValidators` treats only HTTP 500 and above as a connectivity failure (`packages/provider-inference/src/validators/openai-compatible.ts`). So for this provider the check does not test the key. A request with a wrong key also gets an HTTP 4xx answer, and it passes too.\n\nChat is not affected. In the same test, `POST /v1/chat/completions` with the same headers returned HTTP 200 for `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, and `claude-fable-5-2`.\n\nSteps to reproduce:\n\n1. Send `GET https://api.anthropic.com/v1/models` with only the two headers above and a valid key.\n2. See HTTP 400 with `anthropic-version: header is required`.\n\nCode:\n\n- Validator setup: `packages/provider-inference/src/providers/cloud/anthropic/index.ts`, `validators`, which adds only `anthropic-dangerous-direct-browser-access` to `additionalHeaders`.\n- Status check: `packages/provider-inference/src/validators/openai-compatible.ts`, `openai-compatible:check-connectivity`.\n\nPossible fixes, for the maintainers to choose:\n\n1. Add `anthropic-version` to `additionalHeaders` of the Anthropic validators. This change was not tested. The models endpoint can also need `x-api-key` instead of `Authorization: Bearer`.\n2. Skip the connectivity check for Anthropic, and keep the chat completions check. That check already sends a real request.\n3. Load the model list from `GET /v1/models` with Anthropic auth headers, in place of the static list.\n\n### System Info\n\n```shell\nmacOS 27.2.1 (arm64)\nNode.js 26.12.1\npnpm 11.24.0\nAIRI main at d65bd29\n```\n\nThe bug is in the request headers, so it does not depend on the platform.\n\n### Validations\n\n- [x] Follow our [Code of Conduct](https://github.com/moeru-ai/airi/blob/main/.github/CODE_OF_CONDUCT.md)\n- [x] Read the [Contributing Guide](https://github.com/moeru-ai/airi/blob/main/.github/CONTRIBUTING.md).\n- [x] Check that there isn't already an issue that reports the same bug to avoid creating a duplicate.\n- [x] Check that this is a concrete bug. For Q&A, please open a GitHub Discussion instead.\n\n### Contributions\n\n- [ ] I am willing to submit a PR to fix this issue\n- [ ] I am willing to submit a PR with failing tests (actually just go ahead and do it, thanks!)\n\n## Agent\n\n- Harness: Claude Code\n- Model: claude-opus-5-5\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/moeru-ai/airi/pull/3787",
+   "title": "fix(provider-inference): fail the Anthropic connectivity check on a rejected request",
+   "state": "open",
+   "author": "lorenzozanee",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:10Z"
+}

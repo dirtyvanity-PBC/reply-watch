@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/huggingface/transformers.js/issues/1972",
+ "repo": "huggingface/transformers.js",
+ "number": 1972,
+ "title": "background-removal: BiRefNet_lite-ONNX throws bare numeric error, ormbg-ONNX fails on MaxPool ceil() (WebGPU and WASM)",
+ "state": "open",
+ "author": "driftbyte-labs",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "driftbyte-labs"
+  }
+ ],
+ "assignees": [],
+ "body": "### System Info\n\n- transformers.js 3.8.1 (from cdn.jsdelivr.net), running in a module Web Worker\n- Desktop Chrome with WebGPU enabled (exact GPU unknown)\n- No bundler\n\n### Environment/Platform\n\n- [x] Website/web-app\n- [ ] Browser extension\n- [ ] Server-side (e.g., Node.js, Deno, Bun)\n- [ ] Desktop app (e.g., Electron)\n- [ ] Other (e.g., VSCode extension)\n\n### Description\n\nI'm running the `background-removal` pipeline in the browser. `Xenova/modnet` works fine on WebGPU. Two other models tagged for transformers.js fail on every device/dtype combination I tried:\n\n| Model | WebGPU fp16 | WebGPU fp32 | WASM |\n|---|---|---|---|\n| `onnx-community/BiRefNet_lite-ONNX` | fails | fails | fails (fp32) |\n| `onnx-community/ormbg-ONNX` | fails | fails | fails (q8) |\n\n**BiRefNet_lite**: every attempt rejects with a bare number and no message: `146972536`. I assume this is a pointer to a native onnxruntime-web exception, so I can't tell whether it's out-of-memory or an unsupported operator.\n\n**ormbg**: the last error is:\n```\nusing ceil() in shape computation is not yet supported for MaxPool\n```\n\nSeparately, I noticed that after one of these crashes, `Xenova/modnet` also failed in the same worker, but ran fine in a freshly created worker. It looks like the crash leaves the worker's WebGPU device unusable, though I haven't confirmed that.\n\nExpected: either the models run (they're tagged transformers.js on the Hub), or a readable error message instead of a bare number.\n\nQuestions:\n1. Are these models expected to work in the browser with 3.8.1, and if so with which device/dtype?\n2. Is there a way to turn the bare numeric error into a readable message?\n\nFull write-up with the timings and download sizes: https://programtalk.com/blog/browser-background-removal/\n\n### Reproduction\n\n```js\n// inside a module Web Worker\nimport { pipeline, RawImage } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';\n\nconst model = 'onnx-community/BiRefNet_lite-ONNX'; // or 'onnx-community/ormbg-ONNX'\nconst image = await RawImage.fromURL('/portrait.jpg'); // any photo, longest side 1024 px\n\nfor (const opts of [\n  { device: 'webgpu', dtype: 'fp16' }, // only when adapter has 'shader-f16'\n  { device: 'webgpu', dtype: 'fp32' },\n  { device: 'wasm',   dtype: 'fp32' }, // q8 for ormbg\n]) {\n  try {\n    const seg = await pipeline('background-removal', model, opts);\n    const out = await seg(image);\n    console.log('ok', opts, out);\n    break;\n  } catch (e) {\n    console.error('failed', opts, e); // BiRefNet_lite: 146972536 (a bare number)\n  }\n}\n```",
+ "comments": [
+  {
+   "author": "shpetimhaxhiu",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "A local reproduction hit the `ormbg-ONNX` MaxPool error with Transformers.js 3.8.1 on WebGPU. The same fp32 ONNX file completed on 4.3.2. Both runs used a module worker in Chrome Dev 160.0.8171.0 on Windows with an NVIDIA Pascal adapter. Both versions loaded `onnx-community/ormbg-ONNX` at [revision `034e2d8`](https://huggingface.co/onnx-community/ormbg-ONNX/tree/034e2d884afbab897e10e78fc5bb566b29533fd6).\n\n| Device and dtype | 3.8.1 | 4.3.2 |\n| --- | --- | --- |\n| WebGPU fp32 | Inference throws `using ceil() in shape computation is not yet supported for MaxPool` | 96 × 64 RGBA |\n| WASM fp32 | 96 × 64 RGBA | 96 × 64 RGBA |\r\n| WASM q8 | 96 × 64 RGBA | 96 × 64 RGBA |\n\nWebGPU and WASM fp32 both loaded `onnx/model.onnx`. WASM q8 loaded `onnx/model_quantized.onnx`. Each run started in a fresh browser context.\n\nThis is the worker code. Change the import to `@4.3.2` for the comparison, and load the worker with `{ type: \"module\" }` from localhost.\n\n```js\nimport { env, pipeline, RawImage } from \"https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1\";\n\nenv.allowLocalModels = false;\nenv.backends.onnx.wasm.numThreads = 1;\n\nconst segment = await pipeline(\"background-removal\", \"onnx-community/ormbg-ONNX\", {\n  revision: \"034e2d884afbab897e10e78fc5bb566b29533fd6\",\n  device: \"webgpu\",\n  dtype: \"fp32\",\n});\ntry {\n  const width = 96;\n  const height = 64;\n  const pixels = Uint8ClampedArray.from(\n    { length: width * height * 3 },\n    (_, i) => (i * 31 + Math.floor(i / (width * 3))) % 256,\n  );\n  const output = await segment(new RawImage(pixels, width, height, 3));\n  const image = Array.isArray(output) ? output[0] : output;\n  postMessage({ width: image.width, height: image.height, channels: image.channels });\n} finally {\n  await segment.dispose();\n}\n```\n\nFor single-image input, 3.8.1 returned an array and 4.3.2 returned a `RawImage` directly. The result covers `ormbg-ONNX` on this browser and adapter. The BiRefNet numeric error and post-failure worker reuse are still unverified.\n\nCodex assisted with the local test harness and this write-up."
+  },
+  {
+   "author": "driftbyte-labs",
+   "assoc": "NONE",
+   "date": "2026-11-29",
+   "body": "Thanks for confirming! I retested on 3.8.1 and 4.3.2, each run in a fresh worker (Chrome 156, Apple Metal GPU, 1024×683 input):\n\n- **ormbg:** WebGPU fp16/fp32 fails on 3.8.1 with the MaxPool `ceil()` error and works on 4.3.2 (~0.65 s). WASM q8 works on both. My earlier WASM failure was the poisoned worker, not the model.\n- **BiRefNet_lite:** still fails on 4.3.2, but now with readable errors. WebGPU (fp16 and fp32): `Too many storage buffers in shader. Current: 11, Max is 10`. WASM fp32: `std::bad_alloc`. On 3.8.1 all three still reject with a bare number.\n\nOne gotcha on 4.x: under a CSP without `blob:` in `script-src`, every backend fails with \"no available backend found\", because the wasm factory is re-imported from a blob URL. Setting `env.useWasmCache = false` fixes it.\n\nSo the MaxPool part is fixed in v4. BiRefNet_lite on WebGPU looks blocked by the 10 storage-buffer limit per shader stage. Is that something onnxruntime-web could split, or does the model need a different export?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:11Z"
+}

@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/thesysdev/openui/issues/1820",
+ "repo": "thesysdev/openui",
+ "number": 1820,
+ "title": "jsonToOpenUI corrupts quoted object keys when its output is parsed again",
+ "state": "open",
+ "author": "longint2",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "package: lang-core",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "Observed on main at 5135a6907d39b0038aa09d68633d1c098d7614e2 (@openuidev/lang-core 1.2.1), Node 24.6.0 on macOS.\n\nMinimal reproduction (ES module with @openuidev/lang-core and zod installed):\n\n```js\nimport { createLibrary, defineComponent, createParser, jsonToOpenUI } from \"@openuidev/lang-core\";\nimport { z } from \"zod/v4\";\n\nconst Table = defineComponent({\n  name: \"Table\",\n  description: \"\",\n  props: z.object({ rows: z.array(z.record(z.string(), z.unknown())) }),\n  component: null,\n});\nconst library = createLibrary({ root: \"Table\", components: [Table] });\nconst parser = createParser(library.toJSONSchema(), \"Table\");\nconst parsed = parser.parse('root = Table([{\"first-name\": \"Ada\"}])');\nconst serialized = jsonToOpenUI(parsed.root, library);\nconsole.log(serialized);\nconsole.log(parser.parse(serialized).root.props.rows);\n```\n\nParsing a Table row containing {\"first-name\": \"Ada\"} preserves the key initially. Serializing the resulting ElementNode with jsonToOpenUI emits {first-name: \"Ada\"}. Parsing that output no longer preserves the row: first-name is split into identifier/operator tokens. Spaces, punctuation, empty strings, Unicode, and escaped characters are also affected. State declaration objects use the same path.\n\nThe AST object serializer already quotes some keys, but still writes keys such as \"$name\", \"true\", \"false\", and \"null\" bare. Those tokenize as a state variable or literal rather than preserving the original key. Numeric-looking strings such as \"01\" and \"1e3\" also require quoting to preserve their exact spelling in ordinary object values.\n\nExpected: parse -> jsonToOpenUI -> parse preserves every object key in props, state declarations, and serialized object AST nodes.\n\nProposed fix: use a shared object-key serializer in both value and AST serialization. Only ASCII identifiers other than true/false/null are emitted bare; all other keys use JSON.stringify. This retains existing formatting for ordinary keys and leaves the parser unchanged.\n\nLocal validation: 18 key cases covering nested objects, state declarations, and AST serialization; 15 failures before the fix; all 284 package tests pass afterward. ESLint, Prettier, TypeScript checking (including tests), and package build pass. A patch changeset is prepared.\n\nWould this direction be suitable for a pull request? Prepared with Codex assistance.\n\nProposed fix and regression tests: https://github.com/longint2/openui/commit/0dd542f9c2390bb9689d8a76e9a78c4a368105a4\n",
+ "comments": [
+  {
+   "author": "mahdi-taghi",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "@longint2 Are you planning to open the PR from the commit linked above if the maintainers approve the direction? I reproduced the round-trip bug and wanted to check before preparing a duplicate submission.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:09Z"
+}

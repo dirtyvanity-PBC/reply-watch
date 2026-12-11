@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/directus/directus/issues/28582",
+ "repo": "directus/directus",
+ "number": 28582,
+ "title": "Studio skips first draft autosave when version Update is creator-scoped",
+ "state": "open",
+ "author": "pdramos1",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Permissions",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Studio",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Med Impact",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Med Reach",
+   "by": "ComfortablyCoding"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nAn editor with Create on a versioned collection and Create on `directus_versions` can open the new item form and type into it, but the first draft never persists and Publish stays disabled. We observed this with creator/team-scoped Read and Update. For the same editor, the collection-level version Update check returned allowed, while the item-specific check for `+` returned denied. No draft version was created. Related to #28564, where the editor could not open the form at all.\n\nStudio [passes the version Update permission into autosave](https://github.com/directus/directus/blob/v12.5.1/app/src/modules/content/routes/item.vue#L369-L385), and the [watcher skips edits when that permission is false](https://github.com/directus/directus/blob/v12.5.1/app/src/modules/content/composables/use-auto-save.ts#L29-L66). For an unsaved version, the [first operation actually creates a version](https://github.com/directus/directus/blob/v12.5.1/app/src/composables/use-versions.ts#L241-L255).\n\nCould autosave use `createVersionsAllowed` while the selected version ID is `+`, then use item-specific Update as soon as the version has a real ID? I would be happy to contribute the change and a regression test covering both sides of that transition if maintainers agree.\n\n### To Reproduce\n\n1. Enable content versioning on a collection with a title field. Grant a non-admin Studio editor Read, Create, and Update on the collection and Read on revisions.\n2. Grant Create on `directus_versions`. Scope Read, Update, and Delete on versions to the creator (for example, `{\"user_created\":{\"_eq\":\"$CURRENT_USER\"}}`). Our observed policy also permits the creator’s teammates.\n3. As that editor, open the collection, choose Create, type a title, and allow autosave to run. Check whether a draft version exists.\n\nExpected: the first edit creates a draft as the editor. Further saves evaluate Update against that saved version. Create permission alone should never authorize autosave on an existing version.\n\n### Directus Version\n\n12.5.1 (reproduced); 12.7.0 and main checked by source inspection\n\n### Hosting Strategy\n\nSelf-Hosted (Docker Image)\n\n### Database\n\nPostgreSQL",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/directus/issue/CMS-3346\">CMS-3346</a></p>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:08Z"
+}

@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/thesysdev/openui/issues/1882",
+ "repo": "thesysdev/openui",
+ "number": 1882,
+ "title": "lang-core: `action().describe(…)` prints the expanded action union in the prompt signature, while its JSON Schema `$ref`s `ActionExpression`",
+ "state": "open",
+ "author": "andreiverdes",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "package: lang-core",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`.describe()` and `.meta()` return a copy of a zod schema without lang-core's prompt tags. The signature of a described\naction prop therefore prints the expanded legacy union, while zod's JSON Schema follows `_zod.parent` and still writes\n`$ref: ActionExpression`.\n\nThe same happens for described step refs (`steps.OpenUrl.ref.describe(…)`) and `tagSchemaId` types.\n\n**To Reproduce**\n\n```ts\nconst Card = defineComponent({\n  name: \"Card\",\n  props: z.object({\n    title: z.string(),\n    onClick: action().describe(\"Runs on click\").optional(),\n  }),\n  description: \"A card\",\n  component: () => null,\n});\nconst lib = createLibrary({ components: [Card], root: \"Card\" });\nlib.toSpec().components.Card.signature;\n// Card(title: string, onClick?: {type: \"open_url\", url: string} | {type: \"continue_conversation\", context?: string} | {type: string, params?: Record<string, any>})\nlib.toJSONSchema().$defs.Card.properties.onClick;  // {$ref: \"#/$defs/ActionExpression\"}\n```\n\n**Expected behavior**\n\n`Card(title: string, onClick?: ActionExpression)`, as printed for an undescribed `action().optional()`, and as the\nschema says.\n\n**Additional context**\n\n- `prompt.ts` decides whether to add the action rules from `signature.includes(\"ActionExpression\")`. A library whose\n  action props are all described may therefore lose the `@step` rule line, and with it the Action section. We inferred\n  this from the code and haven't run it.\n- Patch ready, and we'll open a PR once the direction is confirmed:\n  https://github.com/horizon-loop/openui/tree/fix/described-action-signature\n  - `resolveName` in `signature.ts` follows `_zod.parent`, as zod's JSON Schema does and as `copySchemaTags`\n    already intends (\"a cloned schema keeps its prompt name\").\n  - Changeset `@openuidev/lang-core: patch`.\n  - It changes prompt text, only for described props.\n- Impact: HorizonUI's web library describes every prop, so its action props (26 optional ones in 18 components) print the expanded union, and its\n  prompt differs from the Swift and Kotlin libraries, which print `ActionExpression`.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/thesysdev/openui/pull/1928",
+   "title": "lang-core: `action().describe(…)` prints the expanded action union in the prompt signature, while its JSON Schema `$ref`s `ActionExpression`",
+   "state": "open",
+   "author": "mr-codastic",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:09Z"
+}

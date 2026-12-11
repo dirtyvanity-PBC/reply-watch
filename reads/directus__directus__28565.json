@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/directus/directus/issues/28565",
+ "repo": "directus/directus",
+ "number": 28565,
+ "title": "CSV import breaks multi-byte characters at 64 KB chunk boundary",
+ "state": "open",
+ "author": "sonicdoe",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Engine",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Med Impact",
+   "by": "ComfortablyCoding"
+  },
+  {
+   "name": "Med Reach",
+   "by": "ComfortablyCoding"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nWhen importing a CSV file over 64 KB, multi-byte UTF-8 characters at the chunk boundary break. For example, “42€” may be stored as “42��”. See https://github.com/mholt/PapaParse/issues/908.\n\n### To Reproduce\n\nStart Directus:\n\n```shell\n$ docker run -d --rm --name directus-csv-reproduction -p 8055:8055 -e SECRET=secret -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD=password -e ADMIN_TOKEN=token directus/directus:12.7.0\n```\n\nCreate the schema and upload [the CSV file](https://github.com/user-attachments/files/35618542/reproduction.csv):\n\n```bash\n#!/usr/bin/env bash\nset -euo pipefail\n\ncurl -H 'Authorization: Bearer token' --json '{\"collection\":\"import_test\",\"schema\":{},\"meta\":{},\"fields\":[{\"field\":\"id\",\"type\":\"integer\",\"schema\":{\"is_primary_key\":true,\"has_auto_increment\":true}},{\"field\":\"note\",\"type\":\"string\",\"schema\":{}}]}' localhost:8055/collections\ncurl -H 'Authorization: Bearer token' -F 'file=@reproduction.csv;type=text/csv' localhost:8055/utils/import/import_test\ncurl -H 'Authorization: Bearer token' -g 'localhost:8055/items/import_test?filter[id][_in]=1024,2048,3072&fields=id,note'\n```\n\nThe three notes should end with “€end” like all the other rows but will actually contain ��end.\n\n### Directus Version\n\nv12.7.0\n\n### Hosting Strategy\n\nSelf-Hosted (Docker Image)\n\n### Database\n\n_No response_",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/directus/issue/CMS-3321\">CMS-3321</a></p>"
+  },
+  {
+   "author": "MuhammadAhmad67889",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "I've built the fix for this on my fork (branch `fix/28565-csv-multibyte-chunk-boundary`): a `TextDecoder` streaming transform sits between the file read stream and Papa Parse so a multi-byte character split across two 64 KiB reads is held until its remaining bytes arrive, plus the timeout path now unpipes and destroys the decoder so the temp file is still cleaned up. `api/src/services/import/import.test.ts` is 66/66 pass, including a new test with a 3-byte euro sign straddling the 64 KiB and 128 KiB boundaries, and a changeset is included. Directus now only lets collaborators open PRs, so I can't open it myself — could a maintainer open the PR from that branch? Happy to adjust the fix to whatever you prefer."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "012670a57bac71c33c6e2c13a9b0d79d7ab1de73",
+   "repo": "MuhammadAhmad67889/directus",
+   "by": "MuhammadAhmad67889",
+   "date": "2026-12-01"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T12:08Z"
+}
