@@ -1,0 +1,147 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/5875",
+ "repo": "go-gitea/gitea",
+ "number": 5875,
+ "title": "Markdown checkboxes in tables",
+ "state": "open",
+ "author": "ghost",
+ "assoc": "NONE",
+ "created": "2019-01-28",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": ""
+  },
+  {
+   "name": "issue/confirmed",
+   "by": ""
+  }
+ ],
+ "assignees": [],
+ "body": "<!--\r\n    1. Please speak English, this is the language all of us can speak and write.\r\n    2. Please ask questions or configuration/deploy problems on our Discord \r\n       server (https://discord.gg/NsatcWJ) or forum (https://discourse.gitea.io).\r\n    3. Please take a moment to check that your issue doesn't already exist.\r\n    4. Please give all relevant information below for bug reports, because \r\n       incomplete details will be handled as an invalid report.\r\n-->\r\n\r\n- Gitea version (or commit ref): 1.7.0\r\n- Git version:\r\n- Operating system: Archlinux\r\n- Database (use `[x]`):\r\n  - [ ] PostgreSQL\r\n  - [ ] MySQL\r\n  - [ ] MSSQL\r\n  - [x] SQLite\r\n- Can you reproduce the bug at https://try.gitea.io:\r\n  - [x] Yes (https://try.gitea.io/transferkraM/markdown-checkbox-table)\r\n  - [ ] No\r\n  - [ ] Not relevant\r\n- Log gist:\r\n\r\n## Description\r\n\r\nCheckboxes inside markdown tables are not rendered as checkboxes. See https://try.gitea.io/transferkraM/markdown-checkbox-table.",
+ "comments": [
+  {
+   "author": "zamiere",
+   "assoc": "NONE",
+   "date": "2019-02-20",
+   "body": "Another issue is the dots before the checkboxes. Put an inline \"list-style-type: none\" on these elements."
+  },
+  {
+   "author": "stale[bot]",
+   "assoc": "NONE",
+   "date": "2019-04-21",
+   "body": "This issue has been automatically marked as stale because it has not had recent activity. It will be closed if no further activity occurs during the next 2 weeks. Thank you for your contributions.\n"
+  },
+  {
+   "author": "ghost",
+   "assoc": "NONE",
+   "date": "2019-04-23",
+   "body": "Push."
+  },
+  {
+   "author": "grayminds",
+   "assoc": "NONE",
+   "date": "2019-05-09",
+   "body": "^bump"
+  },
+  {
+   "author": "lunny",
+   "assoc": "MEMBER",
+   "date": "2020-01-17",
+   "body": "I think this has been fixed since we use goldmark. Also see the original link https://try.gitea.io/transferkraM/markdown-checkbox-table"
+  },
+  {
+   "author": "guillep2k",
+   "assoc": "MEMBER",
+   "date": "2020-01-17",
+   "body": "\r\n> \r\n> \r\n> I think this has been fixed since we use goldmark. Also see the original link https://try.gitea.io/transferkraM/markdown-checkbox-table\r\n\r\n@lunny I don't see this fixed. I expect to see checkboxes inside the table.\r\n"
+  },
+  {
+   "author": "maria-lau",
+   "assoc": "NONE",
+   "date": "2020-01-25",
+   "body": "A couple things I've noticed:\r\n1. I can't interact with checkboxes in a PR. (e.g. I can't click on it to mark it done)\r\n2. Checkboxes are rendered with a bullet (it normally isn't rendered with one, see example below)\r\n   - [ ] task 1\r\n   - [ ] task 2"
+  },
+  {
+   "author": "michaesc",
+   "assoc": "NONE",
+   "date": "2020-05-20",
+   "body": "This bug **is present in Gitea 1.11.4**, and it's rather annoying. I confirm that the flaws @maria-lau stated regarding interaction and nonstandard (redundant) bullet symbols are present in the most recent release, according to changelogs since 1.11.4.\r\n\r\n## Note\r\nIt's possible that the **release candidate tagged v1.12.0-rc1** solves the problem, with respect to #10798 (Completely fix task-list checkbox styling.) Nevertheless the release candidate is not a release, and it's unclear if the bug #10798 solves this problem as well."
+  },
+  {
+   "author": "zeripath",
+   "assoc": "CONTRIBUTOR",
+   "date": "2020-05-20",
+   "body": "I cannot find the spec that describes how checkboxes are supposed to work in tables. GFM doesn't appear to have these:\r\n\r\n### inside table\r\n\r\n| checkboxes | description |\r\n|------------|-------------|\r\n| [ ]        | unchecked   |\r\n| [x]        | checked     |\r\n\r\nI have fixed the appearance of normal checkboxes in #10798 - I haven't backported them as we're in the midst of prepping for 1.12 - feel free however to make your own PR.\r\n\r\nIn terms of making these clickable and submittable - this is not supported as yet. Again PRs are welcome but it's not a simple thing to make work."
+  },
+  {
+   "author": "wxiaoguang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2022-04-13",
+   "body": "# GitHub\r\n\r\n| Task           | Time required | Assigned to   | Current Status | Finished | \r\n|----------------|---------------|---------------|----------------|-----------|\r\n| Calendar Cache | > 5 hours  |  | in progress | - [x] ok?\r\n| Object Cache   | > 5 hours  |  | in progress | [x] item1<br/>[ ] item2\r\n| Object Cache   | > 5 hours  |  | in progress | <ul><li>- [x] item1</li><li>- [ ] item2</li></ul>\r\n| Object Cache   | > 5 hours  |  | in progress | <ul><li>[x] item1</li><li>[ ] item2</li></ul>\r\n\r\n\r\n- [x] works\r\n- [x] works too\r\n\r\n\r\n# Gitea\r\n\r\n![image](https://user-images.githubusercontent.com/2114189/163105988-baa45b45-2ae2-49e4-ae3e-31b39a6f88c1.png)\r\n"
+  },
+  {
+   "author": "davama",
+   "assoc": "NONE",
+   "date": "2024-01-05",
+   "body": "This would be a great feature!\r\nThanks!"
+  },
+  {
+   "author": "BlairStewart",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "Coming up on 7 years old. Any chance we can get some more visibility on this?"
+  },
+  {
+   "author": "wxiaoguang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-22",
+   "body": "> Coming up on 7 years old. Any chance we can get some more visibility on this?\n\nTo be frank: open source. If nobody could propose a proper solution and PR, there would be another 7 years."
+  }
+ ],
+ "comment_count": 13,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "AGENTS.md"
+   ]
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:17Z"
+}
