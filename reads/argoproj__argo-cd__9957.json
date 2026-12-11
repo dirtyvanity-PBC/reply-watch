@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/argoproj/argo-cd/issues/9957",
+ "repo": "argoproj/argo-cd",
+ "number": 9957,
+ "title": "ADA-ARGO-SA-14: Log a warning if OIDCTLSConfig is nil",
+ "state": "open",
+ "author": "crenshaw-dev",
+ "assoc": "MEMBER",
+ "created": "2022-07-12",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "crenshaw-dev"
+  },
+  {
+   "name": "security",
+   "by": "crenshaw-dev"
+  }
+ ],
+ "assignees": [],
+ "body": "If external (non-bundled Dex) OIDC is _not_ enabled, `a.TLSConfig()` can return `nil`. If that happens, we should log a warning here. https://github.com/argoproj/argo-cd/blob/f223182ddc83d6385abb897577067f99953c4d74/util/settings/settings.go#L1684",
+ "comments": [
+  {
+   "author": "notfromstatefarm",
+   "assoc": "CONTRIBUTOR",
+   "date": "2022-07-12",
+   "body": "In #9883 we'll be ignoring this TLS config when the internal dex is used."
+  },
+  {
+   "author": "sagarpawar09",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "I think this was resolved as a side effect of #9883 (as noted above). The `a.TLSConfig()` fallback this issue points at was the bundled-Dex path; since #9883, both callers use `dex.TLSConfig()` when Dex is configured and only call `OIDCTLSConfig()` otherwise ([oidc.go](https://github.com/argoproj/argo-cd/blob/fce350e574f8d5c9c82401f5112a03003604f82d/util/oidc/oidc.go#L264-L270), [sessionmanager.go](https://github.com/argoproj/argo-cd/blob/fce350e574f8d5c9c82401f5112a03003604f82d/util/session/sessionmanager.go#L171-L177)). The fallback now returns `nil` only when SSO isn't configured, or when `oidc.config` fails to parse, which already logs `invalid oidc config`. Suggest closing.\n\nOne related mismatch I noticed: [argocd-cm.yaml](https://github.com/argoproj/argo-cd/blob/fce350e574f8d5c9c82401f5112a03003604f82d/docs/operator-manual/argocd-cm.yaml#L441-L445) says `oidc.tls.insecure.skip.verify` applies to \"the bundled Dex instance\", but `dex.TLSConfig()` doesn't read it; Dex TLS is controlled by the Dex server TLS settings instead. Would a small `docs:` PR correcting that description be welcome?\n"
+  },
+  {
+   "author": "adityaraj178",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "> Would a small docs: PR correcting that description be welcome?\n\nsure @sagarpawar09 "
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/argoproj/argo-cd/pull/31513",
+   "title": "docs: oidc.tls.insecure.skip.verify does not apply to bundled Dex (#9957)",
+   "state": "closed",
+   "author": "sagarpawar09",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "ad1690d16b5b32b89665226eb66a29559f99d657",
+   "repo": "argoproj/argo-cd",
+   "by": "ppapapetrou76",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T23:08Z"
+}

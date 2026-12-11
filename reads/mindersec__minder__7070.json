@@ -1,0 +1,75 @@
+{
+ "url": "https://github.com/mindersec/minder/issues/7070",
+ "repo": "mindersec/minder",
+ "number": 7070,
+ "title": "minder entity delete leaves the GitHub webhook behind",
+ "state": "open",
+ "author": "nym01",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-03",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "intelligent-ears"
+  },
+  {
+   "name": "P2",
+   "by": "intelligent-ears"
+  }
+ ],
+ "assignees": [],
+ "body": "Not sure if this is on purpose, so asking before I send anything.\n\nDeleteEntityByID (internal/entities/service/service.go:273-324) only removes the entity from the DB. It never touches providerManager, so nothing gets deregistered. For a GitHub repo that means the webhook would be left on GitHub after minder entity delete.\n\ndeleteRepository in internal/repositories/service.go calls DeregisterEntity before deleting, and so do the entity delete reconciler (via the repo service) and provider deletion. As far as I can tell DeleteEntityByID is the only user-triggered path that skips it.\n\nI wrote a test for it locally. On main (57a8dca, Go 1.26.9) it fails 3/3: \"entity was deleted from the database but never deregistered with the provider\". If I add a deregister call the same way deleteRepository does it, it passes 3/3 with -race. TestEntityService_DeleteEntity breaks with that change, but only because its provider manager mock has no expectations, so it'd just need one added.\n\nCould be deliberate though. cleanupStaleHooks (internal/providers/github/entities.go:125) removes old hooks if the repo gets registered again, and maybe the generic entity API is meant to be DB-only.\n\nThis isn't the same as #6369 / #6370. Those are about deregistration failing when the app has lost access. Here access is fine, it just never tries.\n\nIs DB-only delete expected here, or should it deregister like the repo delete does? Happy to open a PR either way.",
+ "comments": [
+  {
+   "author": "intelligent-ears",
+   "assoc": "MEMBER",
+   "date": "2026-11-15",
+   "body": "Not intentional, thanks for checking. Deleting a repository entity should also deregister its webhook (same as `minder repo deregister`). A PR is welcome if you'd like to take it."
+  },
+  {
+   "author": "nym01",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-15",
+   "body": "I'll take it. Will have a PR up soon."
+  },
+  {
+   "author": "evankanderson",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "Ideally, deleting an entity or repository by ID would use the same code path as other deletes, so we should try to remove any duplicate code paths here.  In general, duplicate code paths make these kinds of bugs much more likely, so removing the opportunity for the bug pays continuing dividends.\n\nIn some cases (e.g. list-with pagination) it may not be possible to share code, so don't take that as absolute rule."
+  },
+  {
+   "author": "nym01",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-16",
+   "body": "> Ideally, deleting an entity or repository by ID would use the same code path as other deletes, so we should try to remove any duplicate code paths here. In general, duplicate code paths make these kinds of bugs much more likely, so removing the opportunity for the bug pays continuing dividends.\n> \n> In some cases (e.g. list-with pagination) it may not be possible to share code, so don't take that as absolute rule.\n\nMakes sense. The duplicated part is deregister + DB delete, so I'll pull that into one function in internal/entities/service and have both DeleteEntityByID and deleteRepository in internal/repositories call it. repositories already imports entities/service, so the shared code has to live there. Each service keeps its own lookup. Does that work for you?"
+  },
+  {
+   "author": "ctrl-cmf",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Hi @nym01, are you still working on this? Your last message asked Evan whether the shared function in `internal/entities/service` works, and I don't see an answer, so if you're waiting on that, no worries. Just checking where it stands."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/mindersec/minder/pull/7189",
+   "title": "fix: implement GitLab provider deletion to deregister upstream webhooks",
+   "state": "closed",
+   "author": "drona-gyawali",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "nym01",
+  "ctrl-cmf"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T23:08Z"
+}

@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/apache/caldera/issues/3368",
+ "repo": "apache/caldera",
+ "number": 3368,
+ "title": "Does not build on Python 3.14.3",
+ "state": "open",
+ "author": "bjeffries",
+ "assoc": "NONE",
+ "created": "2026-04-24",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "bjeffries"
+  }
+ ],
+ "assignees": [],
+ "body": "<!--\nIs this a UI bug? Please report it here: https://github.com/mitre/magma/issues/new/choose\n\nIs this an issue with documentation? Please report it here: https://github.com/mitre/fieldmanual/issues/new/choose \n-->\n\n**Describe the bug**\nCaldera v5.3 does not build for python 3.14.3\n\n**To Reproduce**\nSteps to reproduce the behavior:\n1. Download caldera\n2. Download python 3.14.3\n3. Install caldera requirements\n4. Install nodejs\n5. Attempt to start server \n\n**Expected behavior**\nA clear and concise description of what you expected to happen.\n\n**Screenshots**\nIf applicable, add screenshots to help explain your problem.\n\n<img width=\"1099\" height=\"260\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/3c0699ff-ddf3-462b-98f8-1d1ff1a67ec9\" />\n\n**Desktop (please complete the following information):**\n - OS: Ubuntu24\n - Browser [e.g. chrome, safari]\n - Version Caldera 5.3\n\n**Additional context**\nAdd any other context about the problem here.\n",
+ "comments": [
+  {
+   "author": "bjeffries",
+   "assoc": "NONE",
+   "date": "2026-04-24",
+   "body": "I performed these same steps with python version 3.13.12 and had no issues.\n\nRecommend updating readme to state supports python 3.10 - 3.13."
+  },
+  {
+   "author": "deacon-mp",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Thanks for the report, and for checking 3.13 too; that pointed straight at the cause.\n\nPython 3.14 changed asyncio.get_event_loop(): it no longer creates an event loop when none is set, so the server failed while setting up its services. #3372 fixed this on master (commit c2c1d7e): RestService now creates and sets a loop when there is none (`app/service/rest_svc.py`, lines 33-37), and the server starts on 3.14. The fix is not in 5.3.0, so until the next release please run from master or stay on Python 3.13.\n\nTwo things are left before we call 3.14 supported:\n\n1. AppService still calls asyncio.get_event_loop() in its constructor (`app/service/app_svc.py`, line 36). The server is not affected, because RestService sets a loop first, but code that builds AppService on its own, such as a test, fails on 3.14. #3430 removed that line; we will land that change and credit it.\n2. CI tests Python 3.11, 3.12 and 3.13 only (`.github/workflows/quality.yml`, lines 22-29). Adding 3.14 to the matrix is a small PR, and we'd welcome it from anyone running Caldera on 3.14.\n\nOn the README: master now requires Python 3.11 or later (#3432). I'll keep this issue open until both items land. If master still fails for you on 3.14, please post the traceback here."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/apache/caldera/pull/3430",
+   "title": "Fix AppService init crash on Python 3.14 without a preset event loop (#3368)",
+   "state": "closed",
+   "author": "hakarrr",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/apache/caldera/pull/3372",
+   "title": "Fix the building error with Python 3.14 (#3368)",
+   "state": "closed",
+   "author": "triaxx",
+   "merged": true,
+   "updated": "2026-07-08",
+   "head": "triaxx:master"
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "28bd7b3764364c173f9313044bf64232a1726e86",
+   "repo": "triaxx/caldera",
+   "by": "triaxx",
+   "date": "2026-04-29"
+  },
+  {
+   "sha": "c2c1d7ef342b6aab3c8618f5ac94445f83580607",
+   "repo": "apache/caldera",
+   "by": "deacon-mp",
+   "date": "2026-07-08"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "Bhanunamikaze/caldera",
+   "pushed": "2026-11-20",
+   "commits": 14,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T23:09Z"
+}

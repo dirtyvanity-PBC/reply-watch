@@ -1,0 +1,121 @@
+{
+ "url": "https://github.com/tadata-org/fastapi_mcp/issues/287",
+ "repo": "tadata-org/fastapi_mcp",
+ "number": 287,
+ "title": "[BUG] RecursionError in resolve_schema_references() with self-referencing $ref schemas",
+ "state": "open",
+ "author": "patelchaitany",
+ "assoc": "NONE",
+ "created": "2026-04-06",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "patelchaitany"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nA clear and concise description of what the bug is.\n\nFastApiMCP crashes with RecursionError when the FastAPI app contains any Pydantic model with a self-referencing (recursive) type definition. The crash occurs during initialization in resolve_schema_references() and prevents the entire MCP server from starting - not just the affected route.\n\n**To Reproduce**\nSteps to reproduce the behavior, including example code.\n\n```python\n\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\nfrom typing import List, Literal, Optional, Union\nfrom fastapi_mcp import FastApiMCP\n\nclass ComparisonFilter(BaseModel):\n    type: Literal[\"eq\", \"ne\", \"gt\", \"lt\"]\n    key: str\n    value: str\n\nclass CompoundFilter(BaseModel):\n    type: Literal[\"and\", \"or\"]\n    filters: List[Union[ComparisonFilter, \"CompoundFilter\"]]\n\nCompoundFilter.model_rebuild()\n\nclass SearchRequest(BaseModel):\n    query: str\n    filters: Optional[Union[ComparisonFilter, CompoundFilter]] = None\n\napp = FastAPI()\n\n@app.post(\"/search\")\nasync def search(request: SearchRequest):\n    return {\"status\": \"ok\"}\n```\n\n# This crashes:\nmcp = FastApiMCP(app, name=\"test\", description=\"test\")\nmcp.mount()\n\n**System Info**\nPlease specify the relevant information of your work environment.\n\nOS: macOS 26.4 \nPython: 3.12.12\nfastapi-mcp: 0.4.0\nfastapi: 0.128.7\npydantic: 2.12.5\n",
+ "comments": [
+  {
+   "author": "patelchaitany",
+   "assoc": "NONE",
+   "date": "2026-06-08",
+   "body": "@shahar4499  dose this project is still maintained?"
+  },
+  {
+   "author": "allmonday",
+   "assoc": "NONE",
+   "date": "2026-10-24",
+   "body": "@patelchaitany  I built your exact repro model graph as a regression test in our bridge — schema builds, the union field degrades to a documented JSON scalar (route stays callable), and nested recursive payloads deliver intact.\nhttps://github.com/KLR-Pattern/fastapi-mcp-neo/blob/master/tests/integration/test_recursive_union_route.py\n\nFastapi-mcp-neo is a new implementation of  fastapi -> mcp tool, it inspect the schema information directly from pydantic/dataclass/typedict instead of from openapi.json, so that it avoid a lot of issues from day 1,  feel free to try it. "
+  },
+  {
+   "author": "Torch4084",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'm working on this: make resolve_schema_references cycle-safe for self-referencing $refs, with a regression test for the recursive Pydantic model. PR coming shortly."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/tadata-org/fastapi_mcp/pull/306",
+   "title": "fix: resolve RecursionError for self-referencing schemas",
+   "state": "open",
+   "author": "mojixcoder",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/tadata-org/fastapi_mcp/pull/335",
+   "title": "fix(openapi): handle self-referencing schemas without RecursionError (adopted from #306)",
+   "state": "closed",
+   "author": "K4bain",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "Torch4084"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "zhudao/fastapi_mcp",
+   "pushed": "2026-10-26",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/sync.yml"
+   ]
+  },
+  {
+   "fork": "fbrownp/fastapi_mcp",
+   "pushed": "2026-09-10",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "XidaoApi/fastapi_mcp",
+   "pushed": "2026-06-03",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "examples/08_xidao_openai_compatible_gateway_example.py",
+    "examples/README.md"
+   ]
+  },
+  {
+   "fork": "teodororo/fastapi_mcp",
+   "pushed": "2026-05-19",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/codeql-sbseg.yml"
+   ]
+  },
+  {
+   "fork": "pranavthakur-n/fastapi_mcp",
+   "pushed": "2026-04-23",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "fastapi_mcp/server.py"
+   ]
+  },
+  {
+   "fork": "yousoumar/fastapi_mcp",
+   "pushed": "2026-04-17",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "fastapi_mcp/server.py",
+    "tests/test_basic_functionality.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T23:07Z"
+}

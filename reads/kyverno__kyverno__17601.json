@@ -1,0 +1,79 @@
+{
+ "url": "https://github.com/kyverno/kyverno/issues/17601",
+ "repo": "kyverno/kyverno",
+ "number": 17601,
+ "title": "[Bug] NamespacedMutatingPolicy not targeting resources from targetMatchConstraints",
+ "state": "open",
+ "author": "bozho",
+ "assoc": "NONE",
+ "created": "2026-09-16",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "bozho"
+  },
+  {
+   "name": "area/generation",
+   "by": "JimBugwadia"
+  },
+  {
+   "name": "triage:verify-closure",
+   "by": "JimBugwadia"
+  }
+ ],
+ "assignees": [],
+ "body": "### Kyverno Version\n\n1.18.0\n\n### Kubernetes Version\n\n1.35.x\n\n### Kubernetes Platform\n\nEKS\n\n### Kyverno Rule Type\n\nMutate\n\n### Description\n\nHi,\n\nI've found several closed issues (e.g. #15756) about MutatingPolicy and targetMatchConstraints, but I think there still might be a bug in 1.19.0. I've tested this on Kyverno playground, not on an actual cluster yet.\n\n\n### Steps to reproduce\n\nThe policy monitors a Secret, and when its data changes, it updates Deployment's pod template metadata to restart pods:\n```\n---\napiVersion: policies.kyverno.io/v1beta1\nkind: NamespacedMutatingPolicy\nmetadata:\n  name: rotate-elasticsearach-exporter-credentials\n  namespace: elastic-search\nspec:\n  evaluation:\n    admission:\n      enabled: true\n    mutateExisting:\n      enabled: true\n  matchConstraints:\n    resourceRules:\n      - apiGroups: ['']\n        apiVersions: ['v1']\n        operations: ['CREATE', 'UPDATE']\n        resources: ['secrets']\n        resourceNames: ['es-user-elasticsearch-exporter']\n  variables:\n    - name: dataHash\n      expression: >-\n        sha256(\n          object.data.map(k, k).sortBy(k, k)\n          .map(k, object.data[k])\n          .join(\"\")\n        )\n  targetMatchConstraints:\n    resourceRules:\n      - apiGroups: ['apps']\n        apiVersions: ['v1']\n        operations: ['CREATE', 'UPDATE']\n        resources: ['deployments']\n        resourceNames: ['elasticsearch-exporter']\n  mutations:\n    - patchType: ApplyConfiguration\n      applyConfiguration:\n        expression: >-\n          Object{\n            spec: Object.spec{\n              template: Object.spec.template{\n                metadata: Object.spec.template.metadata{\n                  annotations: {\n                    'exporter-credentials-hash': variables.dataHash\n                  }\n                }\n              }\n            }\n          }\n```\n\nWhen I run this policy against `Secret` and `Deployment` resources in Kyverno playground, I get the error:\n```\nfailed to evaluate policy: error applying patch: failed to convert patch object to typed object: .spec: field not declared in schema\n```\n\nIf I try to use a JSONPatch instead:\n```\n  mutations:\n  - patchType: JSONPatch\n    jsonPatch:\n      expression: >-\n        [\n          JSONPatch{\n            op: \"add\",\n            path: \"/spec/template/metadata/annotations/exporter-credentials-hash\",\n            value: variables.dataHash\n          }\n        ]\n```\nI get the error:\n```\nfailed to evaluate policy: JSON Patch: add operation does not apply: doc is missing path: \"/spec/template/metadata/annotations/exporter-credentials-hash\": missing value\n```\n\nThen I changed the JSON patch path to `/metadata/annotations/foo` and `value` to `bar`, which succeeded, but it patches `Secret`, not `Deployment`, which also explains `ApplyConfiguration` patch failing.\n\n### Expected behavior\n\nThe target `Deployment` resource being patched.\n\n### Screenshots\n\n_No response_\n\n### Kyverno logs\n\n```Shell\n\n```\n\n### Slack discussion\n\n_No response_\n\n### Troubleshooting\n\n- [x] I have read and followed the documentation AND the [troubleshooting guide](https://kyverno.io/docs/troubleshooting/).\n- [x] I have searched other issues in this repository and mine is not recorded.",
+ "comments": [
+  {
+   "author": "blacksoxx",
+   "assoc": "NONE",
+   "date": "2026-10-08",
+   "body": "Two things going on here, neither a bug in target matching.\n\nThe playground has no mutate-existing pipeline. It only runs the admission engine on each pasted resource, without the `NoTargetMatchConstraintPolicy()` predicate the webhook applies ([playground `k8s.go#L31`](https://github.com/kyverno/playground/blob/main/backend/pkg/engine/cel/mpol/k8s.go#L31) vs [`handler.go#L64-L72`](https://github.com/kyverno/kyverno/blob/main/pkg/webhooks/resource/mpol/handler.go#L64-L72)). So the policy matches the Secret through `matchConstraints` and the mutation is applied to the Secret: that is the `.spec: field not declared in schema` error, the JSONPatch `doc is missing path`, and the annotation landing on the Secret. The CLI has the same shortcut (#17793, fix in #17796). On a cluster the webhook creates a `CELMutate` UpdateRequest and the background controller lists the Deployments in the policy namespace, filters by `resourceNames` and evaluates each target with `object` = Deployment and `request.object` = Secret ([`processor.go#L99-L193`](https://github.com/kyverno/kyverno/blob/main/pkg/background/mpol/processor.go#L99-L193)); the chainsaw test `namespaced-mutating-policies/existing/different-trigger-target` covers exactly this shape.\n\nThe policy also reads `object.data` in `variables`. During target evaluation `object` is the Deployment, so it fails with `no such key: data`. The trigger is `request.object`:\n\n```yaml\n  variables:\n    - name: dataHash\n      expression: >-\n        sha256(\n          request.object.data.map(k, k).sortBy(k, k)\n          .map(k, request.object.data[k])\n          .join(\"\")\n        )\n```\n\nWith that the Deployment gets the annotation through the target path. The background controller also needs get/list/update on `apps/deployments`, which the default role does not grant, and on policy create/update and periodic scans there is no trigger, so `request.object` is the target itself; if those runs matter, read the Secret with `resource.Get(\"v1\", \"secrets\", \"elastic-search\", \"es-user-elasticsearch-exporter\").data`.\n"
+  },
+  {
+   "author": "bozho",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "The real reason, as confirmed by a kyverno team member on Slack is that `spec.evaluation.background.enabled` must be set to `false` when a mutating policy has different trigger and target.\n\nThe reason LLMs don't know that and give misleading answers is that the official kyverno documentation doesn't mention it.\n\n"
+  },
+  {
+   "author": "bozho",
+   "assoc": "NONE",
+   "date": "2026-11-19",
+   "body": "I have confirmed that this behaviour is still present in Kyverno v1.20.0, deployed using Helm chart v3.10.0.\n\nIf I apply the above policy without `spec.evaluation.background.enabled: false`, I still get the error:\n```\nEvents:\n  Type     Reason           Age   From          Message\n  ----     ------           ----  ----          -------\n  Warning  PolicyViolation  52s   kyverno-scan  Secret elastic-search/es-user-elasticsearch-exporter: [evaluation] error; failed to evaluate policy: error applying patch: failed to convert patch object to typed object: .spec: field not declared in schema\n```\n"
+  },
+  {
+   "author": "souvik-biswas-dev",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Reproduced the v1.20.0 report from the last comment (`kyverno-scan` event, `.spec: field not declared in schema`) at the code level on `main` (eaa359697).\n\nCause: `pkg/controllers/report/utils/scanner.go` calls `engine.Handle(ctx, request, nil)` for MutatingPolicy and NamespacedMutatingPolicy. The admission handler (`pkg/webhooks/resource/mpol/handler.go`) and the CLI (`policy_processor.go`) both pass `NoTargetMatchConstraintPolicy()`. The scanner does not, so a policy with `targetMatchConstraints` is evaluated against its trigger (the Secret) and the mutation is applied to the wrong object. A unit test calling `ScanResource` with a Pod trigger and a Deployment target shows a `mutation is not applied` failure rule on `main`.\n\nProposed fix: pass `NoTargetMatchConstraintPolicy()` in the scanner, with a regression test. This does not change `spec.evaluation.background.enabled` semantics or the docs gap mentioned above.\n\nCould a maintainer confirm a PR is welcome and assign this to me?\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/kyverno/kyverno/pull/18906",
+   "title": "fix(reports): skip target-constrained mutating policies in background scan",
+   "state": "open",
+   "author": "souvik-biswas-dev",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "souvik-biswas-dev"
+ ],
+ "commits": [
+  {
+   "sha": "ff049c0338732bf79a0df662730dc475f48a0726",
+   "repo": "souvik-biswas-dev/kyverno",
+   "by": "souvik-biswas-dev",
+   "date": "2026-11-27"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T23:08Z"
+}
