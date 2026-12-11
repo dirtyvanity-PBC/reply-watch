@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/phpstan/phpstan/issues/15956",
+ "repo": "phpstan/phpstan",
+ "number": 15956,
+ "title": "regression: \"Offset 1 might not exist\" after count on array with more than 15 literals",
+ "state": "open",
+ "author": "staabm",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "staabm"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\nThe trigger requires 16 literals; reducing to 15 makes the error disappear despite the same count($options) > 1 guard. Production code is unchanged.\n\nregression in 2.4.0 works in 2.3.*\n\n### Code snippet that reproduces the problem\n\nhttps://phpstan.org/r/118b33ed-6a5f-4cdb-848e-5f7b129e828f\n\n### Expected output\n\nno error\n\n### Did PHPStan help you today? Did it make you happy in any way?\n\n_No response_",
+ "comments": [
+  {
+   "author": "staabm",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "might be the same thing as https://github.com/phpstan/phpstan/issues/15951"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T18:48Z"
+}

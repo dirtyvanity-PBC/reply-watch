@@ -1,0 +1,79 @@
+{
+ "url": "https://github.com/apache/echarts/issues/21896",
+ "repo": "apache/echarts",
+ "number": 21896,
+ "title": "[Bug] chord series throws TypeError when a link value is negative",
+ "state": "open",
+ "author": "qiran97",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "qiran97"
+  },
+  {
+   "name": "pending",
+   "by": "echarts-bot[bot]"
+  },
+  {
+   "name": "en",
+   "by": "echarts-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Version\n\n6.1.0\n\n### Link to Minimal Reproduction\n\nhttps://echarts.apache.org/examples/en/editor.html?code=PYw7DoMwEER7TjGdm02ZxlGK5BpRihVYYAE2shckhHx3jEF083kzfhLrHd7YKiCaYE3URQOyTkZD1Z0PjaISNSys8dvgeDy6j0Ii3Pab7f8kB-v6_JTR6OdQnzBBOLRGCkpYeJhz8Xheq0RVeu0&enc=deflate\n\n### Steps to Reproduce\n\n1. Open the reproduction link above.\n2. The chart area stays blank.\n3. The console reports `Uncaught TypeError: Cannot read property 'r' of undefined`, with a stack going through `getSectorCornerRadius` → `ChordEdge.updateData` → `ChordView.renderEdges`.\n4. Change only `value: -5` to `value: 5` and run again. The chord renders normally, so the rest of the option is valid.\n\n### Current Behavior\n\nThe chart renders nothing and an internal `TypeError` is thrown from the chord layout/render path. \n\n### Expected Behavior\n\nA negative value is not meaningful for a chord link (a ribbon width cannot be negative), so I don't expect it to be drawn. But negative values do occur in practice: link values are often computed rather than typed by hand — net inflow (`inflow - outflow`), profit/loss, temperature difference, weekly change — and a negative number can reach the chart without the author realizing it is meaningless here. At the moment the option is accepted silently by the schema and then crashes deep in the render path, which gives the user no clue about what is wrong.\n\nSo I expect the library to handle this case in a defined way:\n\n- treat the negative value as `0` (optionally with a warning), or reject it with a clear error that points at `links.value`;\n- in either case, the rest of the chart should not be taken down: no `Cannot read property 'r' of undefined` from an internal helper such as `sectorHelper.js`, and other links/nodes should still be rendered if they are valid.\n\n### Environment\n\n```markdown\n- OS:Windows 11\n- Browser:Chrome 158\n- Framework:none (plain JavaScript)\n```\n\n### Any additional comments?\n\nBoundary results on 6.1.0 (only `links[0].value` changes): `-5` → TypeError (this issue); `0` → renders; `5` → renders; nodes with `value: 10` plus a `-5` link → renders fine; `NaN` / `'abc'` / missing → no crash. So it only breaks when no node has a positive value and the link is negative.\n\nWhy it looks like an oversight: `chordLayout` returns early when `renderedNodeCount === 0 || nodeValueSum === 0` and leaves no layout for nodes or edges. `ChordView` guards the node path (`if (layout) { ... }`) but `renderEdges()` creates a `ChordEdge` unconditionally, and `ChordEdge.updateData` passes the undefined layout into `getSectorCornerRadius` before its own `isNaN` guard. I checked master (`src/chart/chord/`, 2026-12-03); the edge side still has no guard.",
+ "comments": [
+  {
+   "author": "mian-323",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I independently reproduced this on ECharts 6.1.0. The chart area stays blank and the console shows:\n\n```text\nTypeError: Cannot read properties of undefined (reading 'r')\n    at getSectorCornerRadius\n    at ChordEdge.updateData\n    at ChordView.renderEdges\n```\n\nMinimal reproduction:\n\nhttps://echarts.apache.org/examples/en/editor.html?version=6.1.0&renderer=canvas&enc=base64&code=b3B0aW9uID0gewogIGFuaW1hdGlvbjogZmFsc2UsCiAgc2VyaWVzOiBbewogICAgdHlwZTogJ2Nob3JkJywKICAgIGRhdGE6IFt7IG5hbWU6ICdBJyB9LCB7IG5hbWU6ICdCJyB9LCB7IG5hbWU6ICdDJyB9XSwKICAgIGxpbmtzOiBbCiAgICAgIHsgc291cmNlOiAnQScsIHRhcmdldDogJ0InLCB2YWx1ZTogLTUgfSwKICAgICAgeyBzb3VyY2U6ICdCJywgdGFyZ2V0OiAnQycsIHZhbHVlOiAtMyB9LAogICAgICB7IHNvdXJjZTogJ0MnLCB0YXJnZXQ6ICdBJywgdmFsdWU6IC0xIH0KICAgIF0KICB9XQp9Owo%3D\n\nI also ran a boundary matrix to narrow down the trigger:\n\n| Node/link values | Result |\n| --- | --- |\n| All positive (5, 3, 1) | Renders normally |\n| Mixed positive/negative (10, -5, 3) | Renders normally |\n| All negative (-5, -3, -1) | TypeError |\n| Negative + zero (-5, 0, 0) | TypeError |\n| All zero (0, 0, 0) | Renders normally |\n| Negative link, positive node value (node A = 10) | Renders normally |\n| NaN link value | Renders normally |\n\nSo the crash is narrower than “a link value is negative”: it happens when no node/link provides a positive value and at least one link is negative.\n\nThis matches the code path: `chordLayout` returns early when `renderedNodeCount === 0 || nodeValueSum === 0` and leaves no layout for edges; `ChordView.renderEdges` still creates `ChordEdge` unconditionally, and `ChordEdge.updateData` passes the undefined layout into `getSectorCornerRadius` before its own `isNaN` guard.\n\nExpected behavior: treat the negative value as 0 (with an optional warning), or reject it with a clear error pointing at `links.value`. In either case, the rest of the chart should still render.\n\nEnvironment:\n\n- ECharts 6.1.0\n- Chrome 158.0.8127.89, Windows 11\n- Reproduced with both Canvas and SVG renderers\n- Standalone HTML also available if useful\n\nAI assistance: Claude helped run the boundary matrix and prepare this comment; all results were verified locally."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/apache/echarts/pull/21898",
+   "title": "fix(chord): treat negative link values as 0 instead of crashing",
+   "state": "open",
+   "author": "farisbasha",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "be5506c330fbbc23d1eb5982795383d90e6e497f",
+   "repo": "farisbasha/echarts",
+   "by": "farisbasha",
+   "date": "2026-12-03"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "dryad-networks/echarts",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "visualcihq/echarts",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/visualci.yml",
+    ".gitignore",
+    "test/bar-markArea.html",
+    "test/runTest/visualci.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T18:49Z"
+}

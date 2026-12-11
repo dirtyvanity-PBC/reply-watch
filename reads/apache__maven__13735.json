@@ -1,0 +1,117 @@
+{
+ "url": "https://github.com/apache/maven/issues/13735",
+ "repo": "apache/maven",
+ "number": 13735,
+ "title": "Maven 3.10.0 writes console output one byte per syscall when stdout is not a terminal",
+ "state": "open",
+ "author": "Frank-en-stein",
+ "assoc": "NONE",
+ "created": "2026-10-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Frank-en-stein"
+  }
+ ],
+ "assignees": [],
+ "body": "### Affected version\n\n3.10.0 (JLine 3.30.17 / jansi-core 3.30.17). Not affected: 3.9.16 and earlier.\n\n### Bug description\n\n## What happens\n\nWhen stdout is a pipe or a file, Maven 3.10.0 issues one write(2) syscall per byte of console output.\nMaven 3.9.x wrote the same output in 8 KiB chunks.\n\nThis matters in CI. Tools that read the pipe (buildkit, Earthly, Jenkins, Docker) receive thousands\nof tiny chunks per line. In our case a 15 KB surefire log line became thousands of log fragments,\nthe CI log pipeline saturated, and the forked test JVM blocked on stdout. A 4 minute `mvn test`\njob no longer finished within 45 minutes.\n\n## Impact\n\nWe run `mvn --batch-mode --quiet test` under Earthly/buildkit in the `maven:3.10.0-amazoncorretto-21-alpine` image. The tests log JSON lines, some with 15 KB stack traces.\n\n- Job time went from 4 minutes on 3.9.9 to cancelled at 45 minutes on 3.10.0, on every run that rebuilt the test layer. Four branches were blocked in one afternoon.\n- Output reached the CI runner 30 minutes late, in 3 to 4 byte fragments, at 20 to 40 seconds per 15 KB line. The job log grew to 2.5 GB.\n- Once the pipes filled, the test JVM blocked inside its logging appender and looked hung.\n\nNo Maven option restored the old behaviour. We have pinned our shared build image to 3.9.16 and cannot move to the 3.10 line until this is fixed.\n\n## Cause\n\n`MessageUtils.systemInstall()` builds a dumb terminal and calls `AnsiConsole.systemInstall()`.\nThat wraps `terminal.output()`, an unbuffered `FileOutputStream`, in `org.jline.jansi.io.AnsiOutputStream`.\n`AnsiOutputStream` extends `FilterOutputStream` and only overrides `write(int)`, so `write(byte[], int, int)`\nfalls back to one `write(int)` per byte, and each one reaches the kernel.\n\nJansi 2.x (used by 3.9.x) wrapped the descriptor in `FastBufferedOutputStream` first, so the bytes were coalesced.\n\n## Reproduce\n\n1. Any project with maven-surefire-plugin 3.6.1 and a JUnit test that prints a few 15 KB lines to System.out.\n2. `strace -f -e trace=write -o trace.txt mvn -B -q test | cat > /dev/null`\n3. Count writes to fd 1 in trace.txt.\n\nResults (same project, same JDK 21):\n\n| Maven  | writes to stdout | single-byte writes |\n| ------ | ---------------: | -----------------: |\n| 3.9.16 |               30 |                  6 |\n| 3.10.0 |           88,524 |             88,506 |\n\n`-Dstyle.color=never`, `-Djansi.mode=strip`, `-Djansi.mode=force`, `-Djansi.providers=none` and\n`-Dorg.jline.terminal.dumb=true` make no difference. Only `-l /dev/stdout` avoids it, because that\nreplaces System.out with a plain PrintStream.\n\n## Expected\n\nConsole output should reach the kernel in buffered chunks regardless of whether stdout is a terminal.\nEither `AnsiOutputStream` should implement `write(byte[], int, int)`, or Maven should wrap the dumb\nterminal's output in a `BufferedOutputStream` before installing it (and flush on each log event).\n",
+ "comments": [
+  {
+   "author": "Pankraz76",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-29",
+   "body": "Thanks for the excellent analysis and the strace numbers. They made this straightforward to pin down.\n\nFix: #13747 (targets `maven-3.10.x`).\n\n**Root cause** (slightly broader than suspected): when stdout is not a terminal, JLine falls back to a dumb system terminal writing to a raw `FileOutputStream(FileDescriptor.out)`. That stream is wrapped in `DumbTerminalProvider$NonCloseableOutputStream`, a `FilterOutputStream` without a bulk `write(byte[], int, int)`, and `AnsiOutputStream` on top only implements `write(int)` as well. So buffering above JLine's stream wouldn't help; the buffer has to sit directly on the file descriptor. Real TTYs are unaffected because `PosixSysTerminal` already buffers.\n\n**Fix:** `MessageUtils.systemInstall()` replaces JLine's dumb system terminal with an equivalent `DumbTerminal` that writes to the same fd through a synchronized 8 KiB `BufferedOutputStream`, as Jansi 2.x did in 3.9.x. Output is still flushed per line and on exit, and ANSI stripping is unchanged.\n\n**Measured** (`strace` on fd 1, stdout piped):\n\n| | before | after |\n|---|---|---|\n| `mvn -B -X help:evaluate` | 56,358 writes (56,339 single-byte) | 1,163 writes |\n| one 15 KiB line | 15,509 writes | 10 writes |\n\nWhether you hit this depends on timing: `simplelogger.properties` sets `cacheOutputStream=true`, so the logger keeps whichever `System.out` exists when it starts, and that races the asynchronous terminal install. That also explains why some runs look fine. `-Dorg.slf4j.simpleLogger.cacheOutputStream=false` reproduces it deterministically.\n\nUntil a release ships the fix, `-l /dev/stdout` remains the workaround, as you found."
+  },
+  {
+   "author": "cstamas",
+   "assoc": "MEMBER",
+   "date": "2026-11-28",
+   "body": "Isn't this fixed?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/apache/maven/pull/13747",
+   "title": "Buffer console output when stdout is not a terminal (fix #13735)",
+   "state": "closed",
+   "author": "Pankraz76",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/jline/jline3/pull/2353",
+   "title": "fix: buffer the output of dumb system terminals",
+   "state": "closed",
+   "author": "Pankraz76",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/jline/jline3/pull/2355",
+   "title": "fix: buffer the output of dumb system terminals (3.x backport)",
+   "state": "closed",
+   "author": "Pankraz76",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "b28f8b4374c16bbf78461d33da5aa296621eb2eb",
+   "repo": "Pankraz76/maven",
+   "by": "Pankraz76",
+   "date": "2026-10-29"
+  },
+  {
+   "sha": "4af6e8e224af34c5847bdf6c11042c961c41b994",
+   "repo": "jline/jline3",
+   "by": "gnodet",
+   "date": "2026-10-31"
+  },
+  {
+   "sha": "43eac5b9588190f896423aad0456644e0e797370",
+   "repo": "jline/jline3",
+   "by": "gnodet",
+   "date": "2026-10-31"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "hsoliwal/maven",
+   "pushed": "2026-12-11",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "az-rizwan/maven",
+   "pushed": "2026-12-10",
+   "commits": 25,
+   "mentions": [],
+   "files": [
+    ".github/dependabot.yml",
+    ".github/workflows/docker-image.yml",
+    ".github/workflows/docker-publish.yml",
+    "compat/maven-compat/pom.xml",
+    "its/core-it-suite/pom.xml",
+    "its/core-it-support/core-it-plugins/maven-it-plugin-packaging/pom.xml",
+    "its/pom.xml",
+    "pom.xml"
+   ]
+  },
+  {
+   "fork": "FoodOrgg/maven_dup",
+   "pushed": "2026-12-03",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    "pom.xml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T18:49Z"
+}

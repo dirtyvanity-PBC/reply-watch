@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/apache/jena/issues/4498",
+ "repo": "apache/jena",
+ "number": 4498,
+ "title": "[Bug] TZ() on an IRI raises Node$NotLiteral instead of a row-level expression error",
+ "state": "open",
+ "author": "ting668",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ting668"
+  }
+ ],
+ "assignees": [],
+ "body": "### Version\n\n Apache Jena 6.2.0 and 6.3.0 (official binary distributions), fresh in-memory default model, no inference; verified on 2026-12-06.\n\n### What happened?\n\n`TZ()` applied to a non-literal term must yield a per-solution expression error (the solution is kept with the projected variable unbound). Jena instead throws `org.apache.jena.graph.Node$NotLiteral`, aborting the whole query, while the same expression behind FILTER or ORDER BY is handled. Jena 6.2.0 and 6.3.0.\n\n## Setup\n\nNo graph data is needed; use a fresh empty default graph.\n\n## Query\n\n```sparql\nSELECT (TZ(?x) AS ?tz) WHERE { VALUES ?x { <urn:i> } }\n```\n\n**Expected:** 1 row with `?tz` unbound: the expression error for that solution must not abort the query (TZ: §17.4.5; row-level expression errors: §18.5 Definition: Extend).\n\n**Actual:** The query fails: `org.apache.jena.graph.Node$NotLiteral: urn:i is not a literal node`. Same on 6.2.0 and 6.3.0.\n\nControls: `TZ(?x)` with `?x` unbound → 1 row unbound; `TZ(\"abc\")` → 1 row unbound; `TZ(\"2020-01-01T00:00:00Z\"^^xsd:dateTime)` → `\"Z\"`; `TZ(<urn:i>)` in FILTER → 0 rows (handled); in ORDER BY → OK; as a constant projection or inside COUNT → the same query-level error.\n\n## Additional context\n\n[`E_DateTimeTZ`](https://github.com/apache/jena/blob/d0676a2c402ead68a133596f4ac5977be64dd251/jena-arq/src/main/java/org/apache/jena/sparql/expr/E_DateTimeTZ.java#L35) calls [`XSDFuncOp.dtGetTZ`](https://github.com/apache/jena/blob/d0676a2c402ead68a133596f4ac5977be64dd251/jena-arq/src/main/java/org/apache/jena/sparql/expr/nodevalue/XSDFuncOp.java#L1528), whose `parseAnyDT` reads the literal lexical form before checking the node type; the resulting `Node.NotLiteral` is not an `ExprEvalException`, so the row-level handlers in [`VarExprList`](https://github.com/apache/jena/blob/d0676a2c402ead68a133596f4ac5977be64dd251/jena-arq/src/main/java/org/apache/jena/sparql/core/VarExprList.java#L122) and [`ExprLib`](https://github.com/apache/jena/blob/d0676a2c402ead68a133596f4ac5977be64dd251/jena-arq/src/main/java/org/apache/jena/sparql/expr/ExprLib.java#L41) do not catch it.\n\n\n### Relevant output and stacktrace\n\n```shell\n\n```\n\n### Are you interested in making a pull request?\n\nNone",
+ "comments": [
+  {
+   "author": "SrivanDDev",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Hi, I’d like to work on this issue. I’ve reproduced it and prepared a small fix with regression tests. The full build passes locally. Could you assign it to me?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "SrivanDDev"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T18:49Z"
+}

@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/phpstan/phpstan/issues/15894",
+ "repo": "phpstan/phpstan",
+ "number": 15894,
+ "title": "mb_detect_order() with a named argument returns array|bool",
+ "state": "open",
+ "author": "Amoifr",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "staabm"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug report\n\nFollow-up of phpstan/phpstan-src#7139, as suggested by @staabm.\n\nPassing the argument of `mb_detect_order()` by name widens the return type to `array|bool`, while the positional call is precise:\n\n- `mb_detect_order('UTF-8')` is `bool`, but `mb_detect_order(encoding: 'UTF-8')` is `array|bool`\n- `mb_detect_order(null)` is `list<non-falsy-string>`, but `mb_detect_order(encoding: null)` is `array|bool`\n\nThis looks like the same cause as #15789 for `getenv()`: with a named argument, the call is resolved against the native signature only, so the function map variants are never considered.\n\n### Code snippet that reproduces the problem\n\nhttps://phpstan.org/r/ff39eb86-ea57-46b7-aa9a-5b829e7c0136\n\n### Expected output\n\nThe same types as the positional calls: `bool` for a string or array argument, `list<non-falsy-string>` for `null`.\n\nHappy to send a PR with a dynamic return type extension, like the one added for `getenv()` in phpstan/phpstan-src#7139.\n\n### Did PHPStan help you today? Did it make you happy in any way?\n\nEvery day, and it made me read more of php-src than I ever planned to. 😄\n",
+ "comments": [
+  {
+   "author": "Amoifr",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "Just noticed this is already covered by phpstan/phpstan-src#7155, which fixes the variant selection for every multi-variant built-in (it even uses `mb_detect_order()` as an example). Sorry for the noise! 🙂"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/phpstan/phpstan-src/pull/7155",
+   "title": "Select the functionMap variant of a named call to a multi-variant built-in by putting its arguments in php-src signature order",
+   "state": "open",
+   "author": "phpstan-bot",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "phpstan-bot/phpstan",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T18:48Z"
+}

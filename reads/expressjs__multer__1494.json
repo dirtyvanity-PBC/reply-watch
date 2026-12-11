@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/expressjs/multer/issues/1494",
+ "repo": "expressjs/multer",
+ "number": 1494,
+ "title": "Multer rejects a file when its size exactly matches the configured file size limit",
+ "state": "open",
+ "author": "amitraky",
+ "assoc": "NONE",
+ "created": "2026-10-26",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "amitraky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Environment information\n\n**Version**: Multer version (^2.2.0)\n\n**Platform**: macOS\n\n**Node.js version**: To be confirmed\n\n**Any other relevant information**:\n- Configured Multer file size limit: `10 * 1024 * 1024` (10 MiB / 10,485,760 bytes).\n- Actual uploaded file size: `10,485,760` bytes.\n- Multer error code: `LIMIT_FILE_SIZE`.\n\n## What steps will reproduce the bug?\n\n1. Create a DOCX file with an exact size of `10,485,760` bytes.\n2. Configure Multer with the following limits:\n\n   ```javascript\n   limits: {\n     fileSize: 10 * 1024 * 1024,\n     files: 1,\n   }\n   ```\n\n3. Upload the file using the configured Multer middleware.\n4. Observe that Multer throws `MulterError: File too large` with error code `LIMIT_FILE_SIZE`, even though the file size matches the configured limit.\n\n**Expected behavior:** Multer should accept a file whose size exactly matches the configured `fileSize` limit.\n\n**Actual behavior:** Multer rejects the file with `LIMIT_FILE_SIZE`.",
+ "comments": [
+  {
+   "author": "YashKerkarTech04",
+   "assoc": "NONE",
+   "date": "2026-10-27",
+   "body": "Hi! I'd like to investigate this issue as my first contribution to Multer. I'll try to reproduce the problem locally and add a regression test before proposing a fix. Is anyone already working on this issue? Thanks!"
+  },
+  {
+   "author": "helmipradita",
+   "assoc": "NONE",
+   "date": "2026-10-29",
+   "body": "This was already resolved in #1407 (`fix: allow files at exact fileSize limit`) and released in Multer **`v2.4.0`** (commit `816beeab`).\n\nIn Multer `v2.2.0`, `limits.fileSize` was passed directly to Busboy, which emits `'limit'` as soon as the streamed byte count reaches `fileSizeLimit` (`bytes === fileSizeLimit`). In `v2.4.0` and later, Multer passes `fileSize + 1` to Busboy so that files whose size exactly matches the configured `fileSize` are accepted.\n\nUpgrading to `multer@^2.4.0` (or latest `v2.5.0`) resolves this issue."
+  },
+  {
+   "author": "yxshee",
+   "assoc": "NONE",
+   "date": "2026-11-03",
+   "body": "I confirmed this on 2.5.0 (main at 2c380d0, Node 26.7.0), using the numbers from the report: `limits: { fileSize: 10 * 1024 * 1024, files: 1 }`.\n\n- A 10,485,760-byte file is accepted, with `req.file.size` 10485760.\n- A 10,485,761-byte file is rejected with `LIMIT_FILE_SIZE`.\n\nSo it's fixed by #1407 (released in 2.4.0), as @helmipradita said, and `test/error-handling.js` has a regression test for it (\"should allow file that is exactly at file size limit\"). This looks safe to close."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "YashKerkarTech04"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T18:48Z"
+}
