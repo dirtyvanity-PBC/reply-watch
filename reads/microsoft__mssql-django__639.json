@@ -7,7 +7,7 @@
  "author": "dirtyvanity",
  "assoc": "NONE",
  "created": "2026-12-07",
- "updated": "2026-12-07",
+ "updated": "2026-12-11",
  "labels": [],
  "assignees": [],
  "body": "### What was wrong\n`CursorWrapper.format_group_by_params` prepends a `DECLARE @var...` statement to any query that contains `GROUP BY` and has parameters. When the query starts with a CTE, SQL Server rejects it: `Incorrect syntax near the keyword 'with'. If this statement is a common table expression ... the previous statement must be terminated with a semicolon.` The reporter's raw `cursor.execute(\"WITH a AS (SELECT 1 AS b) SELECT b FROM a WHERE b = %s GROUP BY b\", [1])` hits this.\n\n### Fix\nEnd the generated `DECLARE` with a semicolon.\n\n### Testing\nAdded `TestCteGroupByParams` in `testapp/tests/test_queries.py`: the exact query from the issue, a CTE with repeated and NULL params, and the `;WITH` workaround (which must keep working). The first two fail on `dev` without the change and pass with it; the third passes both ways and guards the workaround. Full `testapp` suite on SQL Server 2022 with mssql-python 1.15 and Django 6.0: same 2 pre-existing `TestMarsConnectionLive` errors as `dev`. Not run with pyodbc (no ODBC driver on my machine). Added a CHANGELOG entry.\n\nCloses #412\n\nAI disclosure: prepared with Claude Code (Anthropic) and reviewed before submission.\n",
@@ -17,9 +17,33 @@
    "assoc": "NONE",
    "date": "2026-12-07",
    "body": "<!-- AzurePipelinesStatusComment -->\n<samp>\nAzure Pipelines:<br>\r\nThere may be pipelines that require an authorized user to comment /azp run to run.<br>\r\n\n</samp>"
+  },
+  {
+   "author": "bewithgaurav",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "/azp run"
+  },
+  {
+   "author": "azure-pipelines[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "<samp>\nAzure Pipelines:<br>\r\n1 pipeline(s) were filtered out due to trigger conditions.<br>\r\n\n</samp>"
+  },
+  {
+   "author": "bewithgaurav",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "/azp run"
+  },
+  {
+   "author": "azure-pipelines[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "<samp>\nAzure Pipelines:<br>\r\n1 pipeline(s) were filtered out due to trigger conditions.<br>\r\n\n</samp>"
   }
  ],
- "comment_count": 1,
+ "comment_count": 5,
  "prs": [
   {
    "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
@@ -30,5 +54,8 @@
   }
  ],
  "claims": [],
- "read_at": "2026-12-11T05:52Z"
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:08Z"
 }
