@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/pytorch/tensordict/issues/3858",
+ "repo": "pytorch/tensordict",
+ "number": 3858,
+ "title": "[BUG] lock_() leaves a nested TypedTensorDict writable, so a pickle after consolidate() returns old values",
+ "state": "open",
+ "author": "peterdsharpe",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "peterdsharpe"
+  },
+  {
+   "name": "triaged",
+   "by": "peterdsharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nWhen you call `lock_()` on a lazy stack of `TypedTensorDict` members, or on a `TensorDict` that holds a `TypedTensorDict`, the members stay unlocked. The parent reports `is_locked=True`, but `set` and `__setitem__` on a member go through without an error.\n\n`consolidate()` locks its result to keep the consolidated storage valid, so its result has the same problem. A write into a member after `consolidate()` shows in the live object, but a pickle of it is built from the consolidated storage and returns the old values.\n\nThis affects anyone who nests a `TypedTensorDict` in a lazy stack or a `TensorDict` and relies on the lock, or pickles the result of `consolidate()` (for example to send it to another process). A `TypedTensorDict` that is not nested raises `Cannot modify locked TensorDict` on the same write, as expected.\n\nI found this while looking into #3702.\n\n## To Reproduce\n\n```python\nimport pickle\n\nimport torch\nfrom tensordict import TensorDict, TypedTensorDict, lazy_stack\n\n\nclass T(TypedTensorDict):\n    x: torch.Tensor\n\n\nstack = lazy_stack([T(x=torch.zeros(3)), T(x=torch.ones(3))]).lock_()\nprint(\"stack locked:\", stack.is_locked, \"| members locked:\", [m.is_locked for m in stack.tensordicts])\nstack.tensordicts[0].set(\"x\", torch.full((3,), 9.0))\nprint(\"write into a member of the locked stack went through:\", stack.tensordicts[0][\"x\"].tolist())\n\ntd = TensorDict(m=T(x=torch.zeros(3))).lock_()\nprint(\"td locked:\", td.is_locked, \"| td['m'] locked:\", td[\"m\"].is_locked)\ntd[\"m\"][\"x\"] = torch.full((3,), 5.0)\nprint(\"write into td['m'] went through:\", td[\"m\", \"x\"].tolist())\n\nout = lazy_stack([T(x=torch.zeros(3)), T(x=torch.ones(3))]).consolidate()\nprint(\"consolidated stack locked:\", out.is_locked, \"| consolidated:\", out.is_consolidated())\nout.tensordicts[0].set(\"x\", torch.full((3,), 9.0))\nprint(\"live x[0]:\", out.tensordicts[0][\"x\"].tolist(), \"| after pickle:\", pickle.loads(pickle.dumps(out)).tensordicts[0][\"x\"].tolist())\n```\n\nOn main (a8418e5b55), and the same on 0.15.7, 0.15.0, and 0.14.3, and on main with torch 2.11.0 and Python 3.11:\n\n```\nstack locked: True | members locked: [False, False]\nwrite into a member of the locked stack went through: [9.0, 9.0, 9.0]\ntd locked: True | td['m'] locked: False\nwrite into td['m'] went through: [5.0, 5.0, 5.0]\nconsolidated stack locked: True | consolidated: True\nlive x[0]: [9.0, 9.0, 9.0] | after pickle: [0.0, 0.0, 0.0]\n```\n\n0.14.3 is the oldest release I ran. A `TensorDict(m=T(...))` consolidated with `consolidate()` behaves the same way: the write into `td[\"m\"][\"x\"]` goes through, and a pickle returns the old values.\n\n## Expected behavior\n\nThe `lock_()` docstring says it \"Locks the tensordict and its nested tensordicts\". A nested `TensorDict`, a tensorclass, and `NonTensorData` are locked by their parent's `lock_()` and raise `Cannot modify locked TensorDict` on these writes. A nested `TypedTensorDict` should too.\n\n## Cause\n\n`TypedTensorDict` keeps its entries in `_source`, a `TensorDict`. Its `is_locked` (from `_StateFromSource` in `tensordict/_td.py`) reads `_source.is_locked`, and its own `lock_` and `unlock_` lock and unlock `_source`.\n\nA parent's `lock_()` reaches its nested tensordicts through `_propagate_lock` (`LazyStackedTensorDict._propagate_lock` calls it on each member). `TypedTensorDict` does not override it, so `TensorDictBase._propagate_lock` in `tensordict/base.py` sets `_is_locked` on the `TypedTensorDict` object and locks the tensordicts nested inside it, but never locks `_source`. Writes go to `_source`, which stays unlocked.\n\n## System info\n\ntensordict main (a8418e5b55), torch 2.15.0, Python 3.12, Linux, CPU.\n",
+ "comments": [
+  {
+   "author": "peterdsharpe",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "This reproduces on `main` (0bb818c7c3), and it stays open because making a parent's lock reach a nested `TypedTensorDict` changes calls that return today.\n\nThe workaround, with the issue script's names, locks each member after the parent, and writes in place after `consolidate()`:\n\n```python\nstack = lazy_stack([T(x=torch.zeros(3)), T(x=torch.ones(3))]).lock_()\nfor m in stack.tensordicts:\n    m.lock_()\n\ntd = TensorDict(m=T(x=torch.zeros(3))).lock_()\ntd[\"m\"].lock_()\n\nout = lazy_stack([T(x=torch.zeros(3)), T(x=torch.ones(3))]).consolidate()\nout.tensordicts[0].set_(\"x\", torch.full((3,), 9.0))  # a pickle returns 9.0\n```\n\nThe two writes of the issue then raise `Cannot modify locked TensorDict`.\n\nMembers locked this way stay locked after the parent's `unlock_()`, so unlock them too, and their own `unlock_()` does not check the parent. `set_` writes only into entries that exist: to add or replace one after `consolidate()`, call `out.unlock_()` first, which drops the consolidated storage.\n\nThe options:\n- Make a parent's `lock_()` and `unlock_()` lock and unlock the storage of a nested `TypedTensorDict`, as they do for a nested `TensorDict`. Writes that add, remove, or replace an entry then raise under a locked parent, and the parent's `unlock_()` also unlocks a member that was locked before it was nested.\n- Leave it as it is, with the workaround.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pytorch/tensordict/pull/3853",
+   "title": "[BugFix] to(device, inplace=True) returns the lazy stack itself",
+   "state": "closed",
+   "author": "peterdsharpe",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:56Z"
+}

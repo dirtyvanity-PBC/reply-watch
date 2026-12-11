@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/bunkerity/bunkerweb/issues/4301",
+ "repo": "bunkerity/bunkerweb",
+ "number": 4301,
+ "title": "[BUG] Cap.js antibot: frame hidden with display:none makes Cap's \"Automation tools: Block\" reject every visitor (geometry_unmeasured)",
+ "state": "open",
+ "author": "kanabeat",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kanabeat"
+  },
+  {
+   "name": "core",
+   "by": "pullfrog[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Affected area\n\nCore plugins\n\n### What happened?\n\nWith `USE_ANTIBOT=capjs`, the challenge works while the Cap site key has\n**Automation tools = Flag**. As soon as it is set to **Block**, every visitor fails the\nchallenge, including regular desktop and mobile browsers with no automation. BunkerWeb\nonly shows \"The challenge could not load. Check your connection, then reload.\"\n \nThe Cap dashboard shows each solve blocked as \"Automated browser\", with the signal\n`geometry_unmeasured` (\"Text measured zero wide, so the page hid the check\",\nheadless browser detection).\n \nCause: in `src/common/core/antibot/files/capjs.html`, the frame that runs the Cap widget\n(`capjs_frame.html`) is embedded with `class=\"bw-hidden\"`, i.e. `display: none`. A\n`display: none` iframe is not rendered, so the text measurements made by Cap's\ninstrumentation script inside it all return a width of 0, which Cap treats as a page\nhiding its check.\n \nExpected: a regular browser passes the challenge when the Cap key blocks automated\nbrowsers.\n \nAffected: 1.6.16 to 1.6.20 and current `master` (`display: none` since 1.6.16;\n1.6.12 to 1.6.15 used a 0x0 frame that is still rendered, 1.6.10 and 1.6.11 ran the\nwidget in the page itself).\n \nI have a two-line fix (keep the frame rendered but invisible) and can open a PR.\n\n### How to reproduce?\n\n1. Run Cap standalone (capd v4, `tiago2/cap:4`, widget 0.1.65) and create a site key.\n2. In the key settings, set **Automation tools** to **Block**.\n3. Protect a service with `USE_ANTIBOT=capjs` pointing to that Cap instance.\n4. Open the service in a regular browser (e.g. Edge or Firefox, private window, no\n   extensions).\n5. The challenge fails; the Cap dashboard shows the solve blocked as \"Automated browser\"\n   with `geometry_unmeasured`.\n6. Set Automation tools back to **Flag**: the challenge passes, but every solve is still\n   flagged `geometry_unmeasured`.\n\n### Configuration file(s) (yaml or .env)\n\n```YAML\nSERVER_NAME: \"app.example.com cap.example.com\"\nMULTISITE: \"yes\"\napp.example.com_USE_ANTIBOT: \"capjs\"\napp.example.com_ANTIBOT_CAPJS_FRONTEND_URL: \"https://cap.example.com\"\napp.example.com_ANTIBOT_CAPJS_BACKEND_URL: \"http://127.0.0.1:3000\"\napp.example.com_ANTIBOT_CAPJS_SITEKEY: \"<sitekey>\"\napp.example.com_ANTIBOT_CAPJS_SECRET: \"<secret>\"\ncap.example.com_USE_ANTIBOT: \"no\"\ncap.example.com_USE_REVERSE_PROXY: \"yes\"\ncap.example.com_REVERSE_PROXY_URL_1: \"/assets/\"\ncap.example.com_REVERSE_PROXY_HOST_1: \"http://127.0.0.1:3000\"\ncap.example.com_REVERSE_PROXY_URL_2: \"~ ^/[0-9a-f]{10}/(challenge|redeem)$\"\ncap.example.com_REVERSE_PROXY_HOST_2: \"http://127.0.0.1:3000\"\ncap.example.com_ALLOWED_METHODS: \"GET|POST|HEAD|OPTIONS\"\ncap.example.com_REVERSE_PROXY_INTERCEPT_ERRORS: \"no\"\n```\n\n### Relevant log output\n\n```shell\n# Browser console (challenge page)\nPOST https://cap.example.com/<sitekey>/redeem 403 (Forbidden)\n[cap solve] [solve_failed] ...\n\n# Response body of /redeem\n{\"success\":false,\"error\":\"Blocked\",\"reason\":\"signal\"}\n\n# Cap dashboard, event detail\nReason: Automated browser\nWhy: Text measured zero wide, so the page hid the check (Headless browser detection)\n```\n\n### BunkerWeb version\n\n1.6.20 (also seen on 1.6.19)\n\n### What integration are you using?\n\nLinux\n\n### Linux distribution (if applicable)\n\nUbuntu 24.04\n\n### Duplicate search\n\n- [x] I searched open and closed issues and did not find an existing report\n\n### Removed private data\n\n- [x] I have removed all private data from the configuration file and the logs\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+ "comments": [
+  {
+   "author": "pullfrog[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "\n<!-- PULLFROG_DIVIDER_DO_NOT_REMOVE_PLZ -->\n<sup><a href=\"https://pullfrog.com\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://pullfrog.com/logos/frog-squircle-18px.png\"><img src=\"https://pullfrog.com/logos/frog-green-full-18px.png\" width=\"9px\" height=\"9px\" style=\"vertical-align: middle; \" alt=\"Pullfrog\"></picture></a>&nbsp;&nbsp;｜ [Build this ➔](https://pullfrog.com/trigger/bunkerity/bunkerweb/4301?action=build) ｜ [Make a plan ➔](https://pullfrog.com/trigger/bunkerity/bunkerweb/4301?action=plan)</sup>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/bunkerity/bunkerweb/pull/4302",
+   "title": "fix(antibot): keep the Cap.js frame rendered so Cap's automated-browser blocking works",
+   "state": "open",
+   "author": "kanabeat",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:56Z"
+}
