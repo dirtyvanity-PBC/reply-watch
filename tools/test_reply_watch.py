@@ -141,7 +141,7 @@ class PageNews(unittest.TestCase):
             pathlib.Path(d, "runs.json").write_text(json.dumps({"workflow_runs": runs or []}))
             with open(os.path.join(d, "bin", "gh"), "w") as f:
                 f.write('#!/bin/sh\ncase "$*" in *runs*) cat "%s/runs.json"; exit 0;; esac\n'
-                        'echo "$GH_TOKEN $*" >> "%s/log"\n%s\n' % (d, d, "exit 1" if fail_dispatch else ""))
+                        'echo "$GH_TOKEN $*" >> "%s/log"\n%s\n' % (d, d, "echo 'HTTP 403: Resource not accessible' >&2; exit 1" if fail_dispatch else ""))
             os.chmod(os.path.join(d, "bin", "gh"), 0o755)
             if news is not None:
                 pathlib.Path(d, "reply-watch-page.txt").write_text(news)
@@ -184,6 +184,7 @@ class PageNews(unittest.TestCase):
     def test_a_failed_dispatch_is_held(self):
         log, out, held = self.run_step("opened", "tok", fail_dispatch=True)
         self.assertIn("held for the next run", out)
+        self.assertIn("HTTP 403: Resource not accessible", out)  # gh's reason reaches the log
         self.assertEqual(held, ["opened"])
 
     @staticmethod

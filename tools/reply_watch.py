@@ -286,6 +286,8 @@ def page_step(env, now=None):
         r = subprocess.run(["gh", "api", f"repos/{OSS}/actions/workflows/metrics.yml/runs?per_page=10"],
                            capture_output=True, text=True, env=genv)
         runs = json.loads(r.stdout).get("workflow_runs") if r.returncode == 0 and r.stdout.strip() else None
+        if r.returncode != 0:
+            print(f"::warning::listing metrics.yml runs failed: {' '.join((r.stderr or '').split())[:300]}")
         send, hold = page_plan(news, pending, runs, now)
         if hold:
             print(f"page news ({' '.join(hold)}) held: the page refreshed under {PAGE_WINDOW} min ago")
@@ -295,7 +297,8 @@ def page_step(env, now=None):
             if d.returncode == 0:
                 print(f"dispatched {wf}: {' '.join(send)}")
             else:
-                print(f"::warning::dispatch of {wf} failed ({' '.join(send)}); held for the next run")
+                why = " ".join((d.stderr or d.stdout or "").split())[:300]
+                print(f"::warning::dispatch of {wf} failed ({' '.join(send)}): {why}; held for the next run")
                 hold = send
         if not send and not hold:
             print("no page news")
