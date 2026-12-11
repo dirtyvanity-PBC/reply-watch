@@ -22,7 +22,7 @@ context". So code refuses, at every step:
   python3 tools/collab_only.py add <owner/repo> <why>    # list a repo
 Standard library only.
 """
-import datetime, http.client, json, pathlib, re, subprocess, sys, urllib.error, urllib.request
+import datetime, http.client, json, pathlib, posixpath, re, subprocess, sys, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILE = ROOT / "tracking" / "collab-only.txt"
@@ -75,7 +75,8 @@ SNIPE = re.compile(r"issue.?snip|an open issue is not an invitation|(problem|bug
                    r"authors? who (do not|don't) use|must (already )?be (a |an )?(active |real )?users? of|"
                    r"only (accept|review|merge) (contributions|pull requests|prs) from (people|users|contributors) who use",
                    re.I)
-CONTRIB_PATHS = ("CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md", "CONTRIBUTING.rst")
+CONTRIB_PATHS = ("CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md", "CONTRIBUTING.rst",
+                 "Contributing.md")  # raw paths are case-sensitive (rustfmt, 2026-12-11)
 
 
 class Unreachable(Exception):
@@ -119,11 +120,12 @@ def contributing_bar(repo, get=raw_get):
 # Matched in Python on raw files, no model call (John, 2026-12-09: "will that burn tokens"). A repo that only asks
 # for disclosure passes.
 _AI = r"(?:ai|llms?|gen(?:erative)?[- ]?ai|chatgpt|copilot)"
-_MADE = r"(?:generated|written|assisted|authored|created|produced)"
+_MADE = r"(?:generated|written|assisted|authored|created|produced|implemented)"
 _WORK = r"(?:code|contributions?|pull requests?|prs?|patch(?:es)?|changes|submissions|commits)"  # not issues or reports
 _NO = r"(?:do(?:es)? not|don'?t|won'?t|will not|cannot|can'?t|never|no longer)"
-_CLOSED = (r"(?:will be|are|is|get|gets) (?:closed|rejected|declined|banned|prohibited|forbidden|"
-           r"not (?:be )?(?:accepted|allowed|welcome|merged|reviewed|permitted))")
+_CLOSED = (r"(?:(?:will be|are|is|get|gets) (?:closed|rejected|declined|banned|prohibited|forbidden|"
+           r"not (?:be )?(?:accepted|allowed|welcome|merged|reviewed|permitted))"
+           r"|will not be (?:accepted|allowed|merged|reviewed|considered))")
 AI_BAN = re.compile(
     rf"{_NO} (?:accept|allow|merge|review|take|want)\b[^.]{{0,40}}?\b{_AI}[- ]{_MADE} {_WORK}\b"
     rf"|{_NO} (?:accept|allow|merge|review|take|want) {_WORK} {_MADE} (?:by|with|using) (?:an? )?{_AI}\b"
@@ -145,16 +147,44 @@ AI_BAN = re.compile(
     rf"(?:to (?:write|generate|create|author) (?:any |your )?{_WORK}|for {_WORK}(?! review))\b"
     rf"|(?:do not|don'?t|must not|may not) (?:submit|open|send) {_WORK} {_MADE} (?:by|with|using) (?:an? )?{_AI}\b"
     r"|(?:keep|leave) ai attribution out|(?:never|do not|don'?t|must not) (?:add|include) ai attribution"
-    r"|\bno ai attribution", re.I)
+    r"|\bno ai attribution"
+    # AI-written PR text or comments barred (2026-12-11 misses: jj, zellij, typst, fd, yazi, rustfmt, Rust's policy).
+    # Our PR descriptions and replies are written by Claude, so these bar our flow. "Answers to questions" (home-assistant)
+    # stays allowed: it is not the PR itself.
+    rf"|(?:do not|don'?t|must not|should not|may not|never|avoid|refrain from) (?:use|using) (?:an? )?{_AI}(?: and agents|"
+    rf" tools?| assistants?| models?| bots?)? to (?:(?:write|generate|create|author|draft) (?:the |your |any |a |an )?"
+    r"(?:[\w/-]+ ){0,2}?(?<!code )(?:descriptions?|comments?|pull requests?|prs?)\b|communicate\b)"
+    rf"|\b{_AI}(?: tools?)? should not be used to (?:write|generate|create|author) (?:the |your |any )?"
+    rf"(?:[\w/-]+ ){{0,2}}?(?<!code )(?:comments?|descriptions?|{_WORK})\b(?![^.]{{0,40}}\bwithout (?:\w+ )?review)"
+    r"|\b(?<!code )(?:descriptions?|comments?|text|prose)\b[^.]{0,40}?\b(?:must|should) be (?:authored|written|made) by "
+    r"(?:a )?humans?\b"
+    rf"|(?:do not|don'?t|never|must not|may not) (?:post|submit|send) {_AI}[- ]{_MADE} (?:comments?|descriptions?|replies)\b"
+    rf"|\b(?:descriptions?|comments?) (?:may|must|should) not be {_AI}[- ]{_MADE}\b"
+    rf"|\b{_AI}[- ]{_MADE} (?:descriptions?|comments?)\b[^.]{{0,40}}?\b{_CLOSED}"
+    rf"|\b{_AI} (?:bots?|agents?) (?:are|is) not (?:allowed|permitted|welcome) to (?:open|submit|create|file) "
+    r"(?:a |any )?(?:prs?|pull requests?)\b"
+    r"|\bagents? (?:must not|may not|should not|(?:is|are) not allowed to) (?:autonomously )?(?:file|open|submit|"
+    r"create|post) (?:a |any |new )?(?:issues,? (?:or |and )?)?(?:prs?|pull requests?)\b"
+    r"(?! (?:until|before|unless|without|against))"
+    rf"|\bbanned\W+{_AI}[- ]{_MADE} (?:comments?|docs|descriptions?|{_WORK})\b", re.I)
 # A ban with a condition we meet (a human reviews and tests it, we disclose, we can explain it) is not a ban on us.
 # Looked for only near the match, inside its own sentence (forge #208 review: "fully", "isn't", "closed without review"
 # must not hide a ban). "Fully/purely AI-generated" stays a ban: ours are.
 QUALIFIED = re.compile(r"\b(?:unless|if you (?:have|did|do) not|if you (?:haven|didn|don|can)'?t|if you cannot|without (?:a )?(?:disclos|human|test|understand|explain|verif)\w*|unreviewed|"
                        r"undisclosed|unvalidated|unverified|untested|low[- ]quality|not (?:been )?(?:reviewed|tested|"
                        r"verified)|that (?:are|is) not|can'?t explain|cannot explain|(?:does|do) not understand|"
-                       r"categorically|not (?:\w+ )?reject)", re.I)
+                       r"categorically|not (?:\w+ )?reject|don'?t understand|or (?:\w+ )?reviewed)",
+                       re.I)
 AI_PATHS = CONTRIB_PATHS + ("AGENTS.md", "AI_POLICY.md", ".github/AI_POLICY.md", "docs/AI_POLICY.md",
-                            ".github/copilot-instructions.md", "CLAUDE.md", "CODE_OF_CONDUCT.md")
+                            ".github/copilot-instructions.md", "CLAUDE.md", "CODE_OF_CONDUCT.md",
+                            ".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md",
+                            "PULL_REQUEST_TEMPLATE.md")
+# A policy kept elsewhere and linked ("This repository follows the [Yazi AI Policy](...)", rust-lang's "[LLM usage
+# policy]: https://forge.rust-lang.org/policies/llm-usage.html"): followed one hop, raw GitHub files only.
+POLICY_LINK = re.compile(r"\[([^\]\n]{0,200})\]\(<?([^)\s>]{1,500})>?\)|^[ \t]{0,3}\[([^\]\n]{1,200})\]:[ \t]*<?([^\s>]{1,500})",
+                         re.M)  # bounded: a 400 KB file of newlines took 117 s with unbounded classes (Fable, 12-11)
+POLICY_WORDS = re.compile(r"(?:\b(?:ai|llm)s?[-_ ]?(?:usage[-_ ]?)?polic|ai_policy|llm[-_]usage)", re.I)
+MAX_LINKS = 3
 
 
 def _sentences(text):
@@ -170,6 +200,7 @@ def _sentences(text):
             cur.append(line)
     blocks.append(" ".join(cur))
     for b in blocks:
+        b = re.sub(r"<!--|-->", " ", b)
         for s in re.split(r"(?<=[.;!?])\s+", " ".join(re.sub(r"[*_`]", "", b).split())):
             if s:
                 yield s
@@ -184,14 +215,50 @@ def ai_ban_line(text):
     return None
 
 
+def policy_links(repo, path, text):
+    """Raw URLs of AI or LLM policies that text (repo's file at path) links to, in order, without repeats."""
+    out = []
+    for m in POLICY_LINK.finditer(text or ""):
+        label, url = (m.group(1), m.group(2)) if m.group(2) else (m.group(3), m.group(4))
+        if not (POLICY_WORDS.search(label or "") or POLICY_WORDS.search(url)):
+            continue
+        url = url.split("#")[0].split("?")[0]
+        raw = None
+        f = re.match(r"https?://forge\.rust-lang\.org/(.+?)\.html$", url)
+        g = re.match(r"https?://github\.com/([\w.-]+/[\w.-]+)/blob/([^/]+)/(.+)$", url)
+        if f:
+            raw = f"https://raw.githubusercontent.com/rust-lang/rust-forge/HEAD/src/{f.group(1)}.md"
+        elif g:
+            raw = f"https://raw.githubusercontent.com/{g.group(1)}/{g.group(2)}/{g.group(3)}"
+        elif url.startswith("https://raw.githubusercontent.com/"):
+            raw = url
+        elif url and not re.match(r"[a-z]+:", url):
+            rel = posixpath.normpath(url.lstrip("/") if url.startswith("/") else posixpath.join(posixpath.dirname(path), url))
+            if not rel.startswith(".."):
+                raw = f"https://raw.githubusercontent.com/{repo}/HEAD/{rel}"
+        if raw and re.search(r"(?:^|/)\.\.?(?:/|$)", raw.split("://", 1)[1]):
+            raw = None  # no "..": a link can't climb out of the repo or into another API path
+        if raw and raw.endswith((".md", ".txt", ".rst")) and raw not in out:
+            out.append(raw)
+    return out
+
+
 def ai_bar(repo, get=None):
-    """The line in repo's own files that bars AI-written contributions or AI attribution, or None. With the default
-    reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or retries."""
+    """The line in repo's own files, or in an AI policy they link to, that bars AI-written contributions, AI-written PR
+    text or AI attribution, or None. With the default reader, a file that couldn't be read (not a 404) raises
+    Unreachable, so a caller fails closed or retries."""
     get = get or (lambda url: raw_get(url, strict=True))
+    links = []
     for p in AI_PATHS:
-        line = ai_ban_line(get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}"))
+        text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
+        line = ai_ban_line(text)
         if line:
             return f"{repo} {p} bars AI-written contributions or AI disclosure: \"{line[:200]}\""
+        links += [u for u in policy_links(repo, p, text) if u not in links]
+    for url in links[:MAX_LINKS]:
+        line = ai_ban_line(get(url))
+        if line:
+            return f"{repo} links an AI policy ({url}) that bars AI-written contributions or AI disclosure: \"{line[:200]}\""
     return None
 
 
