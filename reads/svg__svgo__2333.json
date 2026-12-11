@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/svg/svgo/issues/2333",
+ "repo": "svg/svgo",
+ "number": 2333,
+ "title": "collapseGroups drops a group's opacity when its only child has the same value",
+ "state": "open",
+ "author": "happyarts",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-11-24",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`collapseGroups` moves a group's attributes to its only child. If an attribute that isn't inherited, such as `opacity`, is on both with the same value, the group's value is dropped and the group collapses. But the two opacities multiply, so the shape becomes more opaque.\n\n**To Reproduce**\n\n```svg\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">\n  <g opacity=\".5\">\n    <path opacity=\".5\" d=\"M0 0h10v10H0z\"/>\n  </g>\n</svg>\n```\n\n`opacity` isn't in `inheritableAttrs`, and the check in [`plugins/collapseGroups.js`](https://github.com/svg/svgo/blob/31194fb4b3b592d7a65956f8f3b343b9fd6b80a6/plugins/collapseGroups.js#L102-L107) keeps the group only when the values differ:\n\n```js\n} else if (\n  !inheritableAttrs.has(name) &&\n  newChildElemAttrs[name] !== value\n) {\n  return;\n}\n```\n\nWith equal values, the loop ends, the group loses its attributes, and it's replaced by `<path opacity=\".5\" d=\"M0 0h10v10H0z\"/>`. The square is then drawn at 50% opacity instead of 25%. I traced this through the code on `main` (the plugin is the same in v4.1.0); I didn't run SVGO itself.\n\n**Expected behavior**\n\nThe group stays, as it does when the values differ. An attribute whose effect stacks needs the group even when the child has the same value.\n\n**Desktop (please complete the following information):**\n\n- SVGO Version: 4.1.0 and `main` (31194fb)\n\n**Additional context**\n\nThe same issue was in OXVG, where the maintainer suggested reporting it here too (noahbald/oxvg#314). This issue was written with the help of an AI assistant (Claude); a human guided and reviewed it.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/svg/svgo/pull/2337",
+   "title": "fix(collapseGroups): preserve group when an attribute effect stacks with the child",
+   "state": "open",
+   "author": "draarivpatel-ui",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:43Z"
+}

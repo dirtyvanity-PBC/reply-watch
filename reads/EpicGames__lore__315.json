@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/EpicGames/lore/issues/315",
+ "repo": "EpicGames/lore",
+ "number": 315,
+ "title": "Branch merge silently replaces non-UTF-8 bytes past the first 4 KiB of a text file with U+FFFD",
+ "state": "open",
+ "author": "TastyCZ",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [],
+ "assignees": [],
+ "body": "## Summary\n\nWhen both branches change the same file and Lore merges it as text, a byte that is not valid UTF-8 anywhere after the first 4 KiB of the file is replaced with U+FFFD (EF BF BD). The merge reports no conflict and commits the altered file, so the change lands in history without anyone choosing it.\n\nA typical case is a mostly-ASCII file saved in Latin-1 or Windows-1252: an accented character such as \"é\" stored as the single byte 0xE9. If that byte sits in the first 4 KiB, Lore treats the file as binary and reports a conflict, which is safe. If it sits further down, the file is treated as text, read lossily, and rewritten.\n\nReproduced on Linux with the v0.15.0 release binaries (`lore 0.15.0+2910` and a local `loreserver` bound to loopback). Reading the source, the same 4 KiB check and lossy decode are still present on `main` at 27428c690461148eb90d3ddeddfc140acad7f3e2 (line numbers below are from that commit).\n\n## Steps to reproduce\n\nOn Linux (GNU `sed -i`), against any Lore server (here a local `loreserver` on its default port):\n\n```bash\nmkdir repo && cd repo\nlore repository create lore://127.0.0.1:41337/non-utf8-merge\n\n# Base: 600 short ASCII lines (about 5.4 KiB), then one Latin-1 byte (0xE9) near the end.\n{ for i in $(seq 0 599); do echo \"line $i\"; done; printf 'caf\\xe9\\nend\\n'; } > notes.txt\nlore stage notes.txt\nlore commit \"base\"\n\n# Incoming branch: edit the last line.\nlore branch create feature\nsed -i 's/^end$/END/' notes.txt\nlore stage notes.txt\nlore commit \"theirs: edit last line\"\n\n# Target branch: edit the first line.\nlore branch switch main\nsed -i 's/^line 0$/LINE 0/' notes.txt\nlore stage notes.txt\nlore commit \"mine: edit first line\"\n\nlore branch merge feature --message \"merge feature\"\ntail -n 2 notes.txt | od -c\n```\n\n## Expected\n\nEither the merge keeps every byte that neither side changed (the result ends with `caf` 0xE9 `\\n` `END` `\\n`), or, if Lore cannot merge the file as text without losing bytes, it stops with the file in conflict, as it does when the same byte is in the first 4 KiB.\n\n## Actual\n\nThe merge succeeds with no conflict and commits:\n\n```\nMerged files, 0 updated, 0 deleted, 1 merged, 0 conflicted\n...\nCommitted merged repository state 3 -> ...\n\n$ tail -n 2 notes.txt | od -c\n0000000   c   a   f 357 277 275  \\n   E   N   D  \\n\n```\n\nThe 0xE9 byte has become EF BF BD (U+FFFD). Neither branch touched that line.\n\nFor comparison, moving the same `caf\\xe9` line to the top of the file (inside the first 4 KiB) makes the same merge report `0 merged, 1 conflicted` and leaves the byte intact.\n\n## Cause\n\nAt 27428c690461148eb90d3ddeddfc140acad7f3e2:\n\n- `lore-revision/src/fs/realize.rs`, `merge_file_in_view` (from line 5835): line 5895 decides whether to merge as text with `operation.infer_is_diffable(change_to.path())`, i.e. only the target side is checked.\n- `lore-revision/src/infer.rs`, `infer_is_diffable` (lines 240-243): reads only the first `DIFFABLE_HEAD` bytes (`4 * 1024`, line 20) and checks that they are UTF-8. Nothing after that is checked.\n- `lore-revision/src/merge.rs`, `merge3_text_outcome` (lines 93-109): decodes all three sides with `String::from_utf8_lossy` (lines 99-101). Its doc comment (lines 90-92) says bytes that are not text are read lossily. The merged `String` is then written back over the target file by `merge3_text_in_operation` (line 149 onwards), and `realize.rs` line 5971 treats the clean result as resolved.\n\nSo any invalid UTF-8 after the first 4 KiB of the target, and any invalid UTF-8 anywhere in the base or incoming side, is turned into U+FFFD in the merged file without a conflict.\n\nThe same file already has a strict path: `merge_sides` (line 296) with `TextRules::Exact` decodes each side with `std::str::from_utf8` and declines to merge when one is not UTF-8. The working-copy merge above does not use it.\n\n## Suggested fix\n\nIn `merge3_text_outcome`, decode each side strictly and treat a side that is not valid UTF-8 as a conflict with nothing written, so the file stays as it is on the target branch and the user picks a version as they would for a binary file:\n\n```diff\n-    let base = String::from_utf8_lossy(base);\n-    let mine = String::from_utf8_lossy(mine);\n-    let theirs = String::from_utf8_lossy(theirs);\n-\n-    let merged = merge3_text(&base, &mine, &theirs, None, None, None);\n+    let (Ok(base), Ok(mine), Ok(theirs)) = (\n+        std::str::from_utf8(base),\n+        std::str::from_utf8(mine),\n+        std::str::from_utf8(theirs),\n+    ) else {\n+        return (true, None);\n+    };\n+\n+    let merged = merge3_text(base, mine, theirs, None, None, None);\n```\n\nWith `(true, None)` the caller writes nothing and keeps the base/mine/theirs sidecar files for the user to resolve. Reusing `merge_sides(..., TextRules::Exact)` here would give the same behaviour. A regression test is the repro above as a unit or integration test: a file whose only invalid byte is past 4 KiB, edited on both sides on different lines, should end in conflict with the target's bytes unchanged.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "out-of-the-ordinary/lore",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:43Z"
+}

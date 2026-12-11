@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/svg/svgo/issues/2350",
+ "repo": "svg/svgo",
+ "number": 2350,
+ "title": "collapseGroups changes fill color when different colors are set in parent's style and child's attribute",
+ "state": "open",
+ "author": "MoshiurRahmanAdib",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\nConsider this SVG, which has a green circle inside a group with a red fill:\n\n```svg\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\" viewBox=\"0 0 100 100\">\n   <g style=\"fill:red\">\n      <circle fill=\"green\" cx=\"50\" cy=\"50\" r=\"50\"/>\n   </g>\n</svg>\n```\n\n<img width=\"100\" height=\"100\" alt=\"before\" src=\"https://github.com/user-attachments/assets/7be0a566-bc96-429a-ab5e-2fa6140fa870\" />\n\n<br>\n<br>\n\nAfter running SVGO on this SVG (`svgo --pretty -i test.svg`), the circle becomes red:\n\n```svg\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\" viewBox=\"0 0 100 100\">\n    <circle cx=\"50\" cy=\"50\" r=\"50\" fill=\"green\" style=\"fill:red\"/>\n</svg>\n```\n\n<img width=\"100\" height=\"100\" alt=\"after\" src=\"https://github.com/user-attachments/assets/77ecc759-13b5-4484-895c-7f955e5e5aa1\" />\n\nThe problem does not occur when [collapseGroups](https://svgo.dev/docs/plugins/collapseGroups/) is disabled.\n\n**Desktop (please complete the following information):**\n\n- SVGO Version 4.1.0\n- Node.js Version v22.23.1\n- OS: Linux (Fedora Workstation 45)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/svg/svgo/pull/2351",
+   "title": "fix(collapseGroups): don't move group style over child's own styles",
+   "state": "open",
+   "author": "AdityaxDeore",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:42Z"
+}

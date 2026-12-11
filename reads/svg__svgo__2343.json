@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/svg/svgo/issues/2343",
+ "repo": "svg/svgo",
+ "number": 2343,
+ "title": "`minifyStyles` writes `]]>` into the CDATA section it creates, letting style content become markup",
+ "state": "open",
+ "author": "j9t",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [],
+ "assignees": [],
+ "body": "(AI-assisted but human-verified and -edited report:)\n\nWhen a style sheet contains `<` or `>`, `minifyStyles` writes the minified CSS as a CDATA section (`plugins/minifyStyles.js`, “preserve cdata if necessary”), but doesn’t check the CSS for `]]>`. A CSS string that holds `]]>`—written escaped in the input, as XML or CSS escapes—ends the section early, and what follows is parsed as markup.\n\n### Repro (SVGO 4.1.0, default preset)\n\n```js\nimport { optimize } from 'svgo';\n\nconst svg = '<svg xmlns=\"http://www.w3.org/2000/svg\"><style>.a:hover{font-family:\"]]&gt;&lt;script&gt;alert(1)&lt;/script&gt;\"}</style><text class=\"a\">x</text></svg>';\nconsole.log(optimize(svg).data);\n```\n\nOutput:\n\n```html\n<svg xmlns=\"http://www.w3.org/2000/svg\"><style><![CDATA[.a:hover{font-family:\"]]><script>alert(1)</script>\"}]]></style><text class=\"a\">x</text></svg>\n```\n\nThe input has no markup in the style element, but in the output, `]]>` closes the CDATA section and `<script>` is an element (in XML and in HTML with inline SVG alike). CSS escapes (`\"\\5d\\5d\\3e \\3c script>…\"`) lead to the same output, as csso decodes them.\n\n### Impact\n\nMarkup injection (and XSS) where untrusted values are placed in SVG style sheets—escaped, so the input is safe—and the SVG is optimized with SVGO. Otherwise, the output is not well-formed XML.\n\n### Suggestion\n\nWhere the minified CSS contains `]]>`, keep it as a text node (which the stringifier escapes) instead of CDATA, or split the section (`]]]]><![CDATA[>`).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/svg/svgo/pull/2344",
+   "title": "fix(minifyStyles): avoid emitting CDATA terminator",
+   "state": "open",
+   "author": "NginxL",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:42Z"
+}

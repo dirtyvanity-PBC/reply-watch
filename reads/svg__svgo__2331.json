@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/svg/svgo/issues/2331",
+ "repo": "svg/svgo",
+ "number": 2331,
+ "title": "cleanupIds breaks SMIL begin/end references (ids with hyphens, lists, end attribute)",
+ "state": "open",
+ "author": "goranai",
+ "assoc": "NONE",
+ "created": "2026-11-23",
+ "updated": "2026-11-23",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`cleanupIds` is in the default preset. It finds ids used in SMIL timing with `regReferencesBegin = /(\\w+)\\.[a-zA-Z]/` in `lib/svgo/tools.js`. That regex has no `g` flag and `\\w` does not match `-`. So:\n\n1. Only the first entry of a list like `begin=\"0s; a.end; b.end\"` is seen. The id in the second entry looks unused and its `id` attribute is removed.\n2. An id with a hyphen is misread. In `begin=\"rain-drop.end\"` the id is read as `drop`. The real id `rain-drop` looks unused and is removed.\n3. The `end` attribute is not looked at at all.\n4. `cleanupIds` renames with `value.replace(`${id}.`, ...)`, which hits the first substring match. With ids `a` and `ba`, the entry `ba.end` can be rewritten when the id `a` is renamed.\n\nThe result is an animation that waits for an element that no longer has that id, so the chain never starts.\n\nReal files use this syntax. For example https://github.com/alexandrtovmach/alexandrtovmach.com/blob/9b1ce6175530458b82d09b47c98e53106e87b2ec/public/favicon.svg has `begin=\"1000ms; start-anim.end + 100ms\"` on `id=\"start-anim\"`, and https://github.com/google-deepmind/reverb/blob/a2a6c289def3459f8623f49512ee1b3d5b8b2190/docs/animations/diagram1.svg has `begin=\"0s; ts4-anim.end + 9s\"` with ids like `ts1-anim`.\n\n**To Reproduce**\n\n```js\nimport { optimize } from 'svgo';\nconst H = '<svg xmlns=\"http://www.w3.org/2000/svg\">';\nconsole.log(optimize(H + '<rect id=\"rain-drop\"/><animate begin=\"rain-drop.end\" attributeName=\"x\" to=\"1\"/></svg>').data);\nconsole.log(optimize(H + '<rect id=\"first\"/><rect id=\"second\"/><animate begin=\"first.end;second.end\" attributeName=\"x\" to=\"1\"/></svg>').data);\nconsole.log(optimize(H + '<rect id=\"a\"/><animate id=\"z\" begin=\"a.end\" end=\"z.begin+5s\" attributeName=\"x\" to=\"1\"/></svg>').data);\n```\n\nOutput on main (31194fb):\n\n```\n<svg ...><rect/><animate begin=\"rain-drop.end\" .../></svg>\n<svg ...><rect id=\"a\"/><rect/><animate begin=\"a.end;second.end\" .../></svg>\n<svg ...><rect id=\"a\"/><animate begin=\"a.end\" end=\"z.begin+5s\" .../></svg>\n```\n\nIn the first line the id `rain-drop` is gone. In the second the id `second` is gone. In the third the id `z` is gone.\n\nI ran the default preset on the favicon.svg linked above. On main 3 of 3 begin references point to an id that is no longer in the file. With the fix 0 of 3.\n\n**Expected behavior**\n\nEvery id used in a `begin` or `end` list is kept and renamed together with its references.\n\n**Desktop**\n\n- SVGO Version: 4.1.0 (main at 31194fb)\n- Node.js Version: 24.19.0\n- OS: Windows 11\n\n**Additional context**\n\nI have a small fix with a regression test ready and will open it as a pull request. It parses each `;` entry of `begin` and `end` and keeps every id found there.\n\nNot covered here: a generated id can collide with an existing id that is not renamed yet (open PR #2238). `prefixIds` has the same kind of problem (#2207, #2208, #2288) and is a different plugin.\n\nValidated with Claude Opus 5.5.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/svg/svgo/pull/2332",
+   "title": "fix(cleanupIds): keep and rename every id in SMIL begin and end lists",
+   "state": "open",
+   "author": "goranai",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:43Z"
+}

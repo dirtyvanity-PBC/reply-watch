@@ -1,0 +1,30 @@
+{
+ "url": "https://github.com/svg/svgo/issues/2338",
+ "repo": "svg/svgo",
+ "number": 2338,
+ "title": "removeEmptyAttrs drops an empty lang or xml:lang, which resets the inherited language",
+ "state": "open",
+ "author": "happyarts",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`removeEmptyAttrs` removes `xml:lang=\"\"` and `lang=\"\"`. An empty language isn't the same as none: per [XML 1.0 §2.12](https://www.w3.org/TR/xml/#sec-lang-tag), `xml:lang=\"\"` means there's no language information, and it overrides the language set by an ancestor (HTML's `lang` works the same way, which SVG 2 refers to). Once it's removed, the element inherits the ancestor's language instead.\n\n**To Reproduce**\n\n```svg\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 20\" lang=\"ja\">\n  <text y=\"15\" lang=\"\">直</text>\n</svg>\n```\n\nThe check in [`plugins/removeEmptyAttrs.js`](https://github.com/svg/svgo/blob/31194fb4b3b592d7a65956f8f3b343b9fd6b80a6/plugins/removeEmptyAttrs.js#L18-L26) keeps only the conditional processing attributes:\n\n```js\nif (\n  value === '' &&\n  // empty conditional processing attributes prevents elements from rendering\n  !attrsGroups.conditionalProcessing.has(name)\n) {\n  delete node.attributes[name];\n}\n```\n\nSo `lang=\"\"` goes, and the text is then in Japanese, which can change the glyphs a browser picks for it, hyphenation, and what a screen reader does. I traced this through the code on `main`; I didn't run SVGO itself.\n\n**Expected behavior**\n\n`xml:lang=\"\"` and `lang=\"\"` stay, like `systemLanguage=\"\"`.\n\n**Desktop (please complete the following information):**\n\n- SVGO Version: 4.1.0 and `main` (31194fb)\n\n**Additional context**\n\nThe maintainer of OXVG suggested reporting it here too (noahbald/oxvg#322), where empty `lang` and `xml:lang` are now kept. This issue was written with the help of an AI assistant (Claude); a human guided and reviewed it.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/svg/svgo/pull/2339",
+   "title": "fix: preserve lang and empty xml:lang attributes",
+   "state": "open",
+   "author": "tonycoder-hub",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:43Z"
+}

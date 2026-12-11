@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/EpicGames/lore/issues/313",
+ "repo": "EpicGames/lore",
+ "number": 313,
+ "title": "Windows: a client of another build often loses the service's refusal and gets os error 10054",
+ "state": "open",
+ "author": "yuhina0515",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [],
+ "assignees": [],
+ "body": "\n## Lore version\nlore 0.15.1-nightly+local (built from main at 01ad6aa0, 2026-12-07; the other build is c205ae8a)\n\n## Installation method\nBuilt from source. rustc 1.100.0, no custom RUSTFLAGS.\n\n## Operating system / architecture\nWindows -- x86_64 (Windows 11 Pro, build 26300)\n\n## Steps to reproduce\n1. Build `lore.exe` from two commits whose message schemas differ, for example c205ae8a and 01ad6aa0. Call them `old\\lore.exe` and `new\\lore.exe`.\n2. In PowerShell, start the old service on a socket of its own:\n   ```\n   $env:LORE_SERVICE_SOCKET = 'lore_service-repro'\n   $env:LORE_GLOBAL_PATH = 'C:\\temp\\lore-repro\\global'\n   $env:LORE_USE_SERVICE = '0'\n   .\\old\\lore.exe service run\n   ```\n3. In a second PowerShell, with the same `LORE_SERVICE_SOCKET` and `LORE_GLOBAL_PATH`, run a relayed command from the new build several times in an empty directory:\n   ```\n   $env:LORE_USE_SERVICE = '1'\n   1..20 | ForEach-Object { .\\new\\lore.exe status 2>&1 | Select-String 'Failed to send' }\n   ```\n4. Optional: `.\\new\\lore.exe service set-external-directory --dry-run C:\\temp\\lore-repro\\newroot` (with `LORE_USE_SERVICE=0`), several times.\n\nThe same happens the other way round (new service, old client). The test\n`cargo test --release -p lore --test service_api -- --exact tests::a_service_refuses_a_client_of_another_build`\nfails about one run in three on this machine.\n\n## Expected vs actual behavior\nExpected: every run prints the refusal:\n`Lore service unavailable: the Lore service is of a build whose messages differ from the client's (...); stop it with `lore service stop` to use a service of the client's build`\n\nActual: about one run in three prints one of these instead, so the user does not learn that they should stop the old service:\n- `Lore service unavailable: the Lore service closed the connection without answering, as a service of an older protocol, or one that is stopping, does; sending the call failed: writing message: An existing connection was forcibly closed by the remote host. (os error 10054)`\n- `receiving the service's hello: An existing connection was forcibly closed by the remote host. (os error 10054)`\n\nCounts on this machine (release builds):\n- old service, new client, `status`: 171 of 500 runs lost the refusal (106 \"closed without answering\", 65 \"receiving the service's hello ... 10054\").\n- new service, old client, `status`: 166 of 500, and 337 of 1000 in a second run.\n- `service set-external-directory --dry-run` against the old service: 31 of 300 runs failed with `[Error] reading the Lore service's status: ... receiving the service's hello: ... (os error 10054)`. The other 269 said \"Would stop the Lore service, of another build, and start none\". I did not run a real move, but it reads the status the same way before the dry-run check, so it should fail the same way instead of stopping the old service.\n- `tests::a_service_refuses_a_client_of_another_build`: 106 of 300 runs failed. `tests::a_service_of_another_build_is_stopped_with_no_restart`: 4 of 1500 failed at the `find_service` call with os error 10054.\n\nWhat I think happens: the service reads the hello, writes the refusal, and closes the connection without reading the call that the client sent right after the hello (`lore/src/remote/connection.rs`, `blocking_read_request`; the client writes hello and call together in `lore/src/remote/call.rs`, `request`). On Windows AF_UNIX, closing a socket with unread data resets the connection, and the client can lose data it has not read yet, including the refusal. A reset before the first byte becomes `Answer::Closed` (`message.rs`, `read_protocol`); a reset inside the frame becomes an internal error (`read_frame`), which `find_service` (`lore/src/service/external_root.rs`) does not treat as a service of another build. The test double `Replier` in `lore/tests/test_util.rs` closes the same way.\n\nOn Linux (WSL2, kernel 6.6) a raw AF_UNIX test with the same pattern lost no refusal in 600 runs, so this looks Windows-only. I did not test macOS.\n\nWhat I tried (local builds only, not a proposed patch):\n- Client sends the call only after the service answers the hello: 0 of 1000 refusals lost against the unchanged old service, and 0 of 300 move dry runs failed. This also helps users whose old service is still running. It adds one round trip per call (not measured).\n- Service reads until the client closes after writing the refusal (no bound): the test passed 298 of 300 (the 2 failures were the 15 second timeout that also happens without the change), but a real service stopped answering after 349 and after 902 refused calls. All later calls and `lore service stop` hung until I killed it. The service runs this read on its blocking pool, which has 2 threads here. So a service-side read needs a time bound, for example like `skip_request` in `lore/src/remote/occupy.rs`.\n\n## Component\nClient (CLI)\n\n## Server context\nNot applicable (local Lore service only).\n\n## Regression?\nNot in a release that I know of. The refusal comes from the service handshake added in 2d13875a.\n\n## Relevant logs or output\n```shell\n[Error] Failed to send command to Lore service because: Lore service unavailable: the Lore service closed the connection without answering, as a service of an older protocol, or one that is stopping, does; sending the call failed: writing message: An existing connection was forcibly closed by the remote host. (os error 10054)\n[Error] Failed to send command to Lore service because: receiving the service's hello: An existing connection was forcibly closed by the remote host. (os error 10054)\n[Error] reading the Lore service's status: reading the Lore service's status: receiving the service's hello: An existing connection was forcibly closed by the remote host. (os error 10054)\n   at lore\\src\\service\\external_root.rs\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "madesroches-ubi/lore",
+   "pushed": "2026-12-10",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "out-of-the-ordinary/lore",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kalpu-24/lore",
+   "pushed": "2026-12-08",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nollbit/lore",
+   "pushed": "2026-12-08",
+   "commits": 23,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TrogonStack/lore",
+   "pushed": "2026-12-08",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "uv.lock"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:44Z"
+}
