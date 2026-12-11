@@ -5,6 +5,7 @@
 #   gh api -X POST repos/dirtyvanity-PBC/reply-watch/actions/workflows/issue-read.yml/dispatches -f ref=main -f inputs[urls]='<url> <url>'
 # and read the result a minute later with
 #   git -C reply-watch fetch origin reads && git -C reply-watch show FETCH_HEAD:reads/<owner>__<repo>__<n>.json
+# A check's job URL in the list saves its log tail instead: reads/<owner>__<repo>__job<job id>.log
 # Copied from dirtyvanity-PBC/oss-contributions (reply-watch/issue-read.yml) by tools/publish-reply-watch.sh; change it there.
 name: issue read
 on:
@@ -31,7 +32,16 @@ jobs:
       - name: Read the issues
         run: |
           mkdir -p "$RUNNER_TEMP/reads"
-          python3 tools/harvest.py read $URLS --out "$RUNNER_TEMP/reads"
+          issues=$(printf '%s\n' $URLS | grep -v '/actions/runs/' || true)
+          [ -z "$issues" ] || python3 tools/harvest.py read $issues --out "$RUNNER_TEMP/reads"
+      # A check's job URL (https://github.com/<o>/<r>/actions/runs/<run>/job/<job>) saves the last 400 lines of its
+      # log as reads/<o>__<r>__job<job>.log: the logs API needs a token, which cloud sessions don't have upstream.
+      - name: Read job logs
+        run: |
+          for u in $(printf '%s\n' $URLS | grep -E '/actions/runs/[0-9]+/job/[0-9]+$' || true); do
+            o=$(echo "$u" | cut -d/ -f4); r=$(echo "$u" | cut -d/ -f5); job=${u##*/}
+            gh api "repos/$o/$r/actions/jobs/$job/logs" 2>&1 | tail -400 > "$RUNNER_TEMP/reads/${o}__${r}__job${job}.log" || true
+          done
       - name: Save to the reads branch
         run: |
           git config user.name "issue read (GitHub Action)"
@@ -41,7 +51,7 @@ jobs:
           else
             git checkout -q --orphan reads && git rm -rqf --cached . && git clean -qfd
           fi
-          mkdir -p reads && cp "$RUNNER_TEMP"/reads/*.json reads/
+          mkdir -p reads && cp "$RUNNER_TEMP"/reads/* reads/
           git add reads
           git diff --cached --quiet && exit 0
           git commit -qm "reads: $(date -u +%FT%H:%MZ)" && git push -q origin HEAD:reads
