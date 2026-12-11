@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/beekeeper-studio/beekeeper-studio/issues/5160",
+ "repo": "beekeeper-studio/beekeeper-studio",
+ "number": 5160,
+ "title": "BUG: Unix Time field popup incorrect (date wrong)",
+ "state": "open",
+ "author": "i-asmian",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "not-night-but"
+  },
+  {
+   "name": "accepted :+1:",
+   "by": "not-night-but"
+  }
+ ],
+ "assignees": [],
+ "body": "In table view, the popup on an unsigned INT field used to store Unix Time values helpfully shows the supposed time it represents - except the calculation on the date is wrong.\n\n**To Reproduce**\nDouble-click on table entity, scroll to unsigned INT field (10 or 11 digits) storing Unix Time value, mouse over and view popup. Here's an example from my DB showing what is wrong with the date shown:\nvalue: 1745019116\npopup text: (1970-01-21T04:43:39:116Z in unixtime)\n\nClearly any actual 1970 date would have less than 9 digits since Unix Time counts from 1970-1-1 (31536000 max) so the date element calculation is wildly wrong. It's a handy popup, so it would be nice if it was accurate. It would also be nice if it was formatted with a space between so that the date was distinct from the time, therefore easier to read. Maybe that's a standard format without a space and separated with a T, but it's not easily human-readable or user-friendly in a GUI.\n\n - OS: Windows 10\n - App Version 6.3.3\n - Database type MySQL\n",
+ "comments": [
+  {
+   "author": "harshdubey1234",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-25",
+   "body": "Thanks for the report, I can reproduce this. The popup passes the raw value to new Date(), which expects milliseconds, so a Unix time in seconds like 1745019116 lands in January 1970. I'm working on a fix and will open a PR shortly."
+  },
+  {
+   "author": "i-asmian",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "Thanks for the quick response. Actually, I was pleasantly surprised by the inference the program had made that this WAS a Unix timestamp, since it's just an unsigned INT field, not a definite date/time field. It was rather ironic that having made that helpful connection, it then calculated the date wrongly.\n\nI've ended up using Beekeeper for just a few hours now, since my webhost unexpectedly turned off access to phpMyAdmin. I'm glad I searched - the webhost were recommending the only alternatives were console access via SSH (!) or MySQL Workbench. That would have been a nightmare learning curve, I suspect. On the one hand, Beekeeper is clearly intuitive enough for me to find my way around to do simple phpMyAdmin-like management VERY quickly, which is great. I didn't expect to find myself putting in a bug report within minutes though LOL!\n\nSo far it looks good. The only other thing that slightly worries me in the GUI is that for a table there is no clear indication of the number of entries in it when you view a list. Nor the number of pages when it's been paginated to 100 view entries, just a next button at the bottom without a final end number. That is something that phpMyAdmin did do correctly... The need to refresh the view after doing SQL commands on a table was a bit of a surprise though, and not intuitive to solve (maybe a hint after you've run the query to refresh the list would help new users).\n"
+  },
+  {
+   "author": "i-asmian",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "Actually, related to this, I've just discovered a more fundamental issue with these data view popups. These potentially helpful Unix Time popups appear on ALL integer fields, including medium and small ints and even enums. Since those aren't large enough (10/11 digits, at least the ones set in my DB) to store a current Unix Time number that is clearly nonsense. Especially popping up on fields set as enums - even ones set to default NULL values. Treating NULL as a 0 to offer a Unix Time number is a terrible bug, not merely incorrect behaviour. :/\n\nAll these popups need fixing so they ONLY show on fields large enough to hold a current Unix Time number (10 digits or more), never appear on enums, and certainly don't equate NULL to 0."
+  },
+  {
+   "author": "Syogo-Suganoya",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-06",
+   "body": "#5210 (for #3327) touches the same tooltip, so a note on what it covers here:\n\n### Covered\n- The unit is now guessed (s / ms / μs / ns), so a seconds value like `1745019116` shows the right date instead of January 1970.\n- The tooltip names the unit (e.g. `as unix seconds`), so a wrong guess is visible.\n\n### Not covered\n- Hiding the tooltip on small ints / enums, as raised above. #5210 doesn't change which columns get a tooltip.\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/beekeeper-studio/beekeeper-studio/pull/5210",
+   "title": "feat: detect unix timestamp precision in integer cell tooltips",
+   "state": "open",
+   "author": "Syogo-Suganoya",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "harshdubey1234"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "JDonaghy/beekeeper-studio",
+   "pushed": "2026-12-04",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src-quadraui/electron-shim.ts",
+    "src-quadraui/loader-hooks.mjs",
+    "src-quadraui/main.ts",
+    "src-quadraui/native.ts",
+    "src-quadraui/package-lock.json",
+    "src-quadraui/package.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:03Z"
+}

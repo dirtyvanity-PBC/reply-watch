@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/beekeeper-studio/beekeeper-studio/issues/5109",
+ "repo": "beekeeper-studio/beekeeper-studio",
+ "number": 5109,
+ "title": "FEAT: Show Password Popup on Connection Failure",
+ "state": "open",
+ "author": "kanmikko",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rathboma"
+  },
+  {
+   "name": "accepted :+1:",
+   "by": "rathboma"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a problem? Please describe.\n\nI'm connecting to a PostgreSQL database using OAuth authentication, where the access token expires every hour.\n\nWhen the token expires, Beekeeper Studio attempts to reconnect using the expired token. To restore the connection, I have to manually open the connection settings and replace the password with a new token.\n\n## Describe the solution you'd like\n\nWhen authentication fails due to an expired password or token, Beekeeper Studio should display a popup allowing the user to enter a new password without having to navigate to the connection settings.\n\nIdeally, the connection would automatically retry using the newly entered password.\n\n## Describe alternatives you've considered\n\nManually updating the password in the connection settings works, but it is inconvenient when the token needs to be refreshed every hour.\n\n## Additional context\n\nThis is particularly useful for databases that use short-lived OAuth access tokens instead of static passwords.\n\n## Database type, if appropriate\n\nPostgreSQL (Databricks Lakebase).\n",
+ "comments": [
+  {
+   "author": "rathboma",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-19",
+   "body": "Thanks, yes that's def annoying. Appreciate the bug report!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/beekeeper-studio/beekeeper-studio/pull/5140",
+   "title": "feat(connection): prompt for password or token on authentication failure (#5109)",
+   "state": "open",
+   "author": "JonathanHerSa",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "JDonaghy/beekeeper-studio",
+   "pushed": "2026-12-04",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src-quadraui/electron-shim.ts",
+    "src-quadraui/loader-hooks.mjs",
+    "src-quadraui/main.ts",
+    "src-quadraui/native.ts",
+    "src-quadraui/package-lock.json",
+    "src-quadraui/package.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:04Z"
+}

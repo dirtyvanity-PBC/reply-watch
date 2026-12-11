@@ -1,0 +1,34 @@
+{
+ "url": "https://github.com/fsspec/gcsfs/issues/1255",
+ "repo": "fsspec/gcsfs",
+ "number": 1255,
+ "title": "Resumable upload fails with HttpError 400 when a non-final chunk is retried after a lost response",
+ "state": "open",
+ "author": "alexanderb14",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jahid90"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened\n\nWriting large files with `GCSFileSystem.open(..., \"wb\")` intermittently fails with:\n\n```\nHttpError: Invalid request.  The number of bytes uploaded is required to be equal or greater than 262144, except for the final request (it's recommended to be the exact multiple of 262144).  The received request contained 6320960 bytes, which does not meet this requirement., 400\n```\n\nWe see this when many processes upload at once (thousands of concurrent writers, each writing through PyTorch Distributed Checkpoint → fsspec → gcsfs). The failure rate grows with load: in one save, several writers failed. The failing chunk sizes were always ~6.3–6.6 MB and never a multiple of 256 KiB.\n\n### Minimal reproduction\n\nThe script below needs only `gcsfs`. It simulates a lost response: GCS receives and stores the chunk, but the client gets a 503 instead of the 308, so gcsfs's own retry logic resends the chunk.\n\n```python\nimport os\nimport sys\n\nimport gcsfs\nimport gcsfs.core\nfrom gcsfs.retry import HttpError\n\nreal_validate = gcsfs.core.validate_response\nlost = []\n\n\ndef lose_first_308(status, contents, path, args):\n    real_validate(status, contents, path, args)\n    if status == 308 and not lost:  # GCS persisted the chunk...\n        lost.append(True)  # ...but the client never sees the reply.\n        raise HttpError({\"code\": 503, \"message\": \"simulated lost response\"})\n\n\ngcsfs.core.validate_response = lose_first_308\n\nfs = gcsfs.GCSFileSystem()\nwith fs.open(sys.argv[1], \"wb\") as f:  # default block size: 5 MiB\n    f.write(os.urandom(6_320_960))  # non-final chunk, not a multiple of 2**18\n    f.write(os.urandom(1_000_000))\nprint(\"unexpected: upload succeeded\")\n```\n\n`python repro.py gs://BUCKET/some/object` → fails with the `HttpError 400` above.\n\nIt also reproduces without any mocking by sending the same chunk twice on one resumable session:\n\n```\nPOST <session>  Content-Range: bytes 0-6320959/*   -> 308, Range: bytes=0-6291455\nPOST <session>  Content-Range: bytes 0-6320959/*   -> 400 (same message)\n```\n\n### Root cause\n\nTwo pieces of gcsfs interact:\n\n1. **`GCSFile._upload_chunk` sends the whole buffer as a non-final chunk.** It uses `chunk = data[:min(l, GCS_MAX_BLOCK_SIZE)]`, which isn't rounded down to a multiple of 256 KiB. Because the buffer is flushed once it *exceeds* `blocksize`, its length depends on the caller's `write()` sizes (6,320,960 bytes with the default 5 MiB block). Choosing an aligned `block_size` therefore does not avoid this. Normally GCS stores only the aligned prefix and replies 308 with a shorter `Range`, and the existing shortfall logic handles the rest.\n2. **`GCSFileSystem._request` is wrapped in `retry_request`.** On a retriable error (5xx, 408, 429, connection or timeout errors) it resends the *identical* POST: same bytes, same `Content-Range` starting at the old offset. It doesn't first ask GCS how much was stored (`Content-Range: bytes */*`), as the resumable upload protocol expects.\n\nIf the first POST's 308 is lost after GCS stored the aligned prefix (6,291,456 bytes), the resend overlaps the stored data. Only the 29,504-byte unaligned tail counts as new. A non-final request with fewer than 262,144 new bytes is invalid, so GCS returns 400, which `retry_request` treats as non-retriable. The file write fails.\n\n### Expected behavior\n\nA transient error during a resumable upload should be recoverable.\n\n### Possible fixes\n\n- **Align non-final chunks** (small change): in `_upload_chunk`, for non-final requests send `chunk_length = (min(l, GCS_MAX_BLOCK_SIZE) // 2**18) * 2**18` and keep the remainder in the buffer. Resending an aligned chunk that GCS already stored gets an idempotent 308 and the upload continues. We verified this: with a 6,291,456-byte (aligned) first chunk, the same simulated lost response recovers and the upload succeeds. GCS also recommends aligned chunks.\n- **Resume from the server's offset** (more complete): when a chunk POST fails with a retriable error, query the session status (`PUT` with `Content-Range: bytes */*`), then resync `offset` and the buffer from the returned `Range` before resending, instead of resending blindly from inside `retry_request`.\n\n### Versions\n\n- gcsfs 2026.2.0 (the `_upload_chunk` and `retry_request` code is unchanged in 2026.10.1)\n- fsspec 2026.2.0\n- aiohttp 3.14.5\n- Python 3.14, Linux\n",
+ "comments": [
+  {
+   "author": "jahid90",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "Thanks for the detailed report and minimal reproducer.\n\nThe chunk alignment fix (rounding non-final chunks in `GCSFile._upload_chunk`\ndown to multiples of 256 KiB) was added in #894 (for #886) and shipped in\n`gcsfs` 2026.6.0 through 2026.10.1 and `main`:\n\n```python\nif not finalizes_upload:\n    chunk_length = (chunk_length // GCS_MIN_BLOCK_SIZE) * GCS_MIN_BLOCK_SIZE\n```\n\nWith that change, your repro sends `bytes 0-6291455/*` (6,291,456 bytes), keeps\nthe remaining 29,504 bytes buffered, retries the aligned range after a dropped\n308, and commits the final chunk without HTTP 400.\n\nCould you test on `gcsfs >= 2026.6.0` (ideally 2026.10.1) and confirm whether\nthe HTTP 400 failures stop? Your second point about querying the session offset\n(`Content-Range: bytes */*`) before retrying instead of resending persisted\nbytes still applies on `main`, so let us know if you still hit retry failures\nafter upgrading.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:03Z"
+}

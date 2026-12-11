@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/terrazzoapp/terrazzo/issues/895",
+ "repo": "terrazzoapp/terrazzo",
+ "number": 895,
+ "title": "Resolver merges $value objects key-by-key, so a later color without alpha inherits the earlier token's alpha",
+ "state": "open",
+ "author": "MIKNOTAURO",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "MIKNOTAURO"
+  }
+ ],
+ "assignees": [],
+ "body": "### Versions\n\n- @terrazzo/parser: 2.10.0\n- @terrazzo/plugin-css: 2.10.0 (not needed to reproduce; the defect is in the parser's resolver)\n\n### Node.js version\n\n24.3.0\n\n### OS + version\n\nmacOS 27.2.1\n\n### Description\n\nWhen a modifier context overrides a color token whose earlier `$value` has an `alpha`, and the overriding `$value` has no `alpha` (an opaque color), the resolved token keeps the **earlier** `alpha`.\n\nLikely cause: `destructiveMerge` in `dist/lib/resolver-utils.js` recurses into every object, including a token's `$value`, so keys missing from the later `$value` survive from the earlier one. Treating any node that has `$value` as a token and replacing it wholesale (recursing only into groups) would avoid it. The same applies to other object values with optional members (e.g. `hex`, or optional sub-values of composite types).\n\nWorkaround on our side: we resolve the document ourselves and feed Terrazzo the already-merged tokens.\n\n### Reproduction\n\n`style.tokens.json`\n\n```json\n{ \"palette\": { \"$type\": \"color\", \"x\": { \"$value\": { \"colorSpace\": \"srgb\", \"components\": [0.5, 0.5, 0.5], \"alpha\": 0.74 } } } }\n```\n\n`brand.tokens.json`\n\n```json\n{ \"palette\": { \"$type\": \"color\", \"x\": { \"$value\": { \"colorSpace\": \"srgb\", \"components\": [0, 0, 0] } } } }\n```\n\n`t.resolver.json`\n\n```json\n{\n  \"version\": \"2025.10\",\n  \"sets\": { \"base\": { \"sources\": [{ \"$ref\": \"style.tokens.json\" }] } },\n  \"modifiers\": { \"brand\": { \"default\": \"none\", \"contexts\": { \"none\": [], \"on\": [{ \"$ref\": \"brand.tokens.json\" }] } } },\n  \"resolutionOrder\": [{ \"$ref\": \"#/sets/base\" }, { \"$ref\": \"#/modifiers/brand\" }]\n}\n```\n\n```ts\nconst { resolver } = await parse([{ src, filename }], { config, logger })\nresolver.apply({ brand: 'none' })['palette.x'].$value.alpha // 0.74  (correct)\nresolver.apply({ brand: 'on' })['palette.x'].$value.alpha   // 0.74  (expected 1 / undefined)\n```\n\n### Expected result\n\nResolver Module 2025.10, §4.1: *\"if a token is declared multiple times, the last occurrence in the array will be the final value\"* (and §6.2: *\"In case of a conflict, take the most recent occurrence\"*). Example 16 in the spec shows the overriding token replacing the earlier one as a whole. The spec has no example with a partial `$value`, but reading \"the final value\" as the last token's value, the result should be opaque (`alpha` 1 / absent), not a mix of both tokens.\n\n### Extra\n\n- [ ] I’m willing to open a PR (see [CONTRIBUTING.md](https://github.com/terrazzoapp/terrazzo/blob/main/CONTRIBUTING.md))",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:04Z"
+}
