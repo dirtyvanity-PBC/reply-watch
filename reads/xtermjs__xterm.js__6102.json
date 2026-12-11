@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/xtermjs/xterm.js/issues/6102",
+ "repo": "xtermjs/xterm.js",
+ "number": 6102,
+ "title": "TimeoutTimer.cancelAndSet performance antipattern",
+ "state": "open",
+ "author": "jerch",
+ "assoc": "MEMBER",
+ "created": "2026-08-13",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "type/debt",
+   "by": "xtermjs-bot[bot]"
+  },
+  {
+   "name": "area/performance",
+   "by": "jerch"
+  }
+ ],
+ "assignees": [],
+ "body": "`TimeoutTimer.cancelAndSet` cancels a running timeout to place immediately a new one. This leads to pressure on the event loop consolidation, as it is done by clearTimeout/setTimout pairs and called in rather high frequency, e.g. from the input write buffer (several hundred times a second for high input).\n\nIn the write buffer we basically need the setTimeout(..., 0) call to place the next chunk processing on the event loop. For this there is a much faster version possible with the help of a message channel, which also omits the tiny wait offset of a zero timeout.\n\nIn `SmoothScrollableElement._scheduleHide` `TimeoutTimer.cancelAndSet` is used to stop a running timer to hide the scrollbars and immediately place it again (basically resetting the delay). This can be done more lightweight with a single timeout and a timestamp being updated, to place a new timeout if the delay is not achieved yet.\n\nSchematically as a singleton macrotask scheduler (untested):\n```typescript\nclass MacrotaskScheduler {\n  static instance: MacrotaskScheduler | null = null;\n  private _pool!: {p1: MessagePort; p2: MessagePort}[];\n  private _poolIndex!: number;\n  private _debounceTimestamps!: Map<string, number>;\n  private _debounceActive!: Set<string>;\n\n  constructor(initialSize = 16) {\n    if (MacrotaskScheduler.instance) {\n      return MacrotaskScheduler.instance;\n    }\n    this._pool = [];\n    this._poolIndex = 0;\n    this._resizePool(initialSize);\n    this._debounceTimestamps = new Map();\n    this._debounceActive = new Set();\n    MacrotaskScheduler.instance = this;\n  }\n\n  private _resizePool(targetSize: number) {\n    const toAdd = targetSize - this._pool.length;\n    for (let i = 0; i < toAdd; i++) {\n      const ch = new MessageChannel();\n      this._pool.push({ p1: ch.port1, p2: ch.port2 });\n    }\n  }\n\n  public queue(callback: Function, delay = 0, signal?: AbortSignal) {\n    if (signal && signal.aborted) return;\n\n    if (delay > 0) {\n      const timeoutId = setTimeout(() => {\n        if (signal) signal.removeEventListener(\"abort\", cancelTimeout);\n        callback();\n      }, delay);\n\n      const cancelTimeout = () => clearTimeout(timeoutId);\n      if (signal) signal.addEventListener(\"abort\", cancelTimeout);\n      return;\n    }\n\n    if (this._poolIndex >= this._pool.length) {\n      this._resizePool(this._pool.length * 2);\n    }\n\n    const slot = this._pool[this._poolIndex++];\n\n    const cleanup = () => {\n      slot.p1.onmessage = null;\n      if (signal) signal.removeEventListener(\"abort\", onAbort);\n      this._poolIndex--;\n    };\n\n    const onAbort = () => cleanup();\n\n    slot.p1.onmessage = () => {\n      cleanup();\n      callback();\n    };\n\n    if (signal) signal.addEventListener(\"abort\", onAbort);\n    slot.p2.postMessage(null);\n  }\n\n  public queueDebounced(key: string, callback: Function, delay: number, signal?: AbortSignal) {\n    if (signal && signal.aborted) return;\n\n    const now = performance.now();\n    this._debounceTimestamps.set(key, now);\n    if (this._debounceActive.has(key)) return;\n    this._debounceActive.add(key);\n\n    const checkWindow = () => {\n      if (signal && signal.aborted) {\n        this._cleanupDebounce(key);\n        return;\n      }\n\n      const lastActivity = this._debounceTimestamps.get(key) || 0;\n      const timePassed = performance.now() - lastActivity;\n\n      if (timePassed >= delay) {\n        this._cleanupDebounce(key);\n        callback();\n      } else {\n        const remainingTime = delay - timePassed;\n        setTimeout(checkWindow, remainingTime);\n      }\n    };\n\n    setTimeout(checkWindow, delay);\n  }\n\n  private _cleanupDebounce(key: string) {\n    this._debounceTimestamps.delete(key);\n    this._debounceActive.delete(key);\n  }\n}\n\nconst schedulerInstance = new MacrotaskScheduler(16);\n\n\n// normal fire and forget\nexport function queueMacrotask(callback: Function, delay = 0, signal?: AbortSignal) {\n  schedulerInstance.queue(callback, delay, signal);\n}\n\n\n// with debouncing within delay\nexport function queueDebouncedMacrotask(key: string, callback: Function, delay = 0, signal?: AbortSignal) {\n  schedulerInstance.queueDebounced(key, callback, delay, signal);\n}\n```",
+ "comments": [
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "I'd like to take this. Here is a prototype that follows your notes from #6110: one shared channel with a fixed handler, and `setImmediate` in Node.\n\n- **`WriteBuffer`**: a new `MacrotaskTimer` in `common/Async.ts` replaces the `TimeoutTimer`. Every timer shares a single queue that is drained by one `MessageChannel` handler, or by `setImmediate` where it exists. Scheduling allocates nothing, cancelling just clears a field, and nested yields avoid the 4 ms clamp on `setTimeout(0)`.\n- **`SmoothScrollableElement._scheduleHide`**: each reveal now moves a deadline instead of calling `cancelAndSet`. There is one `setIfNotSet` timeout, and when it fires early it re-arms for whatever time is left.\n\nMeasured with your #6106 setup: 34 MB of colored `ls -lR` written in 64 KB chunks to a 120×40 DOM-renderer terminal in headless Chromium, timed until the last write callback, with `setTimeout`/`clearTimeout` wrapped to count calls.\n\n| | setTimeout | clearTimeout | wall time (3 runs) |\n|---|---|---|---|\n| master (196f7bc) | 2,577 | 2,517 | 935-975 ms |\n| prototype | 521 | 518 | 845-1,030 ms |\n\nThe hide timer accounted for 2,000 of those pairs and the write buffer for about 57 nested zero-delay timeouts. Chromium's wall time doesn't change measurably, which matches what you saw there. I couldn't run Firefox in my environment, so I don't have a number for the browser where you saw the big cost. The 518 calls that remain all come from `DomRenderer._resetIdleTimer`, which clears and re-arms its 5-minute cursor-blink idle timer on every write. It's the same pattern, and the same deadline fix would apply.\n\n`npm run test-unit`: 2,522 passing.\n\nWould you take this as a PR scoped to the two sites named in this issue, with unit tests for `MacrotaskTimer`? The cursor idle timer could be a follow-up. If you'd rather have a different shape (for example a debounced variant for the hide timer, as in your sketch), I'll follow it.\n\nAI disclosure: the prototype, the measurements and this comment were produced with Claude Code (Claude Opus 5.5).\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/xtermjs/xterm.js/pull/6110",
+   "title": "perf(WriteBuffer): schedule zero-delay reschedule via MessageChannel",
+   "state": "closed",
+   "author": "arsyadal",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/xtermjs/xterm.js/pull/6373",
+   "title": "Schedule inner writes with a MessageChannel instead of a zero timeout",
+   "state": "open",
+   "author": "Torch4084",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "visualcihq/xterm.js",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/visualci.yml",
+    "test/playwright/VisualCI.test.ts"
+   ]
+  },
+  {
+   "fork": "Inkapa/xterm.js",
+   "pushed": "2026-12-06",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "electerm/xterm.js",
+   "pushed": "2026-12-05",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T11:48Z"
+}

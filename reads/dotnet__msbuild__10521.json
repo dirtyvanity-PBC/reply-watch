@@ -1,0 +1,155 @@
+{
+ "url": "https://github.com/dotnet/msbuild/issues/10521",
+ "repo": "dotnet/msbuild",
+ "number": 10521,
+ "title": "[Feature Request]: `WriteLinesToFile` should support specifying a UTF8 encoding that doesn't write a BOM",
+ "state": "open",
+ "author": "baronfel",
+ "assoc": "MEMBER",
+ "created": "2024-08-14",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "maridematte"
+  },
+  {
+   "name": "Feature Request",
+   "by": "baronfel"
+  },
+  {
+   "name": "Priority:3",
+   "by": "maridematte"
+  },
+  {
+   "name": "triaged",
+   "by": "maridematte"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\n`WriteLinesToFile` accepts an `Encoding` metadata that is a name that's passed to `System.Text.Encoding.GetEncoding`. There is no BCL name for `UTF-8 with no BOM`, so users cannot easily request files be written in this encoding.\n\n### Background and Motivation\n\nBOMs are not generally considered good things to require these days, and many systems (especially those that interact with Linux hosts/tools) have moved away from them because said tools don't handle BOMs well.\r\n\r\nWe should at least have a supported and documented way to skip BOM emission.\n\n### Proposed Feature\n\nWe should support a string like `UTF8-no-bom` or similar for the `Encoding` metadata of the `WriteLinesToFile` Task so that users have an accepted way to write without BOMs. And/or the runtime should provide a named lookup that does the same.\n\n### Alternative Designs\n\n_No response_",
+ "comments": [
+  {
+   "author": "newmasterSG",
+   "assoc": "NONE",
+   "date": "2024-11-26",
+   "body": "@baronfel Hi, can I take this issue?"
+  },
+  {
+   "author": "baronfel",
+   "assoc": "MEMBER",
+   "date": "2024-11-26",
+   "body": "Yes, that would be great - though we will likely need to coordinate with @terrajobst about what the name for a proper 'UTF8 without BOM' encoding might be for the whole platform to help ensure consistency.\n"
+  },
+  {
+   "author": "KalleOlaviNiemitalo",
+   "assoc": "NONE",
+   "date": "2024-11-26",
+   "body": "The WriteLinesToFile task already uses UTF-8 without BOM if the Encoding parameter is not set.  I disagree with \"users cannot easily request files be written in this encoding\".\n\n<https://github.com/dotnet/msbuild/blob/43a24969a23bd2dd76cd26be26210e2afcd0595e/src/Tasks/FileIO/WriteLinesToFile.cs#L21-L22>\n<https://github.com/dotnet/msbuild/blob/43a24969a23bd2dd76cd26be26210e2afcd0595e/src/Tasks/FileIO/WriteLinesToFile.cs#L83-L95>\n\nAFAICT, it worked like that already \"Initial code commit\":\n\n<https://github.com/dotnet/msbuild/blob/a6069f840ef13ffb7a8038f53c6740ff95751ba4/src/XMakeTasks/FileIO/WriteLinesToFile.cs#L86-L98>\n<https://github.com/dotnet/msbuild/blob/a6069f840ef13ffb7a8038f53c6740ff95751ba4/src/XMakeTasks/FileIO/WriteLinesToFile.cs#L113-L123>\n\nThis behaviour hasn't been documented at <https://learn.microsoft.com/en-us/visualstudio/msbuild/writelinestofile-task?view=vs-2022> though."
+  },
+  {
+   "author": "newmasterSG",
+   "assoc": "NONE",
+   "date": "2024-11-26",
+   "body": "Is this problem solved?"
+  },
+  {
+   "author": "terrajobst",
+   "assoc": "NONE",
+   "date": "2024-11-26",
+   "body": "@baronfel \n\n> Yes, that would be great - though we will likely need to coordinate with [@terrajobst](https://github.com/terrajobst) about what the name for a proper 'UTF8 without BOM' encoding might be for the whole platform to help ensure consistency.\n\nFWIW, in .NET we default to writing UTF8 without BOM:\n\n```C#\nFile.WriteAllText(\"P:\\\\test.default.txt\", message); // Writes UTF8 without BOM\nFile.WriteAllText(\"P:\\\\test.UTF8.txt\", message, Encoding.UTF8); // Writes UTF8 with BOM\nFile.WriteAllText(\"P:\\\\test.explicit.txt\", message, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)); Same as default\n```"
+  },
+  {
+   "author": "newmasterSG",
+   "assoc": "NONE",
+   "date": "2024-11-27",
+   "body": "May need this issue to close?"
+  },
+  {
+   "author": "KalleOlaviNiemitalo",
+   "assoc": "NONE",
+   "date": "2024-11-27",
+   "body": "This still needs a doc change.  <https://learn.microsoft.com/en-us/visualstudio/msbuild/writelinestofile-task?view=vs-2022#task-parameters> says:\n\n> `Encoding`\n>\n> Optional String parameter. Selects the character encoding, for example, \"Unicode\". Default is UTF-8.  See also [Encoding](https://learn.microsoft.com/en-us/dotnet/api/system.text.encoding).\n\nIt should say that the default is UTF-8 without BOM, but specifying \"UTF-8\" means Encoding.GetEncoding(\"UTF-8\"), which then includes a BOM.  One could also add a recommendation on whether to use a BOM.\n"
+  },
+  {
+   "author": "baronfel",
+   "assoc": "MEMBER",
+   "date": "2024-11-27",
+   "body": "I'm uncomfortable with there not being an explicit way to declare UTF8 without BOM' via the Encoding metadata - that's why I wrote the issue in the first place. The presence of a default doesn't mean that we can skip the explicit version of that same default. \n\n@terrajobst that's why I tagged you here - we need a name for the concept and I didn't want to make names without some kind of discussion, because I could see other encoding-parsing places in the runtime wanting this level of explicitness. "
+  },
+  {
+   "author": "terrajobst",
+   "assoc": "NONE",
+   "date": "2024-12-10",
+   "body": "Both VS Code and Sublime call it\n\n* UTF8 (`utf8`)\n* UTF8 with BOM  (`utf8bom`)\n\nVisual Studio calls it (File | Save As | Save with Encoding)\n\n* UTF8 with signature\n* UTF8 without signature\n\nThe .NET Encoding APIs refer to the BOM as `UTF8Identifier`.\n\nFor the MSBuild task I see two options:\n\n* Add another bool property, like `EmitUTF8Identifier`\n* Special encoding syntax\n\nIf you go with a secondary property, I'd follow the BCL naming conventions. If you go with a special string, I'd probably follow VS Code. Not sure how you feel about which value is the default; if you want `UTF8` to mean \"UTF8 with BOM\" then I'd probably go with `UTF8_no_bom` or something like this.\n\n/cc @GrabYourPitchforks @tarekgh \n"
+  },
+  {
+   "author": "tarekgh",
+   "assoc": "MEMBER",
+   "date": "2024-12-10",
+   "body": "> The .NET Encoding APIs refer to the BOM as UTF8Identifier\n\nThat is right. I want to point out encoding support a property called [`Preamble`](https://learn.microsoft.com/en-us/dotnet/api/system.text.utf8encoding.preamble?view=net-9.0). This property was introduced in net core 3.0. So, it looks to me we preferred the name `Preamble`?\n\n> Add another bool property, like EmitUTF8Identifier\n\nI like this option more, but I prefer the name `EmitUTF8Bom` more. I know this is not consistent with previous names, but users recognize `BOM` more than other naming. "
+  },
+  {
+   "author": "terrajobst",
+   "assoc": "NONE",
+   "date": "2024-12-10",
+   "body": "Works for me.\n\nAny thoughts on what the default should be?"
+  },
+  {
+   "author": "tarekgh",
+   "assoc": "MEMBER",
+   "date": "2024-12-10",
+   "body": "> Any thoughts on what the default should be?\n\nI prefer to turn off BOM by default. The reason stated above ` many systems (especially those that interact with Linux hosts/tools) have moved away from them because said tools don't handle BOMs well.` which I agree with.  "
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "newmasterSG, are you still working on this? If not, I'd like to pick it up. I don't see a PR for it yet.\n\n**Proposal**\n• Add an optional `EmitUTF8Bom` parameter to `WriteLinesToFile`, nullable (`bool?`, or a string parsed as a bool) so that leaving it unset keeps today's behavior exactly: no `Encoding` means UTF-8 without a BOM, and `Encoding=\"UTF-8\"` still writes one. That deliberately differs from tarekgh's \"off by default\", because flipping `Encoding=\"UTF-8\"` to no BOM would change the output of existing builds.\n• `EmitUTF8Bom=\"false\"` with a UTF-8 `Encoding`: write `new UTF8Encoding(false)`, so you can be explicit without relying on the default.\n• `EmitUTF8Bom=\"true\"` without an `Encoding`: write UTF-8 with a BOM.\n• Set together with a non-UTF-8 `Encoding`: log a warning and ignore it, rather than failing the build.\n• `WriteOnlyWhenDifferent`: `FilesAreIdentical` already accounts for the preamble, so a file only \"differs\" when the BOM itself changes.\n• Append mode (the default, `Overwrite=\"false\"`): the BOM is written only when the file is new or empty, as `AppendAllText` does today.\n\n**Tests, if you're happy for me to take it:** the four combinations above, the incremental case with the BOM added and removed, appending to an existing file, plus the existing `WriteLinesToFile_Tests`. The task's XSD entry would change too.\n\nDoes `EmitUTF8Bom`, with unset meaning unchanged, work for you, or would you prefer the special encoding-name approach baronfel first described?\n\n_I worked on this with an AI assistant (Claude); I'll answer review questions myself._\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n"
+  }
+ ],
+ "comment_count": 13,
+ "prs": [],
+ "claims": [
+  "newmasterSG",
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "OvesN/msbuild",
+   "pushed": "2026-12-10",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/maestro-branches.json",
+    ".github/skills/maestro-pr-triage/SKILL.md",
+    ".github/skills/maestro-pr-triage/references/case-catalog.jsonl",
+    ".github/skills/maestro-pr-triage/references/historical-resolutions.md",
+    ".github/workflows/agentics-maintenance.yml",
+    ".github/workflows/maestro-pr-advisor.agent.lock.yml",
+    ".github/workflows/maestro-pr-advisor.agent.md",
+    ".github/workflows/maestro-pr-dispatcher.yml",
+    ".github/workflows/maestro-pr-fixer.agent.lock.yml",
+    ".github/workflows/maestro-pr-fixer.agent.md",
+    ".github/workflows/maestro-tier1-automation.yml",
+    ".github/workflows/scripts/Find-MaestroPrecedents.ps1",
+    ".github/workflows/scripts/Get-MaestroPrFailures.ps1",
+    ".github/workflows/scripts/Invoke-MaestroVersionBump.ps1",
+    ".github/workflows/scripts/MaestroAutomationCommon.psm1",
+    ".github/workflows/scripts/Test-MaestroAdvisorOutput.ps1",
+    ".github/workflows/scripts/Test-MaestroCleanChecks.ps1",
+    ".github/workflows/scripts/Test-MaestroFixDiff.ps1",
+    ".github/workflows/scripts/Test-MaestroFlakyFailure.ps1",
+    ".github/workflows/scripts/Test-MaestroPrEligible.ps1",
+    ".github/workflows/scripts/tests/MaestroAdvisor.Tests.ps1",
+    ".github/workflows/scripts/tests/MaestroStage2.Tests.ps1",
+    ".github/workflows/shared/maestro-copilot-auth.md",
+    ".github/workflows/shared/maestro-ledger.md",
+    "documentation/specs/proposed/maestro-pr-automation.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T11:46Z"
+}

@@ -1,0 +1,114 @@
+{
+ "url": "https://github.com/grafana/grafana/issues/94826",
+ "repo": "grafana/grafana",
+ "number": 94826,
+ "title": "Table Sparklines: option to apply a shared min, max, soft min, soft max, across all cells in a row, column, or entire table",
+ "state": "open",
+ "author": "skeagy",
+ "assoc": "NONE",
+ "created": "2024-10-16",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "type/feature-request",
+   "by": "grafana-issues-bot[bot]"
+  },
+  {
+   "name": "help wanted",
+   "by": "fastfrwrd"
+  },
+  {
+   "name": "area/panel/table",
+   "by": "grafana-issues-bot[bot]"
+  },
+  {
+   "name": "area/field/overrides",
+   "by": "grafana-issues-bot[bot]"
+  },
+  {
+   "name": "automated-triage",
+   "by": "grafana-issues-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please only use this template for submitting feature requests -->\n\n**Why is this needed**:\n\nSparklines in table cells efficiently convey timeseries data and we often want to visually compare signal sizes across adjacent cells. An important reason for visualizations is to make it easier to spot outliers, the \"needle in a haystack\", and treating each cell independently (for min, max, soft min, soft max) works against this goal. Here is an example:\n\n![Image](https://github.com/user-attachments/assets/000bfb1d-7f36-42c1-981a-5ab47b337439)\n\nIn this case, the columns have different units, so it wouldn't make sense to keep the same min, max, soft min, soft max across all the columns. But it does make sense to apply for each column a single min, max, soft min, and soft max that is shared across all cells in the column.  We should not see signal spikes in a column that visually look the same even though they have 1000x different magnitude than other values in the column we are trying to compare.\n\n[Add a description of the problem the feature is trying to solve.]\n\nAnother way to think of this: when multiple lines are plotted in the same timeseries chart with a legend to distinguish them, we don't have a separate Y-axis range for every separate line. It is possible for special cases to make a second Y-axis, but the issue here is not related to that. A table with sparklines is a more understandable way to present a bunch of lines that would be too busy on the same timeseries chart. We have more space for more metadata in adjacent table columns and we can scroll down for more rows rather than seeing a bunch of lines on top of each other. It does not make sense to have all different ranges for graphs of the same type of signals we are trying to compare. We want to normalize the data within a column, or row, or the entire table, depending on what data are presented in the table.\n\nEven if soft min/max are supported (which solves the problem of 1000x smaller signals looking important), we still need a way to visually show the difference between 32 Mbps and 2 Mbps and not make them look like the same amplitude in the sparklines. That is why a single min and max value must be calculated across multiple cells (i.e. all cells in a row, a column, or entire table) when the setting is 'auto'.\n\n\n**What would you like to be added**:\n\nSupport an option to calculate these attributes {min, max, soft min, soft max} on a per-column, per-row, or per-table basis. Per-table can be supported by simply using the configured values for min, max, soft min, and soft max from the All section of a table edit. Per-column can be supported by setting {min, max, soft min, soft max} as overrides in the table edit.\n\nI don't know how to represent the {min, max, soft min, soft max} on a per-row basis.\n\nWhen the value for min or max is 'auto', then we need to look at all data (either row, column, or entire table) to determine the appropriate values.\n\n\n**Who is this feature for?**\n\nThis feature is for users who need to look at tables with many sparklines and visually identify the important signals and outliers and correlate spikes over time across different signals.\n",
+ "comments": [
+  {
+   "author": "skeagy",
+   "assoc": "NONE",
+   "date": "2024-10-18",
+   "body": "this is with grafana-11.2.0-r0 on Alpine Linux"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-03-22",
+   "body": "This issue has been automatically marked as stale because it has not had activity in the last year. It will be closed in 30 days if no further activity occurs. Please feel free to leave a comment if you believe the issue is still relevant. Thank you for your contributions!"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-04-21",
+   "body": "This issue has been automatically closed because it has not had any further activity in the last 30 days. Thank you for your contributions!"
+  },
+  {
+   "author": "fastfrwrd",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-30",
+   "body": "We should address shared per-column scaling in the Table panel through the existing **Field min/max** standard option.\n\nWhen enabled for a `FieldType.frame` field, calculate a shared minimum and maximum across the numeric values in its nested sparklines. Every repeated sparkline in that field should use those bounds; different fields should calculate independent ranges.\n\nFor example, sparklines containing values 0–10 and 100–200 in the same field should both use a 0–200 range.\n\nImplement this in shared field range handling, then ensure Table sparkline rendering respects the result. `calculateRange` in `packages/grafana-data/src/field/fieldOverrides.ts` currently restricts automatic range calculation to numeric fields.\n\nExplicit Min/Max settings should retain precedence. Tests should cover shared bounds, independent fields, empty/null values, and existing numeric-field behavior.\n\nThis addresses the shared per-column range use case. Per-row/per-table scaling and soft bounds remain separate aspects of the broader request."
+  },
+  {
+   "author": "fastfrwrd",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-30",
+   "body": "We should target Grafana 14 for this change, since users may perceive the change in sparkline scaling as a breaking change.\n\nThe simplest rollout may be to build it behind `table.refreshNewFeatures`. That could let us make it available in Grafana Cloud sooner while targeting Grafana 14 for the broader release.\n"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "I'd like to take this, using the narrower scope fastfrwrd described: a shared per-column range for sparkline cells, behind `table.refreshNewFeatures`.\n\n**What I'd change**\n• In `calculateRange` (`fieldOverrides.ts`), sparkline columns are `FieldType.frame`, so today they return before any range is computed, and each cell scales to its own data. For a frame field whose min or max is left on auto, I'd compute the range once across the numeric value field of every nested frame in the column, and use it as the field's range.\n• An explicit Min/Max on the field (or an override) keeps precedence, exactly as for number fields. Per-row ranges, per-table ranges and soft min/max stay out of scope.\n• The table's sparkline cell would read that range when the feature toggle is on, so behavior without the toggle is unchanged.\n\n**Tests:** unit tests for `calculateRange` with frame fields (auto, explicit min, explicit max, mixed nulls), and a table panel test showing two rows with different scales sharing one axis when the toggle is on and keeping their own scales when it's off.\n\nDoes that match what you had in mind, and is Grafana 14 behind the toggle still the right target?\n\n_I worked on this with an AI assistant (Claude), and I'll review and test the change myself before opening a PR._\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [
+  {
+   "url": "https://github.com/grafana/grafana/pull/76125",
+   "title": "SparklineCell: Display absolute value",
+   "state": "closed",
+   "author": "domasx2",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/grafana/grafana/pull/137267",
+   "title": "Table: Share sparkline range across a column when Field min/max is enabled",
+   "state": "closed",
+   "author": "hnrydvd",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/grafana/grafana/pull/139700",
+   "title": "Table: Share sparkline range across a column with Field min/max",
+   "state": "closed",
+   "author": "laskarhussainfahad",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "kyu-fg/grafana",
+   "pushed": "2026-12-10",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/workflows/codeql-cli.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T11:48Z"
+}

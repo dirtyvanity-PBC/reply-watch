@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/dotnet/runtime/issues/64539",
+ "repo": "dotnet/runtime",
+ "number": 64539,
+ "title": "File.CopyTo: experiment with truncation and pre-allocation",
+ "state": "open",
+ "author": "adamsitnik",
+ "assoc": "MEMBER",
+ "created": "2022-01-31",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "area-System.IO",
+   "by": ""
+  },
+  {
+   "name": "tenet-performance",
+   "by": "adamsitnik"
+  },
+  {
+   "name": "help wanted",
+   "by": ""
+  }
+ ],
+ "assignees": [],
+ "body": "In a very small experiment that I've performed in #61676 I've observed up to x2 perf gains that were rather specific to ext4 File System (which is the default on Linux?).\r\n\r\nAs pointed by @tmds in https://github.com/dotnet/runtime/pull/61676#issuecomment-971433175 large part of the gains was simply undoing the cost of `ftruncate`.\r\n\r\nFor  `File.Copy($srcPath, $destPath, overwrite: true)`, `ftruncate` is currently always performed before copying the file. It's not obvious, as it's a side effect of using `FileMode.Create` here:\r\n\r\nhttps://github.com/dotnet/runtime/blob/c091dc3b634d47b02f2041542a93fd8870ed1ba8/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs#L24\r\n\r\nthe actual sys-call is performed here:\r\n\r\nhttps://github.com/dotnet/runtime/blob/c091dc3b634d47b02f2041542a93fd8870ed1ba8/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs#L410-L414\r\n\r\nIt would be great to dig in more into that and see if we could make `File.Copy($srcPath, $destPath, overwrite: true)` faster by delaying the truncation to happen after file copying ends. I've done some quick experiment and I've observed up to 5x gain for large files on ext4. Another aspect of the experiment would be to measure the gains of file preallocation for cases when new files are being created.\r\n\r\nThe person who is willing to work on this issue should measure the performance using both `ext4` and `btrfs` file systems and ensure that whatever changes we made don't regress any of the file systems. ",
+ "comments": [
+  {
+   "author": "ghost",
+   "assoc": "NONE",
+   "date": "2022-01-31",
+   "body": "Tagging subscribers to this area: @dotnet/area-system-io\nSee info in [area-owners.md](https://github.com/dotnet/runtime/blob/main/docs/area-owners.md) if you want to be subscribed.\n<details>\n<summary>Issue Details</summary>\n<hr />\n\nIn a very small experiment that I've performed in #61676 I've observed up to x2 perf gains that were rather specific to ext4 File System (which is the default on Linux?).\r\n\r\nAs pointed by @tmds in https://github.com/dotnet/runtime/pull/61676#issuecomment-971433175 large part of the gains was simply undoing the cost of `ftruncate`.\r\n\r\n`ftruncate` is currently always performed before copying the file. It's not obvious, as it's a side effect of using `FileMode.Create` here:\r\n\r\nhttps://github.com/dotnet/runtime/blob/c091dc3b634d47b02f2041542a93fd8870ed1ba8/src/libraries/System.Private.CoreLib/src/System/IO/FileSystem.Unix.cs#L24\r\n\r\nthe actual sys-call is performed here:\r\n\r\nhttps://github.com/dotnet/runtime/blob/c091dc3b634d47b02f2041542a93fd8870ed1ba8/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs#L410-L414\r\n\r\nIt would be great to dig in more into that and see if we could make `File.Copy($srcPath, $destPath, overwrite: true)` faster by delaying the truncation to happen after file copying ends. I've done some quick experiment and I've observed up to 5x gain for large files on ext4. Another aspect of the experiment would be to measure the gains of file preallocation for cases when new files are being created.\r\n\r\nThe person who is willing to work on this issue should measure the performance using both `ext4` and `btrfs` file systems and ensure that whatever changes we made don't regress any of the file systems. \n\n<table>\n  <tr>\n    <th align=\"left\">Author:</th>\n    <td>adamsitnik</td>\n  </tr>\n  <tr>\n    <th align=\"left\">Assignees:</th>\n    <td>-</td>\n  </tr>\n  <tr>\n    <th align=\"left\">Labels:</th>\n    <td>\n\n`area-System.IO`, `tenet-performance`, `up-for-grabs`, `untriaged`\n\n</td>\n  </tr>\n  <tr>\n    <th align=\"left\">Milestone:</th>\n    <td>Future</td>\n  </tr>\n</table>\n</details>"
+  },
+  {
+   "author": "dotnet-policy-service[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-19",
+   "body": "Due to lack of recent activity, this issue has been marked as a candidate for backlog cleanup.  It will be closed if no further activity occurs within 14 more days. Any new comment (by anyone, not necessarily the author) will undo this process.\n\nThis process is part of our [issue cleanup automation](https://github.com/dotnet/runtime/blob/main/docs/issue-cleanup.md).\n<!-- Policy app identification https://img.shields.io/static/v1?label=PullRequestIssueManagement. -->"
+  },
+  {
+   "author": "dotnet-policy-service[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-19",
+   "body": "Due to lack of recent activity, this issue has been marked as a candidate for backlog cleanup.  It will be closed if no further activity occurs within 14 more days. Any new comment (by anyone, not necessarily the author) will undo this process.\n\nThis process is part of our [issue cleanup automation](https://github.com/dotnet/runtime/blob/main/docs/issue-cleanup.md).\n<!-- Policy app identification https://img.shields.io/static/v1?label=PullRequestIssueManagement. -->"
+  },
+  {
+   "author": "dotnet-policy-service[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-16",
+   "body": "This issue will now be closed since it had been marked `no-recent-activity` but received no further activity in the past 14 days. It is still possible to reopen or comment on the issue, but please note that the issue will be locked if it remains inactive for another 30 days.\n<!-- Policy app identification https://img.shields.io/static/v1?label=PullRequestIssueManagement. -->"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "I'd like to pick this up, and wanted to check the design with you before opening a PR.\n\n**What I measured** (native C, Linux ext4, glibc 2.39, `sendfile` copy like `SystemNative_CopyFile`; median of 7 runs, destination re-created before each run):\n\n| Case | Today (`O_TRUNC` at open) | Truncate after copy | Preallocate + truncate after |\n|---|---|---|---|\n| overwrite 1 MB | 0.84 ms | 0.22 ms | 0.24 ms |\n| overwrite 64 MB | 56.0 ms | 17.9 ms | 14.5 ms |\n| overwrite 512 MB | 478 ms | 103 ms | 111 ms |\n| new file 64 MB | 16.6 ms | n/a | 14.2 ms |\n| new file 512 MB | 131 ms | n/a | 120 ms |\n\nSo on ext4, deferring the truncate is the big win for `overwrite: true` (3-4.6x), and preallocation is a smaller one (about 8-15%) for new files, which matches what adamsitnik and tmds saw in #61676.\n\n**Proposed change** (Unix only; the `FICLONE` and macOS `fcopyfile` paths stay as they are):\n1. In `FileSystem.Unix.CopyFile`, open the destination with `FileMode.OpenOrCreate` instead of `FileMode.Create` when `overwrite` is true, so it is no longer truncated up front.\n2. After `Interop.Sys.CopyFile` succeeds, set the destination length to the source length (`ftruncate`), so a longer old file never keeps a stale tail.\n3. For a new or shorter destination, preallocate the source length first (`fallocate` with `FALLOC_FL_KEEP_SIZE`, ignoring `EOPNOTSUPP`), behind a size threshold if small files show no gain.\n4. Keep today's exceptions and permissions behavior: same open flags otherwise, same `FileShare.None` lock, same mode bits.\n\n**What I'd check before the PR:** ext4, xfs and btrfs (loopback images on Linux) and tmpfs, small to large files, overwrite vs new; a BenchmarkDotNet case in dotnet/performance if you want coverage there; tests that an overwrite with a shorter source leaves the exact source length and contents, and that a failed copy still throws.\n\n**One behavior question:** if the copy fails halfway, today the destination is left truncated with partial new data; with this change it could be partial new data followed by old data. Is that acceptable, or should a failure path truncate the destination to the bytes written?\n\nWould you take a PR along these lines?\n\n_I worked on this with an AI assistant (Claude); the numbers come from the benchmark I ran, and I'll answer review questions myself._\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/dotnet/runtime/pull/61676",
+   "title": "File.CopyTo: try to pre-allocate disk space for large destination files",
+   "state": "closed",
+   "author": "adamsitnik",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Digiex/dotnet-runtime-xenon",
+   "pushed": "2026-12-10",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T11:45Z"
+}
