@@ -4,10 +4,11 @@
 name: reply watch
 on:
   schedule:
-    - cron: "4,19,34,49 * * * *"   # GitHub may delay or drop scheduled runs; the OSS run also dispatches this
+    # GitHub drops most of these (1 or 2 of 96 a day fired, 12-06 to 12-11); forge's clock (clock.json, every 20 min at
+    # most, from an hourly task) and the clock tasks here dispatch it too. No self-dispatch loop since 2026-12-11.
+    - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
 permissions:
-  actions: write
   contents: write
   pull-requests: write
   issues: write
@@ -28,7 +29,6 @@ jobs:
           if git fetch -q origin watch-state; then git show FETCH_HEAD:tracking/watch-state.json > tracking/watch-state.json; fi
       - run: |
           python3 tools/reply_watch.py --search
-          cp reply-watch-young.txt "$RUNNER_TEMP/" 2>/dev/null || true
       # Ines Calder, 2026-12-11: the merge sweep's listing (tools/merge_sweep.py). Cloud sessions can't read upstream
       # PRs, so this run reads them (one GraphQL search) and the daily "Merge sweep" task reads tracking/sweep.json
       # from the watch-state branch. A failure here warns and never stops the reply watch.
@@ -51,6 +51,15 @@ jobs:
             echo "::warning::no open reply-inbox PR; opening an issue instead"
             gh api "repos/${{ github.repository }}/issues" -f title="Reply watch: upstream activity" -F body=@reply-watch-report.md --jq .html_url
           fi
+      # John, 2026-12-11: the status page follows a merge, opened PR, close or maintainer comment, at most one refresh
+      # per 15 minutes. News inside that window is held in the state (_page_pending) and sent by the next run after it,
+      # so it is coalesced, not dropped (tools/reply_watch.py page_step). The token (secret OSS_DISPATCH_TOKEN, a
+      # fine-grained token for oss-contributions with Actions read and write only) is John's; without it news is held.
+      # Runs before the state is saved, so what it holds is saved too.
+      - name: Refresh the status page on news
+        env:
+          DISPATCH_TOKEN: ${{ secrets.OSS_DISPATCH_TOKEN }}
+        run: python3 tools/reply_watch.py --page
       # Wren, 2026-12-07: the org ruleset now requires a pull request for main (runs failed from 03:01 UTC), so the
       # state lives on its own branch, watch-state, which no ruleset covers. main's copy is only the first baseline.
       - name: Save state if changed
@@ -69,31 +78,3 @@ jobs:
           git add tracking/watch-state.json
           git diff --cached --quiet && exit 0
           git commit -qm "reply watch: state" && git push -q origin HEAD:watch-state
-      # John, 2026-12-11: "dispatch metrics.yml whenever it sees a new merge, opened PR, close or maintainer comment, so
-      # the page is never more than about 15 minutes behind." metrics.yml's own gate still skips a dispatch within 10
-      # minutes of another refresh, and the clock tasks' tools/page_refresh.py stay the backstop. The token (secret OSS_DISPATCH_TOKEN, a
-      # fine-grained token for oss-contributions with Actions read and write only) is John's; without it this only
-      # says what it would have done.
-      - name: Refresh the status page on news
-        env:
-          DISPATCH_TOKEN: ${{ secrets.OSS_DISPATCH_TOKEN }}
-        run: |
-          news=$(cat reply-watch-page.txt 2>/dev/null || true)
-          [ -n "$news" ] || { echo "no page news"; exit 0; }
-          if [ -z "$DISPATCH_TOKEN" ]; then
-            echo "::notice::page news ($news), but no OSS_DISPATCH_TOKEN secret yet; the clock tasks' page_refresh.py covers it"
-            exit 0
-          fi
-          wfs="metrics.yml"
-          case " $news " in *" merged "*) wfs="metrics.yml showcase.yml" ;; esac   # a merge also syncs the profile
-          for wf in $wfs; do
-            GH_TOKEN="$DISPATCH_TOKEN" gh api -X POST "repos/dirtyvanity-PBC/oss-contributions/actions/workflows/$wf/dispatches" \
-              -f ref=main && echo "dispatched $wf: $news" || echo "::warning::dispatch of $wf failed ($news)"
-          done
-      # Hazel, 2026-12-07: CI answers a new PR within minutes, and a red check there is ours to fix fast. While a PR opened in the last 45 minutes is open, look again in 10 minutes. It stops on its own.
-      - name: Look again soon while a PR is new
-        run: |
-          n=$(cat "$RUNNER_TEMP/reply-watch-young.txt" 2>/dev/null || echo 0)
-          [ "$n" -gt 0 ] || exit 0
-          sleep 600
-          gh api -X POST "repos/${{ github.repository }}/actions/workflows/reply-watch.yml/dispatches" -f ref=main

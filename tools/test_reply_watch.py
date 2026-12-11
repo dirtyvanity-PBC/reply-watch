@@ -1,4 +1,5 @@
 """Reply watch picks the right items and reports maintainer activity, not our own."""
+import json
 import os
 import re
 import sys
@@ -7,7 +8,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime as dt  # noqa: E402
 import reply_watch  # noqa: E402
-from reply_watch import carried, changes, human, is_invite, is_bot, items, page_news, young  # noqa: E402
+from reply_watch import carried, changes, human, is_invite, is_bot, items, page_news, page_plan  # noqa: E402
 
 CSV = """date,repo,issue_url,branch,status,notes
 2026-12-01,a/b,https://github.com/a/b/issues/1,,watch,"first look"
@@ -43,16 +44,6 @@ class Carried(unittest.TestCase):
     def test_open_items_stay_until_closed(self):
         old = {"a/b#1": dict(BASE), "a/b#2": dict(BASE, state="closed"), "c/d#3": {"state": "open", "comments": 0}}
         self.assertEqual(carried(old), {("a/b", 1): "pr", ("c/d", 3): "issue"})
-
-
-class Young(unittest.TestCase):
-    def test_only_open_prs_opened_recently(self):
-        now = dt.datetime(2026, 12, 7, 19, 0, tzinfo=dt.timezone.utc)
-        state = {"a/b#1": dict(BASE, opened="2026-12-07T18:28:09Z"),
-                 "a/b#2": dict(BASE, opened="2026-12-07T17:00:00Z"),
-                 "a/b#3": {"state": "open", "opened": "2026-12-07T18:50:00Z"},  # an issue, not a PR
-                 "a/b#4": dict(BASE, state="closed", opened="2026-12-07T18:50:00Z")}
-        self.assertEqual(young(state, now=now), ["a/b#1"])
 
 
 class Changes(unittest.TestCase):
@@ -127,43 +118,105 @@ class PageNews(unittest.TestCase):
         self.assertEqual(page_news({"a/b#1": self.PR}, {"a/b#1": self.PR}, found), [])
         self.assertEqual(page_news({}, {"a/b#9": self.PR}, {}, baseline=True), [])
 
-    def run_step(self, news, token):
-        """Run the workflow step's own script with a fake gh that logs its arguments."""
-        import pathlib, subprocess, tempfile
-        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-        # Here the source is reply-watch/reply-watch.yml; in the public reply-watch repo it is the workflow itself.
+    def run_step(self, news, token, runs=None, pending=None, fail_dispatch=False):
+        """Run `reply_watch.py --page` as the workflow step does, with a fake gh that logs its calls and lists runs."""
+        import pathlib, shutil, subprocess, tempfile
+        here = os.path.dirname(os.path.abspath(__file__))
+        root = os.path.join(here, "..")
         path = next(p for p in (os.path.join(root, "reply-watch", "reply-watch.yml"),
                                 os.path.join(root, ".github", "workflows", "reply-watch.yml")) if os.path.exists(p))
         yml = pathlib.Path(path).read_text()
-        self.assertLess(yml.index("Refresh the status page on news"), yml.index("sleep 600"))  # before the 10-min wait
         step = yml.split("- name: Refresh the status page on news")[1].split("- name:")[0]
         self.assertIn("DISPATCH_TOKEN: ${{ secrets.OSS_DISPATCH_TOKEN }}", step)
-        script = "\n".join(l[10:] for l in step.split("run: |", 1)[1].splitlines() if l.startswith(" " * 10))
+        self.assertIn("run: python3 tools/reply_watch.py --page", step)
+        self.assertLess(yml.index("Refresh the status page on news"), yml.index("Save state if changed"))
+        self.assertNotIn("sleep 600", yml)   # John, 2026-12-11: no self-dispatch loop
         with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, "gh"), "w") as f:
-                f.write('#!/bin/sh\necho "$GH_TOKEN $*" >> "$(dirname "$0")/log"\n')
-            os.chmod(os.path.join(d, "gh"), 0o755)
+            os.makedirs(os.path.join(d, "tools")); os.makedirs(os.path.join(d, "tracking")); os.makedirs(os.path.join(d, "bin"))
+            shutil.copy(os.path.join(here, "reply_watch.py"), os.path.join(d, "tools"))
+            state = {"a/b#1": {"state": "open"}}
+            if pending:
+                state["_page_pending"] = pending
+            pathlib.Path(d, "tracking", "watch-state.json").write_text(json.dumps(state))
+            pathlib.Path(d, "runs.json").write_text(json.dumps({"workflow_runs": runs or []}))
+            with open(os.path.join(d, "bin", "gh"), "w") as f:
+                f.write('#!/bin/sh\ncase "$*" in *runs*) cat "%s/runs.json"; exit 0;; esac\n'
+                        'echo "$GH_TOKEN $*" >> "%s/log"\n%s\n' % (d, d, "exit 1" if fail_dispatch else ""))
+            os.chmod(os.path.join(d, "bin", "gh"), 0o755)
             if news is not None:
-                with open(os.path.join(d, "reply-watch-page.txt"), "w") as f:
-                    f.write(news)
-            r = subprocess.run(["bash", "-e", "-c", script], cwd=d, capture_output=True, text=True,
-                               env=dict(os.environ, PATH=d + ":" + os.environ["PATH"], DISPATCH_TOKEN=token))
+                pathlib.Path(d, "reply-watch-page.txt").write_text(news)
+            env = dict(os.environ, PATH=os.path.join(d, "bin") + ":" + os.environ["PATH"], DISPATCH_TOKEN=token)
+            r = subprocess.run([sys.executable, "tools/reply_watch.py", "--page"], cwd=d, capture_output=True, text=True,
+                               env=env)
             log = pathlib.Path(d, "log").read_text() if os.path.exists(os.path.join(d, "log")) else ""
+            after = json.loads(pathlib.Path(d, "tracking", "watch-state.json").read_text())
         self.assertEqual(r.returncode, 0, r.stderr)
-        return log, r.stdout
+        return log, r.stdout, after.get("_page_pending", [])
 
     def test_workflow_step_dispatches_only_on_news_and_with_the_token(self):
-        log, _ = self.run_step("comment opened", "tok")
+        log, _, held = self.run_step("comment opened", "tok")
         self.assertEqual(log.strip(), "tok api -X POST repos/dirtyvanity-PBC/oss-contributions/actions/workflows/metrics.yml/"
                                       "dispatches -f ref=main")
-        log, _ = self.run_step("merged", "tok")
+        self.assertEqual(held, [])
+        log, _, _ = self.run_step("merged", "tok")
         self.assertIn("metrics.yml/dispatches", log)
         self.assertIn("showcase.yml/dispatches", log)  # a merge also syncs the profile
         self.assertEqual(self.run_step("", "tok")[0], "")
         self.assertEqual(self.run_step(None, "tok")[0], "")
-        log, out = self.run_step("merged", "")
+
+    def test_no_token_holds_the_news(self):
+        log, out, held = self.run_step("merged", "")
         self.assertEqual(log, "")
         self.assertIn("no OSS_DISPATCH_TOKEN", out)
+        self.assertEqual(held, ["merged"])
+
+    def test_news_inside_the_window_is_held_then_sent(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        recent = [self.run_at(now, 5)]
+        log, out, held = self.run_step("comment", "tok", runs=recent, pending=["merged"])
+        self.assertEqual(log, "")
+        self.assertEqual(held, ["comment", "merged"])
+        log, out, held = self.run_step("", "tok", runs=[self.run_at(now, 16)], pending=["comment", "merged"])
+        self.assertIn("metrics.yml/dispatches", log)
+        self.assertIn("showcase.yml/dispatches", log)
+        self.assertEqual(held, [])
+
+    def test_a_failed_dispatch_is_held(self):
+        log, out, held = self.run_step("opened", "tok", fail_dispatch=True)
+        self.assertIn("held for the next run", out)
+        self.assertEqual(held, ["opened"])
+
+    @staticmethod
+    def run_at(now, minutes_ago, seconds=90, conclusion="success"):
+        f = "%Y-%m-%dT%H:%M:%SZ"
+        start = now - dt.timedelta(minutes=minutes_ago)
+        return {"id": 1, "created_at": start.strftime(f), "run_started_at": start.strftime(f), "status": "completed",
+                "conclusion": conclusion, "updated_at": (start + dt.timedelta(seconds=seconds)).strftime(f)}
+
+
+class PagePlan(unittest.TestCase):
+    """John, 2026-12-11: at most one status-page refresh per 15 minutes, and only on real news."""
+    NOW = dt.datetime(2026, 12, 11, 19, 0, tzinfo=dt.timezone.utc)
+
+    def at(self, minutes_ago, **kw):
+        return PageNews.run_at(self.NOW, minutes_ago, **kw)
+
+    def test_no_news_no_run(self):
+        self.assertEqual(page_plan([], [], [], self.NOW), ([], []))
+
+    def test_news_after_the_window_goes_with_what_was_held(self):
+        self.assertEqual(page_plan(["comment"], ["merged"], [self.at(15)], self.NOW), (["comment", "merged"], []))
+
+    def test_news_inside_the_window_is_held(self):
+        self.assertEqual(page_plan(["opened"], [], [self.at(14)], self.NOW), ([], ["opened"]))
+
+    def test_gate_skipped_and_cancelled_runs_do_not_count(self):
+        runs = [self.at(3, seconds=10), self.at(4, conclusion="cancelled")]
+        self.assertEqual(page_plan(["opened"], [], runs, self.NOW), (["opened"], []))
+
+    def test_unreadable_runs_still_dispatch(self):
+        self.assertEqual(page_plan(["opened"], [], None, self.NOW), (["opened"], []))
+
 
 class Bots(unittest.TestCase):
     def test_bots_are_recognized(self):
@@ -207,6 +260,5 @@ class Invites(unittest.TestCase):
         finally:
             reply_watch.search, reply_watch.gh = old, old_gh
 
-    def test_carried_and_young_skip_the_invite_list(self):
-        self.assertEqual(carried({"_invites": ["a/b#1"]}), {})
-        self.assertEqual(young({"_invites": ["a/b#1"]}), [])
+    def test_carried_skips_the_invite_and_pending_lists(self):
+        self.assertEqual(carried({"_invites": ["a/b#1"], "_page_pending": ["merged"]}), {})
