@@ -179,6 +179,20 @@ AI_PATHS = CONTRIB_PATHS + ("AGENTS.md", "AI_POLICY.md", ".github/AI_POLICY.md",
                             ".github/copilot-instructions.md", "CLAUDE.md", "CODE_OF_CONDUCT.md",
                             ".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md",
                             "PULL_REQUEST_TEMPLATE.md")
+# "A human answers the maintainers" rules (ESLint's AI policy, 2026-12-11): AI may write the PR, but review replies must
+# come from a person. Our replies are written by Claude, so these bar a repo unless John answers its reviews himself and
+# it is listed in tracking/human-replies.txt (home-assistant: his own PRs). Kept apart from AI_BAN, which passes them.
+HUMAN_REPLY = re.compile(
+    r"\b(?:expect|require|ask)s?\b[^.]{0,20}?\ba human to (?:respond|reply|answer)\b"
+    r"|\b(?:feedback|comments?|questions?|reviews?)\b[^.]{0,60}?\b(?:is |are )?(?:expected to|must|should|needs? to) be "
+    r"(?:answered|responded to|addressed|handled) by (?:a )?(?:humans?|person|people)\b"
+    rf"|\b(?:do not|don'?t|never|must not|should not) (?:feed|paste|copy|pass|forward|put) (?:\w+ ){{0,3}}?"
+    rf"(?:comments?|feedback|questions?|reviews?)\b[^.]{{0,20}}?\binto (?:an? )?{_AI}\b"
+    rf"|\b(?:do not|don'?t|never|must not|should not) use (?:an? )?{_AI}(?: tools?)? to (?:generate|write|draft) "
+    r"(?:the |your )?(?:answers?|responses?|replies) to (?:\w+ ){0,3}?(?:questions?|comments?|feedback|reviews?)\b"
+    r"|\b(?:responses?|replies|answers?) to (?:\w+ ){0,3}?(?:feedback|comments?|reviews?|questions?)\b[^.]{0,20}?"
+    r"\b(?:must|should) (?:come from|be written by|be from) (?:a )?humans?\b", re.I)
+REPLIES_FILE = ROOT / "tracking" / "human-replies.txt"
 # A policy kept elsewhere and linked ("This repository follows the [Yazi AI Policy](...)", rust-lang's "[LLM usage
 # policy]: https://forge.rust-lang.org/policies/llm-usage.html"): followed one hop, raw GitHub files only.
 POLICY_LINK = re.compile(r"\[([^\]\n]{0,200})\]\(<?([^)\s>]{1,500})>?\)|^[ \t]{0,3}\[([^\]\n]{1,200})\]:[ \t]*<?([^\s>]{1,500})",
@@ -215,6 +229,25 @@ def ai_ban_line(text):
     return None
 
 
+def human_reply_line(text):
+    """The sentence in text that asks for review replies written by a human, not an AI, or None."""
+    for s in _sentences(text):
+        if HUMAN_REPLY.search(s):
+            return s
+    return None
+
+
+def human_replies(path=REPLIES_FILE):
+    """Repos where John answers review comments himself, lowercased ('owner/*' covers an owner)."""
+    return repos(path)
+
+
+def _answered_by_john(repo, path=REPLIES_FILE):
+    listed_ = human_replies(path)
+    repo = (repo or "").lower()
+    return repo in listed_ or repo.split("/")[0] + "/*" in listed_
+
+
 def policy_links(repo, path, text):
     """Raw URLs of AI or LLM policies that text (repo's file at path) links to, in order, without repeats."""
     out = []
@@ -243,22 +276,33 @@ def policy_links(repo, path, text):
     return out
 
 
-def ai_bar(repo, get=None):
+def ai_bar(repo, get=None, replies=REPLIES_FILE):
     """The line in repo's own files, or in an AI policy they link to, that bars AI-written contributions, AI-written PR
-    text or AI attribution, or None. With the default reader, a file that couldn't be read (not a 404) raises
-    Unreachable, so a caller fails closed or retries."""
+    text or AI attribution, or asks that a human answer review comments (unless the repo is in `replies`), or None.
+    With the default reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or
+    retries."""
     get = get or (lambda url: raw_get(url, strict=True))
     links = []
+    human = None if _answered_by_john(repo, replies) else human_reply_line
     for p in AI_PATHS:
         text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
         line = ai_ban_line(text)
         if line:
             return f"{repo} {p} bars AI-written contributions or AI disclosure: \"{line[:200]}\""
+        line = human and human(text)
+        if line:
+            return (f"{repo} {p} asks that a human, not an AI, answer review comments (fits only if John answers them; "
+                    f"then list it in tracking/human-replies.txt): \"{line[:200]}\"")
         links += [u for u in policy_links(repo, p, text) if u not in links]
     for url in links[:MAX_LINKS]:
-        line = ai_ban_line(get(url))
+        text = get(url)
+        line = ai_ban_line(text)
         if line:
             return f"{repo} links an AI policy ({url}) that bars AI-written contributions or AI disclosure: \"{line[:200]}\""
+        line = human and human(text)
+        if line:
+            return (f"{repo} links an AI policy ({url}) that asks that a human answer review comments (fits only if "
+                    f"John answers them; then list it in tracking/human-replies.txt): \"{line[:200]}\"")
     return None
 
 
