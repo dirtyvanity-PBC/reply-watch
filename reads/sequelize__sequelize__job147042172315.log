@@ -1,0 +1,333 @@
+﻿2026-12-07T22:46:23.9561848Z Current runner version: '2.338.2'
+2026-12-07T22:46:23.9583939Z ##[group]Runner Image Provisioner
+2026-12-07T22:46:23.9584744Z Hosted Compute Agent
+2026-12-07T22:46:23.9585215Z Version: 20261111.635
+2026-12-07T22:46:23.9585752Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-07T22:46:23.9586471Z Build Date: 2026-11-11T01:49:01Z
+2026-12-07T22:46:23.9587011Z Worker ID: {a904ba6d-0436-4f45-a411-9f6e91db6ab0}
+2026-12-07T22:46:23.9587800Z Region: centralus
+2026-12-07T22:46:23.9588249Z Cloud: Azure
+2026-12-07T22:46:23.9588697Z ##[endgroup]
+2026-12-07T22:46:23.9589830Z ##[group]Operating System
+2026-12-07T22:46:23.9590359Z Ubuntu
+2026-12-07T22:46:23.9590832Z 26.04.1
+2026-12-07T22:46:23.9591246Z LTS
+2026-12-07T22:46:23.9591720Z ##[endgroup]
+2026-12-07T22:46:23.9592200Z ##[group]Runner Image
+2026-12-07T22:46:23.9592884Z Image: ubuntu-26.04
+2026-12-07T22:46:23.9593441Z Version: 20261129.15.1
+2026-12-07T22:46:23.9594440Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-07T22:46:23.9595698Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-07T22:46:23.9596454Z ##[endgroup]
+2026-12-07T22:46:23.9598775Z ##[group]GITHUB_TOKEN Permissions
+2026-12-07T22:46:23.9600953Z Actions: read
+2026-12-07T22:46:23.9601502Z ArtifactMetadata: read
+2026-12-07T22:46:23.9601986Z Attestations: read
+2026-12-07T22:46:23.9602572Z Checks: read
+2026-12-07T22:46:23.9603044Z CodeQuality: read
+2026-12-07T22:46:23.9603511Z Contents: read
+2026-12-07T22:46:23.9603996Z Deployments: read
+2026-12-07T22:46:23.9604440Z Discussions: read
+2026-12-07T22:46:23.9604874Z Drives: read
+2026-12-07T22:46:23.9605307Z Issues: read
+2026-12-07T22:46:23.9605729Z Metadata: read
+2026-12-07T22:46:23.9606263Z Models: read
+2026-12-07T22:46:23.9606688Z Packages: read
+2026-12-07T22:46:23.9607106Z Pages: read
+2026-12-07T22:46:23.9607593Z PullRequests: read
+2026-12-07T22:46:23.9608053Z RepositoryProjects: read
+2026-12-07T22:46:23.9608603Z SecurityEvents: read
+2026-12-07T22:46:23.9609063Z Statuses: read
+2026-12-07T22:46:23.9609503Z VulnerabilityAlerts: read
+2026-12-07T22:46:23.9609978Z ##[endgroup]
+2026-12-07T22:46:23.9611728Z Secret source: None
+2026-12-07T22:46:23.9612599Z Cache mode: write
+2026-12-07T22:46:23.9613489Z Prepare workflow directory
+2026-12-07T22:46:23.9877582Z Prepare all required actions
+2026-12-07T22:46:23.9919536Z Getting action download info
+2026-12-07T22:46:24.2478974Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-07T22:46:24.3361689Z Download action repository 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' (SHA:949feb2413d6458794dcd2491c4babbbce0c15c1)
+2026-12-07T22:46:24.4307345Z Download action repository 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333' (SHA:9000827ccba6bdab643e8b6fd33ac0654aef8333)
+2026-12-07T22:46:25.0044577Z Complete job name: Unit test all dialects (Node 22)
+2026-12-07T22:46:25.0873436Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-07T22:46:25.0874465Z with:
+2026-12-07T22:46:25.0875035Z   repository: sequelize/sequelize
+2026-12-07T22:46:25.0878545Z   token: ***
+2026-12-07T22:46:25.0879150Z   ssh-strict: true
+2026-12-07T22:46:25.0879645Z   ssh-user: git
+2026-12-07T22:46:25.0880129Z   persist-credentials: true
+2026-12-07T22:46:25.0880703Z   clean: true
+2026-12-07T22:46:25.0881209Z   sparse-checkout-cone-mode: true
+2026-12-07T22:46:25.0881756Z   fetch-depth: 1
+2026-12-07T22:46:25.0882243Z   fetch-tags: false
+2026-12-07T22:46:25.0883012Z   show-progress: true
+2026-12-07T22:46:25.0883534Z   lfs: false
+2026-12-07T22:46:25.0884025Z   submodules: false
+2026-12-07T22:46:25.0884503Z   set-safe-directory: true
+2026-12-07T22:46:25.0885062Z   allow-unsafe-pr-checkout: false
+2026-12-07T22:46:25.0885836Z ##[endgroup]
+2026-12-07T22:46:25.3122212Z Syncing repository: sequelize/sequelize
+2026-12-07T22:46:25.3125549Z ##[group]Getting Git version info
+2026-12-07T22:46:25.3127108Z Working directory is '/home/runner/work/sequelize/sequelize'
+2026-12-07T22:46:25.3128852Z [command]/usr/bin/git version
+2026-12-07T22:46:25.3129845Z git version 2.56.1
+2026-12-07T22:46:25.3132666Z ##[endgroup]
+2026-12-07T22:46:25.3139370Z Temporarily overriding HOME='/home/runner/work/_temp/f24edc0b-a526-4745-89be-f0ce550b0499' before making global git config changes
+2026-12-07T22:46:25.3141136Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T22:46:25.3142978Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sequelize/sequelize
+2026-12-07T22:46:25.3189271Z Deleting the contents of '/home/runner/work/sequelize/sequelize'
+2026-12-07T22:46:25.3191632Z ##[group]Determining repository object format
+2026-12-07T22:46:25.3193628Z ##[endgroup]
+2026-12-07T22:46:25.3194851Z ##[group]Initializing the repository
+2026-12-07T22:46:25.3196979Z [command]/usr/bin/git init /home/runner/work/sequelize/sequelize
+2026-12-07T22:46:25.3265826Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-07T22:46:25.3267210Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-07T22:46:25.3268155Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-07T22:46:25.3268910Z hint: call:
+2026-12-07T22:46:25.3269415Z hint:
+2026-12-07T22:46:25.3269957Z hint: 	git config --global init.defaultBranch <name>
+2026-12-07T22:46:25.3270577Z hint:
+2026-12-07T22:46:25.3271245Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-07T22:46:25.3272255Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-07T22:46:25.3273506Z hint:
+2026-12-07T22:46:25.3274161Z hint: 	git branch -m <name>
+2026-12-07T22:46:25.3274868Z hint:
+2026-12-07T22:46:25.3275863Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-07T22:46:25.3277309Z Initialized empty Git repository in /home/runner/work/sequelize/sequelize/.git/
+2026-12-07T22:46:25.3282922Z [command]/usr/bin/git remote add origin https://github.com/sequelize/sequelize
+2026-12-07T22:46:25.3318931Z ##[endgroup]
+2026-12-07T22:46:25.3320051Z ##[group]Disabling automatic garbage collection
+2026-12-07T22:46:25.3321901Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-07T22:46:25.3344764Z ##[endgroup]
+2026-12-07T22:46:25.3345726Z ##[group]Setting up auth
+2026-12-07T22:46:25.3346483Z Removing SSH command configuration
+2026-12-07T22:46:25.3349161Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T22:46:25.3374842Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T22:46:25.3676874Z Removing HTTP extra header
+2026-12-07T22:46:25.3682216Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T22:46:25.3704944Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T22:46:25.3897362Z Removing includeIf entries pointing to credentials config files
+2026-12-07T22:46:25.3898375Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T22:46:25.3921203Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T22:46:25.4107399Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-07T22:46:25.4134886Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sequelize/sequelize/.git.path /home/runner/work/_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:25.4158486Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/sequelize/sequelize/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:25.4190742Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:25.4215306Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:25.4237706Z ##[endgroup]
+2026-12-07T22:46:25.4238910Z ##[group]Fetching the repository
+2026-12-07T22:46:25.4244068Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +4742328fd59b4fad2403f36e09c8a2754ee6ce16:refs/remotes/pull/18648/merge
+2026-12-07T22:46:26.1404062Z From https://github.com/sequelize/sequelize
+2026-12-07T22:46:26.1406362Z  * [new ref]         4742328fd59b4fad2403f36e09c8a2754ee6ce16 -> pull/18648/merge
+2026-12-07T22:46:26.1410758Z ##[endgroup]
+2026-12-07T22:46:26.1412325Z ##[group]Determining the checkout info
+2026-12-07T22:46:26.1414561Z ##[endgroup]
+2026-12-07T22:46:26.1415482Z [command]/usr/bin/git sparse-checkout disable
+2026-12-07T22:46:26.1456861Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-07T22:46:26.1480852Z ##[group]Checking out the ref
+2026-12-07T22:46:26.1482828Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/18648/merge
+2026-12-07T22:46:26.2079786Z Note: switching to 'refs/remotes/pull/18648/merge'.
+2026-12-07T22:46:26.2081261Z 
+2026-12-07T22:46:26.2082865Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-07T22:46:26.2085792Z changes and commit them, and you can discard any commits you make in this
+2026-12-07T22:46:26.2088874Z state without impacting any branches by switching back to a branch.
+2026-12-07T22:46:26.2090662Z 
+2026-12-07T22:46:26.2091837Z If you want to create a new branch to retain commits you create, you may
+2026-12-07T22:46:26.2094704Z do so (now or later) by using -c with the switch command. Example:
+2026-12-07T22:46:26.2096169Z 
+2026-12-07T22:46:26.2096963Z   git switch -c <new-branch-name>
+2026-12-07T22:46:26.2098317Z 
+2026-12-07T22:46:26.2098925Z Or undo this operation with:
+2026-12-07T22:46:26.2099651Z 
+2026-12-07T22:46:26.2100135Z   git switch -
+2026-12-07T22:46:26.2100773Z 
+2026-12-07T22:46:26.2101672Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-07T22:46:26.2103450Z 
+2026-12-07T22:46:26.2105373Z HEAD is now at 4742328 Merge 9a4d0c4a67d4ea273fb7e1900d80d0d4a4ca78a2 into 6f4cca6a74639b5d057f3823359489b52902191e
+2026-12-07T22:46:26.2109752Z ##[endgroup]
+2026-12-07T22:46:26.2125254Z [command]/usr/bin/git log -1 --format=%H
+2026-12-07T22:46:26.2144184Z 4742328fd59b4fad2403f36e09c8a2754ee6ce16
+2026-12-07T22:46:26.2521621Z ##[group]Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+2026-12-07T22:46:26.2523225Z with:
+2026-12-07T22:46:26.2524008Z   node-version: 22
+2026-12-07T22:46:26.2524814Z   cache: yarn
+2026-12-07T22:46:26.2525592Z   check-latest: false
+2026-12-07T22:46:26.2533037Z   token: ***
+2026-12-07T22:46:26.2533881Z   package-manager-cache: true
+2026-12-07T22:46:26.2534827Z ##[endgroup]
+2026-12-07T22:46:26.3621616Z Found in cache @ /opt/hostedtoolcache/node/22.23.5/x64
+2026-12-07T22:46:26.4244510Z ##[group]Environment details
+2026-12-07T22:46:26.9107277Z node: v22.23.5
+2026-12-07T22:46:26.9109017Z npm: 10.9.9
+2026-12-07T22:46:26.9110477Z yarn: 4.18.1
+2026-12-07T22:46:26.9112934Z ##[endgroup]
+2026-12-07T22:46:26.9122895Z [command]/usr/local/bin/yarn --version
+2026-12-07T22:46:27.2185242Z 4.18.1
+2026-12-07T22:46:27.2323281Z [command]/usr/local/bin/yarn config get cacheFolder
+2026-12-07T22:46:27.5459221Z /home/runner/.yarn/berry/cache
+2026-12-07T22:46:27.5726605Z [command]/usr/local/bin/yarn config get enableGlobalCache
+2026-12-07T22:46:27.8864363Z true
+2026-12-07T22:46:28.0384386Z Cache hit for: node-cache-Linux-x64-yarn-095ccab0ad673136e869602fa91431f5809a517ea22d69d816094ff55fc729ae
+2026-12-07T22:46:28.9419675Z Received 88270693 of 88270693 (100.0%), 111.4 MBs/sec
+2026-12-07T22:46:28.9420496Z Cache Size: ~84 MB (88270693 B)
+2026-12-07T22:46:28.9529268Z [command]/usr/bin/tar -xf /home/runner/work/_temp/f6378967-97c2-469a-88d1-597d223c08f9/cache.tzst -P -C /home/runner/work/sequelize/sequelize --use-compress-program unzstd
+2026-12-07T22:46:29.4203063Z Cache restored successfully
+2026-12-07T22:46:29.4245755Z Cache restored from key: node-cache-Linux-x64-yarn-095ccab0ad673136e869602fa91431f5809a517ea22d69d816094ff55fc729ae
+2026-12-07T22:46:29.4418197Z ##[group]Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+2026-12-07T22:46:29.4418600Z with:
+2026-12-07T22:46:29.4418868Z   name: install-build-artifact-node-22
+2026-12-07T22:46:29.4419198Z   merge-multiple: false
+2026-12-07T22:46:29.4419493Z   repository: sequelize/sequelize
+2026-12-07T22:46:29.4419801Z   run-id: 47936905016
+2026-12-07T22:46:29.4420072Z   skip-decompress: false
+2026-12-07T22:46:29.4420322Z   digest-mismatch: error
+2026-12-07T22:46:29.4420636Z ##[endgroup]
+2026-12-07T22:46:29.5576571Z Downloading single artifact
+2026-12-07T22:46:29.7423764Z Preparing to download the following artifacts:
+2026-12-07T22:46:29.7424674Z - install-build-artifact-node-22 (ID: 16110793996, Size: 135770586, Expected Digest: sha256:f99c85560f47ac9b75ab7de615d7270d97e8a6ffdc0376f3aa93c1426f2ebeeb)
+2026-12-07T22:46:30.0824644Z Redirecting to blob download url: https://productionresultssa0.blob.core.windows.net/actions-results/b7805cc2-0fd9-84de-bcbe-1e200becef04/workflow-job-run-282e6f51-6cea-5e8b-bf2a-d5ba4bfacce2/artifacts/2a5226877f45bfba67fe4ad65620fb63f66b19d58d854f46d1cdc17936ff2ed2.zip
+2026-12-07T22:46:30.0826815Z Starting download of artifact to: /home/runner/work/sequelize/sequelize
+2026-12-07T22:46:30.2870247Z (node:2299) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-07T22:46:30.2871761Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T22:46:33.7185291Z SHA256 digest of downloaded artifact is f99c85560f47ac9b75ab7de615d7270d97e8a6ffdc0376f3aa93c1426f2ebeeb
+2026-12-07T22:46:33.7186196Z Artifact download completed successfully.
+2026-12-07T22:46:33.7186821Z Total of 1 artifact(s) downloaded
+2026-12-07T22:46:33.7191802Z Download artifact has finished successfully
+2026-12-07T22:46:33.7317682Z ##[group]Run tar -xf install-build-node-22.tar
+2026-12-07T22:46:33.7318148Z tar -xf install-build-node-22.tar
+2026-12-07T22:46:33.7347190Z shell: /usr/bin/bash -e {0}
+2026-12-07T22:46:33.7347630Z ##[endgroup]
+2026-12-07T22:46:35.1206505Z ##[group]Run yarn test-unit-esm
+2026-12-07T22:46:35.1206901Z yarn test-unit-esm
+2026-12-07T22:46:35.1226671Z shell: /usr/bin/bash -e {0}
+2026-12-07T22:46:35.1226997Z ##[endgroup]
+2026-12-07T22:46:36.3014947Z (node:2342) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+2026-12-07T22:46:36.3017135Z --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node/esm", pathToFileURL("./"));'
+2026-12-07T22:46:36.3026965Z (Use `node --trace-warnings ...` to show where the warning was created)
+2026-12-07T22:46:36.3028191Z (node:2342) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+2026-12-07T22:46:36.3029654Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-07T22:46:36.5778159Z 
+2026-12-07T22:46:36.5779033Z 
+2026-12-07T22:46:36.5784778Z   module "@sequelize/core"
+2026-12-07T22:46:36.7456921Z     ✔ exposes the same named exports as the CJS module (167ms)
+2026-12-07T22:46:36.7464703Z 
+2026-12-07T22:46:36.7466059Z   module "@sequelize/core/decorators-legacy"
+2026-12-07T22:46:36.7544636Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:36.7546991Z 
+2026-12-07T22:46:36.7549377Z   module "@sequelize/db2"
+2026-12-07T22:46:36.7606697Z     1) exposes the same named exports as the CJS module
+2026-12-07T22:46:36.7607958Z 
+2026-12-07T22:46:36.7608309Z   module "@sequelize/db2-ibmi"
+2026-12-07T22:46:36.7850179Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:36.7881848Z 
+2026-12-07T22:46:36.7882780Z   module "@sequelize/mariadb"
+2026-12-07T22:46:36.8161941Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:36.8162363Z 
+2026-12-07T22:46:36.8162755Z   module "@sequelize/mssql"
+2026-12-07T22:46:36.9371609Z     ✔ exposes the same named exports as the CJS module (120ms)
+2026-12-07T22:46:36.9414685Z 
+2026-12-07T22:46:36.9415570Z   module "@sequelize/mysql"
+2026-12-07T22:46:36.9895952Z     ✔ exposes the same named exports as the CJS module (48ms)
+2026-12-07T22:46:36.9896403Z 
+2026-12-07T22:46:36.9896879Z   module "@sequelize/oracle"
+2026-12-07T22:46:37.0129801Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:37.0130278Z 
+2026-12-07T22:46:37.0130467Z   module "@sequelize/postgres"
+2026-12-07T22:46:37.0304783Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:37.0329699Z 
+2026-12-07T22:46:37.0330288Z   module "@sequelize/snowflake"
+2026-12-07T22:46:37.2237115Z     ✔ exposes the same named exports as the CJS module (190ms)
+2026-12-07T22:46:37.2329104Z 
+2026-12-07T22:46:37.2330016Z   module "@sequelize/sqlite3"
+2026-12-07T22:46:37.2457484Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:37.2465357Z 
+2026-12-07T22:46:37.2466134Z   module "@sequelize/utils"
+2026-12-07T22:46:37.2500722Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:37.2501095Z 
+2026-12-07T22:46:37.2501532Z   module "@sequelize/utils/node"
+2026-12-07T22:46:37.2521841Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:37.2522494Z 
+2026-12-07T22:46:37.2523086Z   module "@sequelize/validator.js"
+2026-12-07T22:46:37.2558652Z     ✔ exposes the same named exports as the CJS module
+2026-12-07T22:46:37.2559070Z 
+2026-12-07T22:46:37.2560812Z 
+2026-12-07T22:46:37.2561830Z   13 passing (678ms)
+2026-12-07T22:46:37.2562498Z   1 failing
+2026-12-07T22:46:37.2562693Z 
+2026-12-07T22:46:37.2625689Z   1) module "@sequelize/db2"
+2026-12-07T22:46:37.2626506Z        exposes the same named exports as the CJS module:
+2026-12-07T22:46:37.2627286Z      Error: libxml2.so.2: cannot open shared object file: No such file or directory
+2026-12-07T22:46:37.2628141Z       at Object..node (node:internal/modules/cjs/loader:1939:18)
+2026-12-07T22:46:37.2629172Z       at Module.load (node:internal/modules/cjs/loader:1505:32)
+2026-12-07T22:46:37.2630118Z       at Function._load (node:internal/modules/cjs/loader:1309:12)
+2026-12-07T22:46:37.2631021Z       at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+2026-12-07T22:46:37.2631968Z       at Module.require (node:internal/modules/cjs/loader:1527:12)
+2026-12-07T22:46:37.2632928Z       at require (node:internal/modules/helpers:147:16)
+2026-12-07T22:46:37.2633976Z       at bindings (/home/runner/work/sequelize/sequelize/node_modules/bindings/bindings.js:112:48)
+2026-12-07T22:46:37.2635244Z       at Object.<anonymous> (/home/runner/work/sequelize/sequelize/node_modules/ibm_db/lib/odbc.js:59:31)
+2026-12-07T22:46:37.2636355Z       at Module._compile (node:internal/modules/cjs/loader:1781:14)
+2026-12-07T22:46:37.2637177Z       at node:internal/modules/cjs/loader:1913:10
+2026-12-07T22:46:37.2638475Z       at Object.require.extensions.<computed> [as .js] (/home/runner/work/sequelize/sequelize/node_modules/ts-node/src/index.ts:1608:43)
+2026-12-07T22:46:37.2639688Z       at Module.load (node:internal/modules/cjs/loader:1505:32)
+2026-12-07T22:46:37.2640653Z       at Function._load (node:internal/modules/cjs/loader:1309:12)
+2026-12-07T22:46:37.2641522Z       at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+2026-12-07T22:46:37.2642732Z       at Module.require (node:internal/modules/cjs/loader:1527:12)
+2026-12-07T22:46:37.2643360Z       at require (node:internal/modules/helpers:147:16)
+2026-12-07T22:46:37.2644374Z       at Object.<anonymous> (/home/runner/work/sequelize/sequelize/packages/db2/src/connection-manager.ts:10:24)
+2026-12-07T22:46:37.2645375Z       at Module._compile (node:internal/modules/cjs/loader:1781:14)
+2026-12-07T22:46:37.2646115Z       at node:internal/modules/cjs/loader:1913:10
+2026-12-07T22:46:37.2647139Z       at Object.require.extensions.<computed> [as .js] (/home/runner/work/sequelize/sequelize/node_modules/ts-node/src/index.ts:1608:43)
+2026-12-07T22:46:37.2648406Z       at Module.load (node:internal/modules/cjs/loader:1505:32)
+2026-12-07T22:46:37.2649333Z       at Function._load (node:internal/modules/cjs/loader:1309:12)
+2026-12-07T22:46:37.2650299Z       at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+2026-12-07T22:46:37.2651362Z       at Module.require (node:internal/modules/cjs/loader:1527:12)
+2026-12-07T22:46:37.2652310Z       at require (node:internal/modules/helpers:147:16)
+2026-12-07T22:46:37.2663930Z       at Object.<anonymous> (/home/runner/work/sequelize/sequelize/packages/db2/src/index.ts:3:15)
+2026-12-07T22:46:37.2664881Z       at Module._compile (node:internal/modules/cjs/loader:1781:14)
+2026-12-07T22:46:37.2665495Z       at node:internal/modules/cjs/loader:1913:10
+2026-12-07T22:46:37.2666538Z       at Object.require.extensions.<computed> [as .js] (/home/runner/work/sequelize/sequelize/node_modules/ts-node/src/index.ts:1608:43)
+2026-12-07T22:46:37.2667506Z       at Module.load (node:internal/modules/cjs/loader:1505:32)
+2026-12-07T22:46:37.2668259Z       at Function._load (node:internal/modules/cjs/loader:1309:12)
+2026-12-07T22:46:37.2668959Z       at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+2026-12-07T22:46:37.2669820Z       at loadCJSModuleWithModuleLoad (node:internal/modules/esm/translators:335:3)
+2026-12-07T22:46:37.2670683Z       at ModuleWrap.<anonymous> (node:internal/modules/esm/translators:235:7)
+2026-12-07T22:46:37.2671494Z       at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+2026-12-07T22:46:37.2672390Z       at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+2026-12-07T22:46:37.2673537Z       at async Context.<anonymous> (/home/runner/work/sequelize/sequelize/test/esm-named-exports.test.js:84:28)
+2026-12-07T22:46:37.2674239Z 
+2026-12-07T22:46:37.2674249Z 
+2026-12-07T22:46:37.2674257Z 
+2026-12-07T22:46:37.3178521Z ##[error]Process completed with exit code 1.
+2026-12-07T22:46:37.3692203Z Post job cleanup.
+2026-12-07T22:46:37.4408128Z [command]/usr/bin/git version
+2026-12-07T22:46:37.4438520Z git version 2.56.1
+2026-12-07T22:46:37.4463371Z Temporarily overriding HOME='/home/runner/work/_temp/19c3eee4-5af1-4cd6-b91e-72b450924958' before making global git config changes
+2026-12-07T22:46:37.4464109Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-07T22:46:37.4467561Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sequelize/sequelize
+2026-12-07T22:46:37.4965719Z Removing SSH command configuration
+2026-12-07T22:46:37.4971585Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-07T22:46:37.4998510Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-07T22:46:37.5202926Z Removing HTTP extra header
+2026-12-07T22:46:37.5208109Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-07T22:46:37.5231898Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-07T22:46:37.5416487Z Removing includeIf entries pointing to credentials config files
+2026-12-07T22:46:37.5420473Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-07T22:46:37.5437864Z includeif.gitdir:/home/runner/work/sequelize/sequelize/.git.path
+2026-12-07T22:46:37.5438866Z includeif.gitdir:/home/runner/work/sequelize/sequelize/.git/worktrees/*.path
+2026-12-07T22:46:37.5439537Z includeif.gitdir:/github/workspace/.git.path
+2026-12-07T22:46:37.5440235Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-07T22:46:37.5445214Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sequelize/sequelize/.git.path
+2026-12-07T22:46:37.5461120Z /home/runner/work/_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:37.5469158Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sequelize/sequelize/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-503647a6\-7cc2\-4049\-8b86\-4b200d76091c\.config
+2026-12-07T22:46:37.5929340Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/sequelize/sequelize/.git/worktrees/*.path
+2026-12-07T22:46:37.5947724Z /home/runner/work/_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:37.5955640Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/sequelize/sequelize/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-503647a6\-7cc2\-4049\-8b86\-4b200d76091c\.config
+2026-12-07T22:46:37.5988424Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-07T22:46:37.6005503Z /github/runner_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:37.6011305Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-503647a6\-7cc2\-4049\-8b86\-4b200d76091c\.config
+2026-12-07T22:46:37.6047751Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-07T22:46:37.6063587Z /github/runner_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config
+2026-12-07T22:46:37.6072378Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-503647a6\-7cc2\-4049\-8b86\-4b200d76091c\.config
+2026-12-07T22:46:37.6126694Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-07T22:46:37.6323297Z Removing credentials config '/home/runner/work/_temp/git-credentials-503647a6-7cc2-4049-8b86-4b200d76091c.config'
+2026-12-07T22:46:37.6445474Z Cleaning up orphan processes
