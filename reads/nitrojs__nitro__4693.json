@@ -1,0 +1,112 @@
+{
+ "url": "https://github.com/nitrojs/nitro/issues/4693",
+ "repo": "nitrojs/nitro",
+ "number": 4693,
+ "title": "Vite dev proxy can reuse an expired worker socket after an event-loop stall (ECONNRESET)",
+ "state": "open",
+ "author": "grantsiemens",
+ "assoc": "NONE",
+ "created": "2026-10-01",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "pi0x"
+  },
+  {
+   "name": "dev",
+   "by": "pi0x"
+  },
+  {
+   "name": "vite",
+   "by": ""
+  }
+ ],
+ "assignees": [],
+ "body": "### Environment\n\n- Nitro: `3.0.260903-beta` (registry `latest` checked on 2026-10-01)\n- Vite: `8.3.1`\n- env-runner: `0.2.3`\n- httpxy: `0.5.5`\n- srvx: `1.0.5`\n- Node.js: `26.8.1`\n- pnpm: `12.4.2`\n- OS: Linux x86_64\n- Integration: `nitro/vite`, default Node worker runner\n\nThe reproduction is a standalone Nitro 3 + Vite project with one route returning `new Response('ok')`. It does not use Nuxt, TanStack Start, a database, or application lifecycle hooks.\n\n### Reproduction\n\nhttps://github.com/grantsiemens/nitro-dev-proxy-repro\n\n```sh\ngit clone https://github.com/grantsiemens/nitro-dev-proxy-repro.git\ncd nitro-dev-proxy-repro\npnpm install --frozen-lockfile\npnpm repro\n```\n\nThe project follows the suggested starter's one-route structure, adapted to Nitro 3's Vite plugin because the linked `starter` branch currently uses Nitro 2.\n\nPlease run it under native Node; the reported results were not verified in StackBlitz/WebContainers or CodeSandbox.\n\nThe script:\n\n1. Starts Vite with the real Nitro plugin and captures its Nitro instance through the module API.\n2. Calls `nitro.fetch` and consumes the successful response body.\n3. Pauses only the parent thread for 6.5 seconds using `Atomics.wait`. The stock worker keeps running and its unchanged HTTP server expires the idle connection.\n4. Calls `nitro.fetch` again immediately after the pause.\n\nThe second request fails with `ECONNRESET`. Read-only HTTP diagnostics record `reusedSocket: true` on the failed request. The script exits with code 1 after closing Vite and Nitro.\n\nControls included in the same project:\n\n```sh\npnpm control:idle\npnpm control:fresh\n```\n\n- `control:idle` replaces the blocking pause with an asynchronous delay of the same duration. Both requests succeed; exit code 0.\n- `control:fresh` retains the blocking pause and passes `{ agent: false }` from env-runner to httpxy. Both requests succeed; exit code 0. This optional control applies the one-line change in memory; it does not modify installed files.\n\nThe default failing reproduction uses unmodified upstream packages. It does not destroy sockets, shorten server timeouts, replace the worker implementation, or restart workers between requests. The repository includes the lockfile and captured output for all three scenarios.\n\n### Describe the bug\n\nNitro's Vite development transport can reuse a pooled HTTP connection whose worker-side socket has expired while the parent event loop was blocked. The next otherwise valid request rejects with `ECONNRESET` rather than reaching the route.\n\nThe call path is Nitro's development `fetch` → env-runner `BaseEnvRunner.fetch` → httpxy `proxyFetch`, which uses a shared keep-alive agent by default.\n\nThis appears to be the general reused-socket race documented by Node:\n\nhttps://nodejs.org/api/http.html#requestreusedsocket\n\nCould this be handled or mitigated at the development transport boundary, or is there a supported configuration for avoiding worker-connection reuse? I am happy for this report to be transferred to env-runner/httpxy if that is the better owner.\n\n### Additional context\n\nWe investigated this after intermittent `ECONNRESET` failures in a larger application's development server. The isolated reproduction demonstrates the same transport failure without that application's code, but it does not establish that the original incidents involved this exact event-loop stall. Ordinary requests and asynchronous idle periods succeeded in the isolated checks.\n\nOur current development-only workaround changes:\n\n```js\nreturn proxyFetch(this._address, this._resolveFetchInput(input), init);\n```\n\nto:\n\n```js\nreturn proxyFetch(this._address, this._resolveFetchInput(input), init, { agent: false });\n```\n\nThis avoids connection reuse at the cost of a fresh local connection per request. It does not retry requests or suppress upstream errors. I am reporting it as a verified workaround, not assuming it is the preferred upstream fix; blindly retrying requests would be inappropriate for mutations.\n\n### Logs\n\n```sh\nUnmodified upstream transport (`pnpm repro`, exit 1):\n\n\nNode v26.8.1; freshConnections=false; asyncIdle=false\nFirst request: 200 ok\nPausing parent for 6500 ms; worker retains default idle timeout\n{\"code\":\"ECONNRESET\",\"reusedSocket\":true}\nRequest failed: ECONNRESET: socket hang up\n\n\nFresh-connection control (`pnpm control:fresh`, exit 0):\n\n\nNode v26.8.1; freshConnections=true; asyncIdle=false\nFirst request: 200 ok\nPausing parent for 6500 ms; worker retains default idle timeout\nSecond request: 200 ok\n\n\nAsynchronous-idle control (`pnpm control:idle`, exit 0):\n\n\nNode v26.8.1; freshConnections=false; asyncIdle=true\nFirst request: 200 ok\nPausing parent for 6500 ms; worker retains default idle timeout\nSecond request: 200 ok\n```",
+ "comments": [
+  {
+   "author": "jkugsiya",
+   "assoc": "NONE",
+   "date": "2026-10-07",
+   "body": "Hi! I'd like to work on this if it's wanted.\n\nThe failing call is env-runner's `proxyFetch`, so the fix may belong there rather than in Nitro. I see two options:\n\n- Pass `{ agent: false }` for dev worker requests, as in your workaround. A fresh loopback connection per request costs little.\n- Keep the shared agent and retry once on `ECONNRESET` when `reusedSocket` is true and the method is GET or HEAD. This follows Node's guidance on `request.reusedSocket`.\n\nWhich do you prefer, and should the PR go to env-runner or here? I'll start with a failing test either way.\n"
+  },
+  {
+   "author": "dennev",
+   "assoc": "NONE",
+   "date": "2026-10-13",
+   "body": "Independent confirmation from a Windows machine, in case it helps triage:\n\n- Nitro `3.0.260903-beta`, Vite `8.3.4`, env-runner `0.2.3`, httpxy `0.5.5`, srvx `1.0.5`, Node.js `26.10.0`, Windows 11.\n- Same mechanism and the same threshold. With the parent's event loop blocked via `Atomics.wait`, a pause below the worker's effective idle timeout (5 s `keepAliveTimeout` plus Node's 1 s `keepAliveTimeoutBuffer`) never failed (0 of 10). A pause past about 6 s failed the next request every time (10 of 10). On Windows the error is usually `ECONNABORTED` rather than `ECONNRESET`.\n- Real-world symptom: intermittent E2E failures on a heavily loaded machine. The failing requests were server-function calls, which are **POST** requests. Vite's error middleware answered them with 500 while the page was still waiting. A retry limited to GET/HEAD would not have covered these cases, so we'd lean toward the fresh-connection option.\n- Passing `{ agent: false }` from `BaseEnvRunner.fetch` to `proxyFetch` resolved it for us; we carry it as a package patch for now. After a 6-minute E2E run, the extra loopback connections left about 190 sockets in `TIME_WAIT`, which seems negligible.\n"
+  },
+  {
+   "author": "dennev",
+   "assoc": "NONE",
+   "date": "2026-10-13",
+   "body": "We'd like to contribute a fix for this and have one ready with tests. @jkugsiya asked the same question above, so before opening anything we'd like your direction on where the fix should go.\n\nThe options as we see them:\n\n1. **httpxy's default agents (our candidate).** Connections are still reused. Before a pooled socket is reused, compare the clock with the upstream's `Keep-Alive: timeout=N` hint minus Node's 1 s `agentKeepAliveTimeoutBuffer`, and drop the socket if that time has passed. This covers POST requests, keeps reuse within the hint, and applies to both `proxyFetch` and `ProxyServer`. It needs a small `http.Agent` subclass that overrides `keepSocketAlive` and `addRequest`; `@types/node` does not declare `addRequest`. The change is about 70 lines plus tests, which block the event loop with `Atomics.wait` and fail before the change with `ECONNRESET`.\n2. **env-runner: `{ agent: false }` for worker requests.** The simplest option: one fresh loopback connection per request.\n3. **Retry on `reusedSocket` + `ECONNRESET`.** This is only safe for GET and HEAD, so it would not cover the POST failures we saw.\n\nOne detail that may affect the choice: Node applies the `Keep-Alive: timeout` hint only when the agent has its own `timeout` option. httpxy's default agents have none, so they never expire idle sockets on the client side. On Node 26.10.0 the free socket's `timeout` is `0` after a response with `Keep-Alive: timeout=5`.\n\nWould a PR to httpxy along the lines of option 1 be welcome, or do you prefer another option? We're equally happy to leave it to @jkugsiya.\n"
+  },
+  {
+   "author": "lexsemenenko",
+   "assoc": "NONE",
+   "date": "2026-11-01",
+   "body": "Still present on `nitro 3.0.261029-rc` / `env-runner 0.3.11` / `srvx 1.0.8`, measured. The node-worker runner's `serve()` options\n(`toServerOptions`) set `bun.idleTimeout: 0` but nothing for Node, so the worker keeps Node's default `keepAliveTimeout` (5 s; 0\n`keepAliveTimeout` hits in `runners/node-worker/worker.mjs`). The bundled httpxy agent still pools (`keepAlive`, `maxSockets 256`,\n`maxFreeSockets 64`, no `timeout`) with no `reusedSocket` retry.\n\nDeterministic repro: a one-shot synchronous main-thread stall in the Vite process, placed right before `nitroEnv.dispatchFetch(req)`\nin `dist/_build/vite.dev.mjs`, held until the newest pooled socket has idled 6.6 s (past the worker's 5 s close). The dispatch to the\nworker is microtask-only from there, so it takes the pooled socket before the FIN is read: `read ECONNRESET`, `[vite] Internal server\nerror: read ECONNRESET`, and the request fails (an e2e test reds). The same specs with no stall pass. On the previous beta we had fixed\nit with `node: { keepAliveTimeout: 0 }` on the worker's `serve()` (a local patch to `env-runner@0.1.9`); we removed that patch to take\nthe rc, which also fixes the cold-start 503/hang for us.\n\nWithout the stall it did not show locally, but on GitHub's Linux runners it does: one two-shard e2e run on the rc logged\n`[vite] Internal server error: socket hang up` ×7 and `read ECONNRESET` ×1, and three of its four bursts were followed by a test failure in the same shard.\n\n**Workaround that avoids it, measured:** `devServer: { runner: \"self\" }` (the documented option; env-runner's `SelfEnvRunner`). The\ndev server then calls the app's `fetch` in the Vite process: `SelfEnvRunner.fetch` doesn't go through `proxyFetch`, and Nitro passes\nno `listen`, so there's no loopback socket to reuse. The same stall then can't arm (the pooled agent never carries a request) and\nthe specs pass 7/7; set back to `node-worker`, the same stall reds again. Across a 1011-test e2e run, 20 cold boots under an 8 s slow\nentry (all served) and a two-shard CI run (986 tests; one shard stopped at our own 60-minute job limit): 0 `socket hang up`, 0 `ECONNRESET`. Our production build is byte-identical with it, apart\nfrom the build date and asset mtimes.\n\nIt's still a workaround: `self` runs the server in the host process (no isolation, synchronous loader hooks only), and Nitro's docs\ndon't list `runner`'s values. A Nitro-level fix would let the worker runner stay the default: for example, the generated dev-worker\nentry exporting `node: { keepAliveTimeout: 0 }` (the same way env-runner already disables Bun's idle timeout behind the proxy), or\neither proxy-side change suggested above (`agent: false`, or a `reusedSocket` retry).\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/unjs/httpxy/pull/182",
+   "title": "fix: do not reuse a pooled socket past the upstream keep-alive timeout",
+   "state": "open",
+   "author": "dennev",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mheob/kurze-url/pull/138",
+   "title": "build(web): move to nitro v3",
+   "state": "closed",
+   "author": "mheob",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/unjs/env-runner/pull/107",
+   "title": "fix(fetch): do not reuse pooled keep-alive sockets to the worker",
+   "state": "open",
+   "author": "niko4464",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/nitrojs/nitro/pull/5112",
+   "title": "fix(dev): do not write dev build info after the dev server is closed",
+   "state": "closed",
+   "author": "pi0x",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "jkugsiya"
+ ],
+ "commits": [
+  {
+   "sha": "3bda82aa45172a22cc4ef9e58b5e5296fda6606f",
+   "repo": "dennev/httpxy",
+   "by": "dennev",
+   "date": "2026-10-13"
+  },
+  {
+   "sha": "e2555e1279cc11acbf8c3dd8d89fb9ca66dd4be8",
+   "repo": "dennev/httpxy",
+   "by": "dennev",
+   "date": "2026-10-13"
+  },
+  {
+   "sha": "08c66d7fc93471d3820945df9674c4ab391b78d1",
+   "repo": "mheob/kurze-url",
+   "by": "kodiakhq[bot]",
+   "date": "2026-10-18"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:49Z"
+}

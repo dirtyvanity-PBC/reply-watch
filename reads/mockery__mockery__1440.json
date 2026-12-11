@@ -1,0 +1,91 @@
+{
+ "url": "https://github.com/mockery/mockery/issues/1440",
+ "repo": "mockery/mockery",
+ "number": 1440,
+ "title": "argument not modified when passed by reference to a mocked method in an overloaded class",
+ "state": "open",
+ "author": "davidcoutadeur",
+ "assoc": "NONE",
+ "created": "2024-09-20",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "ghostwriter"
+  },
+  {
+   "name": "help wanted",
+   "by": "ghostwriter"
+  }
+ ],
+ "assignees": [],
+ "body": "### Mockery Version\n\n1.6.12\n\n### PHP Version\n\nPHP 8.3\n\n### Issue Description\n\nWhen using a Mockery::on closure for modifying the value of an argument passed by reference, the value is not modified in the original function.\r\n\r\nImportant notice: the context is a class mocked with \":overload\"\r\n\r\n```\r\n$phpLDAPMock = Mockery::mock('overload:\\Ltb\\PhpLDAP');\r\n```\r\n\r\nHere is the code that is not working:\r\n\r\n```\r\n        $phpLDAPMock->shouldreceive('ldap_parse_result')\r\n                    ->with(\"ldap_connection\", \"ldap_search_result1\", null, null, null, null,\r\n                           \\Mockery::on(function(&$control) use(&$returnedcontrol1, &$returnedcontrol2, &$control1, &$control2){\r\n                               $cookie = $control[0]['value']['cookie'];\r\n                               switch ($cookie) {\r\n                                   case $control1[0]['value']['cookie']:\r\n                                       $control = $returnedcontrol1;\r\n                                       // Here, $control contains the correct value,\r\n                                       // but back in the ldap_parse_result function, the value is unchanged\r\n                                       return true;\r\n                                   case $control2[0]['value']['cookie']:\r\n                                       $control = $returnedcontrol2;\r\n                                       return true;\r\n                                   default:\r\n                                       return false;\r\n                               }\r\n                           })\r\n                    );\r\n```\r\n\n\n### Steps to Reproduce\n\n_No response_\n\n### Expected Behavior\n\n_No response_\n\n### Actual Behavior\n\n_No response_\n\n### Exception or Error\n\n_No response_\n\n### Additional Information\n\n_No response_",
+ "comments": [
+  {
+   "author": "ghostwriter",
+   "assoc": "MEMBER",
+   "date": "2024-09-29",
+   "body": "Hey @davidcoutadeur,\r\n\r\nThank you for reporting this bug.\r\n\r\nMockery passes the parameter by reference, so this should have worked.\r\n\r\nI was able to reproduce the issue but don't have a solution yet.\r\n\r\n```php\r\npublic function testModifiedReference(): void\r\n{\r\n    $control = 'control';\r\n    $modified = 'modified';\r\n    $executed = false;\r\n\r\n    $mock = \\Mockery::mock();\r\n    $mock->shouldReceive('modify')->with(\r\n        \\Mockery::on(\r\n            static function (&$control) use ($modified, &$executed) {\r\n                $control = $modified;\r\n                $executed = true;\r\n                return true;\r\n            }\r\n        )\r\n    );\r\n    $mock->modify($control);\r\n\r\n    self::assertTrue($executed);\r\n\r\n    self::assertSame($modified, $control); // Fails\r\n}\r\n```\r\n\r\n\r\nIf you (or someone) have any idea on how to solve this, please feel free to create a pull request or point me in the right direction.\r\n\r\nThanks"
+  },
+  {
+   "author": "ghostwriter",
+   "assoc": "MEMBER",
+   "date": "2024-09-29",
+   "body": "**Notes:**\r\n\r\nMockery internally passes the parameter by reference during its `match()` method call, which is why `$control` is modified correctly both inside and outside the closure.\r\n\r\n```php\r\n    /**\r\n     * Mockery passes because `match` method passes the parameter by reference.\r\n     */\r\n    public function testModifiedReferenceMockery(): void\r\n    {\r\n        $control = 'control';\r\n\r\n        $modified = 'modified';\r\n\r\n        $executed = false;\r\n\r\n        \\Mockery::on(static function (&$control) use ($modified, &$executed) {\r\n            self::assertNotSame($modified, $control);\r\n\r\n            $control = $modified;\r\n            $executed = true;\r\n\r\n            self::assertSame($modified, $control);\r\n\r\n            return true;\r\n        })->match($control);\r\n\r\n        self::assertTrue($executed);\r\n\r\n        self::assertSame($modified, $control); \r\n    }\r\n```\r\n\r\nIn contrast, PHPUnit passes parameters by value, even when references are expected : \r\n\r\n```php\r\n    /**\r\n     * PHPUnit fails because `evaluate` method passes the parameter by value, even if your closure expects it by reference.\r\n     */\r\n    public function testModifiedReferencePhpunit(): void\r\n    {\r\n        $control = 'control';\r\n\r\n        $modified = 'modified';\r\n\r\n        $executed = false;\r\n\r\n        $this->callback(static function (&$control) use ($modified, &$executed) {\r\n            self::assertNotSame($modified, $control);\r\n\r\n            $control = $modified;\r\n            $executed = true;\r\n\r\n            self::assertSame($modified, $control);\r\n\r\n            return true;\r\n        })->evaluate($control);\r\n\r\n        self::assertTrue($executed);\r\n\r\n        self::assertSame($modified, $control); // Fails\r\n    }\r\n```"
+  },
+  {
+   "author": "davidcoutadeur",
+   "assoc": "NONE",
+   "date": "2024-09-30",
+   "body": "Hello,\r\n\r\nI spent some time trying to understand and fix this bug, but for now I didn't suspect it was in the Mockery code, so I didn't check the phpunit/mockery code.\r\n\r\nIf it can help, I have realized that the problem occurs either in `->with ( \\Mockery::on() )` function, or in `->andReturnUsing( function (&$arg1) { ... } )`\r\n\r\nThanks anyway for your first analysis."
+  },
+  {
+   "author": "davidcoutadeur",
+   "assoc": "NONE",
+   "date": "2026-03-20",
+   "body": "Hello, do you have any update about this issue?"
+  },
+  {
+   "author": "jseiden12",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "I spent some time digging into this one and wanted to leave the analysis here, since the root cause turned out to be below Mockery itself.\n\nMockery's internals are actually reference-correct for declared methods. MethodDefinitionPass emits `$argv[$i] =& $param` for parameters declared by-reference, and the matching chain preserves the reference the whole way (_matchArgs binds &$args[$index], Closure::match takes &$actual). I verified this empirically: the same Mockery::on and andReturnUsing by-reference scenarios from this issue pass today on a typed mock of a class that declares modify(&$arg).\n\nAll three failing scenarios share one trait: the method is not declared, so the call dispatches through __call. I ran the equivalent experiments in plain PHP without Mockery involved, and the engine hands __call separated copies of the arguments in every variant I tried: mutating directly, forwarding to a by-reference closure, binding with & explicitly, even when the caller's variables are already in a reference set. Once the call goes through __call, there is no reference left for library code to recover. This looks like the same wall the PHPUnit callback constraint ran into (ghostwriter's write-up on it is linked in the issue history).\n\nSo for undeclared methods, and for overload mocks where the class must not exist, I do not think this can be fixed inside Mockery without redesigning how those mocks dispatch. Typed mocks with a declared by-reference signature already work. Leaving this here in case it saves the next person the same dig, and in case the maintainers want to document the limitation or close this as a platform constraint."
+  },
+  {
+   "author": "davidcoutadeur",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Thank you for your feedback and your tests @jseiden12\nI understand that the fix would require to redesign part of Mockery. Is this an option or it too much work? If nothing can be, I suggest at least to describe the limitations and workarounds in the documentation."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "kirkbushell/mockery",
+   "pushed": "2026-01-10",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    "library/Mockery.php",
+    "tests/Fixture/PHP80/PHP80TestInterface.php",
+    "tests/Unit/Mockery/DemeterChainTest.php"
+   ]
+  },
+  {
+   "fork": "anhkhoi/mockery",
+   "pushed": "2025-08-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "library/Mockery/Generator/StringManipulation/Pass/RemoveUnserializeForInternalSerializableClassesPass.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:50Z"
+}

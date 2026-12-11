@@ -1,0 +1,85 @@
+{
+ "url": "https://github.com/storybookjs/storybook/issues/20869",
+ "repo": "storybookjs/storybook",
+ "number": 20869,
+ "title": "[Bug]: Decorator HMR does not re-render the story",
+ "state": "open",
+ "author": "simon-poole",
+ "assoc": "NONE",
+ "created": "2023-02-01",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "simon-poole"
+  },
+  {
+   "name": "help wanted",
+   "by": "vanessayuenn"
+  },
+  {
+   "name": "builder-vite",
+   "by": "shilman"
+  },
+  {
+   "name": "sev:S3",
+   "by": ""
+  },
+  {
+   "name": "triage:reviewed",
+   "by": "valentinpalkovic"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\r\n\r\n**Setup**\r\n* Storybook latest 7 beta across the board, with Vite as the builder\r\n* Chakra UI v2.4.9 plus related dependencies\r\n```\r\n    \"@chakra-ui/react\": \"^2.4.9\",\r\n    \"@emotion/react\": \"^11.10.5\",\r\n    \"@emotion/styled\": \"^11.10.5\",\r\n    \"framer-motion\": \"^8.5.5\",\r\n    \"react\": \"^18.2.0\",\r\n    \"react-dom\": \"^18.2.0\"\r\n```\r\n\r\n**Expected behavior**\r\nWhen we update a Chakra theme file, the decorator should hot-reload and apply the new styling to the story.\r\n\r\n**Observed behavior**\r\nWhen we update the theme file, Vite hot-reloads the decorator but Storybook does not apply the changes.\r\nVite log: `11:51:47 [vite] hmr update /.storybook/ThemeDecorator.tsx`\r\n\r\n**Other notes**\r\nThis works fine if we do the same process within our actual application, but specifically doesn't work in Storybook.\r\n\r\n\r\n### To Reproduce\r\n\r\nReproduction repo: https://github.com/simon-poole/storybook-decorator-bug-demo\r\n\r\nKey files: \r\n* `src/stories/Button.theme.ts`\r\n* `src/theme.ts`\r\n* `.storybook/ThemeDecorator.tsx` (referenced in `preview.ts`)\r\n* `src/stories/Button.stories.ts`\r\n\r\nI haven't published a Chromatic or similar because the bug is with HMR, so wouldn't apply to a published site.\r\n\r\n\r\n### System\r\n\r\n```shell\r\nEnvironment Info:\r\n\r\n  System:\r\n    OS: macOS 13.2\r\n    CPU: (8) arm64 Apple M1 Pro\r\n  Binaries:\r\n    Node: 16.16.0 - ~/.nvm/versions/node/v16.16.0/bin/node\r\n    Yarn: 1.22.19 - ~/.nvm/versions/node/v16.16.0/bin/yarn\r\n    npm: 9.1.1 - ~/.nvm/versions/node/v16.16.0/bin/npm\r\n  Browsers:\r\n    Chrome: 108.0.5359.124\r\n    Safari: 16.2\r\n  npmPackages:\r\n    @storybook/addon-essentials: ^7.0.0-beta.38 => 7.0.0-beta.38\r\n    @storybook/addon-interactions: ^7.0.0-beta.38 => 7.0.0-beta.38\r\n    @storybook/addon-links: ^7.0.0-beta.38 => 7.0.0-beta.38\r\n    @storybook/blocks: ^7.0.0-beta.38 => 7.0.0-beta.38\r\n    @storybook/react: ^7.0.0-beta.38 => 7.0.0-beta.38\r\n    @storybook/react-vite: ^7.0.0-beta.38 => 7.0.0-beta.38\r\n    @storybook/testing-library: ^0.0.14-next.1 => 0.0.14-next.1\r\n```\r\n\r\n\r\n### Additional context\r\n\r\n_No response_",
+ "comments": [
+  {
+   "author": "freakzlike",
+   "assoc": "NONE",
+   "date": "2023-02-17",
+   "body": "I'm facing the same issue on a `vite` project with `vue` and `7.0.0-beta.48`. Vite logs the HMR update but I have to reload to see the changes in storybook. It's not only when changing the decorator, but also when changing the business code. I don't think HMR is working at all right now for me. I can provide a repro aswell if required."
+  },
+  {
+   "author": "AnttiSarjanoja",
+   "assoc": "NONE",
+   "date": "2023-11-01",
+   "body": "We also have this issue with MUI theme changes not updating if it was wrapped into global decorator. Does not matter if it's theme changes or just random text is inserted before the React tag render `random text<Story />`. HMR actually works fine if I put some code inside HMR-api:\r\n\r\n```\r\nif (import.meta.hot) {\r\n  console.log(\"I'm triggered\")\r\n}\r\n```\r\n\r\nso it looks like the runtime storybook instance does not update the global decorator even if it changes via HMR.\r\n\r\nWe found a workaround though: If I put same decorator code as component-level decorators it works perfectly fine, so this is manageable for us now. Just unnecessary boilerplate for each Story to import a shared Mui-theme-decorator and put it into story export default ComponentMeta. \r\n\r\nEdit: The shared component-level decorator wont work either if it is a constant, changing it to a function call works\r\n\r\n```\r\n// does not work in component meta, HMR works but storybook does not refresh the theme\r\ndecorators: [MyCustomDecorator],\r\n\r\n// works in component meta and theme refreshes on HMR\r\ndecorators: [GetMyCustomDecorator()],\r\n```"
+  },
+  {
+   "author": "ArthurTimofey",
+   "assoc": "NONE",
+   "date": "2024-08-28",
+   "body": "Bumping this due to i18n-react not reloading the locale when changed.\r\n\r\n```ts\r\n// decorator, theme does work but locale does not\r\nconst withDecorator: Decorator = (Story, context) => {\r\n  const { locale } = context.globals;\r\n\r\n  useEffect(() => {\r\n    i18n.changeLanguage(locale);\r\n  }, [locale]);\r\n\r\n  return (\r\n    <ThemeProvider>\r\n      <Story />\r\n    </ThemeProvider>\r\n  );\r\n};\r\n```\r\n\r\nI have tried bunch of ways, including the ones suggested above and the other issue linked above. \r\n\r\nHeres my preview setup:\r\n```ts\r\nconst preview: Preview = {\r\n  parameters: {\r\n    controls: {\r\n      matchers: {\r\n        color: /(background|color)$/i,\r\n        date: /Date$/i,\r\n      },\r\n    },\r\n  },\r\n  globalTypes: {\r\n    locale: {\r\n      description: 'Internationalization locale',\r\n      defaultValue: 'en',\r\n      toolbar: {\r\n        icon: 'globe',\r\n        items: getAllLocaleInfo().map((l) => ({\r\n          value: l.id,\r\n          title: `${l.emoji} ${l.label}`,\r\n        })),\r\n      },\r\n      showName: true,\r\n    },\r\n  },\r\n  decorators: [\r\n    withDecorator,\r\n    withThemeByClassName({\r\n      themes: {\r\n        light: 'light',\r\n        dark: 'dark',\r\n      },\r\n      defaultTheme: 'light',\r\n    }),\r\n  ],\r\n};\r\n```"
+  },
+  {
+   "author": "Shriraj1901",
+   "assoc": "NONE",
+   "date": "2026-10-28",
+   "body": "Hi @shilman , I'd like to investigate this issue. I'll first reproduce the decorator hot-reloading behavior against a currently supported Storybook and Vite setup to check whether the issue still exists. If it does, I'll trace the update flow and work on a focused fix with a regression test. Is this still relevant, and could you assign it to me if the issue is available for contribution?"
+  },
+  {
+   "author": "shilman",
+   "assoc": "MEMBER",
+   "date": "2026-10-31",
+   "body": "@Shriraj1901  please check if it reproduces first and then feel free to send a PR if it is and you can fix it with a test"
+  },
+  {
+   "author": "CarlosEmerito",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "@Shriraj1901 are you still working on this after @shilman's note about reproducing it first? If I don't hear back in a few days, I'll take it: reproduce on a current Storybook + Vite setup and send a PR with a regression test."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [
+  "Shriraj1901",
+  "CarlosEmerito"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:48Z"
+}

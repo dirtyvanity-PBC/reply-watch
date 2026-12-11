@@ -1,0 +1,83 @@
+{
+ "url": "https://github.com/unjs/ungh/issues/124",
+ "repo": "unjs/ungh",
+ "number": 124,
+ "title": "`/repos/{owner}/{name}/files/{branch}` doesn't work",
+ "state": "open",
+ "author": "ota-meshi",
+ "assoc": "NONE",
+ "created": "2025-05-24",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ota-meshi"
+  }
+ ],
+ "assignees": [],
+ "body": "### Environment\n\nChrome 136.0.7103.114\n\n### Reproduction\n\n\nGo to https://ungh.cc/repos/unjs/h3/files/main.\nIt will redirect to `https://raw.githubusercontent.com/unjs/h3/main` and give you a 400 error.\n\n### Describe the bug\n\nThis issue was derived from https://github.com/unjs/ungh/issues/123#issuecomment-2903497305.\n\nThe `/repos/{owner}/{name}/files/{branch}/{...path}` endpoint was intentionally changed to redirect in the commit https://github.com/unjs/ungh/commit/91ad7e2e33babc9f0e6768ce10aa3fe57e492ae4.\nHowever, the current situation is that the `/repos/{owner}/{name}/files/{branch}` endpoint also redirects.\nI believe that was not intended.\n\nThis endpoint is still listed in the documentation.\n\nhttps://github.com/unjs/ungh/blob/main/README.md#reposownernamefilesbranch\n\n\n\n### Additional context\n\n\nSince you said \"PR welcome\", I tried to find the cause of this problem by forking and debugging.\n\nHowever, when I run `npm run dev` locally to start the server and access `http://localhost:3000/repos/unjs/h3/files/main`, it doesn't get redirected.\nDo you know what's going on?\n\n### Logs\n\n```sh\nRequest URL https://ungh.cc/repos/unjs/h3/files/main\nRequest Method GET\nStatus Code 302 Found\nlocation https://raw.githubusercontent.com/unjs/h3/main\n\n---\n\nRequest URL https://raw.githubusercontent.com/unjs/h3/main\nRequest Method GET\nStatus Code 400 Bad Request\n\n---\n\n400: Invalid request\n```",
+ "comments": [
+  {
+   "author": "pi0",
+   "assoc": "MEMBER",
+   "date": "2025-05-24",
+   "body": "It is blocked by CDN rules (to avoid hitting worker and causing additional costs)"
+  },
+  {
+   "author": "ota-meshi",
+   "assoc": "NONE",
+   "date": "2025-05-24",
+   "body": "Oh I see! Thank you for reply.\nSo does that mean PR to fix the doc is welcome?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "FliPPeDround/ungh",
+   "pushed": "2026-04-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "routes/repos/[owner]/[repo]/releases/tags/[tag].ts"
+   ]
+  },
+  {
+   "fork": "cdlabsink/ungh",
+   "pushed": "2025-10-10",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "routes/orgs/[owner]/index.ts"
+   ]
+  },
+  {
+   "fork": "lil2kki/ungh-exp",
+   "pushed": "2025-07-05",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "routes/index.ts",
+    "routes/orgs/[owner]/index.ts",
+    "routes/orgs/[owner]/repos.ts",
+    "routes/repos/[owner]/[repo]/branches/index.ts",
+    "routes/repos/[owner]/[repo]/contributors.ts",
+    "routes/repos/[owner]/[repo]/index.ts",
+    "routes/repos/[owner]/[repo]/releases/index.ts",
+    "routes/repos/[owner]/[repo]/releases/latest.ts",
+    "routes/users/[name]/index.ts",
+    "routes/users/[name]/repos.ts",
+    "routes/users/find/[query].ts",
+    "utils/github.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:49Z"
+}

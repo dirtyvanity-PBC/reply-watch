@@ -1,0 +1,118 @@
+{
+ "url": "https://github.com/ytti/oxidized/issues/3797",
+ "repo": "ytti/oxidized",
+ "number": 3797,
+ "title": "Invalid input detected - Extreme VOSS 8.1.10",
+ "state": "open",
+ "author": "eliandawg",
+ "assoc": "NONE",
+ "created": "2026-04-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "eliandawg"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Check the box [X] -->\n- [ X] I have read and understood [docs/Issues.md](https://github.com/ytti/oxidized/blob/master/docs/Issues.md).\n\n**Describe the bug**\nThe VOSS model views the running configuration by using the `more config.cfg` command, but the `more` command is not available on a VSP-7400-48Y-8C running Extreme VOSS 8.1.10.0. Newer versions (for me, Extreme VOSS 9.1.2.0 work as expected.\n\nEDIT: Should've checked before, but the command _does_ go through when running as the `rwa` user, although I'd rather use a read-only account for configuration backups.\n\n**To Reproduce**\nSteps to reproduce the behavior:\n1. Configure authentication with a read-only user.\n2. Use model voss.\n3. Run the backup\n4. See error\n\n```\n# vsp-sw-1:1#\n# more config.cfg\n                    ^\n% Invalid input detected at '^' marker.\n```\n\n**Expected behavior**\nThe running configuration should be listed, but I only see an error when running the `more` command. \n\n**Configuration**\n```\nIf applicable, publish your configuration.\n```\n\n**Logs**\n```\nIf applicable, add logs to help explain your problem.\n```\n\n**Running environment (please complete the following information):**\n<!-- complete the following information and add further details if needed.\nAlways test the latest version of oxidized -->\n- OS: AlmaLinux 10, using Docker `oxidized:latest`\n- oxidized version: 35.0\n- oxidized-web version: [e.g. 0.15.1, if applicable]\n- Manufacturer model an software version: VSP-7400-48Y-8C - Extreme VOSS 8.1.10.0\n- oxidized model name: voss\n\n**Additional context**\nAdd any other context about the problem here.\n",
+ "comments": [
+  {
+   "author": "ytti",
+   "assoc": "OWNER",
+   "date": "2026-04-10",
+   "body": "It is not clear to me what the expectation here is. What are you asking?"
+  },
+  {
+   "author": "eliandawg",
+   "assoc": "NONE",
+   "date": "2026-04-10",
+   "body": "The `more` command doesn't seem to be available for a user configured as read-only in VOSS (at least for 8.1.10.0), so the running configuration isn't shown when running a backup job when authenticating with a read-only user. The command is available for read/write users, but I would prefer to have the backup user be read-only\n\n```\n# vsp-sw-1:1#\n# more config.cfg\n                    ^\n% Invalid input detected at '^' marker.\n```\n\n```\n  # more the config rather than doing a show run\n  cmd 'more config.cfg' do |cfg|\n    cfg.gsub! /^[^\\s#>]+[#>]$/, ''\n    cfg.gsub! /^more config.cfg/, '# more config.cfg'\n    cfg\n  end\n```"
+  },
+  {
+   "author": "ytti",
+   "assoc": "OWNER",
+   "date": "2026-04-10",
+   "body": "So what command works in RO? Whats the difference in output?"
+  },
+  {
+   "author": "eliandawg",
+   "assoc": "NONE",
+   "date": "2026-04-10",
+   "body": "The regular `show running-config` command works fine as the RO user. The difference in output is that `config.cfg` is the last written configuration, not the current running configuration, plus some extra lines showing the command execution time.\n\n`show running-config`:\n\n``` \nPreparing to Display Configuration...\n************************************************************************************\n                Command Execution Time: Fri Apr 10 15:30:16 2026 EDT\n************************************************************************************\n#\n# Fri Apr 10 15:30:16 2026 EDT\n# box type             : VSP-7400-48Y-8C\n# software version     : 8.1.10.0\n# \n```\n\n`more.cfg` \n\n``` \n#\n# Fri Apr 10 16:59:08 2026 EST\n# box type             : VSP-7400-48Y-8C\n# software version     : 8.1.10.0\n#\n```\n"
+  },
+  {
+   "author": "ytti",
+   "assoc": "OWNER",
+   "date": "2026-04-10",
+   "body": "We probably should have input from @ospfbgp to understand their decision "
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-07-10",
+   "body": "This issue is stale because it has been open 90 days with no activity."
+  },
+  {
+   "author": "eliandawg",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "For anyone that's still experiencing this issue, a good workaround was tweaking `voss.rb` and replacing the part where it uses the `more config.cfg` command. The file goes in .config/oxidized/model/.\n\n```ruby\nclass Voss < Oxidized::Model\n  using Refinements\n\n  # Extreme/Avaya VSP Operating System Software(VOSS)\n  # Created by danielcoxman@gmail.com\n  # March 16, 2019\n  # This was tested on vsp4k and vsp8k\n\n  comment '# '\n\n  prompt /^[^\\s#>]+[#>]$/\n\n  # needed for proper formatting after post_login\n  cmd('') { |cfg| comment \"#{cfg}\\n\" }\n\n  # Get sys-info and remove information that changes such has temperature and power\n  cmd 'show sys-info' do |cfg|\n    cfg.gsub! /(^((.*)SysUpTime(.*))$)/, 'removed SysUpTime'\n    cfg.gsub! /^((.*)Temperature Info :(.*\\r?\\n){4})/, 'removed Temperature Info and 3 more lines'\n    cfg.gsub! /(^((.*)AmbientTemperature(.*):(.*))$)/, 'removed AmbientTemperature'\n    cfg.gsub! /(^((.*)Last Change(.*):(.*))$)/, 'remove Last Change'\n    cfg.gsub! /(^((.*)Last Statistic Reset(.*):(.*))$)/, 'removed Last Statistic Reset'\n    cfg.gsub! /(^((.*)Last Vlan Change(.*):(.*))$)/, 'removed Last Vlan Change'\n    cfg.gsub! /(^((.*)Temperature(.*):(.*))$)/, 'removed Temperature'\n    cfg.gsub! /(^((.*)Total Power Usage(.*):(.*))$)/, 'removed Total Power Usage'\n    cfg.gsub! /(^((.*)(Tray \\d+ Fan \\d+)\\s+(\\w+)\\s+(\\w+)\\s+(.*))$)/, '\\3\\4      \\5      [removed RPM values]'\n    cfg.gsub! /(^((.*)Command Execution Time: (.*))$)/, 'Command Execution Time [removed]'\n    cfg.gsub! /(^((.*)(Ambient\\s+\\d+|CPU|INTERNAL\\s+MAC|SODIMM)\\s+\\d+\\s+\\d+(.*))$)/, '\\3\\4  [removed temperature readings]'\n    comment \"#{cfg}\\n\"\n  end\n\n  # Do show run instead of `more config.cfg`\n  cmd 'show run' do |cfg|\n    cfg.gsub! /^[^\\s#>]+[#>]$/, ''\n    cfg.gsub! /^show run/, '# show run'\n    cfg\n  end\n\n  cfg :telnet do\n    username /Login: $/\n    password /Password: $/\n  end\n\n  cfg :telnet, :ssh do\n    pre_logout 'exit'\n    post_login 'enable'\n    post_login 'terminal more disable'\n  end\nend\n```"
+  },
+  {
+   "author": "knowit-zertap",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Came across this issue. FWIW I'll also add that we've been running a custom local fix similar to what @eliandawg demonstrated above for years now.\n\nWould maybe be cool to have a proper fix implemented here in upstream.\nhttps://github.com/ytti/oxidized/compare/master...cybercom-finland:oxidized:local\n\n```patch             \ndiff --git a/lib/oxidized/model/voss.rb b/lib/oxidized/model/voss.rb\nindex c4301aa1..a9613d0d 100644\n--- a/lib/oxidized/model/voss.rb\n+++ b/lib/oxidized/model/voss.rb\n@@ -29,10 +29,10 @@ class Voss < Oxidized::Model\n     comment \"#{cfg}\\n\"\n   end\n \n-  # more the config rather than doing a show run\n-  cmd 'more config.cfg' do |cfg|\n+  # do a show run since that worked with readonly priv\n+  cmd 'show running-config' do |cfg|\n     cfg.gsub! /^[^\\s#>]+[#>]$/, ''\n-    cfg.gsub! /^more config.cfg/, '# more config.cfg'\n+    cfg.gsub! /^show running-config/, '# show running-config'\n     cfg\n   end\n \n```\n\nAdditional benefit here is that this tracks active config, instead of whatever has been written, so it should be fundamentally more correct.\n\nWould submit a PR but thats restricted to only collaborators."
+  },
+  {
+   "author": "robertcheramy",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "PR are not restricted to collaborators and are welcome."
+  }
+ ],
+ "comment_count": 9,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "kamahat/oxidized",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ghcr-image.yml"
+   ]
+  },
+  {
+   "fork": "AjMercury/oxidized",
+   "pushed": "2026-10-31",
+   "commits": 6,
+   "mentions": [],
+   "files": [
+    "CHANGELOG.md",
+    "lib/oxidized/model/awplus.rb",
+    "lib/oxidized/model/comware.rb",
+    "lib/oxidized/model/dslcommands.rb",
+    "lib/oxidized/model/fastiron.rb",
+    "lib/oxidized/model/h3c.rb",
+    "lib/oxidized/model/oneos.rb",
+    "lib/oxidized/model/routeros.rb",
+    "lib/oxidized/model/xos.rb",
+    "lib/oxidized/nodes.rb",
+    "lib/oxidized/nodes/manual_backup_queue.rb",
+    "lib/oxidized/version.rb",
+    "lib/oxidized/worker.rb",
+    "spec/manual_backups_spec.rb",
+    "spec/model/routeros_spec.rb",
+    "spec/nodes_spec.rb"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:52Z"
+}

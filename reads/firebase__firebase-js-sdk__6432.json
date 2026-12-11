@@ -1,0 +1,134 @@
+{
+ "url": "https://github.com/firebase/firebase-js-sdk/issues/6432",
+ "repo": "firebase/firebase-js-sdk",
+ "number": 6432,
+ "title": "Can't pass combination of expected and custom event names to analytics' logEvents()",
+ "state": "open",
+ "author": "JGJP",
+ "assoc": "NONE",
+ "created": "2022-07-12",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hsubox76"
+  },
+  {
+   "name": "api: analytics",
+   "by": "jbalidiong"
+  },
+  {
+   "name": "v9",
+   "by": "jbalidiong"
+  }
+ ],
+ "assignees": [],
+ "body": "  * Operating System version: macOS 10.15.7\r\n  * Browser version: Brave latest\r\n  * Firebase SDK version: 9.6.10\r\n  * Firebase Product: analytics\r\n\r\nSetup code:\r\n```ts\r\nimport { initializeApp } from \"firebase/app\"\r\nimport { getAnalytics, logEvent } from \"firebase/analytics\"\r\n\r\nconst firebaseApp = initializeApp(firebaseConfig)\r\nconst analytics = getAnalytics(firebaseApp)\r\n```\r\n\r\nWorking:\r\n```ts\r\ntype CustomEventNamesOnly = \"some_custom_event\" | \"some_other_custom_event\"\r\nlogEvent<CustomEventNamesOnly>(analytics, eventName, eventParams)\r\n```\r\n\r\nAlso working:\r\n```ts\r\ntype ExpectedEventNamesOnly = \"select_item\" | \"set_checkout_option\"\r\nlogEvent(analytics, eventName as ExpectedEventNamesOnly, eventParams)\r\n```\r\n\r\nNot working:\r\n```ts\r\ntype CustomAndStandardEventNames = \"some_custom_event\" | \"select_item\"\r\nlogEvent<CustomAndStandardEventNames>(analytics, eventName, eventParams)\r\n```\r\n\r\nIn reality I'm using `logEvent` inside of a function that I'm calling from multiple places in my app, and I want to pass something like `CustomAndStandardEventNames` to `logEvent` as the type for `eventName`.\r\n\r\nIt currently returns an error because of [this type](https://github.com/JGJP/firebase-js-sdk/blob/39f4635ebc07316661324145f1b8c27f9bd7aedb/packages/analytics/src/api.ts#L738) narrowing to `never` when the event name extends `EventNameString` but I don't see a good reason for this.",
+ "comments": [
+  {
+   "author": "google-oss-bot",
+   "assoc": "COLLABORATOR",
+   "date": "2022-07-12",
+   "body": "I couldn't figure out how to label this issue, so I've labeled it for a human to triage. Hang tight."
+  },
+  {
+   "author": "hsubox76",
+   "assoc": "CONTRIBUTOR",
+   "date": "2023-06-16",
+   "body": "If I recall, the reason for it is that otherwise it won't be restrictive when you're using a standard event name, it'll use the same loose typing when given any event name, like if you use \"add_payment_info\" it'll let you put any parameters because it'll just guess that you're using a custom event name and use that overload. I admit I'm not the best Typescript expert in the world so if anyone can figure a better way around this, which I'm sure there is, feel free to suggest, or even submit a PR."
+  },
+  {
+   "author": "JGJP",
+   "assoc": "NONE",
+   "date": "2023-07-17",
+   "body": "This was a long time ago now, but something like this (or equivalent change) should fix the issue IIRC:\r\n\r\n```tsx\r\nexport type CustomEventName<T> = T;\r\n```\r\n\r\nI think I did something like this in a patch to resolve it at the time, but I no longer have access to that code."
+  },
+  {
+   "author": "RitheshKumar26",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "@hsubox76 about keeping standard event names strict: making the check non-distributive seems to do both.\n\n```ts\nexport type CustomEventName<T> = [T] extends [EventNameString] ? never : T;\n```\n\n- `logEvent<'some_custom_event' | 'select_item'>(analytics, name, params)` now compiles.\n- `logEvent(analytics, 'add_payment_info', { coupon: 1 })` still fails, so standard names keep their parameter types.\n\nI checked both with `tsc` on a local branch, with type tests in `api.test.ts`.\n\n#6430 goes the other way: it removes `CustomEventName`, which would drop that check. @JGJP are you still working on it? If not, would a PR with this change, the tests and a changeset be welcome?\n\n(I used an AI assistant while looking into this and checked the results myself.)\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/firebase/firebase-js-sdk/pull/6430",
+   "title": "Allow overlap between custom and defined event names (WIP)",
+   "state": "open",
+   "author": "JGJP",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "RitheshKumar26"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "macastelaz/firebase-js-sdk",
+   "pushed": "2026-12-11",
+   "commits": 30,
+   "mentions": [],
+   "files": [
+    ".github/workflows/coverage.yml",
+    ".github/workflows/nightly-coverage.yml",
+    ".github/workflows/test-all.yml",
+    "config/webpack.test.js",
+    "package.json",
+    "packages/auth/karma.conf.js",
+    "yarn.lock"
+   ]
+  },
+  {
+   "fork": "getcircuit/firebase-js-sdk",
+   "pushed": "2026-12-09",
+   "commits": 33,
+   "mentions": [],
+   "files": [
+    ".github/workflows/spoke.yml",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "packages/firestore/rollup.shared.cjs",
+    "packages/firestore/src/core/filter.ts",
+    "packages/firestore/src/core/query.ts",
+    "packages/firestore/src/core/view.ts",
+    "packages/firestore/src/lite-api/reference.ts",
+    "packages/firestore/src/lite-api/user_data_writer.ts",
+    "packages/firestore/src/model/document.ts",
+    "packages/firestore/src/model/object_value.ts",
+    "packages/firestore/src/model/path.ts",
+    "packages/firestore/src/model/values.ts",
+    "packages/firestore/src/remote/watch_change.ts",
+    "packages/firestore/src/util/misc.ts",
+    "packages/firestore/src/util/obj_map.ts",
+    "packages/firestore/test/unit/api/doc_overloads.test.ts",
+    "packages/firestore/test/unit/core/key_in_filter_fuzz.test.ts",
+    "packages/firestore/test/unit/core/view_limbo_fuzz.test.ts",
+    "packages/firestore/test/unit/core/view_review_cases.test.ts",
+    "packages/firestore/test/unit/local/local_store.test.ts",
+    "packages/firestore/test/unit/local/remote_document_cache.test.ts",
+    "packages/firestore/test/unit/model/object_value_copies.test.ts",
+    "packages/firestore/test/unit/model/path.test.ts",
+    "packages/firestore/test/unit/model/path_from_string.test.ts",
+    "packages/firestore/test/unit/model/type_order.test.ts",
+    "spoke-patch/README.md",
+    "spoke-patch/build-patch.sh",
+    "spoke-patch/compare-build.mjs",
+    "spoke-patch/patch-header.txt",
+    "spoke-patch/upstream/README.md",
+    "spoke-patch/upstream/issues/field-copies.md",
+    "spoke-patch/upstream/issues/from-string-split.md",
+    "spoke-patch/upstream/issues/key-filter-scan.md",
+    "spoke-patch/upstream/issues/limbo-walk.md",
+    "spoke-patch/upstream/issues/path-string-cache.md",
+    "spoke-patch/upstream/issues/type-order.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:48Z"
+}

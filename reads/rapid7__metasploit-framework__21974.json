@@ -1,0 +1,190 @@
+{
+ "url": "https://github.com/rapid7/metasploit-framework/issues/21974",
+ "repo": "rapid7/metasploit-framework",
+ "number": 21974,
+ "title": "Duplicate `ip:port` prefixes in some scanner modules",
+ "state": "open",
+ "author": "cgranleese-r7",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-05",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "cgranleese-r7"
+  },
+  {
+   "name": "not-stale",
+   "by": "cgranleese-r7"
+  }
+ ],
+ "assignees": [],
+ "body": "## Steps to reproduce\n\n1. Start msfconsole \n2. Use `postgres_login`\n3. Get a session\n\nTarget: `docker run -it -p 9001:5432 -e POSTGRES_PASSWORD=password postgres:16.1`\n\n## Were you following a specific guide/tutorial or reading documentation?\n\nTesting this [PR](https://github.com/rapid7/metasploit-framework/pull/21959).\n\n## Expected behavior\n\nWe get a single `ip:port` prefix for the session output:\n```\n[-] 127.0.0.1:9001 - LOGIN FAILED: postgres:wrongpass888@template1\n[+] 127.0.0.1:9001 - Login Successful: postgres:password@template1\n```\n\n## Current behavior\nTwo `ip:port` prefixes are output.\n```\n[-] 127.0.0.1:9001        - 127.0.0.1:9001 - LOGIN FAILED: postgres:wrongpass888@template1\n[+] 127.0.0.1:9001        - 127.0.0.1:9001 - Login Successful: postgres:password@template1\n```\n\n### Metasploit version\n```\nFramework: 6.4.138-dev-57f89b594be\nConsole  : 6.4.138-dev-57f89b594be\n```\n\n# Notes\nDon't think this is super high priority as it's duplicate information rather than us lacking information. However I called it out as another PR I believe attempted to address this and ended up removing prefixes for several modules. See https://github.com/rapid7/metasploit-framework/pull/21959 for more context.\n\nThe goal would potentially be having all scanners use a mixin that handles the console output and have specs for that(maybe the reporting mixin we have could be used here), so we can catch this in the future. Could end being more effort than it's worth though, as each l. Was hard to gauge with the quick look I had.\nlogin scanner would need updated.",
+ "comments": [
+  {
+   "author": "kx7m2qd",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-05",
+   "body": "Hi @cgranleese-r7, I'd like to take a look at this.\n\nFrom an initial read, `postgres_login` is still including `#{ip}:#{rport}` directly in its success/failure messages, while the scanner output path now adds the target prefix after #21959, which appears to be causing the duplication.\n\nI'm planning to first reproduce the issue and work on a focused fix for `postgres_login`, along with regression coverage to ensure the target is displayed exactly once.\n\nI'll also look at whether there is an appropriate existing shared helper/mixin for the output handling, but I'd like to keep the initial change scoped rather than refactoring all scanner modules at once."
+  },
+  {
+   "author": "cgranleese-r7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-07",
+   "body": "@kx7m2qd \n\nI went ahead and created a sub issue for the `postgres_login` module specifically, I linked it in your PR in place of this issue. I'll keep this issue open for tracking other login scanners that have the duplicate `ip:port` prefixes issue. "
+  },
+  {
+   "author": "4n33sh",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-10",
+   "body": "Hello @cgranleese-r7\n\nI'd like to investigate the MySQL login scanner (`auxiliary/scanner/mysql/mysql_login.rb`) for the same duplicate `IP:port` prefix issue.\n\nI have reproduced the behavior locally and have an candidate fix w/ few regression tests. Could it be ok for me to take this on and submit an PR? Please do let me know if there is any ongoing work on the MySQL case that I should be aware of."
+  },
+  {
+   "author": "cgranleese-r7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-12",
+   "body": "> 7\\. Hello [@cgranleese-r7](https://github.com/cgranleese-r7)\n>     I'd like to investigate the MySQL login scanner (`auxiliary/scanner/mysql/mysql_login.rb`) for the same duplicate `IP:port` prefix issue.\n>     I have reproduced the behavior locally and have an candidate fix w/ few regression tests. Could it be ok for me to take this on and submit an PR? Please do let me know if there is any ongoing work on the MySQL case that I should be aware of.\n\nHi @4n33sh, no one is working on it as far as I'm aware. So feel free to work on it 👍 "
+  },
+  {
+   "author": "kx7m2qd",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-12",
+   "body": "Actually I'm working on it "
+  },
+  {
+   "author": "cgranleese-r7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-12",
+   "body": "I created a sub issue for that scanner specifically here https://github.com/rapid7/metasploit-framework/issues/22008"
+  },
+  {
+   "author": "cgranleese-r7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-12",
+   "body": "I'm unsure if you have permissions, but feel free to create sub issues for whatever scanners you're working on, or add a list here so there is no duplicate effort for other contributors.\n\nThanks for looking into this, both of you."
+  },
+  {
+   "author": "Yeagerist0",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-25",
+   "body": "I opened #22052 for the scanners that get the duplicate from `build_brute_message` itself rather than from their own message text, i.e. the ones built on `Exploit::Remote::Tcp` that call `print_brute ip: ..` with a bare message (`ftp_login`, `pop3_login`, `x3_adxsrv_login`). It's one change in `auth_brute.rb` plus a spec, so those modules don't need individual fixes. It doesn't touch mysql (#22009)."
+  },
+  {
+   "author": "Yeagerist0",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-26",
+   "body": "Status of the Tcp-based login scanners, so nobody duplicates work:\n\n- #22052: `build_brute_message` (shared). Fixes ftp_login, pop3_login and x3_adxsrv_login, plus the verbose lines of any module below\n- #22058: redis_login\n- #22060: telnet_login\n- #22009: mysql_login (@4n33sh)\n\nStill writing `#{peer} - ` / `#{ip}:#{rport} - ` themselves on top of the Tcp prefix, as far as I can tell from the source (not yet run against targets): varnish_cli_login, vnc_login, afp_login, acpp/login, rservices/rsh_login, rservices/rlogin_login, telnet/brocade_enable_login. The HTTP login scanners aren't affected, because HttpClient doesn't add a prefix."
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Hi!\n\nThis issue has been left open with no activity for a while now.\n\nWe get a lot of issues, so we currently close issues after 60 days of inactivity. It’s been at least 30 days since the last update here.\nIf we missed this issue or if you want to keep it open, please reply here. You can also add the label \"not stale\" to keep this issue open!\n\nAs a friendly reminder: the best way to see this issue, or any other, fixed is to open a Pull Request."
+  }
+ ],
+ "comment_count": 10,
+ "prs": [
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/21982",
+   "title": "Fix postgres login duplicate prefix",
+   "state": "closed",
+   "author": "kx7m2qd",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22009",
+   "title": "Fix duplicate target prefixes in MySQL login scanner",
+   "state": "closed",
+   "author": "4n33sh",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22052",
+   "title": "Don't repeat the target in print_brute for Tcp-based login scanners",
+   "state": "closed",
+   "author": "Yeagerist0",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22058",
+   "title": "Remove duplicate target prefix from redis_login output",
+   "state": "closed",
+   "author": "Yeagerist0",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22060",
+   "title": "Remove duplicate target prefix from telnet_login output",
+   "state": "closed",
+   "author": "Yeagerist0",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22061",
+   "title": "Fix varnish_cli_login crashing with NoMethodError on every run",
+   "state": "closed",
+   "author": "Yeagerist0",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22076",
+   "title": "Remove duplicate target prefix from rsh_login and rlogin_login output",
+   "state": "closed",
+   "author": "Yeagerist0",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22094",
+   "title": "Override metasm path in Gemfile to resolve crash fixes",
+   "state": "closed",
+   "author": "shreya-ray-00",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22107",
+   "title": "Remove duplicate target prefixes from afp, acpp, db2, and brocade login scanners",
+   "state": "closed",
+   "author": "jankesec",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22108",
+   "title": "Remove duplicate target prefixes from vnc, varnish, modbus, and sercomm scanners",
+   "state": "closed",
+   "author": "jankesec",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22070",
+   "title": "Add Zimbra GraphQL brute force module (CVE-2026-93637)",
+   "state": "closed",
+   "author": "jburgess-r7",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22168",
+   "title": "Remove duplicate host prefix from rsh login errors",
+   "state": "closed",
+   "author": "Yeagerist0",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/rapid7/metasploit-framework/pull/22277",
+   "title": "Remove duplicate target prefix in pop3_version",
+   "state": "open",
+   "author": "jaijaiswal-ctrl",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "kx7m2qd",
+  "cgranleese-r7",
+  "kx7m2qd"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:51Z"
+}

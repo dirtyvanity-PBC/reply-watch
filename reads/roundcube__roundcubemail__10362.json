@@ -1,0 +1,156 @@
+{
+ "url": "https://github.com/roundcube/roundcubemail/issues/10362",
+ "repo": "roundcube/roundcubemail",
+ "number": 10362,
+ "title": "PHP 8.6 deprecations/warnings",
+ "state": "open",
+ "author": "alecpl",
+ "assoc": "MEMBER",
+ "created": "2026-10-20",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "alecpl"
+  },
+  {
+   "name": "C: Framework",
+   "by": "alecpl"
+  }
+ ],
+ "assignees": [],
+ "body": "```\nPHP Warning:  Class rcube_session_db implementing SessionHandlerInterface is missing the create_sid() method which will be\n required in PHP 9.0 in program/lib/Roundcube/session/db.php on line 26\nPHP Warning:  Class rcube_session_db implementing SessionHandlerInterface is missing the validateId() method which will be\n required in PHP 9.0 in program/lib/Roundcube/session/db.php on line 26\nPHP Deprecated:  session_set_save_handler(): Providing an object to argument #1 ($sessionhandler) which does not have the\ncreate_sid() method defined is deprecated in program/lib/Roundcube/rcube_session.php on line 112\n```\n```\nPHP Deprecated:  Function strcoll() is deprecated since 8.6, use Collator::compare() instead in program/lib/Roundcube/rcube_imap.php on line 4513\n```\n```\nPHP Deprecated:  Function mb_regex_encoding() is deprecated since 8.6, because the underlying library is no longer maintained in program/lib/Roundcube/bootstrap.php on line 83\n```\n```\nConstant SORT_LOCALE_STRING is deprecated since 8.6, use one of the Collator::*sort*() methods instead\n\nCalling ReflectionMethod::invokeArgs() for static method rcube_sieve_vacation::build_regexp_tests() does not need an object parameter\n\nCalling ReflectionMethod::invokeArgs() for static method rcube_sieve_vacation::parse_regexp_tests() does not need an object parameter\n\nCalling ReflectionMethod::invokeArgs() for static method vcard_attachments::is_vcard() does not need an object parameter\n```",
+ "comments": [
+  {
+   "author": "alecpl",
+   "assoc": "MEMBER",
+   "date": "2026-10-20",
+   "body": "The ReflectionMethod::invokeArgs() warnings fixed in 32226265f14."
+  },
+  {
+   "author": "alecpl",
+   "assoc": "MEMBER",
+   "date": "2026-10-22",
+   "body": "What's left is the session related stuff."
+  },
+  {
+   "author": "seanm",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-27",
+   "body": "@alecpl Does roundcube use oniguruma?  I've [read here](https://github.com/php/php-src/issues/18467) that it does. Looks like PHP will be [removing it eventually](https://wiki.php.net/rfc/eol-oniguruma).\n\nAs I build my own PHP packages, I wonder if it's already safe to build with `--disable-mbregex`?"
+  },
+  {
+   "author": "alecpl",
+   "assoc": "MEMBER",
+   "date": "2026-10-28",
+   "body": "> [@alecpl](https://github.com/alecpl) Does roundcube use oniguruma?  I've [read here](https://github.com/php/php-src/issues/18467) that it does. Looks like PHP will be [removing it eventually](https://wiki.php.net/rfc/eol-oniguruma).\n>         As I build my own PHP packages, I wonder if it's already safe to build with `--disable-mbregex`?\n\nAfter 5a40c57cccbaf707945d885f2d02e40b788f0527 I don't see any reference to mb_regex_* and mb_ereg_*."
+  },
+  {
+   "author": "markhutsefluts",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "I'd like to pick up the remaining session part, unless you already have something in progress.\n\nPlan: let `rcube_session` implement `create_sid()` and `validateId()` (via `SessionIdInterface` / `SessionUpdateTimestampHandlerInterface`), so the PHP 8.6 warnings and the `session_set_save_handler()` deprecation go away. `validateId()` would check that the session exists in the configured storage (db, memcache, redis, php), and `create_sid()` would generate the ID itself rather than calling `session_create_id()`, which would recurse. Tests on PHP 8.3 and 8.6.\n\nWould a PR along these lines be welcome?\n"
+  },
+  {
+   "author": "alecpl",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "> I'd like to pick up the remaining session part, unless you already have something in progress.\n> \n> Plan: let `rcube_session` implement `create_sid()` and `validateId()` (via `SessionIdInterface` / `SessionUpdateTimestampHandlerInterface`), so the PHP 8.6 warnings and the `session_set_save_handler()` deprecation go away. `validateId()` would check that the session exists in the configured storage (db, memcache, redis, php), and `create_sid()` would generate the ID itself rather than calling `session_create_id()`, which would recurse. Tests on PHP 8.3 and 8.6.\n> \n> Would a PR along these lines be welcome?\n\nYes, please. I saw some implementations that for performance reasons prefetch the session data in validateId(), so it's read only once. E.g. https://github.com/symfony/symfony/blob/8.3/src/Symfony/Component/HttpFoundation/Session/Storage/Handler/AbstractSessionHandler.php As for create_sid() we need just to call session_create_id(). The code need to work on php >= 8.1 preferably."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [
+  "markhutsefluts"
+ ],
+ "commits": [
+  {
+   "sha": "5a40c57cccbaf707945d885f2d02e40b788f0527",
+   "repo": "roundcube/roundcubemail",
+   "by": "alecpl",
+   "date": "2026-10-20"
+  },
+  {
+   "sha": "6100c6f1d2d736fdccc403a51a07ad6afba04861",
+   "repo": "roundcube/roundcubemail",
+   "by": "alecpl",
+   "date": "2026-10-20"
+  },
+  {
+   "sha": "9a8870f3242231dacc337001cec6a6a98ed9c7ba",
+   "repo": "roundcube/roundcubemail",
+   "by": "alecpl",
+   "date": "2026-10-22"
+  },
+  {
+   "sha": "9479780c3f4e13ed81480baa5ce38d3fd8adf468",
+   "repo": "roundcube/roundcubemail",
+   "by": "alecpl",
+   "date": "2026-10-22"
+  },
+  {
+   "sha": "57987e6fdda3cfe06b8e421ce938cb7c88b0d246",
+   "repo": "roundcube/roundcubemail",
+   "by": "alecpl",
+   "date": "2026-10-22"
+  },
+  {
+   "sha": "8b43338d1af3027553c996dabf96c50a153323e5",
+   "repo": "roundcube/roundcubemail",
+   "by": "alecpl",
+   "date": "2026-10-22"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "thannaske/roundcubemail",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "CHANGELOG.md",
+    "plugins/enigma/README",
+    "plugins/enigma/config.inc.php.dist",
+    "plugins/enigma/lib/enigma_driver_gnupg.php",
+    "plugins/enigma/lib/enigma_engine.php",
+    "plugins/enigma/lib/enigma_key.php",
+    "plugins/enigma/lib/enigma_ui.php",
+    "plugins/enigma/localization/en_US.inc",
+    "plugins/enigma/tests/EnigmaDriverGnupgTest.php",
+    "plugins/enigma/tests/EnigmaEngineTest.php",
+    "plugins/enigma/tests/EnigmaKeyTest.php",
+    "plugins/enigma/tests/EnigmaUiTest.php"
+   ]
+  },
+  {
+   "fork": "n4kk0/roundcubemail",
+   "pushed": "2026-12-02",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "CHANGELOG.md"
+   ]
+  },
+  {
+   "fork": "s-hiro88/roundcubemail",
+   "pushed": "2026-11-24",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ouillie/roundcubemail",
+   "pushed": "2026-11-23",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "skins/elastic/styles/styles.less",
+    "skins/elastic/watermark.html"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:51Z"
+}

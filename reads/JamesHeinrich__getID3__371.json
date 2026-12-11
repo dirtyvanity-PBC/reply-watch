@@ -1,0 +1,133 @@
+{
+ "url": "https://github.com/JamesHeinrich/getID3/issues/371",
+ "repo": "JamesHeinrich/getID3",
+ "number": 371,
+ "title": "raw tags for mp4 audio read as 0 second",
+ "state": "open",
+ "author": "lachlan-00",
+ "assoc": "NONE",
+ "created": "2022-03-16",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "JamesHeinrich"
+  },
+  {
+   "name": "enhancement",
+   "by": "JamesHeinrich"
+  }
+ ],
+ "assignees": [],
+ "body": "Just referencing an open issue we have.\r\nhttps://github.com/ampache/ampache/issues/3196#issuecomment-1068679902\r\n\r\nI'm not sure about the specifics of mp4 audio but the playtime_seconds is being read as 0 in the raw tags\r\n\r\nI do still have the reference file if you want to check it out.",
+ "comments": [
+  {
+   "author": "JamesHeinrich",
+   "assoc": "OWNER",
+   "date": "2022-03-16",
+   "body": "I would need to see a sample file, please."
+  },
+  {
+   "author": "JamesHeinrich",
+   "assoc": "OWNER",
+   "date": "2022-03-17",
+   "body": "I took a look at your sample file and it seemed to work as expected, `playtime_seconds` shows `15.34`"
+  },
+  {
+   "author": "lachlan-00",
+   "assoc": "NONE",
+   "date": "2022-03-17",
+   "body": "okay let me dig further then."
+  },
+  {
+   "author": "lachlan-00",
+   "assoc": "NONE",
+   "date": "2022-04-01",
+   "body": "Using demo.basic.php and putting the file in the same folder i still get 0 for playtime_seconds.\r\nIs there a non-default setting that's needed to return the time?\r\n\r\nI also see that quicktime files are only returning the second value in arrays. I can't seem to track down where this is being overwritten in `module.audio-video.quicktime.php`\r\n\r\n#### edit\r\ni've run with pph 7.4, 8.0 and 8.1 as well just to see if there's anything not being read"
+  },
+  {
+   "author": "JamesHeinrich",
+   "assoc": "OWNER",
+   "date": "2022-04-01",
+   "body": "> I took a look at your sample file and it seemed to work as expected, `playtime_seconds` shows `15.34`\r\n\r\nI think I was sloppy and looked at the wrong sample file :(\r\nI concur that it's returning a playtime of zero. I will investigate further."
+  },
+  {
+   "author": "JamesHeinrich",
+   "assoc": "OWNER",
+   "date": "2022-04-01",
+   "body": "Your sample file is a \"fragmented MP4\" (more useful for streaming) where data is stored in many small independent segments rather than one large segment. I haven't been able to find useful documentation as to the exact structure of some of the crucial structures, notably\r\n`tfhd // Track Fragment HeaDer box`\r\n`mfhd // Movie Fragment HeaDer box`\r\n`mvex // MoVie EXtends box`\r\nIf someone can find some appropriate documentation showing the byte structure of these and related please let me know.\r\n"
+  },
+  {
+   "author": "lachlan-00",
+   "assoc": "NONE",
+   "date": "2022-04-02",
+   "body": "Thank you for taking the time to look again.\n\nI'll see if I can find out more about them and report anything back here."
+  },
+  {
+   "author": "jayhemnani9910",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "This still happens on 1.9.29 with files ffmpeg writes in fragmented mode. ffprobe says 95 s:\n\n```\nffmpeg -f lavfi -i sine=frequency=440:duration=95 -c:a aac -b:a 128k \\\n  -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 2000000 frag.m4a\n```\n\n| file | ffprobe | getID3 playtime | getID3 bitrate |\n|---|---|---|---|\n| plain `.m4a` | 95.0 | 95 | ok |\n| `frag_keyframe+empty_moov+default_base_moof` | 95.02 | 0.138 | 128000 |\n| `frag_keyframe` only | 95.02 | 2.021 | 8680 |\n| 60 s H.264+AAC, fragmented | 60.02 | 8.83 | 69000 |\n\nOBS \"Fragmented MP4\" recordings, CMAF/DASH downloads and MediaRecorder output all look like this.\n\nOn the documentation you asked for: the boxes are in ISO/IEC 14496-12, section 8.8. The fields that matter for duration:\n\n- `mehd` (in `mvex`), when present: `fragment_duration`, 32 bits (version 0) or 64 bits (version 1), in the `mvhd` timescale. That is the whole duration directly.\n- `trex` (in `mvex`), one per track: `track_ID`, `default_sample_description_index`, `default_sample_duration`, `default_sample_size`, `default_sample_flags`, each 32 bits.\n- `tfhd` (in `traf`): `track_ID`, then optional fields picked by the flags. 0x01 base_data_offset (64), 0x02 sample_description_index, 0x08 default_sample_duration, 0x10 default_sample_size, 0x20 default_sample_flags.\n- `tfdt` (in `traf`): `baseMediaDecodeTime`, 32 or 64 bits by version, in the track's `mdhd` timescale.\n- `trun` (in `traf`): `sample_count`, then optional 0x01 data_offset and 0x04 first_sample_flags. Then per sample, by flags: 0x100 duration, 0x200 size, 0x400 flags, 0x800 composition offset. When 0x100 is unset, each sample uses the `tfhd` default, or else the `trex` default.\n\nSo per track, the end time is `tfdt` + the sum of the `trun` sample durations of the last fragment (or a running sum when there's no `tfdt`). Playtime is the largest of those, divided by that track's `mdhd` timescale. `mehd` gives it directly when it's there. One catch in the current parser: top-level atoms are stored by name, so each `moof` overwrites the one before, and the sum has to be kept while parsing.\n\nI'm happy to send a PR along these lines, with a small ffmpeg-made test file, if that works for you.\n"
+  },
+  {
+   "author": "JamesHeinrich",
+   "assoc": "OWNER",
+   "date": "2026-12-07",
+   "body": "Please submit a PR (a sample file would be welcome too)."
+  }
+ ],
+ "comment_count": 9,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "c561bfdaa0e6e6713dbdd5005526dcf2205efc1a",
+   "repo": "JamesHeinrich/getID3",
+   "by": "JamesHeinrich",
+   "date": "2022-04-01"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "SourceAudio/getID3",
+   "pushed": "2026-11-05",
+   "commits": 24,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Daniel-KM/getID3",
+   "pushed": "2026-07-25",
+   "commits": 26,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "weirdgloop/getID3",
+   "pushed": "2026-06-15",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/dependabot.yml",
+    ".github/workflows/continuous-integration.yml",
+    ".github/workflows/repo-sync.yml",
+    "getid3/module.audio-video.matroska.php",
+    "getid3/module.audio-video.quicktime.php"
+   ]
+  },
+  {
+   "fork": "wikimedia/getID3",
+   "pushed": "2026-01-26",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    "composer.json",
+    "getid3/module.audio-video.mpeg.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:50Z"
+}
