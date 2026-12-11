@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T10:14:02Z",
+ "generated": "2026-12-11T10:19:14Z",
  "graphql_cost": 10,
  "items": [
   {
@@ -820,17 +820,31 @@
   {
    "draft": false,
    "flags": [
+    "waiting",
+    "red",
     "behind"
    ],
    "last_human": {
-    "at": "2026-12-10T04:54:47Z",
+    "at": "2026-12-11T10:15:29Z",
     "by": "igor-tkachev",
-    "text": "Re-checked at `4b6d64c61`, and I owe you a correction: my question about `union` and `closed` was based on the wrong premise. As you noticed yourself, they are already C# 15 keywords for types: with the .NET 11 SDK (LangVersion latest) `class closed` fails with CS9380, and a table named `union` scaffolds `public static union? Find(this ITable<union> table, ...)`, which no longer parses because `union` there starts a union declaration. Written as `@closed` / `@union` they compile in every type position on C# 7.3 and C# 15 alike, so `5dc25954f` was right. Could you put both words back into `Type \u2026",
-    "url": "https://github.com/linq2db/linq2db/pull/6627#pullrequestreview-6274003880"
+    "text": "/azp run test-all",
+    "url": "https://github.com/linq2db/linq2db/pull/6627#issuecomment-7617130150"
    },
    "n": 6627,
    "opened": "2026-12-08T04:18:34Z",
    "quiet_days": 0,
+   "red": [
+    {
+     "name": "test-all (Build (win-x86))",
+     "summary": "Build (win-x86) failed",
+     "url": "https://dev.azure.com/linq2db/0dcc414b-ea54-451e-a54f-d63f05367c4b/_build/results?buildId=27001&view=logs&jobId=1d07901e-c5f6-59f7-dc51-1a9a9cb3fa95"
+    },
+    {
+     "name": "tests [all]",
+     "summary": "Run failure",
+     "url": "https://github.com/linq2db/linq2db/actions/runs/48761913744"
+    }
+   ],
    "repo": "linq2db/linq2db",
    "title": "Scaffold: suppress CS8981 for all-lowercase C# class names",
    "url": "https://github.com/linq2db/linq2db/pull/6627"
