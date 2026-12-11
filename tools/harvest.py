@@ -544,9 +544,11 @@ def read_issue(url, token, get=gh_get):
         page += 1
         if len(batch) < 100:
             break
-    page = 1
+    page, errors = 1, []
     while page <= 5:
         st, batch, _, _ = get(f"/repos/{repo}/issues/{n}/timeline?per_page=100&page={page}", None, token)
+        if st != 200:
+            errors.append(f"timeline HTTP {st}")
         if st != 200 or not batch:
             break
         events += batch
@@ -569,6 +571,21 @@ def read_issue(url, token, get=gh_get):
                                           "merged": False})
     claims = [c["user"]["login"] for c in comments
               if c.get("author_association") not in MAINTAINER and CLAIM.search(c.get("body") or "")]
+    # Work toward this issue that never became a PR here (mypyllant 497, 2026-12-11: an outside contributor's fork
+    # commit "(#497)" from 10-23 sat in the timeline as a `referenced` event; the maintainer cherry-picked it 12-08,
+    # after we had opened a duplicate). tools/dup_gate.py reads these three lists before a claim.
+    commits = []
+    for e in events:
+        if e.get("event") == "referenced" and e.get("commit_id"):
+            where = re.search(r"/repos/([\w.-]+/[\w.-]+)/commits/", e.get("commit_url") or "")
+            commits.append({"sha": e["commit_id"], "repo": where.group(1) if where else "",
+                            "by": (e.get("actor") or {}).get("login", ""), "date": (e.get("created_at") or "")[:10]})
+    pulls, err = related_pulls(repo, n, get, token)
+    for pr in pulls:
+        refs.setdefault(pr["url"], pr)
+    errors += [err] if err else []
+    forks, err = fork_work(repo, n, it.get("created_at") or "", get, token)
+    errors += [err] if err else []
     return {
         "url": url, "repo": repo, "number": int(n), "title": it.get("title", ""), "state": it.get("state", ""),
         "author": (it.get("user") or {}).get("login", ""), "assoc": it.get("author_association", ""),
@@ -579,8 +596,84 @@ def read_issue(url, token, get=gh_get):
         "comments": [{"author": (c.get("user") or {}).get("login", ""), "assoc": c.get("author_association", ""),
                       "date": (c.get("created_at") or "")[:10], "body": c.get("body") or ""} for c in comments],
         "comment_count": it.get("comments", 0), "prs": list(refs.values()), "claims": claims,
+        "commits": commits, "forks": forks, "errors": errors,
         "read_at": utcnow().strftime("%Y-%m-%dT%H:%MZ"),
     }
+
+
+def mentions(n):
+    """Text that names issue n: '#497' or '.../issues/497'."""
+    return re.compile(rf"(?<![\w/])#{n}\b|/issues/{n}\b")
+
+
+def branch_names(n):
+    """A branch named for issue n: fix-497-lock, issue_497, gh-497, bugfix/497, or a leading number as GitHub's own
+    "Create a branch" names it (497-token-refresh-lock, feature/497-lock). Not a trailing bare number (renovate/foo-4,
+    update-node-20, python-3-12 name versions, not issues)."""
+    return re.compile(rf"(?<![a-z0-9])(?:issues?|(?:hot|bug)?fix(?:es)?|bug|gh|patch|#)[-_/]?{n}(?![0-9])"
+                      rf"|(?:^|/){n}(?=[-_/]|$)", re.I)
+
+
+def related_pulls(repo, n, get, token):
+    """Pull requests (any state, the 100 most recently updated) whose title, body or branch names the issue: a PR
+    that only says "fixes the token refresh" in its branch name never shows in the timeline."""
+    st, pulls, _, _ = get(f"/repos/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=100", None, token)
+    if st != 200 or not isinstance(pulls, list):
+        return [], f"pulls HTTP {st}"
+    rx, word = branch_names(n), mentions(n)
+    out = []
+    for p in pulls:
+        head = (p.get("head") or {}).get("ref") or ""
+        if word.search(f"{p.get('title') or ''}\n{p.get('body') or ''}") or rx.search(head):
+            out.append({"url": p.get("html_url"), "title": p.get("title", ""), "state": p.get("state", ""),
+                        "author": (p.get("user") or {}).get("login", ""), "merged": bool(p.get("merged_at")),
+                        "updated": (p.get("updated_at") or "")[:10], "head": (p.get("head") or {}).get("label", "")})
+    return out, None
+
+
+def fork_work(repo, n, since, get, token, limit=30):
+    """(forks, error). Forks pushed since the issue opened, with what their default branch adds to upstream's: the
+    commits since then that name the issue, and the files changed (one compare call per fork, the 30 most recently
+    pushed). Our own fork (dirtyvanity) is left out. Limits: only the first 300 forks by creation date are listed, and
+    only each fork's default branch is compared; a fix on a feature branch shows up through its `referenced` timeline
+    event instead. `files` is kept only when every commit the fork adds is new since the issue (otherwise it is the
+    fork's whole old divergence) and GitHub listed them all."""
+    st, meta, _, _ = get(f"/repos/{repo}", None, token)
+    base = (meta or {}).get("default_branch") if st == 200 else None
+    if not base:
+        return [], f"repo HTTP {st}"
+    forks, page = [], 1
+    while page <= 3:
+        st, batch, _, _ = get(f"/repos/{repo}/forks?sort=newest&per_page=100&page={page}", None, token)
+        if st != 200:
+            return [], f"forks HTTP {st}"
+        if st != 200 or not batch:
+            break
+        forks += batch
+        page += 1
+        if len(batch) < 100:
+            break
+    recent = sorted((f for f in forks if (f.get("pushed_at") or "") >= since[:10]
+                     and (f.get("owner") or {}).get("login", "").lower() != "dirtyvanity"),
+                    key=lambda f: f.get("pushed_at") or "", reverse=True)[:limit]
+    rx, out, failed = mentions(n), [], 0
+    for f in recent:
+        owner, branch = (f.get("owner") or {}).get("login", ""), f.get("default_branch") or base
+        st, cmp, _, _ = get(f"/repos/{repo}/compare/{urllib.parse.quote(base, safe='')}..."
+                            f"{owner}:{urllib.parse.quote(branch, safe='')}", None, token)
+        if st in (403, 429) or st >= 500:
+            failed += 1
+            continue
+        if st != 200 or not cmp or not cmp.get("ahead_by"):
+            continue
+        new = [c for c in cmp.get("commits") or [] if ((c.get("commit") or {}).get("author") or {}).get("date", "") >= since[:10]]
+        if not new:
+            continue
+        whole = len(new) == cmp.get("ahead_by") <= 250 and len(cmp.get("files") or []) < 300
+        out.append({"fork": f.get("full_name", ""), "pushed": (f.get("pushed_at") or "")[:10], "commits": len(new),
+                    "mentions": [c.get("sha", "")[:12] for c in new if rx.search((c.get("commit") or {}).get("message") or "")],
+                    "files": [x.get("filename") for x in cmp.get("files") or []] if whole else []})
+    return out, (f"{failed} fork compares refused (rate limit or server error)" if failed else None)
 
 
 def read_name(url):

@@ -341,6 +341,71 @@ class ReadIssue(unittest.TestCase):
                                        "author": "x", "merged": False}])
         self.assertEqual(got["comment_count"], 2)
 
+    def test_fork_commits_forks_and_branch_named_prs_are_read(self):  # mypyllant 497/542, 2026-12-11
+        it = issue(497, user={"login": "rep"}, body="refresh token reuse exceeded", created_at="2026-09-26T10:00:00Z")
+        sha = "4548aae0d1f0c5c4f2f0a1b2c3d4e5f60718293a"
+        timeline = [{"event": "referenced", "commit_id": sha, "actor": {"login": "mKenfenheuer"},
+                     "created_at": "2026-10-23T09:00:00Z",
+                     "commit_url": f"https://api.github.com/repos/mKenfenheuer/mypyllant-component/commits/{sha}"}]
+        forks = [{"full_name": "mKenfenheuer/mypyllant-component", "owner": {"login": "mKenfenheuer"},
+                  "default_branch": "main", "pushed_at": "2026-10-23T09:00:00Z"},
+                 {"full_name": "dirtyvanity/mypyllant-component", "owner": {"login": "dirtyvanity"},
+                  "default_branch": "main", "pushed_at": "2026-12-07T09:00:00Z"},
+                 {"full_name": "old/mypyllant-component", "owner": {"login": "old"}, "default_branch": "main",
+                  "pushed_at": "2025-01-01T00:00:00Z"}]
+        compare = {"ahead_by": 2, "files": [{"filename": "custom_components/mypyllant/coordinator.py"}],
+                   "commits": [{"sha": sha, "commit": {"message": "fix: recover from revoked sessions (#497)",
+                                                       "author": {"date": "2026-10-23T09:00:00Z"}}},
+                               {"sha": "b" * 40, "commit": {"message": "unrelated", "author": {"date": "2026-10-23"}}}]}
+        pulls = [{"html_url": "https://github.com/o/r/pull/600", "title": "Serialize refresh", "body": "",
+                  "state": "open", "user": {"login": "z"}, "head": {"ref": "fix-497-lock", "label": "z:fix-497-lock"},
+                  "updated_at": "2026-12-06T00:00:00Z"},
+                 {"html_url": "https://github.com/o/r/pull/601", "title": "bump 4970", "body": "", "state": "open",
+                  "user": {"login": "w"}, "head": {"ref": "deps"}}]
+        get, calls = self.fake({"/repos/o/r/issues/497/comments": [], "/repos/o/r/issues/497/timeline": timeline,
+                                "/repos/o/r/issues/497": it, "/repos/o/r/pulls?": pulls, "/repos/o/r/forks?": forks,
+                                "/repos/o/r/compare/main...mKenfenheuer:main": compare, "/repos/o/r": {"default_branch": "main"}})
+        got = h.read_issue("https://github.com/o/r/issues/497", None, get=get)
+        self.assertEqual(got["commits"], [{"sha": sha, "repo": "mKenfenheuer/mypyllant-component", "by": "mKenfenheuer",
+                                           "date": "2026-10-23"}])
+        self.assertEqual(got["forks"], [{"fork": "mKenfenheuer/mypyllant-component", "pushed": "2026-10-23",
+                                         "commits": 2, "mentions": [sha[:12]],
+                                         "files": ["custom_components/mypyllant/coordinator.py"]}])
+        self.assertEqual([p["url"] for p in got["prs"]], ["https://github.com/o/r/pull/600"])
+        self.assertFalse(any("dirtyvanity:" in c or "old:" in c for c in calls))
+
+    def test_branch_names_need_an_issue_word(self):  # Fable, 12-11: version numbers are not issues
+        for head in ("fix-497-lock", "issue_497", "gh-497", "bug/497", "fixes-497", "497-token-refresh-lock",
+                     "feature/497-lock", "hotfix-497", "bugfix/497", "patch-497", "497"):
+            self.assertTrue(h.branch_names(497).search(head), head)
+        for n, head in ((4, "renovate/actions-checkout-4"), (20, "update-node-20"), (12, "python-3-12"),
+                        (2025, "copyright-2025"), (497, "fix-4970")):
+            self.assertFalse(h.branch_names(n).search(head), head)
+
+    def test_rate_limits_and_old_divergence_are_recorded(self):
+        it = issue(5, created_at="2026-12-01T00:00:00Z")
+        forks = [{"full_name": "a/r", "owner": {"login": "a"}, "default_branch": "main", "pushed_at": "2026-12-05"},
+                 {"full_name": "b/r", "owner": {"login": "b"}, "default_branch": "dev/x", "pushed_at": "2026-12-04"}]
+        old = {"ahead_by": 40, "files": [{"filename": "src/a.py"}],
+               "commits": [{"sha": "c" * 40, "commit": {"message": "merge upstream", "author": {"date": "2026-12-05"}}}]}
+        routes = {"/repos/o/r/issues/5/comments": [], "/repos/o/r/issues/5/timeline": [], "/repos/o/r/issues/5": it,
+                  "/repos/o/r/pulls?": [], "/repos/o/r/forks?": forks, "/repos/o/r/compare/main...a:main": old,
+                  "/repos/o/r": {"default_branch": "main"}}
+        calls = []
+
+        def get(path, etag, token):
+            calls.append(path)
+            if path.startswith("/repos/o/r/compare/main...b:"):
+                return 403, None, None, 0
+            for k, v in routes.items():
+                if path.startswith(k):
+                    return 200, v, None, 999
+            return 404, None, None, 999
+        got = h.read_issue("https://github.com/o/r/issues/5", None, get=get)
+        self.assertEqual(got["forks"][0]["files"], [])  # 40 ahead, 1 new: the files are old divergence
+        self.assertEqual(got["errors"], ["1 fork compares refused (rate limit or server error)"])
+        self.assertIn("/repos/o/r/compare/main...b:dev%2Fx", calls)
+
     def test_bad_url_and_missing_issue_say_so(self):
         get, _ = self.fake({})
         self.assertEqual(h.read_issue("https://example.com/x", None, get=get)["error"], "not an issue url")
