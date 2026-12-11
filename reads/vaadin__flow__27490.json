@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27490",
+ "repo": "vaadin/flow",
+ "number": 27490,
+ "title": "PiT 25.4: AuthenticationContext.logout() sends the browser to the host's root when a proxy serves the application under a path",
+ "state": "open",
+ "author": "manolo",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "mshabarov"
+  },
+  {
+   "name": "spring",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Impact: Low",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nNot new in 25.4: 25.3.5 does the same.\n\nAn application secured with `VaadinSecurityConfigurer` and served by a reverse proxy under a path, here `http://localhost:8128/app/`, signs in fine but signs out to the host's root: `authentication.logout()` from a button opens `http://localhost:8128/`, which is not the application.\n\nThe logout success URL is fixed at startup from the servlet context path, `/` here, and during a Vaadin request `UidlRedirectStrategy` hands it to `Page.setLocation` as it is. The login redirect is an HTTP `Location` header, which the proxy moves under its path; the logout location travels inside the UIDL response, where no proxy can reach it. `X-Forwarded-Prefix`, sent by the proxy and enabled with `server.forward-headers-strategy=framework`, is not applied to it either.\n\n### Why it matters\n\nHosting that serves several applications on one host under a path each, such as Kubernetes ingresses, ends every sign out on a page of the proxy, usually a 404. In development the application is at the root and nothing shows.\n\n### Expected\n\nThe logout lands on the application's own root, `http://localhost:8128/app/` or its login view. Either of:\n\n1. The location sent to the page is relative to the application, for example resolved against the page's base, as the router's own links are.\n2. The logout success URL is computed per request from the request's context path, which `ForwardedHeaderFilter` sets from `X-Forwarded-Prefix`.\n\n### Workaround\n\nA logout success handler that sends the page to `.`, which the browser resolves against the base Vaadin writes, the application's root:\n\n```java\nconfigurer.loginView(LoginView.class).logoutSuccessHandler((request, response, authentication) -> {\n    UI ui = UI.getCurrent();\n    if (ui != null) {\n        ui.getPage().setLocation(\".\");\n    } else {\n        response.sendRedirect(request.getContextPath() + \"/\");\n    }\n});\n```\n\n### Reproduce\n\nA starter with the documented setup, `vaadin.loginView(LoginView.class)`, an in memory user `user` / `user`, and a view with one button calling `AuthenticationContext.logout()`. In front of it an nginx that serves it at `/app/`, strips the prefix, sends `X-Forwarded-Prefix: /app` and moves the application's redirects under `/app/`.\n\n1. `mvn spring-boot:run`, the application on 8127.\n2. In the unzipped directory: `docker run --rm -p 8128:80 -v \"$PWD/nginx.conf:/etc/nginx/conf.d/default.conf\" nginx:1.27-alpine`.\n3. Open `http://localhost:8128/app/`. It redirects to `http://localhost:8128/app/login`.\n4. Sign in as `user` / `user`. The view opens at `http://localhost:8128/app/`.\n5. Press Sign out.\n\nThe browser opened `http://localhost:8128/`, nginx's 404. The same project on 25.3.5, Flow 25.3.7, with Spring Boot 4.1.2, behind a proxy that does what `nginx.conf` does, does the same. A reproduction lands anywhere outside `/app/`; with the workaround above it lands on `http://localhost:8128/app/login`.\n\n### Getting the project\n\n[`27-logout-forwarded-prefix.zip`](https://github.com/vaadin/platform/raw/cd1efe5b8d478bb40d081284033e8eec974698e4/25.4/flow-27490/27-logout-forwarded-prefix.zip), 4 KB, sources only, with the `nginx.conf`. Unzip it and:\n\n```\nmvn spring-boot:run\n```\n\nThen start nginx as in step 2. It needs Docker.\n\nFound on 25.4.0-beta2.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "**Triage: confirmed bug.** Behind a reverse proxy that serves the app under a path (e.g. `/app/`), `AuthenticationContext.logout()` sends the browser to the host root instead of the app.\n\n- **Affects:** Spring Security setups using `VaadinSecurityConfigurer` (or `VaadinWebSecurity`) with the default logout success URL, logout triggered from a Vaadin request (button click), app served under a proxy prefix that the proxy strips.\n- **Affected branches:** main, 25.4, 25.3 and 24.10 — same code on all of them.\n- **Regression:** no. It has behaved this way since the UIDL-aware redirect was added.\n- **Severity:** major. The user is signed out, but lands on a page outside the app, usually a 404.\n- **Impact:** limited to path-prefixed deployments (ingresses, shared hosts). It does not show up in development.\n- **Workaround:** the custom `logoutSuccessHandler` in the issue description, which sends the page to `.`. It is a few lines, but you lose the default handler.\n- **Root cause:** during a Vaadin request, the logout redirect target is passed to the browser as-is. Spring's normal redirect adds the request's context path (which `X-Forwarded-Prefix` sets) to a relative target. The Vaadin path skips that step, and the default target is fixed at startup from the servlet context path.\n- **Next step:** make the Vaadin-request redirect resolve relative targets against the request's context path, like Spring's own redirect does. Make the default logout target context-relative (`/`) so it isn't prefixed twice. This changes where an explicitly configured relative URL lands for logout from a Vaadin request, so a maintainer needs to decide:\n  1. OK to change behaviour so that explicit targets like `loginView(view, \"/logged-out\")` are prefixed with the context path in Vaadin requests too, matching non-Vaadin requests? (recommended: yes)\n  2. Backport to 24.10 / 25.3? (recommended: 25.3 only)\n\n  One reply from a maintainer mentioning `@totally-not-ai` (e.g. `@totally-not-ai 1: yes, 2: 25.3`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- [`VaadinSecurityConfigurer.getDefaultLogoutSuccessUrl()`](https://github.com/vaadin/flow/blob/80338f05f7261cf862c8b207bf6fd91a22c6d954/vaadin-spring/src/main/java/com/vaadin/flow/spring/security/VaadinSecurityConfigurer.java#L905-L911) reads `ServletContext.getContextPath()` once at configuration time. Behind a prefix-stripping proxy that is `\"\"`, so the URL becomes `/`. `ForwardedHeaderFilter` only changes the per-request `HttpServletRequest.getContextPath()`, never the `ServletContext`.\n- [`UidlRedirectStrategy.sendRedirect()`](https://github.com/vaadin/flow/blob/80338f05f7261cf862c8b207bf6fd91a22c6d954/vaadin-spring/src/main/java/com/vaadin/flow/spring/security/UidlRedirectStrategy.java#L53) calls `ui.getPage().setLocation(url)` with the raw URL for framework-internal requests. The non-UIDL branch delegates to `DefaultRedirectStrategy`, which runs `calculateRedirectUrl(request.getContextPath(), url)`. That is why the plain HTTP login redirect works behind the proxy and the UIDL logout does not.\n- The OIDC logout handler uses the same `UidlRedirectStrategy`, and `VaadinWebSecurity` on 24.x does the same thing ([24.10](https://github.com/vaadin/flow/blob/24.10/vaadin-spring/src/main/java/com/vaadin/flow/spring/security/VaadinWebSecurity.java)).\n\n</details>\n"
+  },
+  {
+   "author": "manolo",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Related: #25574 asks for a server side way to know the application's absolute URL behind a proxy. Storing it at bootstrap, as suggested there, would also give the logout a correct location."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:58Z"
+}

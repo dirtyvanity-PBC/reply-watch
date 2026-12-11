@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/vaadin/flow-components/issues/10779",
+ "repo": "vaadin/flow-components",
+ "number": 10779,
+ "title": "Hackathon 25.4: ComboBox.bindValue before setItems drops the bound value, with only a log line",
+ "state": "open",
+ "author": "manolo",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "yuriy-fix"
+  },
+  {
+   "name": "documentation",
+   "by": "yuriy-fix"
+  },
+  {
+   "name": "vaadin-combo-box",
+   "by": "web-padawan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nA `ComboBox` bound to a signal that already holds a value loses that value when `bindValue` comes before `setItems`:\n\n```java\nvar remembered = new ValueSignal<>(\"24.9.21\");\nvar version = new ComboBox<String>();\nversion.setAllowCustomValue(true);\nversion.bindValue(remembered, remembered::set);\nversion.setItems(List.of(\"25.3.5\", \"24.9.21\"));\n// version.getValue() is null\n```\n\nThe binding applies the signal's value at once, `setValue` refuses it because the combo box has no items yet, and the exception goes to the uncaught exception handler:\n\n```\nException in thread \"main\" java.lang.IllegalStateException: Cannot set a value for a ComboBox without items. Use setItems to populate items into the ComboBox before setting a value.\n```\n\nThe view is built anyway, with an empty field. Once `setItems` runs, the binding does not try again, so the value only appears the next time the signal changes. In the other order, `setItems` then `bindValue`, the field shows `24.9.21`.\n\n### Why it matters\n\nRestoring a remembered value is the common case for a bound field, and nothing on the page says it failed. The order of two calls on the same field decides whether it works, and the rule that explains it, \"no value without items\", is written for `setValue`, which the application never called. In the application where it was found, a lookup field that remembers the reader's version came up empty on every page built after the version was set, with a stack trace in the log each time.\n\n### Expected\n\nIn order of usefulness:\n\n1. The binding waits: a value the combo box cannot take yet is applied when items arrive.\n2. `bindValue` refuses at the call, with a message that says to set the items first, instead of a failure inside the effect.\n3. The `bindValue` documentation of `ComboBox` says that items must be set first.\n\n### Workaround\n\n`setItems` is called before `bindValue`.\n\n### Reproduce\n\nTwo routes that differ only in the order of the two calls, `/bind-first` and `/items-first`, navigated to in a browserless test that prints the field's value. On 25.4.0-beta2 it printed:\n\n```\nREPRO setItems, then bindValue: value 24.9.21\nException in thread \"main\" java.lang.IllegalStateException: Cannot set a value for a ComboBox without items. Use setItems to populate items into the ComboBox before setting a value.\nREPRO bindValue, then setItems: value null\n```\n\n`-Dvaadin.version=25.3.5` prints the same.\n\nFound on 25.4.0-beta2, and the same on 25.3.5.\n\n### Getting the project\n\n[`26-combo-box-bind-value-before-items.zip`](https://github.com/vaadin/platform/raw/cd1efe5b8d478bb40d081284033e8eec974698e4/25.4/flow-components-10779/26-combo-box-bind-value-before-items.zip), 5 KB, sources only. Unzip it and:\n\n```\nmvn test\n```\n\nIt prints the lines above.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "**Triage: confirmed bug.** If `bindValue` is called on a `ComboBox` / `MultiSelectComboBox` before `setItems`, the bound value is lost and only a stack trace is logged. The value shows up only after the signal changes again.\n\n- **Affects:** any `ComboBoxBase` field (both combo boxes) whose `bindValue` call comes before `setItems`, when the signal already holds a non-empty value.\n- **Affected branches:** every branch that has `bindValue` (25.1 and later), including `main`. The reporter saw it on 25.3.5 and 25.4.0-beta2.\n- **Regression:** no. The \"no value without items\" rule is old, and signal binding came later without taking it into account.\n- **Severity:** moderate. The field ends up empty without any visible error, and the bound value is silently dropped.\n- **Impact:** medium. Restoring a remembered value is the most common use of `bindValue`, and putting it before `setItems` is a natural order to write the code in.\n- **Workaround:** call `setItems` before `bindValue`. It costs nothing.\n- **Root cause:** the binding applies the signal value once at bind time, while the combo box still has no items, and that call throws. When the field is attached, the binding does not try again because the signal hasn't changed.\n- **Next step:** make the combo box keep a signal-bound value it can't accept yet and apply it once items are set (option 1 in the issue). Questions for a maintainer:\n  1. Defer the value instead of failing fast at `bindValue`? (recommended: yes, defer)\n  2. Also ask Flow to re-run a binding on attach when its first run threw, as a general safety net? (recommended: yes, as a separate Flow issue)\n\n  One reply from a maintainer on this issue mentioning `@totally-not-ai` (e.g. `@totally-not-ai 1: yes, 2: yes`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- [`ComboBoxBase.setValue`](https://github.com/vaadin/flow-components/blob/0b2a96976a/vaadin-combo-box-flow-parent/vaadin-combo-box-flow/src/main/java/com/vaadin/flow/component/combobox/ComboBoxBase.java#L680-L694) throws `IllegalStateException` for a non-empty value while the data provider is still the empty default. No other component in this repo has this guard.\n- Flow's `AbstractField.bindValue` → `AbstractFieldSupport.bindValue` creates an `ElementEffect` whose setter calls the component's own (overridden) `setValue`.\n- `ElementEffect`'s constructor runs a synchronous probe when the element is not attached yet, so that errors are reported at the call site. The probe reads the signal, which records the dependency, and then calls `setValue`, which throws. The exception goes to the uncaught exception handler and the binding stays in place.\n- On attach, `enableEffect` → `Effect.activate()` re-runs the action only if a tracked signal changed while the element was detached. The signal is unchanged, so the failed first run is never retried, even though the items exist by then.\n- In the opposite order the probe's `setValue` succeeds, which is why only the call order matters.\n- `MultiSelectComboBox` shares the same `setValue` override, so it is affected the same way.\n\n</details>\n"
+  },
+  {
+   "author": "manolo",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Related: #8495 was another case of `bindValue` skipping ComboBox logic that `setValue` has, fixed in vaadin/flow#23244. This one is the items arriving after the binding."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:58Z"
+}

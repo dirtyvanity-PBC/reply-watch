@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27171",
+ "repo": "vaadin/flow",
+ "number": 27171,
+ "title": "Changing `setBrowserDefaultAllowed` on an active shortcut does not update the keydown delegate",
+ "state": "open",
+ "author": "mcollovati",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-23",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "mshabarov"
+  },
+  {
+   "name": "needs design",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Shortcut API",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Impact: Low",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nA shortcut can listen on an element that only exists in the browser, with\n`Shortcuts.setShortcutListenOnElement(...)` (25.4: `setShortcutListenOnElementLocator(...)`).\nFlow then registers a keydown delegate in the browser. The delegate gets the\nshortcut settings, including whether it prevents the browser default, only\nonce: when the shortcut's keydown listener is created.\n\nIf the application calls `setBrowserDefaultAllowed(true)` later, while the\nshortcut is active, the server side changes but the delegate in the browser\ndoes not. The delegate keeps calling `preventDefault()`, so for example the\nkey is still not typed into an input.\n\n### Expected outcome\n\nAfter `setBrowserDefaultAllowed(true)`, the browser default runs for the\nshortcut key, the same as when the shortcut is created with\n`.allowBrowserDefault()`.\n\n### Actual outcome\n\nThe browser default stays blocked until the shortcut is removed and added\nagain.\n\n### Minimal reproducible example\n\n```java\n@Route(\"delegate-default\")\npublic class DelegateDefaultView extends Div {\n\n    public DelegateDefaultView() {\n        Div host = new Div();\n        add(host);\n        // An input that only exists in the browser\n        host.getElement().executeJs(\n                \"const i = document.createElement('input'); i.id = 'target';\"\n                        + \" document.body.appendChild(i);\");\n        Shortcuts.setShortcutListenOnElement(\n                \"document.getElementById('target')\", host);\n\n        ShortcutRegistration shortcut = Shortcuts.addShortcutListener(host,\n                () -> Notification.show(\"shortcut\"), Key.DIGIT_1)\n                .listenOn(host);\n\n        add(new Checkbox(\"Allow browser default\",\n                e -> shortcut.setBrowserDefaultAllowed(e.getValue())));\n    }\n}\n```\n\n1. Open the view, select the checkbox.\n2. Type `1` in the `#target` input.\n3. The notification shows, but `1` is not typed into the input.\n\nFor comparison: with `.allowBrowserDefault()` added when the shortcut is\ncreated, `1` is typed into the input.\n\nA browserless test that shows it on the server side (it counts the delegate\nregistrations that are sent): `DelegateOptionsTest` in\nhttps://github.com/mcollovati/skeleton-starter-flow-spring/tree/repro/csp-all\n(`src/test/java/org/vaadin/example/shortcuts/review/DelegateOptionsTest.java`).\nAfter `setBrowserDefaultAllowed(true)`, no new registration is sent.\n\n### Cause\n\n`ShortcutRegistration.setupKeydownEventDelegateIfNeeded` is called only from\n`updateHandlerListenerRegistration`, in the branch that creates the keydown\nlistener for the first time. A later change of the shortcut (for example\n`setBrowserDefaultAllowed`) goes through `configureHandlerListenerRegistration`,\nwhich updates the server-side listener but not the delegate. The delegate\nsettings, including `allowDefaultBehavior`, are fixed in the browser when it is\nregistered.\n\nA fix must also remove (or replace) the old delegate. Only registering a new\none would leave the old one in place, and the old one would still prevent the\ndefault.\n\nThe other settings that the delegate gets when it is registered\n(`resetFocusOnActiveElement`, the nested-modal boundary check) probably have\nthe same problem. I did not test them.\n\n### Versions\n\n- Flow: 24.9.32, 25.3.7 and `main` (99a61c1043) have the same code path.\n  Tested on `main` only: the view above (with `vaadin.csp=warn`, because of\n  its `executeJs(String)`) and the browserless test.\n- Java: 21\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "**Triage: confirmed bug.** With a browser-only listen-on element, changing `setBrowserDefaultAllowed` (or reset-focus / nested-modal options) on a live shortcut has no effect in the browser: the keydown delegate keeps the settings it was registered with.\n\n- **Affects:** shortcuts whose listen-on component has `setShortcutListenOnElement` / `setShortcutListenOnElementLocator`, when `setBrowserDefaultAllowed`, `setResetFocusOnActiveElement` or `setEventsFromNestedModalsAllowed` is changed after the shortcut is active.\n- **Affected branches:** `main`, 25.3, 25.2, 25.1, 25.0 and 24.9 (same code path everywhere).\n- **Regression:** no — the delegate has taken its options once since it was introduced.\n- **Severity:** minor to moderate — the key is silently swallowed (e.g. cannot be typed into the input), no error.\n- **Impact:** low — needs both the element-locator API and toggling options at runtime.\n- **Workaround:** decide `allowBrowserDefault()` when the shortcut is created. Removing and re-adding the shortcut does **not** help: the old browser listener is never removed, so it keeps calling `preventDefault()`. Only a fresh browser element (with the listen-on component detached and re-attached) gets a fresh delegate.\n- **Related:** #10362 (delegate made to prevent default only on match), #25624.\n- **Root cause:** the browser-side delegate captures its options at registration, the server only registers it once per settings, and there is no way to remove or update it — neither on option change nor on `remove()`.\n- **Next step:** make the browser delegate follow the shortcut's current settings instead of a snapshot, so option changes and `remove()` take effect. One point to settle: 1. Let the delegate take preventDefault / reset-focus from the listen-on element's live shortcut listener (small client change, also fixes `remove()`), rather than tracking and replacing delegates per shortcut? (recommended: yes). 2. Include the nested-modal boundary setting in the same fix? (recommended: yes). One reply from a maintainer mentioning `@totally-not-ai` (e.g. `@totally-not-ai 1: yes, 2: yes`) is enough for me to open a PR; others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- The delegate is registered only when the keydown listener is first created: [`updateHandlerListenerRegistration`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/component/ShortcutRegistration.java#L690-L715). Later option changes go through [`configureHandlerListenerRegistration`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/component/ShortcutRegistration.java#L753-L799), which only updates the server-side listener's filter.\n- [`setupKeydownEventDelegateIfNeeded`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/component/ShortcutRegistration.java#L1076-L1107) sends `allowDefaultBehavior`, `resetFocusOnActiveElement` and the boundary flag as fixed values, and deduplicates per listen-on component by those settings (the list is cleared only on detach).\n- In the browser, [`registerKeydownDelegate`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-client/src/main/frontend/Shortcut.ts#L187-L216) adds an anonymous `keydown` listener that is never removed and calls `preventDefault()` from the captured `allowDefault`. So a second registration with new settings would add a listener next to the old one, and `ShortcutRegistration.remove()` leaves the old one in place.\n- The listen-on element's own shortcut filter already applies the current preventDefault / reset-focus settings to the re-dispatched clone, which is why option 1 is possible without per-shortcut bookkeeping in the browser.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "3a7f14e230da000582e424450cf43703317194f9",
+   "repo": "mcollovati/skeleton-starter-flow-spring",
+   "by": "mcollovati",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T22:58Z"
+}
