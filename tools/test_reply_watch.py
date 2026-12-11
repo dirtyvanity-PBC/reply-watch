@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime as dt  # noqa: E402
 import reply_watch  # noqa: E402
-from reply_watch import carried, changes, human, is_invite, is_bot, items, young  # noqa: E402
+from reply_watch import carried, changes, human, is_invite, is_bot, items, page_news, young  # noqa: E402
 
 CSV = """date,repo,issue_url,branch,status,notes
 2026-12-01,a/b,https://github.com/a/b/issues/1,,watch,"first look"
@@ -107,6 +107,63 @@ class Changes(unittest.TestCase):
         out = changes(BASE, dict(BASE, human_reviews=1, review_last="m CHANGES_REQUESTED", review_url="r"))
         self.assertEqual(out, ["CHANGES REQUESTED, new review: m CHANGES_REQUESTED: r"])
 
+
+class PageNews(unittest.TestCase):
+    """John, 2026-12-11: the status page follows a merge, opened PR, close or maintainer comment within ~15 minutes."""
+    PR = dict(state="open", merged=False, title="t")
+
+    def test_kinds_that_refresh_the_page(self):
+        old = {"a/b#1": self.PR, "_invites": []}
+        new = {"a/b#1": self.PR, "a/b#2": dict(self.PR, opened="2026-12-11T10:00:00Z"), "c/d#3": dict(state="open"),
+               "_invites": []}
+        found = {"a/b#1": (self.PR, ["MERGED upstream"]), "e/f#4": (self.PR, ["closed without merge"]),
+                 "g/h#5": (self.PR, ["new comment by maint: https://github.com/g/h/pull/5#c"]),
+                 "i/j#6": (self.PR, ["CHANGES REQUESTED, new review: CHANGES_REQUESTED: u"])}
+        self.assertEqual(page_news(old, new, found), ["closed", "comment", "merged", "opened"])  # c/d#3 is an issue
+
+    def test_invites_red_checks_and_baselines_are_not_page_news(self):
+        found = {"a/b#1": (self.PR, ["INVITE: new help wanted issue by x in a repo that merged our work; claim first"]),
+                 "a/b#2": (self.PR, ["2 check(s) failing"])}
+        self.assertEqual(page_news({"a/b#1": self.PR}, {"a/b#1": self.PR}, found), [])
+        self.assertEqual(page_news({}, {"a/b#9": self.PR}, {}, baseline=True), [])
+
+    def run_step(self, news, token):
+        """Run the workflow step's own script with a fake gh that logs its arguments."""
+        import pathlib, subprocess, tempfile
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        # Here the source is reply-watch/reply-watch.yml; in the public reply-watch repo it is the workflow itself.
+        path = next(p for p in (os.path.join(root, "reply-watch", "reply-watch.yml"),
+                                os.path.join(root, ".github", "workflows", "reply-watch.yml")) if os.path.exists(p))
+        yml = pathlib.Path(path).read_text()
+        self.assertLess(yml.index("Refresh the status page on news"), yml.index("sleep 600"))  # before the 10-min wait
+        step = yml.split("- name: Refresh the status page on news")[1].split("- name:")[0]
+        self.assertIn("DISPATCH_TOKEN: ${{ secrets.OSS_DISPATCH_TOKEN }}", step)
+        script = "\n".join(l[10:] for l in step.split("run: |", 1)[1].splitlines() if l.startswith(" " * 10))
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "gh"), "w") as f:
+                f.write('#!/bin/sh\necho "$GH_TOKEN $*" >> "$(dirname "$0")/log"\n')
+            os.chmod(os.path.join(d, "gh"), 0o755)
+            if news is not None:
+                with open(os.path.join(d, "reply-watch-page.txt"), "w") as f:
+                    f.write(news)
+            r = subprocess.run(["bash", "-e", "-c", script], cwd=d, capture_output=True, text=True,
+                               env=dict(os.environ, PATH=d + ":" + os.environ["PATH"], DISPATCH_TOKEN=token))
+            log = pathlib.Path(d, "log").read_text() if os.path.exists(os.path.join(d, "log")) else ""
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return log, r.stdout
+
+    def test_workflow_step_dispatches_only_on_news_and_with_the_token(self):
+        log, _ = self.run_step("comment opened", "tok")
+        self.assertEqual(log.strip(), "tok api -X POST repos/dirtyvanity-PBC/oss-contributions/actions/workflows/metrics.yml/"
+                                      "dispatches -f ref=main")
+        log, _ = self.run_step("merged", "tok")
+        self.assertIn("metrics.yml/dispatches", log)
+        self.assertIn("showcase.yml/dispatches", log)  # a merge also syncs the profile
+        self.assertEqual(self.run_step("", "tok")[0], "")
+        self.assertEqual(self.run_step(None, "tok")[0], "")
+        log, out = self.run_step("merged", "")
+        self.assertEqual(log, "")
+        self.assertIn("no OSS_DISPATCH_TOKEN", out)
 
 class Bots(unittest.TestCase):
     def test_bots_are_recognized(self):
