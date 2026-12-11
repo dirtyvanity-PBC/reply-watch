@@ -1,0 +1,400 @@
+2026-12-11T06:55:59.5689631Z test auth::ucs_auth::grpc_endpoint_http_to_loopback_is_preserved ... ok
+2026-12-11T06:55:59.5690414Z test auth::ucs_auth::grpc_endpoint_http_to_remote_host_is_upgraded ... ok
+2026-12-11T06:55:59.5692360Z test auth::ucs_auth::grpc_endpoint_https ... ok
+2026-12-11T06:55:59.5693061Z test auth::ucs_auth::grpc_endpoint_no_scheme ... ok
+2026-12-11T06:55:59.5693637Z test auth::ucs_auth::grpc_endpoint_ucs_auth ... ok
+2026-12-11T06:55:59.5694359Z test auth::ucs_auth::grpc_endpoint_userinfo_cannot_spoof_loopback ... ok
+2026-12-11T06:55:59.5698096Z test auth::ucs_auth::refresh_returns_not_supported ... ok
+2026-12-11T06:55:59.5699610Z test auth::ucs_auth::resource_id_format ... ok
+2026-12-11T06:55:59.5702505Z test auth::user_directory::an_advertised_user_url_is_the_directory ... ok
+2026-12-11T06:55:59.5703449Z test auth::user_directory::without_a_user_url_the_auth_service_is_the_directory ... ok
+2026-12-11T06:55:59.5710312Z test auth::user_directory::without_either_url_the_token_names_the_user ... ok
+2026-12-11T06:55:59.5750283Z test auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally ... FAILED
+2026-12-11T06:55:59.5761164Z test auth::ucs_auth::a_cut_session_start_is_not_sent_again ... ok
+2026-12-11T06:55:59.6147311Z test auth::ucs_auth::exchange_requests_allow_partial_resources ... ok
+2026-12-11T06:55:59.6156252Z test auth::user_service_v1::a_display_name_resolves_after_a_second_find ... ok
+2026-12-11T06:55:59.6190370Z test auth::user_service_v1::a_username_resolves_in_one_find ... ok
+2026-12-11T06:55:59.6223751Z test auth::user_service_v1::user_get_reads_the_display_name_or_the_login_name ... ok
+2026-12-11T06:55:59.6225720Z test connection::a_call_supplying_credentials_is_never_matched_on_url_alone ... ok
+2026-12-11T06:55:59.6229122Z test connection::a_call_supplying_nothing_leaves_the_credentials_alone ... ok
+2026-12-11T06:55:59.6230413Z test auth::user_service_v1::a_shared_display_name_and_an_unknown_name_resolve_to_none ... ok
+2026-12-11T06:55:59.6231773Z test connection::a_later_call_replaces_the_credentials_the_services_read ... ok
+2026-12-11T06:55:59.6232939Z test connection::a_refusal_lasts_until_a_session_start_succeeds ... ok
+2026-12-11T06:55:59.6516751Z test connection::a_pinned_pool_serves_its_correlation_id_until_another_replaces_it ... ok
+2026-12-11T06:55:59.6524915Z test connection::a_replaced_pool_leaves_another_partitions_pool_pinned ... ok
+2026-12-11T06:55:59.6648608Z test auth::user_service_v1::only_a_call_whose_connection_is_cut_is_made_again ... ok
+2026-12-11T06:55:59.6692602Z test auth::user_service_v1::calls_to_one_url_share_a_connection ... ok
+2026-12-11T06:55:59.6900264Z test connection::an_invalidated_pool_is_not_handed_out_again ... ok
+2026-12-11T06:55:59.6901243Z test connection::auth_session_fields ... ok
+2026-12-11T06:55:59.6902061Z test connection::authentication_token_with_refresh ... ok
+2026-12-11T06:55:59.6903127Z test connection::authentication_token_without_refresh ... ok
+2026-12-11T06:55:59.6911137Z test connection::authorization_token_fields ... ok
+2026-12-11T06:55:59.6926949Z test connection::cache::a_call_served_a_cached_connection_adopts_its_credentials ... ok
+2026-12-11T06:55:59.6944764Z test connection::cache::a_connection_cached_under_a_live_ones_key_takes_it ... ok
+2026-12-11T06:55:59.6948342Z test connection::cache::a_connection_cached_while_a_live_one_is_cached_under_its_key_is_not ... ok
+2026-12-11T06:55:59.6951439Z test connection::an_invalidated_pools_replacement_serves_on_every_connection ... ok
+2026-12-11T06:55:59.6954505Z test connection::cache::a_connection_taken_from_the_cache_between_checks_was_in_use ... ok
+2026-12-11T06:55:59.6956783Z test connection::cache::a_held_connection_is_taken_only_once_idle_for_the_timeout_after_its_release ... ok
+2026-12-11T06:55:59.7098548Z test connection::an_unpinned_pool_stops_its_server_sessions_when_dropped ... ok
+2026-12-11T06:55:59.7236817Z test connection::cache::a_pool_a_call_holds_serves_on_once_its_connection_is_retired ... ok
+2026-12-11T06:55:59.7256545Z test connection::cache::a_subtask_held_after_its_connect_is_cancelled_is_aborted ... ok
+2026-12-11T06:55:59.7274939Z test connection::cache::an_unused_connection_is_taken_once_idle_for_the_timeout ... ok
+2026-12-11T06:55:59.7352403Z test connection::cache::a_connection_out_of_the_cache_pins_no_pool ... ok
+2026-12-11T06:55:59.7612349Z test connection::cache::closing_an_unused_connection_frees_it_and_closes_its_storage_at_the_server ... ok
+2026-12-11T06:55:59.7614339Z test connection::cache::idle_checks_run_ten_times_per_timeout_from_once_a_second_to_twice_a_minute ... ok
+2026-12-11T06:55:59.7680551Z test connection::cache::a_stale_connection_taken_out_of_the_cache_drops_the_pools_it_pins ... ok
+2026-12-11T06:55:59.7682212Z test connection::cache::with_no_timeout_a_connection_is_taken_at_the_second_check_that_finds_no_call_holding_it ... ok
+2026-12-11T06:55:59.7683610Z test connection::cache_get_permits_are_fixed_by_the_first_call ... ok
+2026-12-11T06:55:59.7684716Z test connection::cache_get_permits_clamp_to_what_a_semaphore_holds ... ok
+2026-12-11T06:55:59.7695917Z test connection::check_advertised_endpoints::a_secure_remote_accepts_an_endpoint_that_authenticates_the_server ... ok
+2026-12-11T06:55:59.7699041Z test connection::check_advertised_endpoints::a_secure_remote_accepts_auth_and_user_endpoints_of_any_scheme ... ok
+2026-12-11T06:55:59.7700589Z test connection::check_advertised_endpoints::a_secure_remote_accepts_its_own_endpoints ... ok
+2026-12-11T06:55:59.7711187Z test connection::check_advertised_endpoints::a_secure_remote_refuses_an_endpoint_that_skips_server_authentication ... ok
+2026-12-11T06:55:59.7713271Z test connection::check_advertised_endpoints::a_secure_remote_refuses_an_insecure_endpoint_among_secure_ones ... ok
+2026-12-11T06:55:59.7714759Z test connection::check_advertised_endpoints::an_insecure_remote_accepts_any_endpoint ... ok
+2026-12-11T06:55:59.7720268Z test connection::check_advertised_endpoints::connect_refuses_a_remote_advertising_an_endpoint_that_skips_server_authentication ... ok
+2026-12-11T06:55:59.7726879Z test connection::congestion_algorithm::a_cached_connection_is_reused_with_the_algorithm_it_was_established_with ... ok
+2026-12-11T06:55:59.7741389Z test connection::congestion_algorithm::a_connections_storage_runs_the_algorithm_it_was_opened_with ... ok
+2026-12-11T06:55:59.7747505Z test connection::congestion_algorithm::a_value_naming_neither_algorithm_is_refused ... ok
+2026-12-11T06:55:59.7748930Z test connection::congestion_algorithm::the_variable_names_either_algorithm_and_defaults_to_bbr ... ok
+2026-12-11T06:55:59.7749977Z test connection::credentials_report_whether_a_caller_supplied_them ... ok
+2026-12-11T06:55:59.7751002Z test connection::no_credentials_supplied_reads_as_empty ... ok
+2026-12-11T06:55:59.7751894Z test connection::not_supported_to_tonic_status ... ok
+2026-12-11T06:55:59.7752679Z test connection::not_supported_try_match ... ok
+2026-12-11T06:55:59.7753355Z test connection::parse::a_bare_host_gets_the_default_protocol ... ok
+2026-12-11T06:55:59.7754117Z test connection::parse::a_malformed_remote_url_is_not_no_remote ... ok
+2026-12-11T06:55:59.7754547Z test connection::parse::no_remote_url_is_no_remote ... ok
+2026-12-11T06:55:59.7754938Z test connection::refusal_is_final::a_refusal_settles_it ... ok
+2026-12-11T06:55:59.7755424Z test connection::refusal_is_final::anything_else_is_worth_asking_again ... ok
+2026-12-11T06:55:59.7758343Z test connection::repeating_the_same_credentials_signals_nothing ... ok
+2026-12-11T06:55:59.7760648Z test connection::replacing_the_credentials_signals_the_refreshers ... ok
+2026-12-11T06:55:59.7761367Z test connection::resolved_user_fields ... ok
+2026-12-11T06:55:59.7763721Z test connection::the_no_identity_fallback_does_not_cross_auth_modes ... ok
+2026-12-11T06:55:59.7768092Z test connection::the_no_identity_fallback_does_not_cross_credential_modes ... ok
+2026-12-11T06:55:59.7771136Z test connection::the_no_identity_fallback_does_not_cross_token_stores ... ok
+2026-12-11T06:55:59.7772471Z test connection::tonic_unimplemented_to_not_supported ... ok
+2026-12-11T06:55:59.7782151Z test grpc::a_failed_precondition_without_details_is_not_an_address ... ok
+2026-12-11T06:55:59.7786773Z test grpc::a_failed_rebuild_returns_its_error ... ok
+2026-12-11T06:55:59.7787494Z test grpc::a_missing_address_round_trips_through_a_status ... ok
+2026-12-11T06:55:59.7788293Z test grpc::a_missing_address_round_trips_through_the_headers ... ok
+2026-12-11T06:55:59.7789028Z test grpc::a_not_found_is_never_read_as_an_address ... ok
+2026-12-11T06:55:59.7789746Z test grpc::a_refusal_keeps_the_remotes_reason_on_its_trace ... ok
+2026-12-11T06:55:59.7790513Z test grpc::a_refusal_without_a_reason_adds_no_context ... ok
+2026-12-11T06:55:59.7791223Z test grpc::a_refused_branch_push_is_branch_advanced ... ok
+2026-12-11T06:55:59.7791894Z test grpc::a_refused_name_is_invalid_arguments ... ok
+2026-12-11T06:55:59.7792519Z test grpc::a_refused_rename_maps_as_any_call ... ok
+2026-12-11T06:55:59.7794024Z test grpc::a_rename_stopped_after_its_checks_is_incomplete ... ok
+2026-12-11T06:55:59.7796030Z test grpc::a_request_does_not_hold_its_rebuild ... ok
+2026-12-11T06:55:59.7797019Z test grpc::a_server_verdict_is_returned_without_reconnecting ... ok
+2026-12-11T06:55:59.7797799Z test grpc::a_slow_down_keeps_the_remotes_reason_on_its_trace ... ok
+2026-12-11T06:55:59.7798534Z test grpc::an_unimplemented_rename_is_not_supported ... ok
+2026-12-11T06:55:59.7799291Z test grpc::an_unmarked_refusal_of_a_branch_push_is_internal ... ok
+2026-12-11T06:55:59.7805497Z test grpc::attempts_are_bounded_when_the_channel_never_recovers ... ok
+2026-12-11T06:55:59.7806996Z test grpc::details_of_another_length_are_not_read_as_an_address ... ok
+2026-12-11T06:55:59.7808270Z test grpc::environment_client::a_provider_without_an_issuer_maps_to_none ... ok
+2026-12-11T06:55:59.7809480Z test grpc::environment_client::a_server_advertising_no_provider_maps_to_none ... ok
+2026-12-11T06:55:59.7810582Z test grpc::environment_client::a_zero_lock_batch_limit_maps_to_none ... ok
+2026-12-11T06:55:59.7811831Z test grpc::environment_client::an_advertised_identity_claim_is_ignored ... ok
+2026-12-11T06:55:59.7812936Z test grpc::environment_client::an_advertised_lock_batch_limit_maps_to_some ... ok
+2026-12-11T06:55:59.7814019Z test grpc::environment_client::an_advertised_provider_maps_empty_strings_to_none ... ok
+2026-12-11T06:55:59.7836395Z test connection::cache::the_pools_a_connection_pins_hold_it_only_for_a_call_holding_them ... ok
+2026-12-11T06:55:59.7876975Z test grpc::repository_client::a_scope_response_without_a_scope_fails ... ok
+2026-12-11T06:55:59.7917117Z test connection::cache::calls_that_connect_at_once_share_one_connection ... ok
+2026-12-11T06:55:59.7919641Z test grpc::repository_client::a_server_without_scopes_fails_every_scope_request_as_not_supported ... ok
+2026-12-11T06:55:59.7921527Z test grpc::repository_client::disconnected_exchange_does_not_reconnect_the_repository_channel ... ok
+2026-12-11T06:55:59.7923127Z test grpc::repository_client::cached_empty_authz_from_infallible_path_does_not_mask_exchange_refusal ... ok
+2026-12-11T06:55:59.7934525Z test grpc::repository_client::oidc_exchange_not_authenticated_surfaces_as_not_authenticated ... ok
+2026-12-11T06:55:59.7955374Z test grpc::repository_client::grpc_auth_path_exchanges_for_scopes_and_keeps_login_token_for_rename ... ok
+2026-12-11T06:55:59.7958219Z test grpc::repository_client::oidc_repository_calls_report_not_authorized_when_exchange_is_refused ... ok
+2026-12-11T06:55:59.7959744Z test grpc::repository_client::scope_statuses_map_to_their_errors ... ok
+2026-12-11T06:55:59.7984566Z test grpc::repository_client::supplied_access_token_without_identity_reaches_server ... ok
+2026-12-11T06:55:59.8032637Z test grpc::repository_client::unauthenticated_server_still_allows_scope_calls_with_or_without_identity_token ... ok
+2026-12-11T06:55:59.8067394Z test grpc::revision_client::a_query_by_id_keeps_the_queried_id_where_the_answer_has_none ... ok
+2026-12-11T06:55:59.8070467Z test grpc::revision_client::absent_branch_messages_do_not_spend_branch_budget ... ok
+2026-12-11T06:55:59.8080725Z test grpc::repository_client::refused_refresh_after_credential_rotation_still_reports_not_authorized ... ok
+2026-12-11T06:55:59.8109745Z test grpc::revision_client::branch_create_returns_every_field_of_the_answer ... ok
+2026-12-11T06:55:59.8110993Z test grpc::revision_client::branch_create_carries_only_the_scope_it_names ... ok
+2026-12-11T06:55:59.8146115Z test grpc::revision_client::branch_list_sends_its_creator_and_include_deleted ... ok
+2026-12-11T06:55:59.8174252Z test grpc::revision_client::branch_query_returns_every_field_of_the_answer ... ok
+2026-12-11T06:55:59.8176443Z test grpc::revision_client::empty_and_zero_limit_are_distinguished_from_over_limit ... ok
+2026-12-11T06:55:59.8366964Z test grpc::revision_client::exact_limit_preserves_all_branches ... ok
+2026-12-11T06:55:59.8371007Z test grpc::revision_client::first_throttle_reason_is_given_once_and_only_with_a_reason ... ok
+2026-12-11T06:55:59.8441420Z test grpc::repository_client::a_throttled_scope_request_is_sent_again ... ok
+2026-12-11T06:55:59.8443118Z test grpc::revision_client::stream_failure_does_not_return_a_partial_listing ... ok
+2026-12-11T06:55:59.8571793Z test grpc::revision_client::over_limit_stops_consuming_the_stream ... ok
+2026-12-11T06:55:59.8616609Z test grpc::storage_client::a_failure_status_wins_over_a_populated_payload ... ok
+2026-12-11T06:55:59.8636597Z test grpc::revision_client::unbounded_listing_still_returns_every_branch ... ok
+2026-12-11T06:55:59.8677595Z test grpc::storage_client::a_refused_open_does_not_poison_the_cached_stream ... ok
+2026-12-11T06:55:59.8770400Z test grpc::storage_client::a_refused_unary_request_fails_with_the_refusal ... ok
+2026-12-11T06:55:59.8785187Z test grpc::storage_client::concurrent_reconnects_rebuild_the_channel_once ... ok
+2026-12-11T06:55:59.8829632Z test grpc::storage_client::concurrent_requests_for_one_address_coalesce ... ok
+2026-12-11T06:55:59.8870851Z test grpc::revision_client::branch_list_sends_a_throttled_listing_again ... ok
+2026-12-11T06:55:59.8884416Z test grpc::storage_client::concurrent_requests_share_one_replacement_stream ... ok
+2026-12-11T06:55:59.9134317Z test grpc::storage_client::a_storage_operation_recovers_across_a_reconnect ... ok
+2026-12-11T06:55:59.9161862Z test grpc::storage_client::get_gives_up_once_the_stream_will_not_open ... ok
+2026-12-11T06:55:59.9200372Z test grpc::storage_client::get_rotates_when_the_first_stream_dies_with_a_terminal_status ... ok
+2026-12-11T06:55:59.9238985Z test grpc::storage_client::get_rotates_when_the_first_stream_ends_without_answering ... ok
+2026-12-11T06:55:59.9264834Z test grpc::storage_client::put_treats_a_missing_status_as_success ... ok
+2026-12-11T06:55:59.9266327Z test grpc::the_authn_interceptor_falls_back_to_the_authorization_token ... ok
+2026-12-11T06:55:59.9268087Z test grpc::the_epoch_is_read_afresh_for_every_attempt ... ok
+2026-12-11T06:55:59.9269484Z test grpc::unauthenticated_maps_to_not_authenticated ... ok
+2026-12-11T06:55:59.9275945Z test local_socket::a_blocking_connection_carries_bytes_both_ways ... ok
+2026-12-11T06:55:59.9280901Z test local_socket::a_claimed_path_refuses_a_second_claim_until_its_listener_drops ... ok
+2026-12-11T06:55:59.9284212Z test local_socket::a_listen_at_a_path_too_long_for_an_address_keeps_the_file_there ... ok
+2026-12-11T06:55:59.9292760Z test local_socket::a_path_longer_than_an_address_holds_is_refused ... ok
+2026-12-11T06:55:59.9299371Z test local_socket::a_socket_file_nothing_answers_on_is_replaced ... ok
+2026-12-11T06:55:59.9300225Z test local_socket::a_socket_served_without_a_claim_refuses_a_claim ... ok
+2026-12-11T06:55:59.9306829Z test local_socket::an_async_connect_with_nothing_listening_fails ... ok
+2026-12-11T06:55:59.9316528Z test grpc::storage_client::copies_to_one_target_coalesce ... ok
+2026-12-11T06:55:59.9318395Z test local_socket::connecting_with_nothing_listening_fails_at_once ... ok
+2026-12-11T06:55:59.9322108Z test local_socket::the_socket_file_takes_the_mode_asked_for ... ok
+2026-12-11T06:55:59.9326689Z test quic::chunking::resolve::a_chunk_past_the_gap_is_held_until_the_gap_is_filled ... ok
+2026-12-11T06:55:59.9329345Z test quic::chunking::resolve::an_error_status_above_the_chunk_cap_is_accepted ... ok
+2026-12-11T06:55:59.9431834Z test local_socket::an_async_connection_carries_bytes_both_ways ... ok
+2026-12-11T06:55:59.9699810Z test grpc::storage_client::copies_of_one_source_to_two_targets_each_reach_the_server ... ok
+2026-12-11T06:56:00.6866752Z test connection::a_session_spreads_requests_over_every_storage_connection ... ok
+2026-12-11T06:56:00.6950477Z test quic::chunking::resolve::error_header_yields_its_status_and_consumes_no_payload ... ok
+2026-12-11T06:56:00.7116469Z test quic::chunking::resolve::header_split_one_byte_per_chunk ... ok
+2026-12-11T06:56:00.7266566Z test quic::chunking::resolve::in_order_arrival_reports_no_metrics ... ok
+2026-12-11T06:56:00.7416272Z test quic::chunking::resolve::message_and_payload_arriving_in_one_chunk ... ok
+2026-12-11T06:56:08.1817280Z test quic::chunking::resolve::boundary_and_large_payloads_reassemble_out_of_order ... ok
+2026-12-11T06:56:08.2046711Z test quic::chunking::resolve::narrow_header_reports_no_session_id ... ok
+2026-12-11T06:56:08.2176621Z test quic::chunking::resolve::out_of_order_arrival_reports_the_queue_depth_and_one_stall ... ok
+2026-12-11T06:56:08.2446770Z test quic::chunking::resolve::parallel_only::a_message_is_framed_past_an_incomplete_earlier_one ... ok
+2026-12-11T06:56:08.2666562Z test quic::chunking::resolve::payload_exactly_at_the_chunk_cap_is_accepted ... ok
+2026-12-11T06:56:08.2836465Z test quic::chunking::resolve::payload_larger_than_the_chunk_cap_is_rejected ... ok
+2026-12-11T06:56:08.3116558Z test quic::chunking::resolve::payload_split_across_chunks_keeps_its_byte_order ... ok
+2026-12-11T06:56:08.3347511Z test quic::chunking::resolve::several_messages_in_one_chunk_are_all_emitted ... ok
+2026-12-11T06:56:08.3596859Z test quic::chunking::resolve::threshold_metrics::an_in_order_multi_chunk_message_reports_no_stall ... ok
+2026-12-11T06:56:08.3717107Z test quic::chunking::resolve::threshold_metrics::pending_counts_runs_part_way_through_a_message ... ok
+2026-12-11T06:56:08.4006877Z test quic::chunking::resolve::threshold_metrics::whole_messages_per_chunk_report_no_stall ... ok
+2026-12-11T06:56:08.4216801Z test quic::chunking::resolve::threshold_only::a_gap_within_the_waiting_message_opens_no_further_runs ... ok
+2026-12-11T06:56:08.4346804Z test quic::chunking::resolve::threshold_only::a_split_run_frames_messages_past_an_incomplete_earlier_one ... ok
+2026-12-11T06:56:08.4556545Z test quic::chunking::resolve::wide_header_carries_the_session_id ... ok
+2026-12-11T06:56:08.4706523Z test quic::chunking::resolve::zero_length_payload_yields_no_payload ... ok
+2026-12-11T06:56:08.4937058Z test quic::chunking::resolve_arrived_into::a_header_arriving_ahead_of_the_one_before_it_is_dated_when_that_one_completes ... ok
+2026-12-11T06:56:08.5086773Z test quic::chunking::resolve_arrived_into::a_header_is_dated_from_the_chunk_completing_it ... ok
+2026-12-11T06:56:08.5390248Z test quic::chunking::resolve_arrived_into::resolving_without_arrival_times_dates_nothing ... ok
+2026-12-11T06:56:08.5526864Z test quic::chunking::serial_chunking_new::header_wider_than_the_staging_buffer_is_rejected - should panic ... ok
+2026-12-11T06:56:08.5706836Z test quic::chunking::serial_chunking_new::widest_supported_header_is_accepted ... ok
+2026-12-11T06:56:08.9516904Z test quic::client::a_command_after_a_reset_frame_is_answered_over_a_new_connection ... ok
+2026-12-11T06:56:09.2046875Z test quic::client::a_command_dropped_after_its_write_is_answered_and_its_stream_kept ... ok
+2026-12-11T06:56:09.3926978Z test quic::client::a_command_dropped_before_the_stream_takes_any_of_its_frame_leaves_nothing_pending ... ok
+2026-12-11T06:56:09.7556845Z test quic::client::a_command_dropped_mid_write_leaves_its_stream_framed ... ok
+2026-12-11T06:56:09.9496758Z test quic::client::a_command_dropped_while_queued_leaves_nothing_pending ... ok
+2026-12-11T06:56:10.0927072Z test quic::client::a_command_too_big_to_send_leaves_nothing_pending ... ok
+2026-12-11T06:56:10.2816718Z test quic::client::a_frame_is_written_in_full_while_its_command_is_not_polled ... ok
+2026-12-11T06:56:10.4936750Z test quic::client::a_frame_of_more_chunks_than_a_queued_frame_holds_arrives_whole ... ok
+2026-12-11T06:56:10.7906868Z test quic::client::a_stream_finishing_a_dropped_frame_is_passed_over ... ok
+2026-12-11T06:56:11.3247173Z test quic::client::commands_dropped_behind_a_blocked_frame_leave_nothing_queued ... ok
+2026-12-11T06:56:11.5499068Z test quic::client::commands_dropped_from_the_middle_of_a_queue_leave_the_rest_answered ... ok
+2026-12-11T06:56:11.5920044Z test quic::client::controller_factory::bbr_builds_a_bbr_controller_seeded_with_the_initial_window ... ok
+2026-12-11T06:56:11.5988603Z test quic::client::controller_factory::bbr_window_is_held_to_the_send_window ... ok
+2026-12-11T06:56:11.6078349Z test quic::client::controller_factory::cubic_builds_a_cubic_controller_seeded_with_the_initial_window ... ok
+2026-12-11T06:56:11.6156521Z test quic::client::controller_factory::no_initial_window_keeps_the_algorithm_default ... ok
+2026-12-11T06:56:11.6256419Z test quic::client::happy_eyeballs_advances_immediately_after_failure ... ok
+2026-12-11T06:56:11.6986562Z test quic::client::happy_eyeballs_bounds_in_flight_attempts ... ok
+2026-12-11T06:56:11.7729668Z test quic::client::happy_eyeballs_does_not_start_fallback_after_first_success ... ok
+2026-12-11T06:56:11.7796539Z test quic::client::happy_eyeballs_interleaves_ipv4_first_addresses ... ok
+2026-12-11T06:56:11.7930675Z test quic::client::happy_eyeballs_interleaves_ipv6_first_addresses ... ok
+2026-12-11T06:56:11.8006289Z test quic::client::happy_eyeballs_returns_none_when_all_attempts_fail ... ok
+2026-12-11T06:56:11.8106722Z test quic::client::happy_eyeballs_starts_fallback_while_first_attempt_is_stalled ... ok
+2026-12-11T06:56:11.8296229Z test quic::client::high_priority_reuses_a_stream_once_its_request_completed ... ok
+2026-12-11T06:56:11.8547024Z test quic::client::high_priority_spreads_concurrent_requests_over_every_stream ... ok
+2026-12-11T06:56:11.8548228Z test quic::client::inflight_guard_counts_a_request_only_while_it_is_outstanding ... ok
+2026-12-11T06:56:11.9747608Z test quic::client::many_commands_queued_on_each_stream_are_all_answered ... ok
+2026-12-11T06:56:11.9856578Z test quic::client::normal_priority_leaves_the_priority_streams_to_metadata ... ok
+2026-12-11T06:56:12.0016521Z test quic::client::normal_priority_reuses_a_stream_once_its_request_completed ... ok
+2026-12-11T06:56:12.0148209Z test quic::client::normal_priority_shares_what_is_open_before_any_stream_can_be_reserved ... ok
+2026-12-11T06:56:12.0247580Z test quic::client::normal_priority_spreads_concurrent_requests_over_the_non_priority_streams ... ok
+2026-12-11T06:56:12.0416482Z test quic::client::observe_responses::a_second_observer_is_refused ... ok
+2026-12-11T06:56:12.0869349Z test quic::client::observe_responses::the_observer_sees_each_answered_command ... ok
+2026-12-11T06:56:12.1026676Z test quic::client::raise_receive_buffer_grows_a_smaller_buffer ... ok
+2026-12-11T06:56:12.1106822Z test quic::client::raise_receive_buffer_keeps_a_larger_buffer ... ok
+2026-12-11T06:56:12.1166662Z test quic::frame_queue::fail::every_queued_frame_is_given_back_in_order ... ok
+2026-12-11T06:56:12.1336984Z test quic::frame_queue::frame_chunks::a_frame_of_exactly_the_chunks_it_holds_keeps_each_chunk ... ok
+2026-12-11T06:56:12.1506827Z test quic::frame_queue::frame_chunks::a_frame_of_more_chunks_than_it_holds_keeps_every_byte_in_order ... ok
+2026-12-11T06:56:12.1616746Z test quic::frame_queue::frame_chunks::a_frame_of_one_chunk_more_than_it_holds_joins_its_last_two ... ok
+2026-12-11T06:56:12.1720575Z test quic::frame_queue::pop_written::a_frame_written_in_part_stays_queued ... ok
+2026-12-11T06:56:12.1829374Z test quic::frame_queue::pop_written::an_emptied_queue_gives_back_its_room_beyond_the_frames_it_keeps ... ok
+2026-12-11T06:56:12.1976797Z test quic::frame_queue::pop_written::frames_across_the_end_of_the_buffer_are_written_whole_and_in_order ... ok
+2026-12-11T06:56:12.2127740Z test quic::frame_queue::take_back::a_frame_not_queued_is_absent ... ok
+2026-12-11T06:56:12.2206829Z test quic::frame_queue::take_back::a_frame_written_in_part_across_the_end_of_the_buffer_is_finished ... ok
+2026-12-11T06:56:12.2294902Z test quic::frame_queue::take_back::an_unwritten_frame_across_the_end_of_the_buffer_is_removed ... ok
+2026-12-11T06:56:12.2407241Z test quic::net_runtime::spawns_on_net_rather_than_the_calling_runtime ... ok
+2026-12-11T06:56:12.2556963Z test quic::response_observer::observed_response_new::a_header_dated_before_the_write_returned_counts_as_no_wait ... ok
+2026-12-11T06:56:12.2646910Z test quic::response_observer::observed_response_new::splits_the_wait_at_the_write_and_the_header ... ok
+2026-12-11T06:56:12.2747006Z test quic::response_reader::a_failure_on_the_client_side_does_not_show_its_frame_written ... ok
+2026-12-11T06:56:12.2836675Z test quic::response_reader::every_answer_of_the_server_shows_its_frame_written ... ok
+2026-12-11T06:56:12.2926986Z test quic::response_reader::maps_known_service_errors_to_typed_variants ... ok
+2026-12-11T06:56:12.2986771Z test quic::response_reader::read_response::a_reader_gives_way_while_its_stream_holds_many_answers ... ok
+2026-12-11T06:56:12.3278811Z test quic::response_reader::read_response::a_reader_gives_way_while_its_stream_holds_one_large_answer ... ok
+2026-12-11T06:56:12.3356688Z test quic::response_reader::unknown_status_falls_back_to_server_error ... ok
+2026-12-11T06:56:12.3488231Z test quic::slow_response::report_rate_limit::a_later_second_admits_again ... ok
+2026-12-11T06:56:12.3596458Z test quic::slow_response::report_rate_limit::admits_now ... ok
+2026-12-11T06:56:12.3711401Z test quic::slow_response::report_rate_limit::admits_up_to_the_cap_in_one_second ... ok
+2026-12-11T06:56:12.3866751Z test quic::slow_response::report_rate_limit::an_earlier_second_counts_against_the_current_one ... ok
+2026-12-11T06:56:12.3947510Z test quic::storage_service::client::a_failed_write_fails_every_frame_queued_on_its_stream ... ok
+2026-12-11T06:56:12.4727255Z test quic::storage_service::client::a_request_on_a_stream_the_server_stopped_reading_reconnects ... ok
+2026-12-11T06:56:12.5297772Z test quic::storage_service::client::a_request_on_a_stream_whose_reader_stopped_reconnects ... ok
+2026-12-11T06:56:12.5687271Z test quic::storage_service::client::a_storage_client_runs_the_congestion_algorithm_it_is_opened_with ... ok
+2026-12-11T06:56:12.6337169Z test quic::storage_service::client::requests_a_failed_write_fails_are_answered_over_a_new_connection ... ok
+2026-12-11T06:56:12.6757118Z test quic::storage_service::reconnect::a_command_after_a_reconnect_runs_under_its_session_issued_again ... ok
+2026-12-11T06:56:12.6877066Z test quic::chunking::resolve::chaos_large_mixture_reconstructs_every_message ... ok
+2026-12-11T06:56:12.6936831Z test quic::storage_service::reconnect::a_command_on_a_stopped_session_is_not_sent ... ok
+2026-12-11T06:56:12.7221200Z test quic::storage_service::reconnect::a_refused_issue_reaches_the_command_and_a_later_one_issues_the_session ... ok
+2026-12-11T06:56:12.7287807Z test quic::storage_service::reconnect::a_session_issued_again_and_stopped_leaves_no_session_open ... ok
+2026-12-11T06:56:12.7612677Z test quic::storage_service::reconnect::a_session_stopped_after_a_reconnect_stops_no_session_of_the_new_connection ... ok
+2026-12-11T06:56:12.7716118Z test quic::storage_service::reconnect::a_stop_while_its_session_is_issued_again_leaves_no_session_open ... ok
+2026-12-11T06:56:12.7935134Z test quic::storage_service::reconnect::an_issue_whose_command_is_dropped_issues_the_session ... ok
+2026-12-11T06:56:12.8238195Z test quic::storage_service::reconnect::commands_after_a_reconnect_issue_their_session_once ... ok
+2026-12-11T06:56:12.8441970Z test quic::storage_service::reconnect::commands_waiting_for_a_refused_issue_each_receive_its_refusal ... ok
+2026-12-11T06:56:12.8527847Z test quic::stream_queue::a_frame_taken_back_across_the_end_of_the_queue_buffer_has_its_rest_written ... ok
+2026-12-11T06:56:12.8586872Z test quic::stream_queue::a_frame_taken_back_unwritten_across_the_end_of_the_queue_buffer_is_removed ... ok
+2026-12-11T06:56:12.8596514Z test quic::stream_queue::an_emptied_queue_keeps_room_for_the_client_frames_kept ... ok
+2026-12-11T06:56:12.8626371Z test quic::stream_queue::frames_across_the_end_of_the_queue_buffer_are_written_whole_and_in_order ... ok
+2026-12-11T06:56:12.8676080Z test session::a_lazy_session_resolves_once ... ok
+2026-12-11T06:56:12.8716495Z test session::a_throttled_lazy_session_resolves_again ... ok
+2026-12-11T06:56:12.8736948Z test session::an_invalidated_lazy_session_resolves_again ... ok
+2026-12-11T06:56:12.8830868Z test quic::storage_service::reconnect::sessions_issued_again_after_a_reconnect_keep_their_own_partitions ... ok
+2026-12-11T06:56:12.8997798Z test session::pooled::a_dropped_pool_start_stops_each_session_as_its_start_ends ... ok
+2026-12-11T06:56:12.9331870Z test quic::chunking::resolve::chaos_full_shuffle_reconstructs_every_message ... ok
+2026-12-11T06:56:12.9359274Z test session::pooled::a_dropped_pool_start_stops_the_sessions_in_flight ... ok
+2026-12-11T06:56:12.9556987Z test quic::chunking::resolve::mixed_stream_round_trips_under_every_split_and_arrival_order ... ok
+2026-12-11T06:56:12.9736084Z test session::pooled::a_resolved_lazy_session_serves_while_its_resolution_lock_is_held ... ok
+2026-12-11T06:56:12.9869012Z test session::pooled::a_pool_that_fails_to_start_stops_the_sessions_it_started ... ok
+2026-12-11T06:56:12.9898449Z test session::pooled::an_invalidated_resolved_lazy_session_resolves_again ... ok
+2026-12-11T06:56:13.0197052Z test session::pooled::session_starts_counts_one_per_pool_started ... ok
+2026-12-11T06:56:13.0201822Z test types::branch_record::branch_record_from_v1_keeps_every_field ... ok
+2026-12-11T06:56:13.0203563Z test types::branch_record::branch_record_from_v1_reads_the_scope_as_a_name_mapping_value ... ok
+2026-12-11T06:56:13.0206937Z test types::items_from::a_page_not_holding_its_anchor_holds_nothing_from_it ... ok
+2026-12-11T06:56:13.0208582Z test types::items_from::a_page_starting_above_its_anchor_loses_the_revisions_above_it ... ok
+2026-12-11T06:56:13.0209775Z test types::items_from::a_page_starting_at_its_anchor_is_kept_whole ... ok
+2026-12-11T06:56:13.0210686Z test types::per_service_overrides_are_independent ... ok
+2026-12-11T06:56:13.0211588Z test types::service_url_falls_back_when_endpoint_section_missing ... ok
+2026-12-11T06:56:13.0237644Z test types::service_url_falls_back_when_field_is_empty_string ... ok
+2026-12-11T06:56:13.0239308Z test session::pooled::racing_pool_starts_share_the_winners_pool_and_stop_the_losers_sessions ... ok
+2026-12-11T06:56:13.0246753Z test types::service_url_falls_back_when_field_is_none ... ok
+2026-12-11T06:56:13.0247623Z test types::service_url_returns_override_when_set ... ok
+2026-12-11T06:56:13.0248560Z test uds::a_client_hello_with_flags_or_reserved_bytes_set_is_not_read ... ok
+2026-12-11T06:56:13.0308916Z test uds::a_command_the_closed_connection_lost_goes_out_again_on_a_new_one ... ok
+2026-12-11T06:56:13.0356359Z test uds::a_command_lost_twice_reports_a_disconnect ... ok
+2026-12-11T06:56:13.0457406Z test session::pooled::requests_in_flight_are_served_by_every_connection_at_once ... ok
+2026-12-11T06:56:13.0476709Z test uds::a_connect_dropped_during_its_handshake_leaves_its_connection_to_the_next_caller ... ok
+2026-12-11T06:56:13.0477859Z test uds::a_connection_ending_inside_a_message_is_an_unexpected_end ... ok
+2026-12-11T06:56:13.0496760Z test uds::a_frame_the_client_cannot_read_closes_the_connection ... ok
+2026-12-11T06:56:13.0510118Z test uds::a_connection_that_keeps_answering_is_not_given_up_on ... ok
+2026-12-11T06:56:13.0513219Z test uds::a_lore_unix_remote_without_the_socket_variable_is_refused ... ok
+2026-12-11T06:56:13.0514892Z test uds::a_completed_response_polled_again_takes_nothing_from_the_next_request ... ok
+2026-12-11T06:56:13.0542603Z test uds::a_hang_up_fails_outstanding_requests_and_the_next_connect_reconnects ... ok
+2026-12-11T06:56:13.0554146Z test uds::a_message_larger_than_the_largest_is_invalid ... ok
+2026-12-11T06:56:13.0554968Z test uds::a_process_without_a_socket_keeps_a_channels_uri ... ok
+2026-12-11T06:56:13.0556181Z test uds::a_process_without_a_socket_opens_the_storage_connections_it_asks_for ... ok
+2026-12-11T06:56:13.0583671Z test uds::a_malformed_answer_fails_its_command_and_nothing_else ... ok
+2026-12-11T06:56:13.0592144Z test uds::a_reconnect_that_connects_clears_an_earlier_give_up ... ok
+2026-12-11T06:56:13.0632417Z test uds::a_refused_authorization_is_exchanged_again ... ok
+2026-12-11T06:56:13.0637269Z test uds::a_refused_new_authorization_is_final ... ok
+2026-12-11T06:56:13.0651351Z test uds::a_request_larger_than_the_server_takes_fails_before_it_is_sent ... ok
+2026-12-11T06:56:13.0677262Z test uds::a_response_for_no_waiting_request_is_ignored ... ok
+2026-12-11T06:56:13.0689965Z test uds::a_server_of_another_version_or_with_larger_messages_is_refused ... ok
+2026-12-11T06:56:13.0700678Z test uds::a_server_that_states_no_handler_timeout_gets_the_floor_deadline ... ok
+2026-12-11T06:56:13.0737064Z test uds::a_session_start_lost_twice_reports_a_disconnect ... ok
+2026-12-11T06:56:13.0746475Z test uds::a_server_replaced_by_another_version_fails_commands_at_once ... ok
+2026-12-11T06:56:13.0774542Z test uds::a_session_stopped_during_its_reopen_is_stopped_on_the_server ... ok
+2026-12-11T06:56:13.0783312Z test uds::a_session_start_the_closed_connection_lost_goes_out_again ... ok
+2026-12-11T06:56:13.0795937Z test uds::an_abandoned_request_frees_its_slot_when_answered ... ok
+2026-12-11T06:56:13.0807720Z test uds::a_socket_that_answers_no_lore_hello_is_refused ... ok
+2026-12-11T06:56:13.1278042Z test uds::bodies_near_the_largest_sent_back_to_back_are_each_read_whole ... ok
+2026-12-11T06:56:13.1317462Z test uds::closing_returns_the_whole_backlog ... ok
+2026-12-11T06:56:13.2030013Z test uds::a_peer_that_takes_nothing_is_dropped_after_the_stall_deadline ... ok
+2026-12-11T06:56:13.2361359Z test uds::messages_from_many_senders_arrive_whole_and_in_each_senders_order ... ok
+2026-12-11T06:56:13.2494194Z test uds::queued_reissues_proceed_once_the_reconnect_they_waited_on_succeeds ... ok
+2026-12-11T06:56:13.3958117Z test session::pooled::a_lazy_session_resolved_to_a_pool_spreads_requests ... ok
+2026-12-11T06:56:13.3976043Z test uds::responses_complete_in_the_order_the_server_answers ... ok
+2026-12-11T06:56:13.4048274Z test uds::the_backlog_counts_what_the_socket_refused_until_it_is_written ... ok
+2026-12-11T06:56:13.4074477Z test uds::the_deadline_stays_past_the_handler_timeout_the_server_states ... ok
+2026-12-11T06:56:13.4080341Z test uds::the_error_bit_is_read_on_a_response_and_refused_on_a_request ... ok
+2026-12-11T06:56:13.4158034Z test uds::the_sweep_closes_a_connection_that_lost_a_request ... ok
+2026-12-11T06:56:13.4168397Z test user_agent::compose_user_agent::is_only_the_lore_token_when_nothing_is_named ... ok
+2026-12-11T06:56:13.4171434Z test user_agent::compose_user_agent::puts_the_application_before_the_lore_token ... ok
+2026-12-11T06:56:13.4173561Z test user_agent::compose_user_agent::puts_the_application_before_the_product ... ok
+2026-12-11T06:56:13.4176895Z test user_agent::compose_user_agent::puts_the_product_before_the_lore_token ... ok
+2026-12-11T06:56:13.5345996Z test uds::queued_reissues_give_up_together_when_the_server_stays_away ... ok
+2026-12-11T06:56:14.1098322Z test uds::an_abandoned_slot_completed_twice_at_once_is_freed_once ... ok
+2026-12-11T06:56:14.1690633Z test uds::requests_far_past_the_credits_from_many_threads_complete_and_free_their_slots ... ok
+2026-12-11T06:56:14.1691339Z 
+2026-12-11T06:56:14.1691506Z failures:
+2026-12-11T06:56:14.1691696Z 
+2026-12-11T06:56:14.1692143Z ---- auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally stdout ----
+2026-12-11T06:56:14.1692748Z 
+2026-12-11T06:56:14.1693557Z thread 'auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally' (36024) panicked at lore-transport/tests/unit/auth/exchange.rs:641:13:
+2026-12-11T06:56:14.1694671Z assertion `left == right` failed: 1
+2026-12-11T06:56:14.1695096Z   left: []
+2026-12-11T06:56:14.1695335Z  right: [0]
+2026-12-11T06:56:14.1695733Z stack backtrace:
+2026-12-11T06:56:14.1696112Z    0: __rustc::rust_begin_unwind
+2026-12-11T06:56:14.1696813Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5
+2026-12-11T06:56:14.1697347Z    1: core::panicking::panic_fmt
+2026-12-11T06:56:14.1697786Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14
+2026-12-11T06:56:14.1698294Z    2: core::panicking::assert_failed_inner
+2026-12-11T06:56:14.1698761Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23
+2026-12-11T06:56:14.1699316Z    3: core::panicking::assert_failed::<alloc::vec::Vec<u32>, [u32; 1]>
+2026-12-11T06:56:14.1699849Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:407:5
+2026-12-11T06:56:14.1700288Z    4: {async_block#0}
+2026-12-11T06:56:14.1700533Z              at ./tests/unit/auth/exchange.rs:641:13
+2026-12-11T06:56:14.1700891Z    5: poll<&mut dyn core::future::future::Future<Output=()>>
+2026-12-11T06:56:14.1701399Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/future/future.rs:133:9
+2026-12-11T06:56:14.1701974Z    6: {closure#0}<core::pin::Pin<&mut dyn core::future::future::Future<Output=()>>>
+2026-12-11T06:56:14.1702621Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/park.rs:376:71
+2026-12-11T06:56:14.1703519Z    7: with_budget<core::task::poll::Poll<()>, tokio::runtime::park::{impl#4}::block_on::{closure_env#0}<core::pin::Pin<&mut dyn core::future::future::Future<Output=()>>>>
+2026-12-11T06:56:14.1704607Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/task/coop/mod.rs:167:5
+2026-12-11T06:56:14.1705473Z    8: budget<core::task::poll::Poll<()>, tokio::runtime::park::{impl#4}::block_on::{closure_env#0}<core::pin::Pin<&mut dyn core::future::future::Future<Output=()>>>>
+2026-12-11T06:56:14.1706738Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/task/coop/mod.rs:133:5
+2026-12-11T06:56:14.1707365Z    9: block_on<core::pin::Pin<&mut dyn core::future::future::Future<Output=()>>>
+2026-12-11T06:56:14.1707978Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/park.rs:376:31
+2026-12-11T06:56:14.1709061Z   10: <tokio::runtime::context::blocking::BlockingRegionGuard>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+2026-12-11T06:56:14.1709942Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/context/blocking.rs:66:14
+2026-12-11T06:56:14.1710949Z   11: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>::{closure#0}
+2026-12-11T06:56:14.1711884Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/scheduler/multi_thread/mod.rs:90:22
+2026-12-11T06:56:14.1712989Z   12: tokio::runtime::context::runtime::enter_runtime::<<tokio::runtime::scheduler::multi_thread::MultiThread>::block_on<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>::{closure#0}, ()>
+2026-12-11T06:56:14.1714063Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/context/runtime.rs:65:16
+2026-12-11T06:56:14.1714921Z   13: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+2026-12-11T06:56:14.1716650Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/scheduler/multi_thread/mod.rs:89:9
+2026-12-11T06:56:14.1718076Z   14: <tokio::runtime::runtime::Runtime>::block_on_inner::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+2026-12-11T06:56:14.1719355Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/runtime.rs:381:50
+2026-12-11T06:56:14.1720572Z   15: <tokio::runtime::runtime::Runtime>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+2026-12-11T06:56:14.1721771Z              at /home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.54.1/src/runtime/runtime.rs:348:18
+2026-12-11T06:56:14.1722710Z   16: a_refused_exchange_fails_the_session_start_locally
+2026-12-11T06:56:14.1723242Z              at ./tests/unit/auth/exchange.rs:632:65
+2026-12-11T06:56:14.1723991Z   17: unit::auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally::{closure#0}
+2026-12-11T06:56:14.1724764Z              at ./tests/unit/auth/exchange.rs:627:66
+2026-12-11T06:56:14.1725918Z   18: <unit::auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+2026-12-11T06:56:14.1727209Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5
+2026-12-11T06:56:14.1728259Z   19: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+2026-12-11T06:56:14.1729286Z              at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5
+2026-12-11T06:56:14.1730261Z note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+2026-12-11T06:56:14.1730801Z 
+2026-12-11T06:56:14.1730807Z 
+2026-12-11T06:56:14.1730928Z failures:
+2026-12-11T06:56:14.1731423Z     auth::exchange::refused::a_refused_exchange_fails_the_session_start_locally
+2026-12-11T06:56:14.1731909Z 
+2026-12-11T06:56:14.1732472Z test result: FAILED. 478 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.40s
+2026-12-11T06:56:14.1733066Z 
+2026-12-11T06:56:14.2392732Z error: test failed, to rerun pass `-p lore-transport --test unit`
+2026-12-11T06:56:14.3299525Z ##[error]Process completed with exit code 101.
+2026-12-11T06:56:14.3790798Z Post job cleanup.
+2026-12-11T06:56:14.6708897Z [command]/usr/bin/git version
+2026-12-11T06:56:14.6863559Z git version 2.56.1
+2026-12-11T06:56:14.6911566Z Temporarily overriding HOME='/home/runner/work/_temp/51cf7628-d37b-43d5-a7fd-1dfbb884781f' before making global git config changes
+2026-12-11T06:56:14.6913071Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-11T06:56:14.6917983Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/lore/lore
+2026-12-11T06:56:14.6965283Z Removing SSH command configuration
+2026-12-11T06:56:14.6973012Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-11T06:56:14.7016902Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-11T06:56:14.7393378Z Removing HTTP extra header
+2026-12-11T06:56:14.7399993Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-11T06:56:14.7448319Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-11T06:56:14.7766974Z Removing includeIf entries pointing to credentials config files
+2026-12-11T06:56:14.7776104Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T06:56:14.7822320Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-11T06:56:14.8367976Z Cleaning up orphan processes

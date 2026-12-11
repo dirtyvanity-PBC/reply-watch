@@ -1,0 +1,51 @@
+﻿2026-12-11T06:56:18.6152422Z Current runner version: '2.338.2'
+2026-12-11T06:56:18.6204253Z ##[group]Runner Image Provisioner
+2026-12-11T06:56:18.6205155Z Hosted Compute Agent
+2026-12-11T06:56:18.6205754Z Version: 20261111.635
+2026-12-11T06:56:18.6206358Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-11T06:56:18.6207115Z Build Date: 2026-11-11T01:49:01Z
+2026-12-11T06:56:18.6207802Z Worker ID: {5a0a88a7-8982-4281-9e5e-a5015e3f1c03}
+2026-12-11T06:56:18.6208872Z Region: us-east-1
+2026-12-11T06:56:18.6209454Z Cloud: AWS
+2026-12-11T06:56:18.6209974Z ##[endgroup]
+2026-12-11T06:56:18.6211559Z ##[group]Operating System
+2026-12-11T06:56:18.6212189Z Ubuntu
+2026-12-11T06:56:18.6212720Z 26.04.1
+2026-12-11T06:56:18.6213216Z LTS
+2026-12-11T06:56:18.6213844Z ##[endgroup]
+2026-12-11T06:56:18.6214352Z ##[group]Runner Image
+2026-12-11T06:56:18.6214901Z Image: ubuntu-26.04
+2026-12-11T06:56:18.6215447Z Version: 20261129.15.1
+2026-12-11T06:56:18.6216620Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-11T06:56:18.6218328Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-11T06:56:18.6219296Z ##[endgroup]
+2026-12-11T06:56:18.6220290Z ##[group]GITHUB_TOKEN Permissions
+2026-12-11T06:56:18.6222411Z Metadata: read
+2026-12-11T06:56:18.6223002Z ##[endgroup]
+2026-12-11T06:56:18.6225182Z Secret source: None
+2026-12-11T06:56:18.6226004Z Cache mode: write
+2026-12-11T06:56:18.6226657Z Prepare workflow directory
+2026-12-11T06:56:18.6614647Z Prepare all required actions
+2026-12-11T06:56:18.6671965Z Complete job name: PR Validate
+2026-12-11T06:56:18.7549441Z ##[group]Run echo "unit=failure"
+2026-12-11T06:56:18.7550079Z echo "unit=failure"
+2026-12-11T06:56:18.7550556Z echo "integration=success"
+2026-12-11T06:56:18.7551037Z echo "smoke=failure"
+2026-12-11T06:56:18.7551653Z if [ "failure" != "success" ] \
+2026-12-11T06:56:18.7552176Z    || [ "success" != "success" ] \
+2026-12-11T06:56:18.7552722Z    || [ "failure" != "success" ]; then
+2026-12-11T06:56:18.7553279Z   echo "One or more validation jobs failed."
+2026-12-11T06:56:18.7553788Z   exit 1
+2026-12-11T06:56:18.7554178Z fi
+2026-12-11T06:56:18.7554603Z echo "All validation jobs passed."
+2026-12-11T06:56:19.4162405Z shell: /usr/bin/bash -e {0}
+2026-12-11T06:56:19.4163327Z env:
+2026-12-11T06:56:19.4163908Z   CARGO_TERM_COLOR: always
+2026-12-11T06:56:19.4164408Z   RUST_BACKTRACE: 1
+2026-12-11T06:56:19.4164857Z ##[endgroup]
+2026-12-11T06:56:19.4311729Z unit=failure
+2026-12-11T06:56:19.4312491Z integration=success
+2026-12-11T06:56:19.4312985Z smoke=failure
+2026-12-11T06:56:19.4313467Z One or more validation jobs failed.
+2026-12-11T06:56:19.4326376Z ##[error]Process completed with exit code 1.
+2026-12-11T06:56:19.4457332Z Cleaning up orphan processes
