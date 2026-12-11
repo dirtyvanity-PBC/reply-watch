@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/redhat-developer/lsp4ij/issues/2610",
+ "repo": "redhat-developer/lsp4ij",
+ "number": 2610,
+ "title": "Debug File prefers a debug adapter which the user created to one which the migration of #2556 created, also after a restart",
+ "state": "open",
+ "author": "lagergren",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "lagergren"
+  },
+  {
+   "name": "dap",
+   "by": "lagergren"
+  }
+ ],
+ "assignees": [],
+ "body": "Found by CodeRabbit in the review of #2598 ([thread](https://github.com/redhat-developer/lsp4ij/pull/2598#discussion_r4888034137)). Planned as a follow-up to #2598, in 0.31.0.\n\n**Problem.** Debug File, in the editor's context menu, uses the first user-defined debug adapter whose mappings match the file, when no saved run configuration matches it. The migration of #2556 (#2598) creates debug adapters from the run configurations stored by 0.30, named `<debug adapter> (<run configuration>)`, with that debug adapter's mappings and the command of one project's run configuration. While the IDE runs, they come after the original, so Debug File chooses the original. After a restart, the settings load the debug adapters sorted by id, so a copy can come first. Debug File in another project, without a matching run configuration, can then start the copy, with the first project's command.\n\n**Proposal.** A debug adapter which the migration creates remembers it, in its settings. Automatic selection, as Debug File's, takes such a debug adapter only when no other debug adapter matches the file. A run configuration which refers to it by id uses it as before. Editing the debug adapter in the settings doesn't change this; a later change could offer to clear it.\n\nTest: two debug adapters with the same mappings, one created by the migration, loaded from the settings in either order: Debug File chooses the other one, and a run configuration referring to the created one by id uses it.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}

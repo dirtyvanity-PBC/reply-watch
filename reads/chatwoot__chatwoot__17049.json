@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/chatwoot/chatwoot/issues/17049",
+ "repo": "chatwoot/chatwoot",
+ "number": 17049,
+ "title": "OpenAI hook cleanup treats failed key checks as valid",
+ "state": "open",
+ "author": "yunddorri",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "yunddorri"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nThe one-shot cleanup for OpenAI integration hooks keeps a hook when its key check times out or the connection drops. The validation error is logged, but the cleanup job treats the result as a valid key and finishes. The migration is then marked as applied, so that hook is not checked again automatically.\n\n### To Reproduce\n\n1. On a disposable Chatwoot v4.19.1 instance with a working Sidekiq worker, create three enabled OpenAI hooks with distinct test keys: A, B, and a control.\n2. Use a local key-check endpoint that returns 401 for A, 200 for the control, and times out or disconnects for B.\n3. Run migration 20260515000000, which enqueues Migration::ValidateOpenaiHooksJob. Let the worker process the job.\n4. Read those three hooks and the migration, queue, retry, and dead-set states. Change B's response to 401 and run the job manually once more as a check.\n\nI ran the PoC against an isolated Docker deployment of v4.19.1. Both the timeout and disconnected-connection runs exited 0 with result \"reproduced\":\n\n| Hook | After the migration | After a manual recheck with a 401 response |\n| --- | --- | --- |\n| A (401) | Deleted | Deleted |\n| B (failed check) | Still enabled with the same key | Deleted |\n| Control (200) | Kept | Kept |\n\nThe migration was applied, and the job left no queued, retry, or dead entry. The manual recheck of B returned checked: 1, destroyed: 1. The worker logged a Faraday timeout or connection error during the failed check.\n\nRun the attached script only on a disposable instance:\n\n    python3 poc.py --base-url http://127.0.0.1:<port> --container <web-container> --confirm-disposable --failure-mode timeout\n\nUse --failure-mode disconnect for the other case. The script uses test keys and a local fake endpoint, reopens only this migration in the disposable database, and restores the previous CAPTAIN_OPEN_AI_ENDPOINT setting afterward. I did not test Chatwoot Cloud or a live installation.\n\n[poc.py](https://github.com/user-attachments/files/36200091/poc.py)\n\n### Expected behavior\n\nA failed key check should not count as a valid key for this cleanup. Keeping the hook during a transient outage is reasonable, but the unchecked hook should be retried later or the cleanup should finish with an incomplete state rather than silently considering it done.\n\n### Environment\n\nDocker\n\n### Cloud Provider\n\nNone\n\n### Platform\n\nNone\n\n### Operating system\n\nUbuntu 22.04.5 LTS, x86_64.\n\n### Browser and version\n\n_No response_\n\n### Docker (if applicable)\n\n    docker version: Client 29.8.0, Server 29.8.0\n    docker info: Ubuntu 22.04.5 LTS, x86_64, overlay2, cgroup driver systemd\n    docker-compose version: not installed\n    docker compose version: v5.5.1\n\n### Additional context\n\nIntegrations::Openai::KeyValidator.valid? returns true after rescuing Faraday::Error. The validator spec explicitly treats transient failures as valid to avoid blocking saves. That makes sense for saving a hook; this report is about using the same answer to complete a one-shot cleanup. Migration::ValidateOpenaiHooksJob skips a hook whenever valid? returns true, with no separate outcome for \"could not check.\"\n\nThis leaves the test key stored in its owner's integration hook. I did not find or test any public endpoint exposing that key, and I am not claiming access to another account's data.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AGIVietNam/chatwoot",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "stardrew-labs/chatwoot",
+   "pushed": "2026-12-11",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}

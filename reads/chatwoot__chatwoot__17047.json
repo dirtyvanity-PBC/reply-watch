@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/chatwoot/chatwoot/issues/17047",
+ "repo": "chatwoot/chatwoot",
+ "number": 17047,
+ "title": "A failed remove_label action still marks the monitor automation delivery as executed",
+ "state": "open",
+ "author": "yunddorri",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "yunddorri"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nI set up a monitor automation with two remove_label actions. When the second label's database delete failed, the first label was removed but the second stayed on the conversation. The delivery still ended in `executed` with no skip reason. After the database was healthy again, running the dispatch job did not retry it.\n\nI induced the delete failure on a disposable local instance to test this path. I am not claiming that label deletes normally fail, or that this exposes data to another user. \n\n### To Reproduce\n\n1. On a disposable Chatwoot v4.19.1 instance with the conversation-monitor and automation features enabled, create a conversation with labels A and B. Create a separate control conversation with its own label.\n2. Create a monitor and an active `monitor_matched` rule with two actions, `remove_label(A)` followed by `remove_label(B)`.\n3. Install a temporary, row-scoped PostgreSQL BEFORE DELETE trigger that refuses deletion of only B's attachment to the first conversation. Check that this exact delete raises.\n4. Create a pending delivery for the rule and let the normal Sidekiq worker process it.\n5. Read the label attachment rows and delivery status. Remove the trigger, run `ConversationMonitors::DispatchJob` once, and read them again.\n\nI ran the attached PoC twice with fresh accounts in an isolated Docker deployment. Both times it exited 0 with `reproduced: true`:\n\n| Record | Before | After the delivery | After the fault was removed and dispatch ran |\n| --- | --- | --- | --- |\n| Label A attachment | present | gone | gone |\n| Label B attachment | present | present | present |\n| Control label attachment | present | present | present |\n| Delivery | none | `executed`, no skip reason | `executed`, not sweepable |\n\nThe PoC uses HTTP to create the account, conversations, labels and rule. It creates the monitor and pending delivery with Rails runner because this local test does not have a monitor-model service. The delivery itself is enqueued by Chatwoot and processed by Sidekiq. This is a focused test of delivery execution, not a test of the model matching a message. The script needs a disposable Docker web container and drops its fault trigger even if the run fails:\n\n    python3 poc.py --base-url http://127.0.0.1:<port> --container <web-container> --confirm-disposable\n\nI did not test Chatwoot Cloud or a live installation.\n\n[poc.py](https://github.com/user-attachments/files/36197479/poc.py)\n\n### Expected behavior\n\nIf a required label removal fails, the delivery should not be recorded as successfully executed. The delivery record should reflect the failure, even if actions are not retried automatically.\n\n### Environment\n\nDocker\n\n### Cloud Provider\n\nNone\n\n### Platform\n\nNone\n\n### Operating system\n\nUbuntu 22.04.5 LTS, x86_64.\n\n### Browser and version\n\n_No response_\n\n### Docker (if applicable)\n\n    docker version: Client 29.8.0, Server 29.8.0\n    docker info: Ubuntu 22.04.5 LTS, x86_64, overlay2, cgroup driver systemd\n    docker-compose version: not installed\n    docker compose version: v5.5.1\n\n### Additional context\n\n`AutomationRules::ActionService#perform` rescues `StandardError` around each action and reports it, but does not pass the failure back to its caller. `ConversationMonitors::ProcessAutomationDeliveryJob` then writes `status: 'executed'` after the action service returns. The `AutomationDelivery.sweepable` scope covers pending and stale processing deliveries, not executed ones.\n\nI checked current `develop` at `8b314ca1`: the same rescue, success write and sweepable scope are still present (source check only; I did not rerun the PoC there).\n\nThis report is about the incorrect success state and the missed label removal. It does not depend on whether an external exception tracker is configured, and it does not claim that the job framework itself lost an exception.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AGIVietNam/chatwoot",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "stardrew-labs/chatwoot",
+   "pushed": "2026-12-11",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}

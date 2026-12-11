@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-java/issues/3675",
+ "repo": "ClickHouse/clickhouse-java",
+ "number": 3675,
+ "title": "[jdbc-v2] Escape processing rewrites the inline data of INSERT ... FORMAT: {d '2020-01-01'} in TSV data is stored as toDate('2020-01-01')",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "jdbc",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "sql-parser",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "queries",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-odbc#779 -->\n## Description\n\njdbc-v2 applies JDBC escape processing also to the inline data of `INSERT INTO t FORMAT <format>`, the data that follows the format name in the statement text. That data is not SQL, but the driver changes it before it sends the query, and the server stores the changed text with no error:\n\n- `{d '2020-01-01'}`, `{ts '2020-01-01 00:00:00'}` and `{fn UCASE(x)}` in TSV data, or in a CSV field with no quotes, are stored as `toDate('2020-01-01')`, `timestamp('2020-01-01 00:00:00')` and `UCASE(x)`.\n- This occurs with `Statement.execute`, `executeUpdate` and `PreparedStatement.execute`, with all three `jdbc_sql_parser` values. `Connection.nativeSQL` returns the changed text.\n\nA CSV field in double quotes and the text `{}` (also an empty `Map`) are sent unchanged. `INSERT ... VALUES` is SQL, and the translation there is correct. With `setEscapeProcessing(false)`, the data is stored as written.\n\nThe v1 driver (`clickhouse.jdbc.v1=true`) stores `{d '2020-01-01'}` and `{ts '2020-01-01 00:00:00'}` in TSV data as `date'2020-01-01'` and `timestamp'2020-01-01 00:00:00'`, also with `setEscapeProcessing(false)`. It does not change `{fn ...}`.\n\nThe same defect was reported for `clickhouse-odbc` in https://github.com/ClickHouse/clickhouse-odbc/issues/779.\n\n### Steps to reproduce\n1. Run the code example with jdbc-v2 (the default driver).\n2. Run the same INSERT statements through `curl` (Expected Behaviour).\n\n### Error Log or Exception StackTrace\n\nNo exception. Output of the code example:\n\n```\n1\ttoDate('2020-01-01')\n2\tUCASE(x)\n3\ttimestamp('2020-01-01 00:00:00')\n4\tUCASE(x)\n5\tX\n6\t{d '2020-01-01'}\n```\n\n### Expected Behaviour\n\nThe driver sends the data after `FORMAT <name>` unchanged: it is data in that format ([`INSERT INTO ... FORMAT format_name data_set`](https://clickhouse.com/docs/reference/statements/insert-into)). The server stores it as written:\n\n```\n$ printf \"INSERT INTO t_fmt FORMAT TSV\\n1\\t{d '2020-01-01'}\\n2\\t{fn UCASE(x)}\\n3\\t{ts '2020-01-01 00:00:00'}\\n\" | curl -s --data-binary @- http://localhost:8123/\n$ printf \"INSERT INTO t_fmt FORMAT CSV\\n4,{fn UCASE(x)}\\n\" | curl -s --data-binary @- http://localhost:8123/\n$ curl -s --data-binary \"SELECT id, s FROM t_fmt ORDER BY id FORMAT TSV\" http://localhost:8123/\n1\t{d \\'2020-01-01\\'}\n2\t{fn UCASE(x)}\n3\t{ts \\'2020-01-01 00:00:00\\'}\n4\t{fn UCASE(x)}\n```\n\nWorkaround for jdbc-v2: `setEscapeProcessing(false)` on a statement that uses no escape sequences.\n\n**Root cause:** `StatementImpl.escapedSQLToNative` (`jdbc-v2/src/main/java/com/clickhouse/jdbc/StatementImpl.java:107`) scans the whole statement text and copies unchanged only quoted text and comments (lines 122-127). It does not stop where the inline data after `FORMAT <name>` starts. In v1, the lexer token `JDBC_LITERAL` (`clickhouse-jdbc/src/main/javacc/ClickHouseSqlParser.jj:342`) matches in that data too.\n\nThe fix needs a stop at the start of the data for each format except `Values`.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated: #3588: the same scan inside heredoc literals.\n\n### Code Example\n\n```java\ntry (Connection conn = DriverManager.getConnection(\"jdbc:clickhouse://localhost:8123/default\", \"default\", \"\");\n     Statement st = conn.createStatement()) {\n    st.execute(\"CREATE TABLE t_fmt (id UInt8, s String) ENGINE = Memory\");\n    st.execute(\"INSERT INTO t_fmt FORMAT TSV\\n1\\t{d '2020-01-01'}\\n\");\n    st.execute(\"INSERT INTO t_fmt FORMAT TSV\\n2\\t{fn UCASE(x)}\\n\");\n    st.execute(\"INSERT INTO t_fmt FORMAT TSV\\n3\\t{ts '2020-01-01 00:00:00'}\\n\");\n    st.execute(\"INSERT INTO t_fmt FORMAT CSV\\n4,{fn UCASE(x)}\\n\");\n    st.execute(\"INSERT INTO t_fmt VALUES (5, {fn UCASE('x')})\"); // SQL: translated, correct\n    st.setEscapeProcessing(false);\n    st.execute(\"INSERT INTO t_fmt FORMAT TSV\\n6\\t{d '2020-01-01'}\\n\");\n    try (ResultSet rs = st.executeQuery(\"SELECT id, s FROM t_fmt ORDER BY id\")) {\n        while (rs.next()) System.out.println(rs.getInt(1) + \"\\t\" + rs.getString(2));\n    }\n}\n```\n\n### Configuration\n\n#### Client Configuration\n```java\n// default properties; jdbc_sql_parser JAVACC, ANTLR4 and ANTLR4_PARAMS_PARSER give the same result\n```\n\n#### Environment\n* [ ] Cloud\n* Client version: `main` 023e1361c (jdbc-v2, and the v1 driver of the same commit)\n* Language version: Java 17.0.21\n* OS: Linux x86_64\n\n#### ClickHouse Server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n* `CREATE TABLE` statements for tables involved: in the code example\n* Sample data for all these tables: in the code example\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Queries (JDBC escape processing in INSERT ... FORMAT data)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-odbc#779 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}

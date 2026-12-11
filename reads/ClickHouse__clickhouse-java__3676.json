@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-java/issues/3676",
+ "repo": "ClickHouse/clickhouse-java",
+ "number": 3676,
+ "title": "[jdbc-v2, client-v1] Placeholders in the inline data of INSERT ... FORMAT are parsed as parameters: a ? in TSV data fails a PreparedStatement",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "client",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "jdbc",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "sql-parser",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "queries",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-cs#866 -->\n## Description\n\njdbc-v2 reads each `?` outside quotes in the inline data of `INSERT INTO t FORMAT <format>` as a parameter placeholder, although that data is not SQL. A `PreparedStatement` of such a statement then has parameters that the caller did not write:\n\n- With no parameters, a TSV row that contains `what?` fails on `executeUpdate` with `SQLException: Parameter at position '1' is not set`, and `getParameterMetaData().getParameterCount()` returns 1.\n- With a parameter before the data (`INSERT INTO t SETTINGS async_insert = ? FORMAT TSV`), the `?` of the data is parameter 2. A value bound to it goes into the stored data: `what?` is stored as `what'bound'`.\n\nThis occurs for unquoted TSV, CSV and TSKV fields, with `jdbc_sql_parser` `JAVACC` (the default) and `ANTLR4`. A CSV field in double quotes, JSONEachRow data, `Statement.execute`, and `ANTLR4_PARAMS_PARSER` store the data as written.\n\nThe v1 client rewrites each `:<name>` of the inline data when the request has named parameters (`ClickHouseRequest.params(Map)`), with no error. With the parameter `t` bound to `'x'`, the TSV value `bob:t.example note:hello` is stored as `bob'x'.example noteNULL`: a name that is not bound becomes `NULL`.\n\nThe same defect was reported for `clickhouse-cs` in https://github.com/ClickHouse/clickhouse-cs/issues/866. Java has no `@name` placeholder, so the values of that issue (`bob@t.example`, `x{t:String}`) are stored as written; the defect shows with the placeholders of this client.\n\n### Steps to reproduce\n1. Run the code example with the `clickhouse-jdbc` artifact (jdbc-v2, and the v1 client for the `v1` row).\n2. Send the same data through `curl` (Expected Behaviour).\n\n### Error Log or Exception StackTrace\n\n```\nparameters: 1\njava.sql.SQLException: Parameter at position '1' is not set\njava.sql.SQLException: Parameter at position '2' is not set\nps_setting\twhat'bound'\nstmt\twhat?\nv1\tbob'x'.example noteNULL\n```\n\n### Expected Behaviour\n\nThe data after `FORMAT <name>` is sent unchanged ([`INSERT INTO ... FORMAT format_name data_set`](https://clickhouse.com/docs/reference/statements/insert-into)). The server does not read placeholders in it, also when the request has query parameters:\n\n```\n$ printf 'INSERT INTO t_q FORMAT TSV\\ncurl\\tbob:t.example note:hello\\nps\\twhat?\\n' \\\n    | curl -s 'http://localhost:8123/?param_t=x' --data-binary @-\n$ curl -s 'http://localhost:8123/' --data-binary \"SELECT k, s FROM t_q WHERE k IN ('curl', 'ps') ORDER BY k FORMAT TSVRaw\"\ncurl\tbob:t.example note:hello\nps\twhat?\n```\n\n**Root cause:**\n- jdbc-v2: `SqlParserFacade.parseParameters` (`jdbc-v2/src/main/java/com/clickhouse/jdbc/internal/SqlParserFacade.java:610`) scans the whole statement and skips only quoted text, comments and heredocs, so it records each `?` of the inline data. `PreparedStatementImpl.buildSQL` (`jdbc-v2/src/main/java/com/clickhouse/jdbc/PreparedStatementImpl.java:133`) then requires a value for it and writes the value there.\n- v1: `ClickHouseParameterizedQuery.apply` (`clickhouse-client/src/main/java/com/clickhouse/client/ClickHouseParameterizedQuery.java:109`) scans the same way and puts the value, or `NULL`, in place of each `:<name>` (line 152).\n\nThe fix stops these scans where the inline data of `INSERT ... FORMAT <name>` starts, except for `FORMAT Values`, where `?` is a parameter. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated: #3675, the same scan in JDBC escape processing. #3037, the v1 named-parameter scan in heredocs, was closed with no v1 fix (#3038).\n\n### Code Example\n\n<details><summary>Reproduction program (Java, 31 lines)</summary>\n\n```java\ntry (Connection conn = DriverManager.getConnection(\"jdbc:clickhouse://localhost:8123/default\", \"default\", \"\");\n     Statement st = conn.createStatement()) {\n    st.execute(\"CREATE OR REPLACE TABLE t_q (k String, s String) ENGINE = Memory\");\n    st.execute(\"INSERT INTO t_q FORMAT TSV\\nstmt\\twhat?\\n\");\n\n    try (PreparedStatement ps = conn.prepareStatement(\"INSERT INTO t_q FORMAT TSV\\nps\\twhat?\\n\")) {\n        System.out.println(\"parameters: \" + ps.getParameterMetaData().getParameterCount());\n        ps.executeUpdate();\n    } catch (SQLException e) {\n        System.out.println(e);\n    }\n\n    try (PreparedStatement ps = conn.prepareStatement(\n            \"INSERT INTO t_q SETTINGS async_insert = ? FORMAT TSV\\nps_setting\\twhat?\\n\")) {\n        ps.setInt(1, 0);\n        try { ps.executeUpdate(); } catch (SQLException e) { System.out.println(e); }\n        ps.setString(2, \"bound\");\n        ps.executeUpdate();\n    }\n\n    // v1 client\n    ClickHouseNode server = ClickHouseNode.of(\"http://localhost:8123/default\");\n    try (ClickHouseClient client = ClickHouseClient.newInstance(ClickHouseProtocol.HTTP)) {\n        client.read(server).query(\"INSERT INTO t_q FORMAT TSV\\nv1\\tbob:t.example note:hello\\n\")\n                .params(Collections.singletonMap(\"t\", \"'x'\")).executeAndWait().close();\n    }\n\n    try (ResultSet rs = st.executeQuery(\"SELECT k, s FROM t_q ORDER BY k\")) {\n        while (rs.next()) System.out.println(rs.getString(1) + \"\\t\" + rs.getString(2));\n    }\n}\n```\n\n</details>\n\n### Configuration\n\n#### Client Configuration\n```java\n// default properties (jdbc_sql_parser=JAVACC)\n```\n\n#### Environment\n* [ ] Cloud\n* Client version: 0.12.0-rc1-SNAPSHOT (`main` 023e1361c)\n* Language version: Java 17 (OpenJDK 17.0.21)\n* OS: Linux\n\n#### ClickHouse Server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n* `CREATE TABLE` statements for tables involved: in the code example\n* Sample data for all these tables: in the code example\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Queries (query parameters)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-cs#866 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}

@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/openSUSE/open-build-service/issues/20753",
+ "repo": "openSUSE/open-build-service",
+ "number": 20753,
+ "title": "An empty `scmsync` value is treated as set in some places and as unset in others",
+ "state": "open",
+ "author": "eduardoj",
+ "assoc": "MEMBER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "eduardoj"
+  },
+  {
+   "name": "Frontend",
+   "by": "eduardoj"
+  },
+  {
+   "name": "scmsync",
+   "by": "eduardoj"
+  }
+ ],
+ "assignees": [],
+ "body": "# Issue Description\n\nSince `#19845`, the project and package forms have an \"SCM Sync URL\" field. Saving one of them with the field empty stores `scmsync = \"\"`, not `nil`. A meta `PUT` with an empty `<scmsync/>` element stores `\"\"` too. `#20306` describes the same thing (\"the value is not `nil` but an empty string\") and fixed one place, the package side links.\n\nMost of the code checks `scmsync` with `present?` / `blank?`, so there `\"\"` means \"no scmsync\". A few places do not:\n\n- **Project monitor**: package names in the first column are not links.\n- **Live build log**: the package tabs are not shown.\n- **Project meta**: `\"\"` is not returned, so `<scmsync/>` is stored but not given back, and the backend never receives it.\n- **Package edit form**: saving it on a package that is not scmsync runs the \"package converted to scmsync\" callback, which declines every open request that targets the package.\n\nThe **package meta** and the **search** work as expected: `\"\"` is returned as `<scmsync></scmsync>`, the backend stores the same, and an existence test on `scmsync` matches it. They do not need changes.\n\nExpected Result\n============\n\n`\"\"` never makes a project or package behave as scmsync, while the stored value, the metas and the search keep the difference between an absent element (`nil`) and an empty one (`\"\"`):\n\n- the monitor links the package names, and the live build log shows the package tabs;\n- the project meta returns an empty `scmsync` the way the package meta does;\n- saving a form with an empty \"SCM Sync URL\" declines no requests.\n\nHow to Reproduce\n===============\n\nOn a project and a package that are not scmsync:\n\n1. Open the project page, click \"Edit\", and save without changes (\"SCM Sync URL\" empty).\n2. Open the project's \"Monitor\" tab. The package names are plain text, not links.\n3. Open the live build log of any package of the project. The package tabs (\"Overview\", \"Revisions\", ...) are missing.\n4. `osc meta prj <project>` shows no `<scmsync>` element.\n5. Create a request that targets a package of the project. Open the package page, click \"Edit\", and save without changes.\n6. The request is declined with the comment \"The package '<project> / <package>' is now maintained at \" (empty URL).\n\nFurther Information\n===============\n\n* Found on build.opensuse.org (deployed commit `d786d8f897`) while browsing the monitor page of a project that has no SCM Sync URL: the package names were not links.\n* Where each case comes from (on `master` `c8593d299d`):\n\n  | Case | Code | Introduced in |\n  | --- | --- | --- |\n  | Monitor links | `project_monitor.js` checks `scmsync !== undefined`, but the page gets `\"\"` | `#16327` |\n  | Build log tabs | `live_build_log.html.haml`: `unless @project.scmsync` (`\"\"` is truthy) | `#16327` |\n  | Project meta | `_project.xml.builder` renders the element only if `present?` | `#11981` |\n  | Declined requests | `Package#convert_to_symsync` runs on any change from `nil` | `#14752` |\n\nRelated to:\n- #11981\n- #14752\n- #16327\n- #19845\n- #20306",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}

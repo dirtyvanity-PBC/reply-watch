@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/puppetlabs/puppetlabs-yumrepo_core/issues/90",
+ "repo": "puppetlabs/puppetlabs-yumrepo_core",
+ "number": 90,
+ "title": "target parameter does not work outside of /etc/yum.repos.d",
+ "state": "open",
+ "author": "d1nuc0m",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "d1nuc0m"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the Bug\n\nTarget parameter only works inside of  `/etc/yum.repos.d`.\n\n## Expected Behavior\n\nTarget parameter accepts a full path and creates the file there.\n\n## Steps to Reproduce\n\n```puppet\nyumrepo { 'puppetrepo-products':\n    ensure   => 'present',\n    name     => 'puppetrepo-products',\n    descr    => 'Puppet Labs Products El 7 - $basearch',\n    baseurl  => 'http://myownmirror',\n    gpgkey   => 'http://myownmirror',\n    enabled  => '1',\n    gpgcheck => '1',\n    target   => '/etc/yum.repo.d/puppetlabs.repo',\n  }\n```\n\nAs expected, creates `/etc/yum.repo.d/puppetlabs.repo` (and not `/etc/yum.repo.d/puppetrepo-products.repo`\n\nOn the other hand\n\n```puppet\n  yumrepo { 'other-products':\n    ensure   => 'present',\n    name     => 'other-products',\n    descr    => 'Other Products - $basearch',\n    baseurl  => 'http://myownmirror',\n    gpgkey   => 'http://myownmirror',\n    enabled  => '1',\n    gpgcheck => '1',\n    target   => '/var/www/html/other-products.repo',\n  }\n```\n\ncreates `/etc/yum.repos.d/other-products-different-path.repo` instead of `/var/www/html/other-products.repo`\n\n## Environment\n - Version - tested on 3.1.0\n - Platform - independent\n\n## Additional Context\n\nn/a.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:12Z"
+}

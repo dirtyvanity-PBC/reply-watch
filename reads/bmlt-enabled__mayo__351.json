@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/bmlt-enabled/mayo/issues/351",
+ "repo": "bmlt-enabled/mayo",
+ "number": 351,
+ "title": "Recurring event single page shows the series start date instead of the next occurrence",
+ "state": "open",
+ "author": "dgershman",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dgershman"
+  }
+ ],
+ "assignees": [],
+ "body": "Split off from #350.\n\n**Target: 1.9.10**\n\n## Summary\n\nThe single event page for a recurring event shows the series start date (the date stored on the event) rather than the next upcoming occurrence, or the occurrence the visitor clicked on in the list or calendar.\n\n## Expected behavior\n\nOpening a recurring event shows the occurrence the visitor selected. If no occurrence was selected (for example, a direct link), it shows the next upcoming occurrence.\n\n## Actual behavior\n\nThe page always shows the series start date, which may be in the past.\n\n## Root cause (`main`, 1.9.9)\n\n- `assets/js/src/components/public/EventDetails.js` fetches `/event/${eventSlug}` (around line 20) and renders `event.meta.event_start_date` / `event_end_date`.\n- `EventsController::get_event_details()` in `includes/Rest/EventsController.php` (around line 534) returns `format_event(get_post())`, which uses the stored `event_start_date` / `event_end_date` post meta.\n- Unlike `/events`, the details endpoint never expands the series with `generate_recurring_events()` / `format_recurring_event()`, so it never picks an occurrence.\n- The \"Read More\" link on list cards (`cards/EventCard.js`, around line 247) and \"View Full Details\" in the calendar modal (`EventModal.js`, around line 169) both point to the bare `event.link`, with no occurrence date.\n\n## Suggested fix\n\n- In `get_event_details()`, if the event is recurring, return the requested occurrence (from a `?date=YYYY-MM-DD` parameter) or the next upcoming one, respecting `skipped_occurrences`, the recurrence end date, and multi-day spans (see `format_recurring_event()`).\n- Have list cards and the calendar modal link to the occurrence they show, e.g. `event.link?date=YYYY-MM-DD`.\n\n## Acceptance criteria\n\n- [ ] Opening a recurring event from a list card or calendar modal shows that occurrence's date.\n- [ ] Opening a recurring event directly shows the next upcoming occurrence (skipping skipped occurrences, and nothing after the recurrence end date).\n- [ ] Multi-day recurring events keep their span on the details page.\n- [ ] Non-recurring events are unchanged.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:12Z"
+}

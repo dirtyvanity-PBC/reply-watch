@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-cs/issues/868",
+ "repo": "ClickHouse/clickhouse-cs",
+ "number": 868,
+ "title": "ExecuteReader with SingleRow or SchemaOnly changes inline INSERT data: a final ';' is removed and a LIMIT row is stored",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "queries",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-connect#1438 -->\n<!-- delete unnecessary items -->\n### Describe the bug\n\n`ClickHouseCommand.ExecuteReader` with `CommandBehavior.SingleRow` or `CommandBehavior.SchemaOnly` changes the inline data of an `INSERT ... FORMAT <name>` statement. When the data ends with `;` and has no final newline, the last value loses that `;` (only one: `abc;;` becomes `abc;`). The line `LIMIT 1` (`LIMIT 0` for `SchemaOnly`) is also added to the data, with or without a `;`. On a table with one `String` column, the server stores both changes, and the call reports no error. With more columns, or with `INSERT ... VALUES`, the added line fails to parse, and the server rejects the insert (code 27). The same defect was reported for `clickhouse-connect` in https://github.com/ClickHouse/clickhouse-connect/issues/1438.\n\n`ExecuteReader` with `CommandBehavior.Default` or with combined flags, `ExecuteNonQuery`, `ExecuteScalar`, the `ClickHouseClient` methods and `ClickHouseTcpClient.ExecuteAsync` keep the data as written.\n\nCause: `ExecuteDbDataReaderAsync` (`ClickHouse.Driver/ADO/ClickHouseCommand.cs:212`) gives every command text to `RowLimitAppender.Append` (`ClickHouse.Driver/ADO/RowLimitAppender.cs:26-28`), which removes a final top-level `;` and appends a new line with the limit clause. In an INSERT with inline data, both changes are in the data.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated: #691 (open) applies the row limit also to combined flags, for example the flags of Dapper's `QueryFirst`, so those calls get this defect too.\n\n### Steps to reproduce\n1. Run the code example.\n2. Compare its rows with the rows that the server stores when curl sends the same statement.\n\n### Expected behaviour\n\nEach value is stored as written, and no other row is stored. The program prints `[a;]`, `[b;]` and `[c;]`. With curl:\n\n```\n$ printf 'INSERT INTO t FORMAT TSV\\na;' | curl --data-binary @- http://localhost:8123/\n$ curl --data-binary 'SELECT s FROM t' http://localhost:8123/\na;\n```\n\n### Code example\n\n<details><summary>Reproduction program (C#, 19 lines)</summary>\n\n```csharp\nusing System.Data;\nusing ClickHouse.Driver.ADO;\nusing ClickHouse.Driver.Utility;\n\nusing var connection = new ClickHouseConnection(\"Host=localhost;Port=8123;Username=default\");\nawait connection.OpenAsync();\nawait connection.ExecuteStatementAsync(\"CREATE OR REPLACE TABLE t (s String) ENGINE = Memory\");\n\nforeach (var (behavior, value) in new[] { (CommandBehavior.Default, \"a;\"), (CommandBehavior.SingleRow, \"b;\"), (CommandBehavior.SchemaOnly, \"c;\") })\n{\n    using var command = connection.CreateCommand();\n    command.CommandText = $\"INSERT INTO t FORMAT TSV\\n{value}\";\n    using var reader = command.ExecuteReader(behavior);\n}\n\nusing var select = connection.CreateCommand();\nselect.CommandText = \"SELECT s FROM t ORDER BY s\";\nusing var rows = select.ExecuteReader();\nwhile (rows.Read()) Console.WriteLine($\"[{rows.GetString(0)}]\");\n```\n\n</details>\n\n### Error log\n\n```\n[LIMIT 0]\n[LIMIT 1]\n[a;]\n[b]\n[c]\n```\n\n### Configuration\n#### Environment\n* Client version: `main` at 8e84d96 (after 1.7.0)\n* .NET version: SDK 11.0.101, target `net10.0`\n* OS: Linux x86_64\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* `CREATE TABLE` statements for tables involved: in the code example\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Queries (row limit of CommandBehavior on inline INSERT data)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-connect#1438 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:11Z"
+}
