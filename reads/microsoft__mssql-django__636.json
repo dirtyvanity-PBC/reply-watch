@@ -1,0 +1,47 @@
+{
+ "url": "https://github.com/microsoft/mssql-django/pull/636",
+ "repo": "microsoft/mssql-django",
+ "number": 636,
+ "title": "FIX: Replace() crash on databases with names longer than 30 characters",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "`Replace()` looks up the current database's default collation with `CONVERT(varchar, ...)`. A bare `varchar` is `varchar(30)`, so:\n\n- a database name longer than 30 characters is truncated, `DATABASEPROPERTYEX` returns NULL, and `Replace()` raises `AttributeError: 'NoneType' object has no attribute 'replace'` (the issue's case);\n- a default collation name longer than 30 characters, such as `Latin1_General_100_CI_AS_SC_UTF8`, is truncated and the query fails with `Invalid collation 'Latin1_General_100_CS_AS_SC_UT'`.\n\n**Fix:** read `DATABASEPROPERTYEX(DB_NAME(), 'collation')` as `nvarchar(128)` (`sysname`), with no conversion of the database name. It is one query in `sqlserver_replace`; nothing else changes.\n\n**Tests** (SQL Server 2022, Django 6.0.11, Python 3.12, mssql-python driver):\n- New `ReplaceCollationLookupTests` in `testapp/tests/test_functions.py`, two tests. Each creates an empty database (one with a 41-character name, one with the 38-character collation `Japanese_Bushu_Kakusu_100_CI_AS_KS_WS`, which SQL Server 2017 also has), switches to it, runs a `Replace()` expression and drops the database. No tables are created. Both fail on `dev` (the `AttributeError` and `Invalid collation 'Japanese_Bushu_Kakusu_100_CS_A'`) and pass with the fix.\n- The tests run `SELECT REPLACE(...)` rather than the issue's `.update()`, so they need no table in the new database. The crash is in compiling `Replace()`, which is the same for both.\n- `manage.py test testapp`: 367 tests, 2 errors. Both are `TestMarsConnectionLive` tests that fail in my local setup with or without this change.\n- flake8: clean on the test file, nothing new in `mssql/functions.py`.\n\nI didn't run the pyodbc lane locally (no ODBC Driver 18 on my machine). The SQL doesn't depend on the driver.\n\nCloses #423\n\nAI disclosure: prepared with Claude Code (Anthropic) and reviewed before submission.\n",
+ "comments": [
+  {
+   "author": "azure-pipelines[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "<!-- AzurePipelinesStatusComment -->\n<samp>\nAzure Pipelines:<br>\r\nThere may be pipelines that require an authorized user to comment /azp run to run.<br>\r\n\n</samp>"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Thanks for the review. Both points are fixed in the two new commits:\n\n- The Replace() tests now skip on Azure SQL Database, which doesn't support `USE`.\n- Each test creates a database with a unique name (a random suffix) and only drops that database. There's no `DROP DATABASE IF EXISTS` before the create anymore. The collation test's name stays under 30 characters, so it still fails on the old code only because of the collation.\n\n`testapp.tests.test_functions`: 4 tests pass, and with the old `functions.py` the two new tests still error for their own causes. `testapp`: 367 tests, with the same 2 MARS errors as on `dev`. No `test_replace*` databases are left behind, even after a forced failure.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/microsoft/mssql-django/pull/638",
+   "title": "FIX: Replace() \"Invalid collation\" on case-insensitive collations without a _CS twin",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T05:52Z"
+}
