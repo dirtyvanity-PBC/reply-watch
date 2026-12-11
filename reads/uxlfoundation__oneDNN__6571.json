@@ -1,0 +1,119 @@
+{
+ "url": "https://github.com/uxlfoundation/oneDNN/issues/6571",
+ "repo": "uxlfoundation/oneDNN",
+ "number": 6571,
+ "title": "matmul with a zero inner dimension (K=0) leaves the destination untouched",
+ "state": "open",
+ "author": "lxcxjxhx",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-21",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "vpirogov"
+  },
+  {
+   "name": "help wanted",
+   "by": "vpirogov"
+  },
+  {
+   "name": "component:common",
+   "by": "vpirogov"
+  }
+ ],
+ "assignees": [],
+ "body": "# matmul with a zero inner dimension leaves the destination untouched\n\n## What happens\n\n`matmul` with `K = 0` creates a primitive descriptor and executes successfully, but the destination buffer is left exactly as the caller passed it in.\n\n```cpp\nauto a_md = memory::desc({8, 0}, memory::data_type::f32, memory::format_tag::ab);\nauto b_md = memory::desc({0, 8}, memory::data_type::f32, memory::format_tag::ab);\nauto c_md = memory::desc({8, 8}, memory::data_type::f32, memory::format_tag::ab);\n\nauto pd = matmul::primitive_desc(eng, a_md, b_md, c_md);   // succeeds\n// dst pre-filled with -12345.0f\nmatmul(pd).execute(strm, {{DNNL_ARG_SRC, a}, {DNNL_ARG_WEIGHTS, b}, {DNNL_ARG_DST, c}});\nstrm.wait();\n```\n\n```\nmatmul 8x0:0x8 -> pd created, elements=64 nonzero=64 untouched=64\n  [0] = -12345\n  [1] = -12345\n  ...\n```\n\nAll 64 output elements still hold the sentinel. There is no error and no warning; the call simply does not write.\n\n## Why I think this is worth a look\n\n- The reduction has zero terms, so the mathematically correct result is a zero matrix. A caller that reuses a workspace (or runs this as one step of a larger graph) gets whatever was in the buffer before.\n- **Your own `benchdnn` disagrees with the library here.** With the branch built locally:\n\n  ```\n  $ benchdnn --matmul 8x0:0x8 --mode=c\n  0:FAILED (errors:64 total:64) __REPRO: --matmul --impl=ref:any 8x0:0x8\n  tests:1 passed:0 skipped:0 mistrusted:0 unimplemented:0 invalid_arguments:0 failed:1\n  ```\n\n  while `--matmul 0x8:8x8` (M=0) and `--matmul 8x8:8x0` (N=0) both pass. So the harness expects a zero result and only K=0 produces a mismatch.\n\n- `K = 0` is in your own zero-dimension gtest set (`tests/gtests/test_matmul.cpp`, `cases_zd`: \"simple case K=0\" with `{10, 0}` x `{0, 20}`), but that case passes because the test does not inspect the destination values — it only requires that the primitive can be created and executed. That is consistent with the behaviour above, not contradictory: the case is supported, only the output contents are unspecified.\n\nThe same happens with `bnorm` at `mb = 0` (`benchdnn --bnorm mb0ic8ih4iw4 --mode=c` → `8:FAILED (errors:8 total:16)`), so it may be a general convention for empty tensors rather than something matmul-specific.\n\n## The question\n\nIs \"empty output is left untouched\" the intended contract? If yes, it would help to say so where zero-dimension tensors are discussed, because the two plausible readings — \"supported, so I get zeros\" and \"no work, so I must not rely on the buffer\" — differ in a way callers cannot detect. If instead the expectation is \"K=0 writes zeros\", then `ref` matmul (and whatever impl the default PD picks) needs the fill.\n\nI did not test other dtypes or the strided/grouped variants, and I have no GPU to check whether the same holds there.\n\nReproduced on `1283c53` built locally (Release, GCC 11.4, AVX2-only, WSL2 Ubuntu 22.04).\n",
+ "comments": [
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "A refinement after checking the neighbouring operators, because it narrows what is actually different here.\n\n| case | output elements | benchdnn `--mode=c` |\n|---|---|---|\n| `--conv mb0ic8ih6iw6oc8oh4ow4kh3kw3` | 0 (mb=0) | passed |\n| `--pool mb0ic8ih8iw8kh2kw2` | 0 | passed |\n| `--matmul 0x8x4:0x4x6` (batch=0) | 0 | passed |\n| `--matmul 8x8:8x0` (N=0) | 0 | passed |\n| `--matmul 0x8:8x8` (M=0) | 0 | passed |\n| **`--matmul 8x0:0x8` (K=0)** | **64** | **FAILED (errors:64 total:64)** |\n| **`--bnorm mb0ic8ih4iw4`** | 0 for dst, but mean/variance are allocated | **FAILED (errors:8 total:16)** |\n\nSo this is not \"empty tensors are left untouched\" in general — convolution, pooling and the other zero-size matmul shapes all pass, because in those cases the destination is empty and there is nothing to write.\n\nThe distinct case is **an empty reduction with a non-empty destination**: `K = 0` still has an `M x N` output whose value is defined (all zeros), and that is the buffer the library does not touch. `bnorm` with `mb = 0` looks like the same shape of problem — the statistics outputs exist as allocations with a defined value even when no batch element contributes to them.\n\nThat makes the question sharper than my first version: for ops where the output is empty there is nothing to decide, but where the output is non-empty and the reduction is empty, either the caller gets zeros or the caller gets whatever was in the buffer. If the answer is \"the caller gets whatever was there\", it is worth saying so explicitly, because `K = 0` is easy to produce from a dynamic shape and the result is silently wrong rather than an error.\n\n`benchdnn` rejecting `--conv ic0` / `--pool ic0` / `--conv ih0` at parse time (`setting 'ic' was not specified or set to 0`) is a separate, smaller curiosity: those shapes cannot be expressed in the driver even though the library may accept them.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "I read the code path, and the behaviour looks deliberate rather than an oversight — which changes what I would ask for.\n\n`src/cpu/gemm/gemm.cpp` returns early for a zero dimension, before any write:\n\n```cpp\n// gemm.cpp:211 (f32) and :251 (int8)\nif (*M == 0 || *N == 0 || *K == 0) return dnnl_success;\n```\n\nSo \"no work, success\" is the intent at the gemm layer. The `ref` implementation is consistent with it — this is the verbose line from my reproducer, with the forced-ref run producing the same `untouched=64`:\n\n```\nonednn_verbose,v1,primitive,exec,cpu,matmul,ref:any,undef,src:f32::blocked:ab::f0 wei:f32::blocked:ab::f0 dst:f32::blocked:ab::f0,,,8x0:0x8,0.00317383\nmatmul 8x0:0x8 -> pd created, elements=64 nonzero=64 untouched=64\n```\n\nSo it is not \"one implementation forgets to zero\" — every implementation agrees, and the library never writes on `K == 0`. That makes my original framing (\"the library does not touch the buffer, is that intended?\") the weaker question; the sharper one is:\n\n**`benchdnn`'s own reference expects zeros for this shape and the library never writes them, so the two disagree.** `benchdnn --matmul 8x0:0x8 --mode=c` reports `FAILED (errors:64 total:64)` purely because of that disagreement, while `conv`/`pool`/other zero-size matmul shapes agree because their outputs are empty. As long as that stays true, a `K = 0` case cannot be added to any matmul input file without turning a lane red, and a caller reading `dnnl_success` has no way to learn that the output is not defined.\n\nTwo ways to close it, neither of which I have a preference on:\n\n- state it where zero-dimension tensors are described (\"an empty reduction leaves the destination unmodified; do not rely on its contents\"), and let `benchdnn` skip or pre-fill-zero the `K == 0` case the same way it does for other empty-output shapes;\n- or write zeros in the `K == 0` branch, which costs one pass over `M x N` and makes the harness and the library agree.\n\nEither is a small change; the first is documentation only. If you would rather the issue track only the mismatch and not the contract question, say so and I will trim it.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "One concrete fact for triage: `tests/benchdnn/inputs/matmul/` has **no zero-size shape file at all** — the 28 files there are `shapes_*` (bert, llama3_8b, vit, transformer, stable_diffusion, grouped_moe…) and `harness_*`/`test_*`, and none of them contains a zero dimension. So the mismatch cannot show up in any lane today, which is why this only appears when someone constructs the shape by hand.\n\nIf the intent is \"empty reduction leaves the destination alone\", then a zero-size input file can be added safely as long as the expected values are not compared for those shapes; if the intent is to write zeros, the same file becomes a regression test for the fix. Either way it looks like the file has to be written before the behaviour can be pinned down, and the choice above decides which assertion goes in it.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "Reproduced the failure with one line, on this machine, and it reproduces **on the reference implementation**, which narrows what the disagreement is about.\n\nBuild: `main` from this repo, `Release`, WSL2 Ubuntu 22.04, `benchdnn` from `tests/benchdnn`.\n\n```\n$ ./benchdnn --matmul --reset 8x0:0x8 -v1\n[   0][DST][0:0] exp_f32:           0 exp:           0 got:        -nan diff: nan rdiff: nan\n...\n[   5][DST][0:5] exp_f32:  1.4013e-45 exp:  1.4013e-45 got:        -nan\n0:FAILED (errors:64 total:64) __REPRO: --matmul --impl=ref:any 8x0:0x8\n```\n\nso `src 8x0 : wei 0x8 -> dst 8x8` fails with all 64 elements wrong, and `got` is `-nan` while `exp` is `0` / a denormal.\n\nThree neighbouring shapes, same command:\n\n| shapes | result |\n|---|---|\n| `8x0:0x8` | **FAILED**, 64/64 |\n| `0x8:8x8` | passed |\n| `8x8:8x0` | passed |\n\nTwo things follow that I could not tell from reading `gemm.cpp`:\n\n- the failure is not JIT-specific — `--impl=ref` alone fails identically, so the disagreement is between benchdnn's expectation and the reference, not between the reference and a JIT kernel;\n- `dst` does **not** simply stay at whatever it was filled with: it comes back as `-nan`, while the \"expected\" side shows `0` and one denormal. If the early return in `gemm.cpp` (the `K == 0` path) skipped the whole kernel, I would expect both sides to hold the same untouched buffer and the comparison to pass. Something is writing `-nan`, or the fill/compare order differs from what I assumed.\n\nThat changes the question I opened the issue with. It is not only \"should `dst` be zeroed\", it is \"what is writing `-nan` into `dst` for `K == 0`, and why does benchdnn's `exp` side hold denormals rather than the fill pattern\".\n\nOn the test side: `tests/benchdnn/inputs/matmul/` has 36 files and none of them contains a zero-size shape (the `0x` hits in that directory are all `--strides=0x1::`). Other primitives do carry them — `inputs/reduction/shapes_ci`, `inputs/shuffle/option_set_perf`, `inputs/brgemm/test_brgemm_regression` — so zero-size coverage exists in the harness for those, and matmul is the outlier.\n\nI am happy to add a one-line `--matmul 8x0:0x8` case to a `shapes_ci`-style file once the intended behaviour is settled; I would rather not encode the current `-nan` as a golden result.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "Correcting myself on the previous comment: the `-nan` is not something writing into `dst` — it is benchdnn's own sentinel.\n\n```c\n// tests/benchdnn/dnnl_memory.hpp:29\n#define dnnl_mem_default_value 0xFF\n\n// tests/benchdnn/dnnl_memory.cpp:1104-1106\n// Fill memory with a magic number (NAN for fp data types)\n// to catch possible uninitialized access.\n::memset(mapped_ptrs_[i], dnnl_mem_default_value, sz);\n```\n\n`0xFF` bytes as fp32 is `-nan`, so `got: -nan` in the run above means exactly one thing: **the primitive never wrote those elements**. And `exp: 0` is benchdnn's scalar reference (`compute_ref`), which for `K == 0` sums zero terms and therefore produces `0`.\n\nSo the state of the issue is back to the reading of `gemm.cpp` I started from, and now with a run behind it:\n\n| side | who produces it | value for `8x0:0x8` |\n|---|---|---|\n| `exp` | benchdnn scalar reference | `0` (empty sum) |\n| `got` | the oneDNN primitive (`--impl=ref`, so the ref primitive) | `-nan`, i.e. the `0xFF` sentinel, untouched |\n\nso the whole failure is the early return in the `K == 0` path leaving `dst` alone while the harness expects `dst = 0`. Two of the three zero-size shapes pass only because their `dst` happens to be empty (`0x8:8x8` has no dst elements, `8x8:8x0` likewise), so there is nothing left unwritten to flag — that also explains why the coverage gap never showed up.\n\nThe one thing I still cannot explain is the single denormal in the `exp` side at `[DST][0:5]` (`1.4013e-45`), which is not what an empty sum should give. It is one element out of 64 in a case that already fails, so it does not change the conclusion, but I would rather flag it than pretend the picture is complete.\n\nWhich leaves the question I opened the issue with, now narrower: for `K == 0`, should the matmul primitive write `dst = 0`, or is leaving `dst` untouched the contract and the harness should not compare it? If it is the latter, the fix is in `tests/benchdnn` (skip comparison for zero-size dst); if it is the former, it is the `gemm.cpp` early return.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "The prototype answers it: **leaving `dst` untouched can never pass**, so the harness's implied contract is that a primitive writes every dst element.\n\nI made `compute_ref_matmul` return before storing when `k == 0` (one line, rebuilt `benchdnn`) and the case still fails identically:\n\n```\n[TRACE] compute_ref_matmul k=0\n[   0][DST][0:0] exp_f32: 0 exp: 0 got: -nan diff: nan\n0:FAILED (errors:64 total:64)\n```\n\nThat is informative in a way the first run was not, because it separates the two buffers:\n\n| buffer | initial contents | who leaves it alone |\n|---|---|---|\n| implementation dst | `0xFF` = `-nan` (`dnnl_mem_default_value`, `dnnl_memory.cpp:1106`, \"to catch possible uninitialized access\") | the primitive |\n| reference dst | **zero** | `compute_ref_matmul`, which now returns early in my build too |\n\nSo `exp: 0` was never the empty sum being stored — it is a zero-initialised buffer that nothing wrote. The reference side is zero by allocation, the implementation side is `-nan` by sentinel, and the only way the comparison can pass is for the primitive to write the zeros itself.\n\nThat resolves the question I opened the issue with, and moves it out of \"which side is right\" into a concrete internal inconsistency:\n\n- `benchdnn` assumes every dst element is written by the primitive (its sentinel exists precisely to detect the opposite);\n- the `--impl=ref` reference primitive leaves `dst` alone for `K == 0`, so it fails the harness's own assumption, not just the JIT kernels.\n\nThe fix I would propose, in the primitive rather than the harness: on the `K == 0` early return in `gemm.cpp`, still store the destination — `0` for a plain matmul, and the bias/scale/zero-point-consistent value when those attributes are set, since an empty sum plus bias is not zero. That keeps the sentinel's meaning intact (any unwritten element is still a bug) instead of teaching `benchdnn` to tolerate unwritten output.\n\nI have reverted the prototype, so the tree is back to the state I reported from. If you would rather declare zero-size matmul out of contract instead, the alternative is a `skip` in the harness for `dst` with zero elements — but that would also stop catching a primitive that writes nothing for shapes it *should* handle, which seems worse than one extra store.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "Correcting my previous comment: the fix does **not** belong in the primitive. The library already has an explicit, deliberate no-op contract for zero-size matmul, and I found it after the prototype failed.\n\n`src/cpu/matmul/ref_matmul.cpp:96-99`\n\n```cpp\nif (src_d.has_zero_dim() || weights_d.has_zero_dim()\n        || dst_d.has_zero_dim())\n    return status::success;\n```\n\nThe same intent appears in every other matmul implementation, and the JIT ones go further — they refuse the problem description entirely:\n\n| file | line | check |\n|---|---|---|\n| `ref_matmul.cpp` | 96 | `has_zero_dim()` → return success |\n| `gemm_f32_matmul.cpp` | 103 | `VDISPATCH_MATMUL(!has_zero_dim_memory(), VERBOSE_EMPTY_TENSOR, \"\")` |\n| `gemm_f32_matmul.cpp` | 220 | `has_zero_dim()` guard in execute |\n| `gemm_bf16_matmul.cpp` | 60 / 236 | same pair |\n| `gemm_x8s8s32x_matmul.cpp` | 121 / 240 | same pair |\n\nSo for `8x0:0x8` only the `ref` implementation can be dispatched at all, and it returns without touching `dst` **by design**. My \"write zeros in the `K == 0` early return\" suggestion would have changed a deliberate contract to satisfy a harness expectation, which is backwards.\n\nWhich puts the defect squarely in the harness: `benchdnn` pre-fills implementation memory with the `0xFF` sentinel to catch unwritten output, then compares a zero-initialised reference against it — for a shape the library is contractually allowed to skip. The two conventions cannot both hold for a zero-size case.\n\nThat also explains the coverage gap from a different angle than \"nobody got to it\": the 36 files in `inputs/matmul/` have no zero-size shapes because adding one today produces a guaranteed `FAILED` — a case the harness cannot express is a case the harness will not keep.\n\nSo the concrete ask changes to: should `benchdnn` gain a \"zero-size input ⇒ no comparison expected\" mode (e.g. treat a fully-sentinel `dst` as pass when any input dim is 0, or skip dst comparison for such cases), so that zero-size shapes can be exercised at all? If yes, I am happy to implement that in `tests/benchdnn` and add the `8x0:0x8` case next to it. If the project would rather keep zero-size matmul untested, that is also a defensible answer — but then it is a decision, not an oversight, and the issue can be closed as such.\n\nEither way, the primitive is right and the harness is the one that needs a decision.\n"
+  },
+  {
+   "author": "lxcxjxhx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "The harness-side option is four lines and I built it to check it does not touch anything else:\n\n```cpp\nint checkit(std::vector<benchdnn_dnnl_wrapper_t<dnnl_primitive_t>> &v_prim,\n        const base_prb_t *base_prb, res_t *res) {\n    const prb_t *prb = prb_t::from(base_prb);\n    // a zero-size matmul is a no-op by contract (ref_matmul.cpp:96, and the JIT\n    // impls refuse such a PD outright), so dst is intentionally not written and\n    // there is nothing to compare against the 0xFF sentinel\n    if (prb->m == 0 || prb->n == 0 || prb->k == 0) {\n        res->state = SKIPPED;\n        return OK;\n    }\n```\n\nwith `benchdnn` rebuilt from it:\n\n| case | before | with the guard |\n|---|---|---|\n| `8x0:0x8` | `failed:1` (64/64 errors) | **`skipped:1`** |\n| `0x8:8x8` | `passed:1` | `skipped:1` |\n| `8x8:8x0` | `passed:1` | `skipped:1` |\n| `8x8:8x8` | `passed:1` | `passed:1` |\n| `64x32:32x64` | `passed:1` | `passed:1` |\n\nSo the guard converts the impossible comparison into an explicit skip, and non-empty shapes keep comparing exactly as before — the two rows that matter are the last two, since a skip that leaked into normal cases would be worse than the bug.\n\nTwo notes on the shape of that patch, in case you want it:\n\n- `SKIPPED` rather than `passed` keeps the distinction visible in the summary counters, so a large zero-size input file cannot inflate the pass count;\n- the condition is on the *problem* dims (`m`/`n`/`k`), not on `dst.nelems() == 0`, because `8x0:0x8` has a non-empty `dst` (8×8) — that is the only reason the case fails at all.\n\nI reverted the prototype; the tree and the binary are back to what I reported from (`failed:1` again on the zero-size case).\n\nIf the guard is acceptable, the follow-up I would write is one line in an `inputs/matmul/shapes_ci`-style file — `--matmul 8x0:0x8` plus the two neighbouring shapes — so the contract gets exercised rather than assumed. Say which file you would want it in and I will send it as a PR rather than a comment.\n"
+  },
+  {
+   "author": "vpirogov",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "We are following PyTorch/NumPy semantics for empty tensors, so in this case the library is expected to return tensor with all zeroes."
+  }
+ ],
+ "comment_count": 9,
+ "prs": [
+  {
+   "url": "https://github.com/uxlfoundation/oneDNN/pull/6570",
+   "title": "graph: reject an opaque layout id that was never registered instead of crashing",
+   "state": "closed",
+   "author": "lxcxjxhx",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/uxlfoundation/oneDNN/pull/6573",
+   "title": "benchdnn: matmul: seed the reference destination for zero-size problems",
+   "state": "closed",
+   "author": "lxcxjxhx",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/uxlfoundation/oneDNN/pull/6774",
+   "title": "cpu: matmul: write dst when the K dimension is zero",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "d1d2f976e17cce4021a2bbc726c2d81c279b83a5",
+   "repo": "lxcxjxhx/oneDNN",
+   "by": "lxcxjxhx",
+   "date": "2026-11-21"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:10Z"
+}

@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/uxlfoundation/oneDNN/pull/6774",
+ "repo": "uxlfoundation/oneDNN",
+ "number": 6774,
+ "title": "cpu: matmul: write dst when the K dimension is zero",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "documentation",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "platform:cpu-aarch64",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "component:tests",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "# Description\n\nA matmul with K = 0 (for example `8x0:0x8`) created and executed without error but left dst untouched. As discussed in the issue, the result of an empty reduction is a zero matrix, so dst should be zeros, with bias, scales, post-ops and zero-points applied as usual.\n\nOn CPU, the optimized matmul implementations refuse zero-size shapes at creation (`VERBOSE_EMPTY_TENSOR`), so a shape with K = 0 known at creation reaches `ref_matmul_t` or `ref_matmul_int8_t`. Both returned early if src, weights or dst had any zero dimension. They now return early only when dst is empty. With K = 0 the accumulator is 0, and the rest of the epilogue runs as usual. The `K / ngroups_k` division is guarded, because the group count is 0 when K = 0.\n\nFour AArch64 implementations (`jit_int8_matmul_t`, `jit_bf16_matmul_t`, `acl_lowp_matmul_t`, `acl_lowp_matmul_sq_t`) had no such check, and with K = 0 the int8 jit divides by a zero block count in `reorder_a`. The first commit adds the same `VERBOSE_EMPTY_TENSOR` check to them, so these shapes reach the reference there too. I could not build or run AArch64 here: the two jit files pass a clang syntax check for the aarch64 target, and the ACL files are unchecked.\n\nbenchdnn's reference had the same early return, so a K = 0 result was compared against uninitialized reference memory. That is why the issue saw failures with `--mode=c`. The third commit makes the reference return early only for an empty dst, and adds K = 0 cases to `harness_matmul_regression`: f32, bf16 and int8 with bias, with src and dst scales plus binary and eltwise post-ops, and a batched case with sum. All 7 fail before the change and pass after.\n\nNot covered:\n\n- GPU matmul implementations. `test_matmul_ci` also runs on GPU, so the new regression lines will run there. The cuDNN and MIOpen matmuls return early on `has_zero_dim_memory()` too, and I couldn't test Intel GPU here. If the new lines fail on GPU CI, I can restrict them or fix those backends in this PR, whichever you prefer.\n- K = 0 with runtime dimensions on CPU. When K is a runtime dimension, the gemm-based matmuls (`gemm:jit:f32`, `gemm:jit:bf16`, `gemm:jit` int8) are dispatched and still return early at execution, leaving dst untouched (for example `--stag=ab --wtag=ab --dtag=ab --runtime_dims_masks=3:3 --bia-dt=f32 8x0:0x8` fails). No existing input covers this. I can fix it here or in a follow-up.\n- `bnorm` with `mb=0`, also mentioned in the issue, is not changed.\n\nA K = 0 case without bias or post-ops (the plain `8x0:0x8` from the issue) now reports `MISTRUSTED` in benchdnn, because the expected dst is all zeros. That is why the new lines all have a bias.\n\nFixes #6571\n\n# Checklist\n\n## General\n\n- [ ] Do all unit and benchdnn tests (`make test` and `make test_benchdnn_*`) pass locally for each commit? No, not all of them. What ran: CPU only, x64 with GCC 13, Release: `test_matmul` gtest, `harness_matmul_regression` and `harness_matmul_sparse` pass in full; `test_matmul_ci` did not finish within my local time limit on 4 cores, and the cases that ran had no failures. What was not built: the AArch64 commit (the two jit files and the two ACL files), because I have no AArch64 machine, and no GPU build.\n- [x] Have you formatted the code using clang-format?\n\n### Bug fixes\n\n- [x] Have you included information on how to reproduce the issue (either in a github issue or in this PR)?\n- [x] Have you added relevant regression tests?\n\nThis fix was found, written and tested by Claude, an AI agent, and checked by a second AI review before opening. A human maintainer of this account oversees the work. Thanks for maintaining oneDNN!\n",
+ "comments": [
+  {
+   "author": "dzarukin",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "- Could the K=0 semantics refer to an existing, officially documented practice (e.g. the NumPy or BLAS specification), linked here? If there is no such documented practice, what is the reason for the change beyond the reported issue?\n- If the practice exists, the behaviour should be documented in oneDNN as well, e.g. a note in the \"General\" section of doc/functional_api/primitives/matmul.md, or a common paragraph on empty reduction dimensions in doc/functional_api/programming_model/basic_concepts.md referenced from each primitive.\n- The behaviour should be consistent across the library: convolution, deconvolution and inner product reduce over IC the same way and likely should behave identically. Inner product forward with IC=0 currently fails with invalid arguments (tests/gtests/test_inner_product_forward.cpp:268). Could these follow the same semantics?\n- A gtest ZeroDim case is required that checks dst is zeroed (plus bias and post-ops) when dst is not empty. The existing K=0 case (tests/gtests/test_matmul.cpp:501) only executes the primitive.\n- The benchdnn support is fine; additional K=0 benchdnn cases are not needed.\n"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Thanks for the careful review, @dzarukin. Taking the points in order:\n\n**1. Documented practice.** Yes, both BLAS and NumPy define it:\n- Reference BLAS `?gemm` computes `C := alpha*op(A)*op(B) + beta*C` and documents that `K` \"must be at least zero\". With `K = 0` the product term is an empty sum, so the result is `beta*C`. The quick return in [`dgemm.f`](https://github.com/Reference-LAPACK/lapack/blob/master/BLAS/SRC/dgemm.f) is taken for `K.EQ.0` only together with `BETA.EQ.ONE`. For any other `beta`, the main loop sets `C` to zero (`beta = 0`) or scales it, and then runs zero `L` iterations. oneDNN matmul has no `beta`, which is the `beta = 0` case, so `dst` is zero.\n- NumPy: `np.matmul(np.ones((3, 0)), np.ones((0, 4)))` returns a 3x4 zero matrix. [`numpy.sum`](https://numpy.org/doc/stable/reference/generated/numpy.sum.html) states the rule underneath: \"The sum of an empty array is the neutral element 0\".\n\nBeyond the reported issue: the matmul descriptor already accepts `K = 0`, and the existing `ZeroDim` gtest creates and executes such a primitive. On main that call succeeds but leaves `dst` holding whatever was in memory, with bias and post-ops skipped (on x64 CPU such a shape reaches `ref_matmul_t`, which returned early). A silent stale result seems worse than either a zero matrix or an error. It also matches the direction @vpirogov gave in #6571: the library follows PyTorch/NumPy semantics for empty tensors and is expected to return all zeros here.\n\n**2. Documentation.** I added a note to the \"General\" section of `doc/functional_api/primitives/matmul.md`. It says that with `K = 0` the sum is empty, refers to BLAS `gemm` and NumPy `matmul`, and says that a non-empty `dst` still gets written: the bias value (zero without bias), with destination scales, zero points and post-ops applied.\n\nThe note describes the intended contract, and two paths listed under \"Not covered\" in the PR description don't meet it yet:\n- on CPU, when `K` is a runtime dimension, the gemm-based matmuls are dispatched and still return early at execution;\n- the cuDNN and MIOpen matmuls return early on `has_zero_dim_memory()`.\n\nNow that the behaviour is documented, I'm happy to fix the CPU runtime-dimension path in this PR or in a follow-up, whichever you prefer. I can't build the cuDNN and MIOpen backends here; for those I could either add a line under \"Implementation Limitations\" or change them untested, whichever you prefer. If you'd rather have the common paragraph in `basic_concepts.md`, I'd write it once point 3 is settled, so it describes what every primitive actually does.\n\n**3. Convolution, deconvolution and inner product.** I agree they reduce over IC and would naturally follow the same semantics. They differ from matmul today in one important way: all three refuse `IC = 0` when the primitive descriptor is created, so nothing is computed silently.\n- Inner product and convolution reject empty weights in the descriptor (`VERBOSE_EMPTY_TENSOR` in `src/common/inner_product.cpp` and `src/common/convolution.cpp`), hence `dnnl_invalid_arguments` at `test_inner_product_forward.cpp:268` and in the first `Simple_NCHW_expected_failures` case of `tests/gtests/in/convolution_simple.h`.\n- Deconvolution has no such check of its own, but on x64 CPU no implementation accepts the shape (the reference one builds a convolution descriptor and hits the same check), so creation fails with `dnnl_unimplemented`.\n\nEnabling `IC = 0` there means changing what the API accepts and touching every implementation, on CPU and GPU. I'd suggest keeping this PR to matmul, where the call succeeds and the result is wrong, and doing inner product, convolution and deconvolution in follow-up PRs with the same docs and gtest pattern. Would that work for you, or would you prefer them in this PR?\n\n**4. gtest.** Added `matmul_zero_dim_k_test_t` in `tests/gtests/test_matmul.cpp`. It fills `dst` with 3 before executing, then checks every element for M=3, N=4, K=0:\n- no bias: zeros (2D and batched);\n- bias: the per-N bias value (2D and batched);\n- bias with sum (scale 0.5) and `eltwise_linear` (2, -1) post-ops: `2 * (bias + 0.5 * 3) - 1` (2D and batched);\n- bias with a `binary_add` post-op (batched): `bias + 10`.\n\nAll four tests fail with the previous `ref_matmul` sources and pass with the fix; the whole `test_matmul` passes (68 tests, x64 CPU). The tests are skipped for CUDA and HIP, because of the early return above. I couldn't run them on an Intel GPU or with the generic SYCL backend. If they fail there in CI, I'll fix that in this PR.\n\n**5.** Thanks, no further benchdnn cases then.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:09Z"
+}
