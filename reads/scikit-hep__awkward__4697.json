@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/scikit-hep/awkward/issues/4697",
+ "repo": "scikit-hep/awkward",
+ "number": 4697,
+ "title": "`np.exp` on a categorical array with missing values drops or misplaces values",
+ "state": "open",
+ "author": "TaiSakuma",
+ "assoc": "MEMBER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "TaiSakuma"
+  }
+ ],
+ "assignees": [
+  "TaiSakuma"
+ ],
+ "body": "### Version of Awkward Array\n\n2.15.1\n\n### Description and code to reproduce\n\nA NumPy ufunc or an arithmetic operator on a categorical array with missing values returns a wrong result: on a flat array the result is empty; in lists, the values move into the wrong lists, and `ak.softmax` on such a list array fails with `ValueError`. Without missing values, or without the categorical parameter, the result is correct.\n\n```python\nimport awkward as ak\nimport numpy as np\n\na = ak.with_parameter(ak.Array([None, 1.0, 2.0]), \"__array__\", \"categorical\")\nprint(repr(a))\nprint(np.exp(a).tolist())\nprint((a + 1).tolist())\nprint(np.exp(ak.without_parameters(a)).tolist())\n\nC, I = ak.contents, ak.index\nb = ak.Array(\n    C.ListOffsetArray(\n        I.Index64(np.array([0, 2, 3])),\n        C.IndexedOptionArray(\n            I.Index64(np.array([-1, 0, 1])),\n            C.NumpyArray(np.array([1.0, 2.0])),\n            parameters={\"__array__\": \"categorical\"},\n        ),\n    )\n)\nprint(repr(b))\nprint(np.exp(b).tolist())\ntry:\n    ak.softmax(b)\nexcept ValueError as e:\n    print(\"ValueError:\", str(e).splitlines()[0])\n```\n\nOutput:\n\n```text\n<Array [None, 1, 2] type='3 * ?categorical[type=float64]'>\n[]\n[]\n[None, 2.718281828459045, 7.38905609893065]\n<Array [[None, 1], [2]] type='2 * var * ?categorical[type=float64]'>\n[[2.718281828459045, 7.38905609893065], []]\nValueError: cannot broadcast NumpyArray of length 2 with NumpyArray of length 3 in divide\n```\n\nFound by [hypothesis-awkward](https://pypi.org/project/hypothesis-awkward/).\n\n### Cause\n\nWhen an input of a ufunc is categorical, `array_ufunc` calls `_array_ufunc_categorical` ([`_connect/numpy.py` L398-L402](https://github.com/scikit-hep/awkward/blob/v2.15.1/src/awkward/_connect/numpy.py#L398-L402)), which replaces each indexed input with its `project()` ([L293-L297](https://github.com/scikit-hep/awkward/blob/v2.15.1/src/awkward/_connect/numpy.py#L293-L297)). On an `IndexedOptionArray`, `project()` drops the missing values, so the ufunc runs on an array shorter than its input.\n\n### History\n\n2.14.0 gives the same output. The projection of categorical inputs was added in #513 (awkward1 0.4.3) and moved to `_connect/numpy.py` in #2547 (2.3.0).\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [
+  {
+   "author": "TaiSakuma",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "🤖 *This comment was written by Claude Code and posted by an automated workflow.*\n\n---\n\nReproduced with awkward v2.15.1 and with `main` at 7c06b071e0bf23a5ebf9f8cb167bf83a26ff0cbf (Linux).\n\n```python\nimport awkward as ak\nimport numpy as np\n\na = ak.with_parameter(ak.Array([None, 1.0, 2.0]), \"__array__\", \"categorical\")\nprint(np.exp(a).tolist())\nprint((a + 1).tolist())\nprint(np.exp(ak.without_parameters(a)).tolist())\n```\n\n```text\n[]\n[]\n[None, 2.718281828459045, 7.38905609893065]\n```\n\nThe list case in the issue gives `[[2.718281828459045, 7.38905609893065], []]` from `np.exp(b)`, and `ak.softmax(b)` raises `ValueError: cannot broadcast NumpyArray of length 2 with NumpyArray of length 3 in divide`, in both versions.\n\nOn `main`, the non-`equal` branch of `_array_ufunc_categorical` replaces each indexed input with `x.project()` (`src/awkward/_connect/numpy.py:296-297`); it is called from `array_ufunc` when any input is an indexed categorical (`src/awkward/_connect/numpy.py:398-402`). `project()` on an `IndexedOptionArray` removes the missing entries, so the ufunc runs on 2 elements instead of 3.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/scikit-hep/awkward/pull/4698",
+   "title": "test: add a no-raise property-test module for `ak.softmax`",
+   "state": "open",
+   "author": "TaiSakuma",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:40Z"
+}

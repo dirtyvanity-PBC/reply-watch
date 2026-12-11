@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/scikit-hep/awkward/issues/4696",
+ "repo": "scikit-hep/awkward",
+ "number": 4696,
+ "title": "`ak.softmax` with `keepdims=False` fails on regular arrays and with `mask_identity=True`",
+ "state": "open",
+ "author": "TaiSakuma",
+ "assoc": "MEMBER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "TaiSakuma"
+  }
+ ],
+ "assignees": [
+  "TaiSakuma"
+ ],
+ "body": "### Version of Awkward Array\n\n2.15.1\n\n### Description and code to reproduce\n\nWith `keepdims=False` (the default), `ak.softmax` fails or returns wrong values on regular arrays, and, with `mask_identity=True`, on lists without values. With `keepdims=True`, the same calls return the correct softmax.\n\n```python\nimport awkward as ak\nimport numpy as np\n\na = ak.Array(np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))  # 3 * 2 * float64\ntry:\n    ak.softmax(a)\nexcept ValueError as e:\n    print(\"ValueError:\", str(e).splitlines()[0])\n\nb = ak.Array(np.array([[1.0, 2.0], [3.0, 4.0]]))  # 2 * 2 * float64\nprint(ak.softmax(b).tolist())\nprint(ak.softmax(b, keepdims=True).tolist())\n\nc = ak.Array([None])  # 1 * ?unknown\ntry:\n    ak.softmax(c, mask_identity=True)\nexcept TypeError as e:\n    print(\"TypeError:\", str(e).splitlines()[0])\n\nd = ak.Array([[], [1.0]])\nprint(ak.softmax(d, mask_identity=True).tolist())\nprint(ak.softmax(d, mask_identity=True, keepdims=True).tolist())\n```\n\nOutput:\n\n```text\nValueError: cannot broadcast RegularArray of size 2 with RegularArray of size 3 in divide\n[[0.2689414213699951, 0.0989380198014472], [1.9872232498290405, 0.7310585786300048]]\n[[0.2689414213699951, 0.7310585786300049], [0.2689414213699951, 0.7310585786300048]]\nTypeError: Encountered a None value, but None conversion/promotion is disabled\n[None, [1.0]]\n[[], [1.0]]\n```\n\nFound by [hypothesis-awkward](https://pypi.org/project/hypothesis-awkward/).\n\n### Cause\n\n`ak.softmax` divides the exponentials by their sums, computed by `ak.sum` with the caller's `keepdims` ([`ak_softmax.py` L116-L128](https://github.com/scikit-hep/awkward/blob/v2.15.1/src/awkward/operations/ak_softmax.py#L116-L128)). With `keepdims=False`, the sums lose the reduced dimension, so the division no longer pairs each sum with its own list:\n\n- On a regular array, the sums form a regular dimension with one entry per row, which the division aligns with the innermost dimension, as NumPy does: it fails unless the number of rows equals the row length (`a`), and when they are equal (`b`), element `j` of each row is divided by the sum of row `j`.\n- With `mask_identity=True`, the sum of a list without values is `None`. On a flat array the sum is a single `None`, and the division fails (`c`); in a list, the `None` replaces the empty list (`d`).\n\n### History\n\n2.14.0 gives the same output. `ak.softmax` has passed `keepdims` to `ak.sum` since 2.0.0. The open PR #4442 adds a length-1 dimension to the sums when `keepdims=False`; with its `ak_softmax.py` applied to `main`, `a` and `b` give the correct softmax, and `c` and `d` give the same output as above.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [
+  {
+   "author": "TaiSakuma",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "🤖 *This comment was written by Claude Code and posted by an automated workflow.*\n\n---\n\nReproduced with awkward v2.15.1 and with `main` at 7c06b071e0bf23a5ebf9f8cb167bf83a26ff0cbf; both give the same output.\n\n```python\nimport awkward as ak\nimport numpy as np\n\na = ak.Array(np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]))\ntry:\n    ak.softmax(a)\nexcept ValueError as e:\n    print(\"a:\", str(e).splitlines()[0])\n\nb = ak.Array(np.array([[1.0, 2.0], [3.0, 4.0]]))\nprint(\"b:\", ak.softmax(b).tolist())\nprint(\"b keepdims=True:\", ak.softmax(b, keepdims=True).tolist())\nprint(\"b as var lists:\", ak.softmax(ak.Array([[1.0, 2.0], [3.0, 4.0]])).tolist())\n\nc = ak.Array([None])\ntry:\n    ak.softmax(c, mask_identity=True)\nexcept TypeError as e:\n    print(\"c:\", str(e).splitlines()[0])\nprint(\"c keepdims=True:\", ak.softmax(c, mask_identity=True, keepdims=True).tolist())\n\nd = ak.Array([[], [1.0]])\nprint(\"d:\", ak.softmax(d, mask_identity=True).tolist())\nprint(\"d keepdims=True:\", ak.softmax(d, mask_identity=True, keepdims=True).tolist())\n```\n\n```text\na: cannot broadcast RegularArray of size 2 with RegularArray of size 3 in divide\nb: [[0.2689414213699951, 0.0989380198014472], [1.9872232498290405, 0.7310585786300048]]\nb keepdims=True: [[0.2689414213699951, 0.7310585786300049], [0.2689414213699951, 0.7310585786300048]]\nb as var lists: [[0.2689414213699951, 0.7310585786300049], [0.2689414213699951, 0.7310585786300048]]\nc: Encountered a None value, but None conversion/promotion is disabled\nc keepdims=True: [None]\nd: [None, [1.0]]\nd keepdims=True: [[], [1.0]]\n```\n\nThe same values as a regular array and as var-length lists give different results with the default `keepdims=False`. The division is at `src/awkward/operations/ak_softmax.py:116-128`: `ak.sum` is called with the caller's `keepdims`, so with `keepdims=False` the sums lose the reduced dimension before `expx / denom`.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/scikit-hep/awkward/pull/4698",
+   "title": "test: add a no-raise property-test module for `ak.softmax`",
+   "state": "open",
+   "author": "TaiSakuma",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:40Z"
+}
