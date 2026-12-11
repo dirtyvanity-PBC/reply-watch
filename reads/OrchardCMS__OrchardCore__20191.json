@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20191",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20191,
+ "title": "Recipes: `Feature` and `Themes` steps accept features and themes that do not exist",
+ "state": "open",
+ "author": "sebastienros",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-11-05",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\n- [`FeatureStep`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore.Modules/OrchardCore.Features/Recipes/Executors/FeatureStep.cs#L27-L28) filters the available features by the ids in the step, so an unknown id, including one with a typo, is dropped without a message.\n- [`ThemesStep`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore.Modules/OrchardCore.Themes/Recipes/ThemesStep.cs#L30-L38) passes the name to [`SiteThemeService.SetSiteThemeAsync`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore.Modules/OrchardCore.Themes/Services/SiteThemeService.cs#L30-L35), which stores it without checking that the theme exists.\n\nThe recipe succeeds and the site doesn't end up as the recipe describes. Ignoring unknown features may be intentional, for recipes that are shared across applications with different modules.\n\n### Orchard Core version\n\n`main` at f6040cb563.\n\n### To Reproduce\n\n1. Execute a recipe with `{ \"name\": \"Feature\", \"enable\": [\"No.Such.Feature\"] }`: it succeeds and nothing is enabled.\n2. Execute a recipe with `{ \"name\": \"Themes\", \"site\": \"NoSuchTheme\" }`: it succeeds and `CurrentThemeName` is `NoSuchTheme`.\n\n### Expected behavior\n\nAn unknown feature or theme fails the step, or at least logs a warning. If ignoring unknown features is intended, it should be documented.\n\n### Logs and screenshots\n\nFound by reading the code. These exact steps were not run.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/OrchardCMS/OrchardCore/pull/20394",
+   "title": "Log a warning when a recipe names a feature or theme that does not exist",
+   "state": "open",
+   "author": "JohnyKid123",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "github-actions[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:25Z"
+}

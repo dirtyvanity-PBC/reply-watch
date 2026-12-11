@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11955",
+ "repo": "pylint-dev/pylint",
+ "number": 11955,
+ "title": "False positive: no-name-in-module error for some stdlib module imports",
+ "state": "open",
+ "author": "Cnoor0171",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Needs reproduction :mag:",
+   "by": "Pierre-Sassoulas"
+  },
+  {
+   "name": "Needs triage :inbox_tray:",
+   "by": "Cnoor0171"
+  },
+  {
+   "name": "False Positive 🦟",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\nStarting in version 4.1.1, I started getting some \"no-name-in-module\" errors for stdlib imports. For example, create the file `script.py` with content\n\n```python\n\"\"\"Test\"\"\"\nfrom decimal import Decimal\nfrom math import ceil\n\nDecimal(1.0)\nceil(2.1)\n```\n\nThe weird thing is it seems to be environment dependent. I have one machine where pylint returns an error, but on a docker container, it doesn't. Both running on RHEL 8.10, both with fresh virtual environments with no dependencies, both running from a clean directory with no other files and no custom pylint config.\n\n### Configuration\n\n```ini\n\n```\n\n### Command used\n\n```shell\npylint script.py\n```\n\n### Pylint output\n\n```python\n************* Module script\nscript.py:2:0: E0611: No name 'Decimal' in module 'decimal' (no-name-in-module)\nscript.py:3:0: E0611: No name 'ceil' in module 'math' (no-name-in-module)\n\n------------------------------------------------------------------\nYour code has been rated at 0.00/10 (previous run: 0.00/10, +0.00)\n```\n\n### Expected behavior\n\nNo errors\n\n### Pylint version\n\n```shell\npylint 4.1.5\nastroid 4.4.0\nPython 3.14.10 (main, Jan  2 1980, 00:00:00) [GCC 13.1.1 20230614 (Red Hat 13.1.1-4)]\n\nI tried all versions after 4.0.10, until 4.1.5 and they all have the issue.\n```\n\n### OS / Environment\n\nRHEL 8.10\n\n### Additional dependencies\n\n```python\n\n```",
+ "comments": [
+  {
+   "author": "grayjk",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "did you compile Python 3.14.10 from source or how did you install Python?"
+  },
+  {
+   "author": "Cnoor0171",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Yes the python interpreter was compiled from source (company wide policy). I did some digging around and I think the error was trigger by this change https://github.com/pylint-dev/astroid/pull/3193\n\nThe way our setup works has some symlinks that makes `is_stdlib_path` not work (edited a bit for anonymity).\n||Raw value|Symlink target|\n|--|--|--|\n|`sysconfig.get_path('stdlib')`|`/opt/comp/lib/python3.14`|`/comp/bin/package/python3.14`|\n|`math.__file__`|`/opt/comp/lib/python3.14/lib-dynload/math.cpython-314-x86_64-linux-gnu.so`|`/comp/bin/package/libpython3.14-stdlib/3.14.10-0+b20261026T15244487.amd64/lib/python3.14/lib-dynload/math.cpython-314-x86_64-linux-gnu.so`|\n\nSo the prefix matching would work before the symlinks are resolved, but not after. I'm not entirely sure whether this would be a pylint bug, or an unsupported setup. Conceptually at least, I think it makes sense to do the comparison without resolving the symlinks first, because if we're considering files under `/opt/comp/lib/python3.14/` to be trustworthy (with the exception of `EXT_LIB_DIRS`) , that would include the contents of a symlink."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:26Z"
+}

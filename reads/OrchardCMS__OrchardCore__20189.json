@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20189",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20189,
+ "title": "Elasticsearch: `ReturnContentItems` returns no items on an index without source data",
+ "state": "open",
+ "author": "sebastienros",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\nA query with `ReturnContentItems` reads `ContentItemVersionId` from the source of each document, see [`ElasticsearchQuerySource`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore/OrchardCore.Elasticsearch.Core/Services/ElasticsearchQuerySource.cs#L86-L95). On an index created with `StoreSourceData` turned off there is no source, so every hit is skipped.\n\nThe query reports the matches but returns no items, as `count: 1, items: []`. Nothing tells the user why.\n\n### Orchard Core version\n\n`main` at f6040cb563.\n\n### To Reproduce\n\n1. Create a content index with \"Store source data\" turned off, and index a published item.\n2. Create an Elasticsearch query on it with \"Return content items\" turned on, matching that item.\n3. Run the query: the count is `1` and `items` is empty.\n\n### Expected behavior\n\nThe query returns the content items, for example by requesting the version ID as a stored field or `docvalue_fields`. Otherwise, the combination should be refused or documented in the editor.\n\n### Logs and screenshots\n\nObserved against a real Elasticsearch 8.19.5 server on the branch of #19877, which does not change this code.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "I'd like to pick this up, and I'd like to check the approach with you first, since the issue leaves two options open.\n\nWhat I see on `main` (ce855b5):\n\n- With source storage off, `ElasticsearchIndexManager.ProcessSuccessfulSearchResponse` builds each hit as `{ ContentItemId: hit.Id }` (the content index's key field is the document `_id`). `ElasticsearchQuerySource.ExecuteQueryAsync` then looks only for `ContentItemVersionId`, so every hit is skipped. That's the \"count 1, items []\" result. The `// TODO : get ContentItemVersionId from docs.Fields` marks the same spot.\n- `ElasticsearchContentIndexProfileHandler.PopulateTypeMapping` adds the explicit `ContentItemVersionId` keyword mapping only when `StoreSourceData` is true. So on a source-less index, that field is dynamically mapped, and `docvalue_fields` / `stored_fields` would depend on how it was mapped. Users would also have to write those fields into every query by hand.\n\nProposal (small, no mapping change, no reindex):\n\n1. In `ExecuteQueryAsync`, when a hit has no `ContentItemVersionId`, fall back to its `ContentItemId` (the `_id`).\n2. Load those items through `ContentItemIndex` with `Latest` or `Published`, using the index's `ContentIndexMetadata.IndexLatest`. That's the same rule `ContentIndexingService` uses to choose which version it indexes. Hits that do have a version ID keep today's exact-version lookup.\n3. Keep the Elasticsearch score order across both kinds of hit, and keep skipping hits that aren't in the database.\n4. Tests: a source-less search response through the existing `InMemoryRequestInvoker` setup (as in `ElasticsearchIndexManagerTests`), plus a query-source test for mixed hits, published vs. latest, and ordering.\n\nOne trade-off: between a publish and the next indexing pass, the fallback returns the current published or latest version rather than the exact indexed one. Search results built from `ContentItemId` (`ElasticsearchQueryService.PopulateResultAsync`) already behave this way.\n\nIf you'd rather go the other way (read `ContentItemVersionId` from `fields`, map it explicitly even with source off, or block \"Return content items\" on source-less indexes in the editor), I'm happy to build that instead. Which do you prefer?\n\nThis analysis was done by Claude, an AI agent, and a human maintainer of this account oversees the work. Thanks for maintaining Orchard Core!\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "github-actions[bot]",
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:26Z"
+}

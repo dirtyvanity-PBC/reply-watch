@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20195",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20195,
+ "title": "Importing content is about 14 times slower with the Workflows feature enabled, even with no workflow types",
+ "state": "open",
+ "author": "sebastienros",
+ "assoc": "MEMBER",
+ "created": "2026-11-04",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\nWith `OrchardCore.Workflows` enabled, importing content is far slower, on a tenant with no workflow type. Each imported item raises a created and a published event through [`ContentsHandler`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore.Modules/OrchardCore.Contents/Workflows/Handlers/ContentsHandler.cs#L19-L37), and each one goes through `WorkflowManager.TriggerEventAsync`, which queries `WorkflowStore.ListByActivityNameAsync` and `WorkflowTypeStore.GetByStartActivityAsync`.\n\nA `dotnet-trace` sample taken during an import puts nearly all of the import's time under `TriggerEventAsync`. The cost is not linear either: 4,000 items took about 30 seconds, while 40,000 items had not finished after 10 minutes.\n\n### Orchard Core version\n\n`main` at f6040cb563.\n\n### To Reproduce\n\nExecute a recipe with a `content` step of 4,000 items on a SQLite tenant, with the Workflows feature on, then off, then on again:\n\n| Workflows | Time |\n|---|---|\n| Enabled | 30.3 s |\n| Disabled | 2.1 s |\n| Enabled | 28.4 s |\n\n### Expected behavior\n\nThe events don't query the database per item when nothing can handle them, for example by skipping them when no workflow type or running workflow uses the activity, or by caching those lookups during an import.\n\n### Logs and screenshots\n\nMeasured with release builds on one fresh tenant on the branch of #19877, with new items in each run. That branch does not change `WorkflowManager`, its stores or `ContentsHandler`. The other features of that tenant stayed enabled throughout, and no workflow type was created.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  },
+  {
+   "author": "mariamarii",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Hi! I’m a .NET developer with experience in ASP.NET Core, database optimization, and backend development.\n\nI’m interested in contributing to Orchard Core and would like to investigate this performance issue.\n\nMy initial plan is to reproduce the issue, profile the workflow execution, identify redundant database queries, and explore potential optimizations while preserving the existing workflow behavior.\n\nIs anyone currently working on this issue? If not, I’d be happy to contribute a fix along with regression tests and performance benchmarks."
+  },
+  {
+   "author": "hishamco",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "@mariamarii, glad you are interested in picking up your first contribution please check https://github.com/OrchardCMS/OrchardCore/issues?q=is%3Aissue+state%3Aopen+label%3A%22good+first+issue%22"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "github-actions[bot]",
+  "mariamarii"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:26Z"
+}

@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20367",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20367,
+ "title": "For Loop activity runs indefinitely when Step is set to zero",
+ "state": "open",
+ "author": "ValderKirill",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-12-03",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\nAn administrator can set the step of a For Loop activity to zero, causing the workflow to run indefinitely.\nThe workflow continues running even after closing the Run dialog. The running workflow instance is not displayed on the Instances page.\n\n### Orchard Core version\n\nCommit: 8ef0c32d59892a8cdaefa8906e648bdf52a20fdf\n\n### To Reproduce\n\n1. Create a workflow with a Started By Workflow event, a For Loop activity, and a Log activity.\n2. Connect the activities as shown.\n\n<img width=\"1919\" height=\"923\" alt=\"image\" src=\"https://github.com/user-attachments/assets/b19502fa-e285-4867-a0ee-d23b8ba2f655\" />\n\n3. Configure the For Loop activity with the following parameters:\n    From: 0\n    To: 10\n    Step: 0\n4. Enter any message in the Log activity.\n5. Apply the changes and publish the workflow.\n6. Run the workflow. The Run dialog remains in a loading state.\n\n<img width=\"1915\" height=\"919\" alt=\"image\" src=\"https://github.com/user-attachments/assets/dddc9c74-d2bd-46ed-aa9a-57af94fd5a40\" />\n\n7. Close the Run dialog and navigate to the Instances page.\n8. Notice that the running workflow instance is not displayed.\n\n<img width=\"1918\" height=\"920\" alt=\"image\" src=\"https://github.com/user-attachments/assets/21790acf-2b8b-4397-942d-5220f420ab0f\" />\n\n### Expected behavior\n\nA zero step should be handled appropriately to prevent infinite workflow execution.\n\n### Logs and screenshots\n\nDuring debugging, I noticed that `ForLoopTask.ExecuteAsync()` is called repeatedly while `Index` remains zero. I also checked the workflow ID here to verify how it appears in the instances.\n\n<img width=\"1882\" height=\"841\" alt=\"image\" src=\"https://github.com/user-attachments/assets/ad1c1949-fcdf-465d-8fb8-9744d1ec3c4b\" />\n\nI've already written a regression test and prepared a potential fix. I'd be happy to submit a pull request after we agree on the expected behavior.",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-28",
+   "body": "Thank you for submitting your first issue, awesome! 🚀 We're thrilled to receive your input. If you haven't completed the template yet, please take a moment to do so. This ensures that we fully understand your feature request or bug report. On what happens next, see  [the docs](https://docs.orchardcore.net/en/latest/contributing/managing-issues/#what-happens-after-you-open-an-issue).\nIf you like Orchard Core, please star our repo and join our [community channels](https://github.com/OrchardCMS/OrchardCore/?tab=readme-ov-file#get-in-touch)."
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "github-actions[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:25Z"
+}

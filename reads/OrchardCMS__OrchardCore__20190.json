@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20190",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20190,
+ "title": "Recipes: an unknown step is silently skipped and the recipe reports success",
+ "state": "open",
+ "author": "sebastienros",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-11-05",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\n[`RecipeExecutor`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore/OrchardCore.Recipes.Core/Services/RecipeExecutor.cs#L181-L184) calls every `IRecipeStepHandler`, and each one ignores the steps it doesn't handle. No check verifies that any handler processed the step.\n\nA step with a typo, or one whose feature isn't enabled, therefore does nothing, and the recipe or deployment import still succeeds. Handlers only see the step name, so the executor currently can't tell either.\n\n### Orchard Core version\n\n`main` at f6040cb563.\n\n### To Reproduce\n\n1. Create a recipe or deployment package with `{ \"steps\": [{ \"name\": \"NoSuchStep\" }] }`.\n2. Execute or import it.\n3. It reports success, and nothing was applied.\n\n### Expected behavior\n\nAn unhandled step fails the recipe, or at least logs a warning and shows up in the result. This would need handlers to declare their step names, or to report that they handled a step.\n\n### Logs and screenshots\n\nObserved by importing such a package through the deployment API on the branch of #19877, which does not change `RecipeExecutor`.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  },
+  {
+   "author": "sebastienros",
+   "assoc": "MEMBER",
+   "date": "2026-11-05",
+   "body": "Let's start with logging the issue."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/JohnyKid123/OrchardCore/pull/2",
+   "title": "Log a warning when a recipe step has no handler",
+   "state": "open",
+   "author": "JohnyKid123",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "github-actions[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:25Z"
+}

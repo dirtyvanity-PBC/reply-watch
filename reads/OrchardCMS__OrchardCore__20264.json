@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20264",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20264,
+ "title": "asset_url interprets literal question marks in MediaField filenames as query strings",
+ "state": "open",
+ "author": "dsghi",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-19",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\nThe documented `MediaField.Paths` -> `asset_url` workflow produces an incorrect URL when a raw media filename contains a literal `?`.\n\nFor example, the raw library path `guides/Plan?.png` should map to `/media/guides/Plan%3F.png`. Orchard's native media store does produce that correctly. However, `AssetUrlFilter` first splits the input at `?`, maps only the prefix, and appends the remainder as a query string. The resulting URL is `/media/guides/Plan?.png`, which addresses a different path.\n\nThe Media documentation explicitly shows passing `MediaField.Paths.first` to `asset_url`:\nhttps://docs.orchardcore.net/en/latest/reference/modules/Media/#asset_url\n\nThe query-splitting behavior was added in #19488 to preserve real URL query parameters. That behavior is useful, but it creates ambiguity with raw filenames from a MediaField. Removing query support outright would regress that use case. A supported way to distinguish a logical media path from a URL/query input may be needed.\n\n### Orchard Core version\n\n- `OrchardCore.Media`: `4.0.0-preview-19227`\n- Target framework: `net11.0`; SDK baseline: `11.0.100`\n- Package source commit: `f79ae864d3039c62d602f435e3fcd86fe3b30a62`\n\n### To Reproduce\n\n1. Create a new directory containing the four files below.\n2. Run `dotnet run --project MediaPathProbe.csproj`.\n3. Inspect the `guides/Plan?.png` row. It compares the actual native `DefaultMediaFileStore.MapPathToPublicUrl` with the actual native `AssetUrlFilter.ProcessAsync` for the same raw path.\n\n| Raw library path | Native media-store mapping | asset_url output |\n| --- | --- | --- |\n| `guides/Plan?.png` | `/media/guides/Plan%3F.png` | `/media/guides/Plan?.png` |\n\nThe probe also checks an ordinary filename, spaces/hash/plus/percent characters, a literal `%3F` in a filename, and a real `?width=100` query control. Only the literal-question-mark raw filename differs from native mapping. Pre-encoding the question mark is not a substitute: `%` is encoded again by the native mapper, producing `%253F`.\n\nThe reproduction generates URLs only; it does not create or upload files.\n\n\n<details>\n<summary>Complete standalone reproduction files</summary>\n\n**MediaPathProbe.csproj**\n\n```xml\n<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net11.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>\n  </PropertyGroup>\n  <ItemGroup>\n    <FrameworkReference Include=\"Microsoft.AspNetCore.App\" />\n    <PackageReference Include=\"OrchardCore.Media\" Version=\"4.0.0-preview-19227\" />\n  </ItemGroup>\n</Project>\n```\n\n**nuget.config**\n\n```xml\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key=\"orchard-preview\" value=\"https://nuget.cloudsmith.io/orchardcore/preview/v3/index.json\" />\n    <add key=\"nuget.org\" value=\"https://api.nuget.org/v3/index.json\" />\n  </packageSources>\n  <packageSourceMapping>\n    <clear />\n    <packageSource key=\"orchard-preview\">\n      <package pattern=\"OrchardCore.*\" />\n    </packageSource>\n    <packageSource key=\"nuget.org\">\n      <package pattern=\"*\" />\n    </packageSource>\n  </packageSourceMapping>\n</configuration>\n```\n\n**global.json**\n\n```json\n{\r\n  \"sdk\": {\r\n    \"version\": \"11.0.100\",\r\n    \"rollForward\": \"latestFeature\",\r\n    \"allowPrerelease\": false\r\n  }\r\n}\n```\n\n**Program.cs**\n\n```csharp\nusing System.Text.Json;\nusing Fluid;\nusing Fluid.Values;\nusing Microsoft.Extensions.DependencyInjection;\nusing Microsoft.Extensions.Logging.Abstractions;\nusing OrchardCore.FileStorage.FileSystem;\nusing OrchardCore.Liquid;\nusing OrchardCore.Media.Core;\nusing OrchardCore.Media.Filters;\n\nusing var services = new ServiceCollection().BuildServiceProvider();\nvar context = new LiquidTemplateContext(services, new TemplateOptionsBuilder().Build());\nvar fileStore = new FileSystemStore(AppContext.BaseDirectory, NullLogger<FileSystemStore>.Instance);\n// URL mapping does not access the file-size helper or file contents.\nvar media = new DefaultMediaFileStore(fileStore, \"/media\", \"\", [], [], null!, NullLogger<DefaultMediaFileStore>.Instance);\nvar filter = new AssetUrlFilter(media);\nvar failures = 0;\nforeach (var path in new[] { \"guides/Plan.png\", \"guides/Plan # + 100% Hawaii.png\", \"guides/Plan?.png\", \"guides/Plan%3F.png\" })\n{\n    var nativeMappedPath = media.MapPathToPublicUrl(path);\n    var filtered = (await filter.ProcessAsync(StringValue.Create(path), new FilterArguments(), context)).ToStringValue(context);\n    var matchesRawFilename = nativeMappedPath == filtered;\n    if (!matchesRawFilename) failures++;\n    Console.WriteLine(JsonSerializer.Serialize(new { mode = \"raw-media-path\", path, nativeMappedPath, assetUrl = filtered, matchesRawFilename }));\n}\nconst string queryInput = \"guides/Plan.png?width=100\";\nvar queryOutput = (await filter.ProcessAsync(StringValue.Create(queryInput), new FilterArguments(), context)).ToStringValue(context);\nConsole.WriteLine(JsonSerializer.Serialize(new { mode = \"url-query-control\", path = queryInput, assetUrl = queryOutput }));\nif (failures != 1 || queryOutput != \"/media/guides/Plan.png?width=100\")\n    throw new InvalidOperationException(\"Native media URL reproduction changed\");\n```\n\n</details>\n\n### Expected behavior\n\nThe documented raw MediaField-path workflow should produce a URL that identifies the selected file, including escaping a literal `?` as `%3F`.\n\nReal query-string input such as `guides/Plan.png?width=100` should continue to work through the supported URL/query workflow. The distinction needs to be explicit rather than silently interpreting filename punctuation as query syntax.\n\n### Logs and screenshots\n\nCaptured question-mark case:\n\n```json\n{\"mode\":\"raw-media-path\",\"path\":\"guides/Plan?.png\",\"nativeMappedPath\":\"/media/guides/Plan%3F.png\",\"assetUrl\":\"/media/guides/Plan?.png\",\"matchesRawFilename\":false}\n```\n\nThe inline project includes the controls and asserts that the question-mark case differs while real query support is preserved. It references only the public Orchard preview and NuGet feeds.\n\nRelevant source and history:\n\n- #19488 / introducing commit: https://github.com/OrchardCMS/OrchardCore/commit/bbb65e6c171b5bfe8ba0205f2e7a3462aee67290\n- Filter: https://github.com/OrchardCMS/OrchardCore/blob/f79ae864d3039c62d602f435e3fcd86fe3b30a62/src/OrchardCore.Modules/OrchardCore.Media/Filters/AssetUrlFilter.cs\n- Native mapper: https://github.com/OrchardCMS/OrchardCore/blob/f79ae864d3039c62d602f435e3fcd86fe3b30a62/src/OrchardCore/OrchardCore.Media.Core/DefaultMediaFileStore.cs#L224\n- Documented raw MediaField usage: https://github.com/OrchardCMS/OrchardCore/blob/f79ae864d3039c62d602f435e3fcd86fe3b30a62/src/docs/reference/modules/Media/README.md#asset_url\n\nThe 3.0.1 filter source passed the raw value directly to MapPathToPublicUrl. That is a source comparison, not a second runtime test. Current main retains the query-splitting behavior. Earlier issue #15423 / PR #16135 concerns general escaping/spaces; this reproduction isolates literal question marks in raw paths after query support was added.\n",
+ "comments": [
+  {
+   "author": "Skrypt",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "I've just looked quickly without reading everyting. The question it raises is if we should allow using these chars on file names too. Using the ? will cause issues with Samba shares even though the char is allowed under Linux."
+  },
+  {
+   "author": "sebastienros",
+   "assoc": "MEMBER",
+   "date": "2026-11-19",
+   "body": "I think we should accept those filenames because of the FS supports that (or any other char we don't think of) someone could just copy files in their media and we would have to read them. So we need to understand at what point we missed encoding the file path part such that `asset_url` doesn't receive a wrong `?`"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-19",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/Ignite-Solutions-Group/ignite-autoblog/pull/38",
+   "title": "Target Orchard Core 4.0.0-preview-19227 and .NET 11 (2.0.0-preview.1)",
+   "state": "closed",
+   "author": "dsghi",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "github-actions[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:25Z"
+}

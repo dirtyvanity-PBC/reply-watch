@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/OrchardCMS/OrchardCore/issues/20188",
+ "repo": "OrchardCMS/OrchardCore",
+ "number": 20188,
+ "title": "Elasticsearch: a server that stops responding blocks requests for minutes",
+ "state": "open",
+ "author": "sebastienros",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-11-05",
+ "labels": [],
+ "assignees": [],
+ "body": "### Describe the bug\n\n[`ElasticsearchConnectionOptions`](https://github.com/OrchardCMS/OrchardCore/blob/f6040cb5634c8390d1e4ed3fca586724d175b7e3/src/OrchardCore/OrchardCore.Elasticsearch.Core/Models/ElasticsearchConnectionOptions.cs) has no request timeout setting. When the server accepts connections but doesn't answer, a request creating an index stays blocked.\n\nThe caller giving up doesn't cancel the operation either: the index was still created after the server resumed.\n\n### Orchard Core version\n\n`main` at f6040cb563.\n\n### To Reproduce\n\n1. Pause the server with `docker pause` on an Elasticsearch container.\n2. Create an index.\n3. The request was still blocked when the client gave up after 280 seconds.\n4. Resume the container with `docker unpause`: the request completes with `201` and the index exists.\n\n### Expected behavior\n\nA request timeout can be configured, with a default that fails such a request in a reasonable time and reports the server as unavailable.\n\n### Logs and screenshots\n\nObserved against a real Elasticsearch 8.19.5 server on the branch of #19877, which does not change this code. It went through the management API of that branch, so on `main` the same steps would go through the admin page. A stopped server, unlike a paused one, answered `503` on that branch instead of blocking.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "We triaged this issue and set the milestone according to the priority we think is appropriate (see  [the docs](https://docs.orchardcore.net/en/latest/docs/contributing/managing-issues/) on how we  triage and prioritize issues).\n\nThis indicates when the core team may start working on it. However, if you'd like to contribute, we'd  warmly welcome you to do that anytime. See our guide on contributions  [here](https://docs.orchardcore.net/en/latest/docs/contributing/).\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "github-actions[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T14:26Z"
+}
