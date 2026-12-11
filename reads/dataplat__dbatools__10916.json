@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/dataplat/dbatools/pull/10916",
+ "repo": "dataplat/dbatools",
+ "number": 10916,
+ "title": "Invoke-DbaAdvancedRestore - Leave the database as it is for a page restore, quote its name in the ALTER DATABASE statements",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "## Type of Change\n - [x] Bug fix (non-breaking change, fixes #10898 )\n - [x] Ran manual Pester test and has passed (`.\\tests\\Invoke-ManualPester.ps1 -Path <command> -ScriptAnalyzer -Compliance`): integration tests and ScriptAnalyzer pass; Compliance has the Linux-only failures noted under Testing\n - [x] Pester test is included\n\n### Purpose\n`Invoke-DbaAdvancedRestore` took every existing database through `OFFLINE`, `RESTRICTED_USER` and `ONLINE` before a restore, whatever kind of restore it was. After an online page restore (Enterprise features) the database stayed in `RESTRICTED_USER`. This is #10898.\n\n### Approach\n- A page restore skips the whole block (killing the sessions and the `ALTER DATABASE` statements): an online page restore stays online, and the offline one has a database that is already restoring.\n- With `-Continue` the `ALTER DATABASE` statements are skipped, because the database is restoring or in standby and they fail. The sessions are still killed as before. That is where the `No processes to kill` verbose message and an entry in `$Error` came from on a successful restore.\n- The database name in the statements is put in brackets, with `]` doubled, so a name with a space or a bracket works.\n- This follows the first option of #10898 only in part. I did not limit the block to `-WithReplace`, because that also changes what a restore without `-WithReplace` over an existing database does (the `continue` in the `elseif` that follows would start to apply). Say if you want that too.\n\n### Testing\nAgainst SQL Server 2022 (container, Developer edition) with PowerShell 7.5 and Pester 6, `Invoke-ManualPester.ps1 -Path Invoke-DbaAdvancedRestore -TestIntegration`:\n- A script that makes an online page restore with `Invoke-DbaAdvancedRestore -PageRestore` left the database `ONLINE` and `RESTRICTED_USER` before the fix, and `MULTI_USER` after it. The offline path through `Restore-DbaDatabase -PageRestore` gave 6 entries in `$Error` before and 0 after, and the same rows afterwards.\n- The two new contexts (page restore, a database named `dbatoolsci adv]quote N`) fail without the fix (`RESTRICTED_USER`; `No processes to kill`) and pass with it. The page restore context is skipped on editions without the Enterprise features.\n- Whole file: 21 passed, 2 failed with the fix. The 2 failures are in \"The connection of the caller of Restore-DbaDatabase is left alone\", which fail the same way on `development`; there `Restore-DbaDatabase` refuses the restore in its verification on this Linux container.\n- ScriptAnalyzer is clean on both files. Compliance on Linux: 50 passed, 12 failed, 6 skipped, the same 12 command-structure analyzer failures seen on `development`. Not run on Windows PowerShell 5.1. A `-NoRecovery` restore followed by a log restore with `-Continue` left 0 entries in `$Error` with the fix (several failed `ALTER DATABASE` statements before). A standby restore with `-Continue` and open sessions was not run.\n\nAI-assisted (Claude); tested and reviewed before submitting.\n",
+ "comments": [
+  {
+   "author": "dirtyvanity",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Thanks for the careful review, @potatoqualitee. All three are addressed in 27f072d.\n\n- **Access mode after a restore that never starts.** The access mode is read before the preparation. When no backup file was restored (the restore failed or was declined) and the database is still online in `RESTRICTED_USER`, it is set back to what it was: `MULTI_USER`, or `SINGLE_USER`; a database that was already `RESTRICTED_USER` is left alone. It runs in the `finally`, so it also happens under `-EnableException`. New test: a database named `dbatoolsci adv]unavailable <n>` whose backup file is removed after the backup information was read. On the previous commit it ends `ONLINE/RESTRICTED_USER`; now it ends `ONLINE/MULTI_USER` with its data.\n- **No connection during discovery.** The edition check moved into the page restore context's `BeforeAll`, under `EnableException`, and the test calls `Set-ItResult -Skipped` only after that connection reports an edition that can't do an online page restore. A unit-only run no longer fails the container.\n- **`-Continue` error behavior.** New integration test: a full backup restored with `-NoRecovery`, then the log with `-Continue`. It asserts that the database recovers and that `$Error` holds no `ALTER DATABASE` error afterwards. With the `-Continue` guard taken out, the recovery assertion still passes and the new assertion fails with \"ALTER DATABASE is not permitted while a database is in the Restoring state\", so it catches what the old tests missed.\n\nTested on SQL Server 2022 Developer (Linux container): this test file has 25 passing. The 2 failures are in \"The connection of the caller of Restore-DbaDatabase is left alone\", and they fail the same way without this change (Linux paths). PSScriptAnalyzer 1.18.2 reports nothing, and the formatter makes no changes. Also checked by script: names with `'` and `]`, original `SINGLE_USER` and `RESTRICTED_USER`, and 20 failed restores in a row.\n"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Thank you, @potatoqualitee, that was a real hole. Fixed in 7d1a882 and 4bb2cce.\n\n- **Impersonation is unwound on failure.** A failed batch keeps its `EXECUTE AS LOGIN`, so the `finally` tried to give the access mode back as the `-ExecuteAs` login. The `catch` now runs a `REVERT` before anything else, but only when the connection is still impersonating that login. SQL Server does that comparison itself (`SUSER_ID()` against `SUSER_ID(N'<login>')`), because it accepts names that PowerShell wouldn't match. A trailing space was enough to skip the `REVERT`. The check uses `-ExecuteAs` rather than the per-file variable, since the impersonation started by the first file lasts through the later ones. When `EXECUTE AS` itself failed (unknown login), nothing is reverted.\n- **New integration context, \"A restore with -ExecuteAs that fails gives the database its access mode back\".** It uses a login with no restore rights and a restore with `-ExecuteAs` and `-WithReplace` on a connection passed in by the caller. It asserts that `RestoreComplete` is false, that the database is `ONLINE`/`MULTI_USER` with its data, that there is no \"stays in RESTRICTED_USER\" warning, and that the caller's connection is back to its own login. A second restore repeats this with the login name plus a trailing space. On 27f072d those asserts fail: the database stays `RESTRICTED_USER` and the connection stays impersonated. Now they pass.\n\nTwo related things I noticed but left out of this PR:\n- If giving the access mode back fails for some other reason, that failure is still written as its own warning, also with `-EnableException`. The thrown exception only names the restore error, though, which is the same gap you found in #10917. I couldn't find a deterministic way to make that give-back fail on a real server once the impersonation is undone, so I left it alone rather than add untested code. Happy to give it the #10917 treatment if you'd like.\n- A *successful* `-ExecuteAs` restore still leaves the connection impersonated afterwards. That was already the case before this PR, so a separate issue seems the better place for it.\n\nTested on SQL Server 2022 (Linux container): 30 passing in this file. The 2 failures are the \"caller of Restore-DbaDatabase (#10554)\" context, which fails the same way on the base commit (Windows paths). PSScriptAnalyzer 1.18.2 reports nothing.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [
+  {
+   "author": "potatoqualitee",
+   "assoc": "MEMBER",
+   "state": "CHANGES_REQUESTED",
+   "date": "2026-12-08",
+   "body": "Please address the access regression and cover the changed restore paths.\n\n- **Restore the original access mode if the restore never starts.** Quoting now makes the `OFFLINE` → `RESTRICTED_USER` → `ONLINE` preparation succeed for valid names containing spaces or `]`. If the file becomes unavailable after backup discovery, SQL Server rejects the restore before replacing the database, and the catch leaves the original database online in `RESTRICTED_USER`. Normal users lose access even though their data is intact. I confirmed this state transition on SQL Server 2025 using the equivalent SQL statements. Preserve the prior access mode and restore it if preparation changed the mode and the original database is still online after a failure or a declined restore. Add a regression with a delimited database name and unavailable backup media. [Preparation](https://github.com/dataplat/dbatools/blob/6f5bf7db7608dc9cdbf7034dbcbb78dec17ce19b/public/Invoke-DbaAdvancedRestore.ps1#L343-L355), [Restore failure path](https://github.com/dataplat/dbatools/blob/6f5bf7db7608dc9cdbf7034dbcbb78dec17ce19b/public/Invoke-DbaAdvancedRestore.ps1#L626-L640)\n\n- **Keep SQL connections out of unit-test discovery.** `BeforeDiscovery` executes even when `Invoke-ManualPester.ps1` excludes `IntegrationTests`. Without a configured `InstanceSingle`, `Connect-DbaInstance` receives a null mandatory argument and the test container fails. I confirmed the discovery behavior with a standalone Pester 5.7.1 probe. Move edition detection into integration test execution and skip only after a successful connection identifies an unsupported edition. [Edition detection](https://github.com/dataplat/dbatools/blob/6f5bf7db7608dc9cdbf7034dbcbb78dec17ce19b/tests/Invoke-DbaAdvancedRestore.Tests.ps1#L188-L194), [Pester discovery](https://pester.dev/docs/usage/discovery-and-run)\n\n- **Add a regression for the error behavior of `-Continue`.** The existing SQL Server tests assert successful continuation, which also happened when the command caught the failed `ALTER DATABASE` and left an error in the session. The new tests cover page restores and a regular `-WithReplace`. Extend a real SQL Server continuation test to assert both successful recovery and the absence of the preparation error. [Changed continuation branch](https://github.com/dataplat/dbatools/blob/6f5bf7db7608dc9cdbf7034dbcbb78dec17ce19b/public/Invoke-DbaAdvancedRestore.ps1#L345-L352)\n\nGitHub Actions is awaiting approval to run. The Azure integration workflow has no test results for this commit. [Azure CI](https://github.com/dataplat/dbatools/actions/runs/47932885235)",
+   "url": "https://github.com/dataplat/dbatools/pull/10916#pullrequestreview-6236723872"
+  },
+  {
+   "author": "potatoqualitee",
+   "assoc": "MEMBER",
+   "state": "CHANGES_REQUESTED",
+   "date": "2026-12-10",
+   "body": "A failed restore with -ExecuteAs can still leave the original database in RESTRICTED_USER. For an existing [Sales Archive] in MULTI_USER, preparation restricts the database as the connected caller. The restore batch then executes EXECUTE AS LOGIN on the open connection. If that login lacks restore permission, the batch fails without reverting impersonation. The finally block uses the same server connection, where the impersonated login can also lack ALTER DATABASE permission. Ordinary users remain locked out even though no backup was restored.\n\nUnwind impersonation on failure or perform access recovery on a connection with the original caller's permissions. Please add an integration case that fails the impersonated restore and verifies the original access mode. The fork workflows ended with action_required and produced no CI test results.",
+   "url": "https://github.com/dataplat/dbatools/pull/10916#pullrequestreview-6284983971"
+  }
+ ],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:15Z"
+}

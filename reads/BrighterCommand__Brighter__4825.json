@@ -23,9 +23,15 @@
    "assoc": "NONE",
    "date": "2026-12-11",
    "body": "Thanks for the approval! A note on the red `build` check, in case it helps: it isn't from this change. `dotnet restore` fails with NU1903 (warnings as errors) because a new advisory, GHSA-jhxf-6qff-p2jg, now flags `System.Text.Json` 10.0.12, which `Directory.Packages.props` pins on master. `Oracle.ManagedDataAccess.Core` 2.19.110 is flagged the same way (GHSA-5pm2-9mr2-3frq). So other PRs and master should hit it too.\n\nIf it's useful, I'm happy to open a small PR that bumps `System.Text.Json` to 10.0.16. Otherwise I'll rebase this one once master is green again.\n"
+  },
+  {
+   "author": "iancooper",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "Thanks, @dirtyvanity. I updated our packages, so hopefully this and other builds should now work. Fingers crossed"
   }
  ],
- "comment_count": 2,
+ "comment_count": 3,
  "prs": [
   {
    "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
@@ -39,5 +45,16 @@
  "commits": [],
  "forks": [],
  "errors": [],
- "read_at": "2026-12-11T17:37Z"
+ "reviews": [
+  {
+   "author": "iancooper",
+   "assoc": "MEMBER",
+   "state": "APPROVED",
+   "date": "2026-12-10",
+   "body": "Thanks @dirtyvanity. First PR here! Congratulations. ",
+   "url": "https://github.com/BrighterCommand/Brighter/pull/4825#pullrequestreview-6288073965"
+  }
+ ],
+ "review_comments": [],
+ "read_at": "2026-12-11T21:16Z"
 }
