@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/rails-sqlserver/activerecord-sqlserver-adapter/pull/1434",
+ "repo": "rails-sqlserver/activerecord-sqlserver-adapter",
+ "number": 1434,
+ "title": "Fix insert into a table whose trigger returns a result set",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "When a query returns more than one result set, `handle_to_names_and_values` took the columns from the last result set but kept the rows of every result set, nested together. An insert into a table whose trigger returns a result set therefore produced:\n\n```\ncolumns: [\"Ident\"]\nrows:    [[[1]], [[583]]]   # trigger's result set, then SCOPE_IDENTITY\n```\n\nThe id came back as `[1]`, and `create!` raised ``NoMethodError: undefined method `to_i' for an instance of Array``. This happens with `use_output_inserted = false` and with `exclude_output_inserted_table_names`, the two set-ups that allow inserts into a table with a trigger. The rows now come from the last result set too, so they match the columns: `rows: [[583]]`.\n\nSide effect: `exec_query`/`select_all` with a multi-statement batch such as `SELECT 1 AS a; SELECT 2 AS b` now returns the last set's rows (`[[2]]`) instead of `[[[1]], [[2]]]` under the last set's columns. `execute_procedure` does not use this path and still returns every result set.\n\nTests: a new `sst_table_with_result_set_trigger` table, whose trigger does `SELECT CAST(999 AS bigint)`, and two cases in `trigger_test_sqlserver.rb`, one per set-up. Both fail on `main` with the error above and pass with the change. Against SQL Server 2022 CU27 (Ruby 3.3.14, Rails main, CI image):\n- `ONLY_SQLSERVER=1 rake test:dblib`: 390 runs, 0 failures, 0 errors.\n- Full `rake test:dblib`: the same 5 failures and 5 errors with and without the change (with recursive, quoted name cache, lock strength; one or two vary between runs on `main` too).\n- `standardrb` is clean.\n\nCHANGELOG: entries link the pull request number, so I will add a line under \"Changed\" once this has one.\n\nFixes #1391\n\nAI disclosure: prepared with Claude Code (Anthropic) and reviewed before submission.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T05:23Z"
+}

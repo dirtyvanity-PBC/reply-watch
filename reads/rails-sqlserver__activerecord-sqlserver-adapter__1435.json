@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/rails-sqlserver/activerecord-sqlserver-adapter/pull/1435",
+ "repo": "rails-sqlserver/activerecord-sqlserver-adapter",
+ "number": 1435,
+ "title": "Fix truncate_tables for tables referenced by a foreign key",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "SQL Server refuses `TRUNCATE TABLE` on a table that a foreign key references, even while `disable_referential_integrity` has the constraint switched off. So `truncate_tables` failed with `Cannot truncate table '...' because it is being referenced by a FOREIGN KEY constraint.` This is what breaks parallel tests (each worker database is truncated after its schema loads) and `db:truncate_all`.\n\n`build_truncate_statements` now asks the catalog, in one query for all the tables, which of them another table's foreign key references. Such a table gets `DELETE FROM`, followed by `DBCC CHECKIDENT ... RESEED` when it has an identity that has been used, so the next id is the seed again, as after a truncate. Every other table is still truncated, including one whose only foreign key references itself. The statements still run inside `disable_referential_integrity`, so the order of the tables doesn't matter.\n\nOne difference from a truncate: `DELETE` fires a table's delete triggers.\n\nTests:\n- New `truncate_tables_test_sqlserver.rb`, on tables it creates and drops itself: referenced tables (used, never used, and one with `IDENTITY(10, 5)`), a child table and a self-referencing table. Three of its four tests fail on `main` with the error above. It checks that ids restart at the seed (also on a second run), that the foreign keys are left enabled, which tables get `TRUNCATE` and which `DELETE`, and that a missing table still raises.\n- Removed the coercions of `test_truncate_tables`, `test_truncate_tables_with_query_cache`, `test_empty_all_tables`, `test_empty_all_tables_with_query_cache` and `DatabaseTasksTruncateAllTest#test_truncate_tables`; Rails' own versions now pass. On `main` the four adapter tests fail with the same error when not coerced.\n- `ONLY_SQLSERVER=1 rake test:dblib`: 392 runs, 0 failures, 0 errors (Ruby 3.3.14 CI image, Rails main, SQL Server 2017 CI image).\n- `TEST_FILES_AR=test/cases/adapter_test.rb,test/cases/tasks/database_tasks_test.rb`: the 6 remaining failures are the same on `main` (remote-database host lookups in my sandbox, null byte, value limit).\n- `standardrb` is clean.\n\nFixes #947\n\nAI disclosure: prepared with Claude Code (Anthropic) and reviewed before submission.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T05:23Z"
+}

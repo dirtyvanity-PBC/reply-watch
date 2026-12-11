@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/rails-sqlserver/activerecord-sqlserver-adapter/pull/1433",
+ "repo": "rails-sqlserver/activerecord-sqlserver-adapter",
+ "number": 1433,
+ "title": "Report expression column defaults as default functions",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "A column default that is an expression, such as `CONVERT(date, SYSUTCDATETIME())`, was returned as `column.default` (the string `\"CONVERT([date],sysutcdatetime())\"`) with no `default_function`. The schema dumper then left the default out, so a schema loaded from `schema.rb` lost it:\n\n```ruby\n# before\nt.date \"d\", null: false\n# after\nt.date \"d\", default: -> { \"CONVERT([date],sysutcdatetime())\" }, null: false\n```\n\n`default_value_and_function` now removes the parentheses that wrap the whole definition (only when they match, so `((1)+(2))` is no longer cut to `1)+(2`), keeps numeric, binary, string and `NULL` literals as values, and reports any other default as the default function, as the issue suggests. The separate `(N'...')` and `(NULL)` branches are folded into that one classification, so `N'a'+N'b'` is a function too instead of the value `a'+N'b`. Single-quoted strings are unquoted with `Utils.unquote_string`, so `'it''s'` becomes `it's`, as `N'it''s'` already did.\n\nBehavior change to note: a non-literal default such as `CONVERT([bit],(0))` now shows up as `default_function` rather than as a string `default`, which is what the issue asks for.\n\nTests: a new case in `specific_schema_test_sqlserver.rb` covers expression, numeric, decimal, binary, string, `N'...'` string, string-expression and NULL defaults; it fails on `main` and passes with the change. Against SQL Server 2022 (Ruby 3.3.14, Rails main), the specific schema, column, uuid, schema dumper, virtual column, view, migration, schema and change column null test files: 133 runs, 0 failures, 0 errors. `standardrb` is clean.\n\nCHANGELOG: entries link the pull request number, so I have left it out for now; I will add a line under \"Changed\" once this has a number, or feel free to add it on merge.\n\nFixes #1422\n\nAI disclosure: prepared with Claude Code (Anthropic) and reviewed before submission.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T05:23Z"
+}
