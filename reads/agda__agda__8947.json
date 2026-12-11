@@ -1,0 +1,137 @@
+{
+ "url": "https://github.com/agda/agda/issues/8947",
+ "repo": "agda/agda",
+ "number": 8947,
+ "title": "Potential regression with instance search and implicit arguments",
+ "state": "open",
+ "author": "samtoth",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-22",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "instance",
+   "by": "andreasabel"
+  },
+  {
+   "name": "levels",
+   "by": "andreasabel"
+  },
+  {
+   "name": "regression in 2.9.0",
+   "by": "andreasabel"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi, I noticed a failure of instance search when upgrading agda-synthetic-categories to the 2.9.0 release.\n\nTested on latest commit on main (4158864077e). \n\nThe following reproducer works with the version of Agda we had previously pinned ~~(da046d6903b7f587f5add669650e52f378f57834)~~ (f3697415ac835c4e0898fb7eb0a5a46e313c2065) before the 2.9.0 release, but not on the latest version:\n\n```agda\nopen import Agda.Primitive\n  using (Level ; lzero ; lsuc ; _⊔_)\n  renaming (Set to Type ; Setω to Typeω)\n\npostulate\n  X : ∀ {𝓤} {A : Type 𝓤} → A → Type 𝓤\n\nrecord P {𝓤} (A : Type 𝓤) 𝓥 : Type (𝓤 ⊔ lsuc 𝓥) where\n  field\n    U : A → Type 𝓥\n    to : ∀ {a} → U a → X a\n\nopen P\n\ninstance\n  default-P : ∀ {𝓤} {A : Type 𝓤} → P A 𝓤\n  default-P .P.U = X\n  default-P .P.to a = a\n\n{-# INCOHERENT default-P #-}\n\ninstance\n  Π-P\n    : ∀ {𝓤 𝓥 𝓦} {A : Type 𝓤} {B : A → Type 𝓥}\n      → ⦃ _ : ∀ {a} → P (B a) 𝓦 ⦄\n      → P ((a : A) → B a) (𝓤 ⊔ 𝓦)\n  Π-P ⦃ S ⦄ .P.U f = ∀ a → U S (f a)\n  Π-P .P.to {f} _ = x where postulate x : X f\n\n{-# OVERLAPS Π-P #-}\n\nto! : ∀ {𝓤 𝓥} {A : Type 𝓤} → ⦃ E : P A 𝓥 ⦄ {a : A} → E .U a → X a\nto! ⦃ E ⦄ = E .to\n\nprivate module test {𝓤 𝓥} {A : Type 𝓤} {B : Type 𝓥} where\n  _ : ∀ {f : A → B} → (∀ a → X (f a)) → X f\n  _ = to!\n```\n\nThe error is:\n```\n———— Error —————————————————————————————————————————————————\n/Users/samtoth/Projects/agda-synthetic-categories/src/test.agda:37.7-10: error: [UnsolvedConstraints]\nFailed to solve the following constraints:\n  Resolve instance argument _E_80 : P (A → B) _𝓥_78\n  Candidates\n    [incoherent] default-P :\n      {𝓤 = 𝓤₁ : Level} {A = A₁ : Type 𝓤₁} → P A₁ 𝓤₁\n    [overlaps] Π-P :\n      {𝓤 = 𝓤₁ : Level} {𝓥 = 𝓥₁ : Level} {𝓦 : Level} {A = A₁ : Type 𝓤₁}\n      {B = B₁ : A₁ → Type 𝓥₁} ⦃ _ : {a : A₁} → P (B₁ a) 𝓦 ⦄ →\n      P ((a : A₁) → B₁ a) (𝓤₁ ⊔ 𝓦)\n    (stuck)\n      [ at /Users/samtoth/Projects/agda-synthetic-categories/src/test.agda:37.7-10 ]\n  (a : A) → X (f a) =< _E_80 .U f (blocked on _E_80)\n```\n\nAdding explicit universe levels to the last line fixes this issue: `to! { 𝓥 = 𝓤 ⊔ 𝓥 }`\n\nNot sure if this is intended/expected behaviour in the new version or if this is a bug. To update agda-synthetic-categories would involve adding a lot more explicit universe levels everywhere.",
+ "comments": [
+  {
+   "author": "andreasabel",
+   "assoc": "MEMBER",
+   "date": "2026-11-22",
+   "body": "@samtoth Thanks for reporting.  Have you checked whether this is covered by the release notes for 2.9.0?"
+  },
+  {
+   "author": "jespercockx",
+   "assoc": "MEMBER",
+   "date": "2026-11-23",
+   "body": "It's strange though that the failure was introduced in between the release candidates though; it might be worth tracking down precisely which commit caused it."
+  },
+  {
+   "author": "samtoth",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "Apologies, I got the references wrong in my original message. The working commit is (https://github.com/agda/agda/commit/f3697415ac835c4e0898fb7eb0a5a46e313c2065). It does not work on the commit tagged v2.9.0. I will try and track down the commit at which it broke.\n\nR.e. the changelog for 2.9.0. The two issues relating to instance search in the release notes are:\n\n- *(BREAKING)*: Instance search will no longer eta-expand non-instance\n(visible and hidden) variables of record type in the context to find\ninstance fields.\n\nThe bug doesn't seem to be to do with record fields, and the working commit is after this PR is merged.\n\n- Instance search now finds instance fields in functions that produce\neta records (Issue #8337), as\nlong as these functions are in the context with instance visibility.\n\nIt also seems unrelated but I'm not exactly sure. I can't see anything in the changelog that seems obviously related.\n"
+  },
+  {
+   "author": "samtoth",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "So after running git bisect, the first bad commit is: https://github.com/agda/agda/commit/60f99a318aa193e35d0b7588cb56768332790c6f"
+  },
+  {
+   "author": "jespercockx",
+   "assoc": "MEMBER",
+   "date": "2026-11-23",
+   "body": "Hm, that commit is indeed an intentional change to instance search, but it is surprising to me that it affects universe levels. @andreasabel since you implemented this, could you investigate?"
+  },
+  {
+   "author": "andreasabel",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "@samtoth This happens when you do not test your code with the release candidates. https://www.youtube.com/watch?v=t2-SG0S5orA\n\nI'll run it through the machine.\n"
+  },
+  {
+   "author": "andreasabel",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "Maybe a design decision is whether levels should be ignored in the whole overlap resolution picture.\n1. This would for one mean that level metas may be instantiated by overlap resolution (likely fixing this regression).\n2. This would also mean that levels do not contribute to ruling out wrong candidates, so unsolved constraints could turn into type errors (due to picking the wrong instance).  This would potentially introduce new regressions, but one could argue that resolution based on levels is anyway sick.\n\nE.g. this would regress (variant of #8866):\n```agda\nopen import Agda.Builtin.Unit\nopen import Agda.Primitive using (Level; lzero; lsuc)\n\npostulate\n  C : Level → Set\n  T : Level → Set\n  X : Set\n\ninstance postulate\n  gen  : C lzero\n  spec : C (lsuc lzero)\n\n{-# INCOHERENT gen #-}\n{-# OVERLAPPING spec #-}\n\npostulate\n  g  : ∀ {ℓ} ⦃ _ : C ℓ ⦄ → T ℓ\n  K  : Set → Set → Set\n  op : ∀ {Q R : Set} ⦃ _ : K Q R ⦄ → ⊤ → Q → R\n\ninstance postulate\n  k : ∀ {A : Set} → K A A\n\ntest : X → T lzero\ntest = op tt (λ (x : X) → g)\n```"
+  },
+  {
+   "author": "jespercockx",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "I think there is a big difference between these two statements:\n1. It does not really make sense to have instances that return a `Level` or to resolve levels through instance search (makes sense to me).\n2. Levels do not contribute to solving instances of other types (this seems false in general, and I expect implementing this would cause quite a few regressions in practice. I don't see why it would be particularly \"sick\".)"
+  },
+  {
+   "author": "andreasabel",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "> think there is a big difference between these two statements:\n\nIndeed.\n\n> 2. Levels do not contribute to solving instances of other types (this seems false in general, and I expect implementing this would cause quite a few regressions in practice. I don't see why it would be particularly \"sick\".)\n\nWell, Levels are a stratification mechanism to avoid inconsistencies which we happen to make explicit in the syntax (but there are designs where they are not explicit).  Thus, I think they should not contribute to instance disambiguation.  \n"
+  },
+  {
+   "author": "jespercockx",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "As long as levels are relevant for conversion (which they are unless you're using `--experimental-irrelevance` to make them irrelevant), it feels rather arbitrary to me to make them not relevant for instance search.\n\nMore generally, it is true that in many cases only a subset of the arguments to a type are really needed for instance resolution. It might be beneficial to give the user some way to mark what arguments are the \"key arguments\" for instance that should be used for resolution, so we can ignore the rest. But hard-coding this for level arguments specifically does not feel particularly useful.\n\nAnyway, coming back to the example in the OP, I noticed that one of the two candidates is marked as INCOHERENT. In the documentation it says:\n\n> An INCOHERENT instance can be arbitrarily discarded in favour of another possible candidate.\n\nSo it seems like it would at least be consistent with the documentation to just discard this instance and commit to the `Π-P` instance instead; no need to consider levels in any special way."
+  }
+ ],
+ "comment_count": 10,
+ "prs": [],
+ "claims": [
+  "samtoth"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Unistra-Preuves/agda",
+   "pushed": "2026-12-09",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "Agda.cabal",
+    "CHANGELOG.md",
+    "doc/user-manual/tools/emacs-mode.rst",
+    "doc/user-manual/tools/goal-explorer.rst",
+    "doc/user-manual/tools/goal-unfold.rst",
+    "doc/user-manual/tools/index.rst",
+    "doc/user-manual/tools/lemma-search.rst",
+    "doc/user-manual/tools/library-search.rst",
+    "src/data/emacs-mode/agda2-goal-explorer.el",
+    "src/data/emacs-mode/agda2-goal-unfold.el",
+    "src/data/emacs-mode/agda2-lemma-search.el",
+    "src/data/emacs-mode/agda2-mode.el",
+    "src/full/Agda/Interaction/Base.hs",
+    "src/full/Agda/Interaction/EmacsCommand.hs",
+    "src/full/Agda/Interaction/EmacsTop.hs",
+    "src/full/Agda/Interaction/GoalExplorer.hs",
+    "src/full/Agda/Interaction/GoalUnfold.hs",
+    "src/full/Agda/Interaction/InteractionTop.hs",
+    "src/full/Agda/Interaction/JSONTop.hs",
+    "src/full/Agda/Interaction/LemmaSearch.hs",
+    "src/full/Agda/Interaction/LibrarySearch.hs",
+    "src/full/Agda/Interaction/Response/Base.hs",
+    "src/full/Agda/TypeChecking/Monad/Base.hs",
+    "src/setup/Agda/Setup/DataFiles.hs",
+    "test/Interaction/LibrarySearch.agda",
+    "test/Interaction/LibrarySearch.in",
+    "test/Interaction/LibrarySearch.out",
+    "test/Interaction/LibrarySearch/Comm.agda",
+    "test/Interaction/LibrarySearch/Lib.agda",
+    "test/Interaction/LibrarySearch/Mid.agda"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T14:19Z"
+}
