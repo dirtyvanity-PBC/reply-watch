@@ -523,6 +523,19 @@ def load_known():
 ISSUE_URL = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)")
 
 
+def pr_list(path, get, token, pages=5):
+    """Every item of a paged PR listing (reviews, review comments), and an error note if a page failed."""
+    out = []
+    for page in range(1, pages + 1):
+        st, batch, _, _ = get(f"{path}?per_page=100&page={page}", None, token)
+        if st != 200:
+            return out, f"{path.rsplit('/', 1)[-1]} HTTP {st}"
+        out += batch or []
+        if not batch or len(batch) < 100:
+            break
+    return out, None
+
+
 def read_issue(url, token, get=gh_get):
     """Everything a builder needs from one upstream issue: body, labels and who added them, assignees, every comment
     with its author's role, and every PR that references it, open or closed. Cloud sessions can't read upstream
@@ -586,6 +599,12 @@ def read_issue(url, token, get=gh_get):
     errors += [err] if err else []
     forks, err = fork_work(repo, n, it.get("created_at") or "", get, token)
     errors += [err] if err else []
+    reviews, review_comments = [], []
+    if "pull_request" in it:  # a PR: reviews and inline findings live outside the issue comments (mssql-django 641)
+        reviews, err = pr_list(f"/repos/{repo}/pulls/{n}/reviews", get, token)
+        errors += [err] if err else []
+        review_comments, err = pr_list(f"/repos/{repo}/pulls/{n}/comments", get, token)
+        errors += [err] if err else []
     return {
         "url": url, "repo": repo, "number": int(n), "title": it.get("title", ""), "state": it.get("state", ""),
         "author": (it.get("user") or {}).get("login", ""), "assoc": it.get("author_association", ""),
@@ -597,6 +616,14 @@ def read_issue(url, token, get=gh_get):
                       "date": (c.get("created_at") or "")[:10], "body": c.get("body") or ""} for c in comments],
         "comment_count": it.get("comments", 0), "prs": list(refs.values()), "claims": claims,
         "commits": commits, "forks": forks, "errors": errors,
+        "reviews": [{"author": (r.get("user") or {}).get("login", ""), "assoc": r.get("author_association", ""),
+                     "state": r.get("state", ""), "date": (r.get("submitted_at") or "")[:10],
+                     "body": r.get("body") or "", "url": r.get("html_url", "")} for r in reviews],
+        "review_comments": [{"id": c.get("id"), "in_reply_to": c.get("in_reply_to_id"),
+                             "author": (c.get("user") or {}).get("login", ""), "assoc": c.get("author_association", ""),
+                             "path": c.get("path", ""), "line": c.get("line") or c.get("original_line"),
+                             "date": (c.get("created_at") or "")[:10], "body": c.get("body") or "",
+                             "url": c.get("html_url", "")} for c in review_comments],
         "read_at": utcnow().strftime("%Y-%m-%dT%H:%MZ"),
     }
 
