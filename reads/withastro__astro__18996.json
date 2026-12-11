@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/withastro/astro/issues/18996",
+ "repo": "withastro/astro",
+ "number": 18996,
+ "title": "`@astrojs/solid-js` v8 logs `Astro.request.headers` warning once per prerendered page",
+ "state": "open",
+ "author": "CaffeeLake",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "pkg: solid",
+   "by": "astro-factory[bot]"
+  },
+  {
+   "name": "pkg: integration",
+   "by": "astro-factory[bot]"
+  },
+  {
+   "name": "- P3: minor bug",
+   "by": "astro-factory[bot]"
+  },
+  {
+   "name": "triage: fix pending",
+   "by": "astro-factory[bot]"
+  }
+ ],
+ "assignees": [
+  "matthewp"
+ ],
+ "body": "### Astro Info\n\n```block\nAstro                    v7.4.14\nNode                     v26.3.0\nSystem                   Windows (x64)\nPackage Manager          bun\nOutput                   static\nAdapter                  none\nIntegrations             @astrojs/solid-js\n```\n\n### If this issue only occurs in one browser, which browser is a problem?\n\n_No response_\n\n### Describe the Bug\n\nA static build logs `Astro.request.headers` once for every prerendered page\nthat renders a Solid island. Nothing in `src/` touches `Astro.request`.\n\n```\n[WARN] Astro.request.headers was used when rendering the route src/pages/index.astro'.\nAstro.request.headers is not available on prerendered pages. [...]\n```\n\nTwo pages in the reproduction give two warnings; a 61-page site gives 61,\nwhich drowns out any real build warning. It did not happen with\n`@astrojs/solid-js` 7.1.6 / Solid 1. Versions involved beyond `astro info`:\n`@astrojs/solid-js` 8.0.0, `@astrojs/solid-js-renderer` 0.2.0,\n`@solidjs/web` 2.0.5, `solid-js` 2.0.5.\n\nThe chain, from a stack trace planted in Astro's own warning getter:\n\n1. `@astrojs/solid-js-renderer` scopes every island render to a Solid\n   request event, attaching `result.request` whenever it exists\n   (`packages/renderers/solid-js/src/server.ts`).\n2. `renderToStream` builds a W3C trace context for that event, and\n   `traceFor` reads `request.headers` unconditionally to continue an\n   incoming `traceparent` (`@solidjs/web/dist/server.js`).\n3. For a prerendered route `createRequest` has redefined `headers` as a\n   getter that warns (`packages/astro/src/core/request.ts`), so step 2\n   trips it.\n\n```\nat get (astro/dist/core/request.js:37:32)\nat traceFor (@solidjs/web)\nat renderToStream (@solidjs/web)\nat renderToStaticMarkup (@astrojs/solid-js-renderer)\nat check (@astrojs/solid-js-renderer)\nat renderFrameworkComponent (astro)\n```\n\nThe read can never return anything useful: Astro builds that request with\n`headers: undefined`, so the `Headers` are empty, `incoming` is `undefined`\nand the trace record ends up with `emit === false`. Nothing reaches the\noutput either — the built site contains no `traceparent`, `tracestate` or\n`Server-Timing`. So the warning is noise only, but there is no way to opt\nout from userland: the renderer attaches the event whenever\n`result.request` is present, and the context it stores it on is internal to\nthe package.\n\nThis is the same class of bug as #17077 / #17140, fixed in #17078 by not\nreading headers on a prerendered route.\n\n### What's the expected result?\n\nA static build of a site with Solid islands logs no `Astro.request.headers`\nwarning. The warning should be reserved for code that actually asks for\nheaders on a prerendered page, which is what it was added to catch —\nreaching it through a framework renderer's internal trace bookkeeping tells\nthe author nothing they can act on.\n\n### Link to Minimal Reproducible Example\n\nhttps://github.com/CaffeeLake/astro-solid-prerender-repro\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.",
+ "comments": [
+  {
+   "author": "astro-factory[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "## Triage complete\n\n- [x] Prepare the workspace: ready\n- [x] Install dependencies: complete\n- [x] Build the project: complete\n- [x] Reproduce the issue: confirmed\n- [x] Diagnose the cause: high confidence\n- [x] Verify the diagnosis: bug\n- [x] Attempt a fix: verified\n- [x] Publish the result: set `triage: fix pending`\n\n---\n\n- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/withastro/astro/compare/factory/fix-18996?expand=1)\n- **Unit Test:** Yes — `packages/astro/test/solid-component.test.ts`\n- **Priority:** **P3: minor bug.** The warning is noise only: output is correct and builds succeed. It does affect every static Solid 2 site, and on larger sites it buries real warnings.\n\nThe Solid renderer (`packages/renderers/solid-js/src/server.ts`) wraps each island render in a Solid request event built from `result.request`. In `@solidjs/web`, `renderToStream` → `traceForEvent` → `traceFor` always reads `request.headers` to look for an incoming `traceparent`. On prerendered routes, Astro's `createRequest` (`packages/astro/src/core/request.ts`) replaces `headers` with a getter that logs the warning, so each page with a Solid island logs it once. This started with Solid 2 support (#17891). It is the same kind of bug as #17077, which was fixed in #17078.\n\n**I found a potential fix for this issue.** It needs human review. On prerendered routes, the renderer reads `isPrerendered` from the Astro global it already creates. It then gives Solid's request event a plain `new Request(request.url, { method })` instead of Astro's request. That request's headers are empty either way. `getRequestEvent()` and `locals` still work during prerender, on-demand routes are unchanged, and user code that reads `Astro.request.headers` still gets the warning. One tradeoff: reading `getRequestEvent().request.headers` from a Solid component on a prerendered page no longer warns, though it still returns empty headers.\n\n### Try this fix\n\nYou can test this fix right now without waiting for a release:\n\n```sh\n# astro\nnpm i https://pkg.pr.new/astro@baf0f54\n# @astrojs/solid-js-renderer\nnpm i https://pkg.pr.new/@astrojs/solid-js-renderer@baf0f54\n```\n\nIf this fixes your issue, please leave a comment letting us know (for example\n\"confirmed, this fixes it\"). A pull request will then be opened to get it merged.\n\n<details>\n<summary><em>Full Triage Report</em></summary>\n\n## Issue summary\n- **Reported environment:** Astro v7.4.14, `@astrojs/solid-js` 8.0.0, `@astrojs/solid-js-renderer` 0.2.0, `@solidjs/web` 2.0.5, `solid-js` 2.0.5, static output, no adapter. The reporter used Node v26.3.0 with bun on Windows.\n- **Actual:** A static build logs `` `Astro.request.headers` was used when rendering the route … is not available on prerendered pages `` once for each prerendered page that renders a Solid island. User code never touches `Astro.request`.\n- **Expected:** No warning unless user code actually reads headers on a prerendered page.\n- **Not affected:** `@astrojs/solid-js` 7.1.6 with Solid 1.\n\n## Reproduction\nEnvironment: repo `main` (`b50947aff`), workspace `astro` 7.4.14 and `@astrojs/solid-js` 8.0.0, Node 22.23.2 on Linux. The workspace renderer resolves `@solidjs/web` 2.0.4.\n\n1. Clone https://github.com/CaffeeLake/astro-solid-prerender-repro and link it to the workspace `astro` and `@astrojs/solid-js`. The project has `integrations: [solid()]`, static output, and two pages that each render `<Island client:load />`.\n2. Run `astro build`.\n\nResult: two warnings, one per page.\n```\n├─ /second/index.html [WARN] `Astro.request.headers` was used when rendering the route `src/pages/second.astro'`. `Astro.request.headers` is not available on prerendered pages. ...\n├─ /index.html [WARN] `Astro.request.headers` was used when rendering the route `src/pages/index.astro'`. ...\n```\n**Baseline:** after removing the island from `second.astro`, only `index.astro` warns.\n\n## Diagnosis\nI added a temporary stack dump to the warning getter (since reverted). It confirms the reporter's chain:\n```\nat _Request.get (astro/dist/core/request.js:36)\nat traceFor (@solidjs/web server.js)       // const headers = request ? request.headers : undefined\nat traceForEvent (@solidjs/web server.js)\nat renderToStream (@solidjs/web server.js)\nat doRender / renderToStaticMarkup / check (@astrojs/solid-js-renderer)\nat renderFrameworkComponent (astro)\n```\n- `packages/renderers/solid-js/src/server.ts` L237-250: whenever `result.request` exists, the renderer sets `ctx.event = { request, locals }` and renders inside `provideRequestEvent`. It doesn't check whether the route is prerendered.\n- `@solidjs/web` `traceFor` reads `request.headers` unconditionally.\n- `packages/astro/src/core/request.ts` `createRequest`: for prerendered requests, headers are `undefined` and the `headers` getter logs the warning on every read.\n\n**Confidence:** high\n\n## Verification\n- **Verdict:** bug (high confidence).\n- `git blame` traces the request-event code to #17891 (Solid 2.0 support). That code exists so `getRequestEvent()` and server functions can see the request and `locals`. Nothing there considers prerendered pages or Solid's trace code reading headers.\n- The warning's message only helps someone whose own code reads headers. Here the read comes from framework internals, so the user can't act on it.\n- #17077 and #17140 were the same kind of issue (Astro internals reading headers on prerendered routes). They were treated as bugs and fixed in #17078.\n\n## Fix\n```diff\n--- a/packages/renderers/solid-js/src/server.ts\n+++ b/packages/renderers/solid-js/src/server.ts\n@@ -243,9 +243,19 @@ async function renderToStaticMarkup(\n \tconst request = (this.result as { request?: Request } | undefined)?.request;\n \tif (request && !ctx.event) {\n-\t\tconst astroGlobal = this.result.createAstro({}, null) as { locals?: Record<string, unknown> };\n+\t\tconst astroGlobal = this.result.createAstro({}, null) as {\n+\t\t\tlocals?: Record<string, unknown>;\n+\t\t\tisPrerendered?: boolean;\n+\t\t};\n \t\tconst locals = astroGlobal.locals;\n-\t\tctx.event = { request, locals: locals ?? {} };\n+\t\t// A prerendered page's request warns on every `headers` read, and\n+\t\t// Solid's trace context reads them on each render. Its headers are\n+\t\t// always empty, so a bare copy is equivalent without the warning.\n+\t\t// See https://github.com/withastro/astro/issues/18996\n+\t\tconst eventRequest = astroGlobal.isPrerendered\n+\t\t\t? new Request(request.url, { method: request.method })\n+\t\t\t: request;\n+\t\tctx.event = { request: eventRequest, locals: locals ?? {} };\n \t}\n```\n\n**Test:** `packages/astro/test/solid-component.test.ts` adds `does not warn about Astro.request.headers on prerendered pages`. It captures build logs with `_logger`, the same way `static-build.test.ts` does. It fails without the fix and passes with it.\n\n**Changeset:** `.changeset/real-tires-win.md` adds a patch for `@astrojs/solid-js-renderer`.\n\n**Results:**\n- The reproduction now builds with no warnings, and the island markup is still rendered.\n- `solid-component`, `slots-solid` and `react-and-solid` tests pass, as do the renderer package tests.\n- Biome and `tsc -b` are clean.\n\n**Alternatives considered:**\n- Skip `provideRequestEvent` on prerendered pages: rejected, because `getRequestEvent()` and `locals` would stop working during prerender.\n- Change `@solidjs/web` so it only reads headers when tracing is needed: this would be an upstream change, outside this repo.\n\n**Tradeoff:** On prerendered pages, `getRequestEvent().request` is no longer the same object as `Astro.request`. Reading its headers returns empty headers without a warning.\n\n**Sandbox note:** the sandbox Node (22.23.2) is below the CLI's `>=22.23.4` check, so I ran the build by importing `astro/dist/cli/index.js` directly.\n\n</details>\n\n_This report was made by an LLM. The analysis may be wrong, and the potential fix might not work, but is intended as a starting point for exploring the issue._\n\n<!-- factory:triage-progress:0df753f8-f3b3-11f1-82ed-92befa0c7d1b -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/withastro/astro/pull/18997",
+   "title": "Fix: `@astrojs/solid-js` v8 logs `Astro.request.headers` warning once per prerendered page",
+   "state": "open",
+   "author": "CaffeeLake",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/stefan-karger/solid-ui/pull/274",
+   "title": "chore(docs): switch to the published Astro Solid integration",
+   "state": "closed",
+   "author": "stefan-karger",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:52Z"
+}

@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/withastro/astro/issues/19007",
+ "repo": "withastro/astro",
+ "number": 19007,
+ "title": "`originalFileNames` is not provided for images",
+ "state": "open",
+ "author": "lumynou5",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "pkg: astro",
+   "by": "astro-factory[bot]"
+  },
+  {
+   "name": "- P3: minor bug",
+   "by": "astro-factory[bot]"
+  },
+  {
+   "name": "triage: fix pending",
+   "by": "astro-factory[bot]"
+  }
+ ],
+ "assignees": [
+  "Princesseuh"
+ ],
+ "body": "### Astro Info\n\n```block\nAstro                    v7.4.13\nNode                     v22.23.5\nSystem                   Linux (x64)\nPackage Manager          pnpm\nOutput                   static\nAdapter                  @astrojs/cloudflare\nIntegrations             astro-icon\n```\n\n### If this issue only occurs in one browser, which browser is a problem?\n\n_No response_\n\n### Describe the Bug\n\n`originalFileNames` are the original absolute paths of assets.  It is undefined if the asset is virtual, i.e. not built from files, but in this case, Astro should provide the file paths of images.\n\nSee also `packages/astro/src/assets/utils/node.ts`.\n\n### What's the expected result?\n\nProvide `originalFileName` when emitting assets.\n\n### Link to Minimal Reproducible Example\n\nhttps://stackblitz.com/edit/github-znbhssng?file=astro.config.mjs\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.",
+ "comments": [
+  {
+   "author": "astro-factory[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "## Triage complete\n\n- [x] Prepare the workspace: ready\n- [x] Install dependencies: complete\n- [x] Build the project: complete\n- [x] Reproduce the issue: confirmed\n- [x] Diagnose the cause: high confidence\n- [x] Verify the diagnosis: bug\n- [x] Attempt a fix: verified\n- [x] Publish the result: set `triage: fix pending`\n\n---\n\n- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/withastro/astro/compare/factory/fix-19007?expand=1)\n- **Unit Test:** Yes — `packages/astro/test/units/assets/emit-image-metadata.test.ts`\n- **Priority:** **P3: minor bug.** This only matters if you write a custom `assetFileNames` callback that reads `originalFileNames`. Default asset naming works, and the callback can fall back to `names`.\n\nAstro reads image files itself and emits them in `emitImageMetadata()` (`packages/astro/src/assets/utils/node.ts`) with `emitFile({ name, source, type: 'asset' })`. It never passes `originalFileName`, and Rolldown fills `originalFileNames` only from that field, so the array is always empty for images. Vite's own file-backed assets do set `originalFileName`, which is why images behave differently from other assets.\n\n**I found a potential fix for this issue.** It passes the image's absolute source path as `originalFileName` in every image emit, including both branches of SVG deduplication. With the fix, the reproduction outputs `blog-placeholder-1.jpg` instead of `it-is-undefined-blog-placeholder-1.jpg`. The fix still needs human review.\n\n### Try this fix\n\nYou can test this fix right now without waiting for a release:\n\n```sh\n# astro\nnpm i https://pkg.pr.new/astro@e00bd8f\n```\n\nIf this fixes your issue, please leave a comment letting us know (for example\n\"confirmed, this fixes it\"). A pull request will then be opened to get it merged.\n\n<details>\n<summary><em>Full Triage Report</em></summary>\n\n## Reproduction\n\n**Environment:** Local monorepo `astro` 7.5.0 (the issue reports v7.4.13), `@astrojs/mdx` 8.2.0, `@astrojs/sitemap` 3.7.7, Node v22.23.2, pnpm. The StackBlitz reproduction is the blog template without the Cloudflare adapter, so the bug isn't specific to a host.\n\nThe reproduction adds this to `astro.config.mjs`:\n```js\nvite: { build: { rolldownOptions: { output: {\n  assetFileNames({ originalFileNames }) {\n    return originalFileNames[0]?.split('/').at(-1) ?? 'it-is-undefined-[name].[ext]';\n  },\n}}}}\n```\n\n**Steps:**\n1. Clone the StackBlitz project. The cloning tool corrupted the jpg/woff files, so I replaced them with the real files from `examples/blog`.\n2. Point the dependencies at the local workspace packages.\n3. Run `astro build`.\n4. Look at the files in `dist/`.\n\n**Actual:** every image uses the fallback name:\n```\ndist/it-is-undefined-blog-placeholder-1.jpg\ndist/it-is-undefined-blog-placeholder-1_24Iils.webp\ndist/it-is-undefined-blog-placeholder-2_2dFUp7.webp\n...\n```\n**Expected:** `originalFileNames[0]` is the absolute path to the source image, giving `dist/blog-placeholder-1.jpg` and so on.\n\n## Diagnosis\n\n`emitImageMetadata()` in `packages/astro/src/assets/utils/node.ts` emits images without `originalFileName`. There are three emit sites:\n- around line 164: images other than SVG\n- around lines 47 and 55: `handleSvgDeduplication`, both branches\n\nRolldown builds the list as `originalFileNames: file.originalFileName ? [file.originalFileName] : []`, so these images always get an empty array.\n\nEvery image emit goes through `emitImageMetadata`, so fixing it covers all of these:\n- ESM image imports (`assets/vite-plugin-assets.ts`, through `emitClientAsset`)\n- content collection `image()` (`content/runtime-assets.ts`)\n- `@astrojs/markdoc` (`content-entry-type.ts`)\n\nOptimised `.webp` names are based on the name of the emitted original image, so they are affected too.\n\n## Verification (bug vs. intended)\n\n**Verdict: bug (high confidence)**\n- Rolldown documents `originalFileNames` as \"the absolute paths to the original file of this asset\". Astro's images come from files on disk.\n- Vite sets `originalFileName` when it emits its own file-backed assets.\n- `originalFileName` doesn't appear anywhere in Astro's source, and no comment or test explains leaving it out. Git blame points the emit calls at the SVG deduplication fix (#14031), which is unrelated to filenames.\n\n## Fix\n\n- `emitImageMetadata()` computes `originalFileName = fileURLToPath(url)` and passes it to every `fileEmitter` call.\n- `handleSvgDeduplication` gets a new `originalFileName` parameter. Each source file passes its own path, so Rolldown can list every source of a deduplicated SVG.\n- Changeset: `.changeset/odd-words-notice.md` (`astro`: patch).\n\n```diff\n--- a/packages/astro/src/assets/utils/node.ts\n+++ b/packages/astro/src/assets/utils/node.ts\n@@ async function handleSvgDeduplication(\n \tfileData: Buffer,\n \tfilename: string,\n+\toriginalFileName: string,\n \tfileEmitter: FileEmitter,\n ): Promise<string> {\n@@\n \t\tconst handle = fileEmitter({\n \t\t\tname: existing.filename,\n+\t\t\toriginalFileName,\n \t\t\tsource: fileData,\n \t\t\ttype: 'asset',\n \t\t});\n@@\n \t\tconst handle = fileEmitter({\n \t\t\tname: filename,\n+\t\t\toriginalFileName,\n \t\t\tsource: fileData,\n \t\t\ttype: 'asset',\n \t\t});\n@@ export async function emitImageMetadata(\n \t\tconst filename = path.basename(pathname, path.extname(pathname) + `.${fileMetadata.format}`);\n+\t\tconst originalFileName = fileURLToPath(url);\n@@\n-\t\t\t\thandle = await handleSvgDeduplication(fileData, filename, fileEmitter!);\n+\t\t\t\thandle = await handleSvgDeduplication(fileData, filename, originalFileName, fileEmitter!);\n \t\t\t} else {\n \t\t\t\thandle = fileEmitter!({\n \t\t\t\t\tname: filename,\n+\t\t\t\t\toriginalFileName,\n \t\t\t\t\tsource: fileData,\n \t\t\t\t\ttype: 'asset',\n \t\t\t\t});\n```\n\n**Unit test:** `passes the source path as originalFileName when emitting images` in `packages/astro/test/units/assets/emit-image-metadata.test.ts`. It calls `emitImageMetadata` on a JPEG and an SVG with a mock emitter and checks that `originalFileName` matches each source path. It fails without the fix and passes with it.\n\n**Testing:**\n- Reproduction build now outputs `blog-placeholder-1.jpg`, `blog-placeholder-1_9pkdQ.webp`, and so on.\n- `pnpm -C packages/astro build` passes, including tsc and astro-check.\n- Biome format and lint report no issues.\n- `test/units/assets/**`: 336 of 336 pass.\n- Integration tests (`core-image-svg`, `svg-deduplication`, `image-deletion`, `core-image-picture-emit-file`, `content-collection-tla-svg`): 43 of 43 pass.\n\n</details>\n\n_This report was made by an LLM. The analysis may be wrong, and the potential fix might not work, but is intended as a starting point for exploring the issue._\n\n<!-- factory:triage-progress:8dfb1fb4-f4a6-11f1-9249-95885977e911 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/withastro/astro/pull/19011",
+   "title": "fix(assets): preserve original filenames for emitted images",
+   "state": "open",
+   "author": "Prakhar007Pathak",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T15:52Z"
+}
