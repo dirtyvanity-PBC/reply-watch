@@ -1,0 +1,19 @@
+{
+ "url": "https://github.com/signalkraft/mypyllant-component/pull/542",
+ "repo": "signalkraft/mypyllant-component",
+ "number": 542,
+ "title": "Serialize token refreshes across coordinators",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "<!-- claude-projects-attribution: {\"github_login\":\"dirtyvanity\"} -->\n_Requested by **John** · [project thread](https://claude.ai/code/project/chan_01PtGvCBfAFqD77c7jzXjXhv?thread=cmsg_01PtGvCBfAFqD77c7jzXjXhv5nu8ZGSp6m66GX98jARv1e)_\n\nFixes #497\n\n## What goes wrong\n\nThe system and daily data coordinators share one `MyPyllantAPI`, and every write command runs `ensure_token_refresh`, which calls `coordinator._refresh_session()` first. `_refresh_session` has no lock. When the token is within 180 s of expiry and two commands run at the same time (or a command and a poll), both see the expiring token and both call `api.refresh_token()` with the same refresh token. As described in #497, the session is then revoked and the climate entities stay unavailable until the entry is reloaded.\n\n## Change\n\n- `_refresh_session` now runs under an `asyncio.Lock` stored in the entry's `hass.data`, so the system and daily data coordinators of one entry share it.\n- The expiry check moved inside the lock, so a caller that waited sees the refreshed token and skips the second refresh.\n\nThe `ConfigEntryAuthFailed`-on-`invalid_grant` idea from the issue is left out; this PR only removes the race.\n\n## Tests\n\n- New `tests/test_coordinator.py`: two coordinators of the same entry call `_refresh_session` concurrently with an expired token. Before the fix `refresh_token` runs twice (`assert 2 == 1`); with the fix it runs once.\n- `uv run pytest`: 422 passed, 6 skipped (main: 421 passed, 6 skipped; the difference is the new test).\n- `uv run prek run --skip pytest --files ...`: ruff, ruff format, codespell, mypy pass.\n\nNot tested against a live myVAILLANT account.\n\n## AI disclosure\n\nI used Claude (an AI assistant) to trace the race from the issue description, write the fix and the test, and draft this description. I reviewed the change and the test results.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "read_at": "2026-12-11T06:01Z"
+}
