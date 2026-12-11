@@ -7,7 +7,7 @@
  "author": "dirtyvanity",
  "assoc": "NONE",
  "created": "2026-12-10",
- "updated": "2026-12-10",
+ "updated": "2026-12-11",
  "labels": [
   {
    "name": "documentation",
@@ -36,9 +36,15 @@
    "assoc": "NONE",
    "date": "2026-12-10",
    "body": "Thanks for the careful review, @dzarukin. Taking the points in order:\n\n**1. Documented practice.** Yes, both BLAS and NumPy define it:\n- Reference BLAS `?gemm` computes `C := alpha*op(A)*op(B) + beta*C` and documents that `K` \"must be at least zero\". With `K = 0` the product term is an empty sum, so the result is `beta*C`. The quick return in [`dgemm.f`](https://github.com/Reference-LAPACK/lapack/blob/master/BLAS/SRC/dgemm.f) is taken for `K.EQ.0` only together with `BETA.EQ.ONE`. For any other `beta`, the main loop sets `C` to zero (`beta = 0`) or scales it, and then runs zero `L` iterations. oneDNN matmul has no `beta`, which is the `beta = 0` case, so `dst` is zero.\n- NumPy: `np.matmul(np.ones((3, 0)), np.ones((0, 4)))` returns a 3x4 zero matrix. [`numpy.sum`](https://numpy.org/doc/stable/reference/generated/numpy.sum.html) states the rule underneath: \"The sum of an empty array is the neutral element 0\".\n\nBeyond the reported issue: the matmul descriptor already accepts `K = 0`, and the existing `ZeroDim` gtest creates and executes such a primitive. On main that call succeeds but leaves `dst` holding whatever was in memory, with bias and post-ops skipped (on x64 CPU such a shape reaches `ref_matmul_t`, which returned early). A silent stale result seems worse than either a zero matrix or an error. It also matches the direction @vpirogov gave in #6571: the library follows PyTorch/NumPy semantics for empty tensors and is expected to return all zeros here.\n\n**2. Documentation.** I added a note to the \"General\" section of `doc/functional_api/primitives/matmul.md`. It says that with `K = 0` the sum is empty, refers to BLAS `gemm` and NumPy `matmul`, and says that a non-empty `dst` still gets written: the bias value (zero without bias), with destination scales, zero points and post-ops applied.\n\nThe note describes the intended contract, and two paths listed under \"Not covered\" in the PR description don't meet it yet:\n- on CPU, when `K` is a runtime dimension, the gemm-based matmuls are dispatched and still return early at execution;\n- the cuDNN and MIOpen matmuls return early on `has_zero_dim_memory()`.\n\nNow that the behaviour is documented, I'm happy to fix the CPU runtime-dimension path in this PR or in a follow-up, whichever you prefer. I can't build the cuDNN and MIOpen backends here; for those I could either add a line under \"Implementation Limitations\" or change them untested, whichever you prefer. If you'd rather have the common paragraph in `basic_concepts.md`, I'd write it once point 3 is settled, so it describes what every primitive actually does.\n\n**3. Convolution, deconvolution and inner product.** I agree they reduce over IC and would naturally follow the same semantics. They differ from matmul today in one important way: all three refuse `IC = 0` when the primitive descriptor is created, so nothing is computed silently.\n- Inner product and convolution reject empty weights in the descriptor (`VERBOSE_EMPTY_TENSOR` in `src/common/inner_product.cpp` and `src/common/convolution.cpp`), hence `dnnl_invalid_arguments` at `test_inner_product_forward.cpp:268` and in the first `Simple_NCHW_expected_failures` case of `tests/gtests/in/convolution_simple.h`.\n- Deconvolution has no such check of its own, but on x64 CPU no implementation accepts the shape (the reference one builds a convolution descriptor and hits the same check), so creation fails with `dnnl_unimplemented`.\n\nEnabling `IC = 0` there means changing what the API accepts and touching every implementation, on CPU and GPU. I'd suggest keeping this PR to matmul, where the call succeeds and the result is wrong, and doing inner product, convolution and deconvolution in follow-up PRs with the same docs and gtest pattern. Would that work for you, or would you prefer them in this PR?\n\n**4. gtest.** Added `matmul_zero_dim_k_test_t` in `tests/gtests/test_matmul.cpp`. It fills `dst` with 3 before executing, then checks every element for M=3, N=4, K=0:\n- no bias: zeros (2D and batched);\n- bias: the per-N bias value (2D and batched);\n- bias with sum (scale 0.5) and `eltwise_linear` (2, -1) post-ops: `2 * (bias + 0.5 * 3) - 1` (2D and batched);\n- bias with a `binary_add` post-op (batched): `bias + 10`.\n\nAll four tests fail with the previous `ref_matmul` sources and pass with the fix; the whole `test_matmul` passes (68 tests, x64 CPU). The tests are skipped for CUDA and HIP, because of the early return above. I couldn't run them on an Intel GPU or with the generic SYCL backend. If they fail there in CI, I'll fix that in this PR.\n\n**5.** Thanks, no further benchdnn cases then.\n"
+  },
+  {
+   "author": "dzarukin",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "- Thanks, the semantics source, the matmul.md note and the gtest cover the points.\n- CPU runtime K: since the doc note now states the result for every implementation and `Fixes #6571` closes the issue, could the runtime-K path be fixed in this PR? Dropping the early return in src/cpu/matmul/gemm_f32_matmul.cpp:220 (also bf16 and x8s8s32x) is not enough: the gemm layer returns on `K == 0` without writing C (src/cpu/gemm/gemm.cpp:211, :251), so dst needs an explicit zero accumulator before post-processing.\n- Convolution, deconvolution, inner product: follow-up PRs are fine since they reject IC=0 at creation. Could they be tracked in an issue?\n- Validation on the internal CI, including Intel GPU, will be run once all changes are in.\n"
   }
  ],
- "comment_count": 2,
+ "comment_count": 3,
  "prs": [
   {
    "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
@@ -52,7 +58,17 @@
   "dirtyvanity"
  ],
  "commits": [],
- "forks": [],
+ "forks": [
+  {
+   "fork": "vpirogov/oneDNN",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
  "errors": [],
- "read_at": "2026-12-11T10:09Z"
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T20:11Z"
 }
