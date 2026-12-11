@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/pestphp/pest/issues/1826",
+ "repo": "pestphp/pest",
+ "number": 1826,
+ "title": "[Bug]: browser plugin — missing vendor/pest-plugins.json fails as \"WebSocket client is not connected\" instead of naming the cause",
+ "state": "open",
+ "author": "yeapea",
+ "assoc": "NONE",
+ "created": "2026-08-06",
+ "updated": "2026-10-31",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "nunomaduro"
+  }
+ ],
+ "assignees": [],
+ "body": "> Filed here because `pestphp/pest-plugin-browser` has issues disabled.\n> **Pest:** v5.0.3 · **Plugin:** pest-plugin-browser v5.0.0 · **PHP:** 8.5.8 · **OS:** macOS\n\n### Summary\n\nWhen `vendor/pest-plugins.json` is missing, the plugin never boots, and every browser test fails with\n\n```\nAssertionError: WebSocket client is not connected.\n```\n\nThe message blames the WebSocket. The actual cause is three steps upstream: the plugin was never registered, so `Plugin::boot()` never ran, so the browser TestCase filter was never installed and no connection was ever attempted. Nothing in the failure points a developer at the file that is missing.\n\n### How a developer gets into this state without doing anything unusual\n\n`vendor/pest-plugins.json` is written by the Pest composer plugin's `post-autoload-dump` hook. Composer **disables plugins in root mode**, so an install under `COMPOSER_ALLOW_SUPERUSER=1` — the normal thing to do in a container, and what many CI images do by default — silently skips the hook. The install reports success. `vendor/` looks complete. Every browser test then fails with the message above.\n\nThe recovery is `composer pest:dump-plugins`, which is easy once you know it and essentially undiscoverable from the failure text.\n\n### Measured on v5.0.0\n\nRemoving `vendor/pest-plugins.json` from a working project and re-running one browser file:\n\n```\nFAILED  Tests\\Browser\\MapTest > it renders …   AssertionError\n  WebSocket client is not connected.\n  at tests/Browser/MapTest.php:34\n```\n\nSource: `src/Playwright/Client.php:75`\n\n```php\nassert($this->websocketConnection instanceof WebsocketConnection, 'WebSocket client is not connected.');\n```\n\nThis is already better than it used to be — on v4 the same state produced `Call to a member function sendText() on null`, which said nothing at all. But note that `assert()` is compiled out under `zend.assertions=-1`, which is the recommended production INI and does turn up in CI images. Where that is set, this regresses to exactly the old null dereference.\n\n### Suggested direction\n\nCheck `Plugin::$booted` at the point where a browser test starts and fail with a message naming the cause and the fix, e.g.\n\n> The Pest browser plugin was not booted — `vendor/pest-plugins.json` is missing. This usually means `composer install` ran with plugins disabled (for example under `COMPOSER_ALLOW_SUPERUSER=1`). Run `composer pest:dump-plugins` to regenerate it.\n\nA thrown exception rather than an `assert()` would also survive `zend.assertions=-1`, which the current guard does not.\n\nHappy to open a PR if that shape works for you.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T11:41Z"
+}
