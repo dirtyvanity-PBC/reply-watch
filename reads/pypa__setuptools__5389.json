@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/pypa/setuptools/issues/5389",
+ "repo": "pypa/setuptools",
+ "number": 5389,
+ "title": "[BUG] building on 3.15 for older abi3 interpreters uses incompatible platform-specific suffix",
+ "state": "open",
+ "author": "davidhewitt",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "davidhewitt"
+  },
+  {
+   "name": "Needs Triage",
+   "by": "davidhewitt"
+  }
+ ],
+ "assignees": [],
+ "body": "### setuptools version\n\nsetuptools==84.2.1\n\n### Python version\n\nPython 3.15 (and importing on e.g. 3.11)\n\n### OS\n\nmacOS, Ubuntu\n\n### Additional environment information\n\n_No response_\n\n### Description\n\nDownstream in `setuptools-rust` we have a test which builds an abi3 wheel for Python 3.11 `--py-limited-api=cp311` using the latest CPython .\n\nSince Python 3.15 became the latest CPython this test started failing because [3.15 introduced platform-qualified `abi3-<platform>.so` extension module names](https://github.com/python/cpython/issues/122931). However, the older 3.11 interpreter does not understand the suffix and fails to import the module.\n\nDisclosure: AI was used to assist in the diagnosis and reproduction, but the copy above is my own.\n\n### Expected behavior\n\nBuilding for older interpreter should not select an incompatible extension suffix.\n\n### How to Reproduce\n\nBasic repro can be minified to two files:\n\n```c\n// repro.c\n#define Py_LIMITED_API 0x030B0000\n#include <Python.h>\n\nstatic struct PyModuleDef module = {\n    PyModuleDef_HEAD_INIT,\n    \"abi3_suffix_repro\",\n    NULL,\n    -1,\n    NULL,\n};\n\nPyMODINIT_FUNC PyInit_abi3_suffix_repro(void)\n{\n    return PyModule_Create(&module);\n}\n```\n\n```toml\n# pyproject.toml\n[build-system]\nrequires = [\"setuptools==84.2.1\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[project]\nname = \"abi3-suffix-repro\"\nversion = \"0.1.0\"\nrequires-python = \">=3.11\"\n\n[tool.setuptools]\npy-modules = []\n\n[[tool.setuptools.ext-modules]]\nname = \"abi3_suffix_repro\"\nsources = [\"repro.c\"]\npy-limited-api = true\n```\n\nwith the following instructions to run (using uv to help manage python versions):\n\n```\nuv venv --seed --python 3.15 .build-venv\nuv pip install --python .build-venv/bin/python setuptools==84.2.1 wheel\n.build-venv/bin/python -m pip wheel --no-deps -C--build-option=--py-limited-api=cp311 --wheel-dir dist .\n\nuv venv --seed --python 3.11 .test-venv\nuv pip install --python .test-venv/bin/python dist/*-cp311-abi3-*.whl\n.test-venv/bin/python -m pip show -f abi3-suffix-repro\n.test-venv/bin/python -c 'from importlib.machinery import EXTENSION_SUFFIXES; print(EXTENSION_SUFFIXES, flush=True); import abi3_suffix_repro'\n```\n\nThe failure looks like the below `output` section.\n\n### Output\n\n```console\nName: abi3-suffix-repro\nVersion: 0.1.0\nSummary:\nHome-page:\nAuthor:\nAuthor-email:\nLicense:\nLocation: /Users/david/Dev/setuptools-rust/repro/.test-venv/lib/python3.11/site-packages\nRequires:\nRequired-by:\nFiles:\n  abi3_suffix_repro-0.1.0.dist-info/INSTALLER\n  abi3_suffix_repro-0.1.0.dist-info/METADATA\n  abi3_suffix_repro-0.1.0.dist-info/RECORD\n  abi3_suffix_repro-0.1.0.dist-info/REQUESTED\n  abi3_suffix_repro-0.1.0.dist-info/WHEEL\n  abi3_suffix_repro-0.1.0.dist-info/direct_url.json\n  abi3_suffix_repro-0.1.0.dist-info/top_level.txt\n  abi3_suffix_repro-0.1.0.dist-info/uv_cache.json\n  abi3_suffix_repro.abi3-darwin.so\n['.cpython-311-darwin.so', '.abi3.so', '.so']\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nModuleNotFoundError: No module named 'abi3_suffix_repro'\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pypa/setuptools/pull/5390",
+   "title": "Fix abi3 suffixes for pre-3.15 wheel targets",
+   "state": "open",
+   "author": "LittleChenLiya",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mateyisi-stack/setuptools",
+   "pushed": "2026-11-30",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "exercises/Ex01_Getting_started.ipynb",
+    "exercises/Ex02_Model_evaluation.ipynb",
+    "exercises/Ex03b_Buildings_and_future_climate.ipynb",
+    "exercises/Ex04_Adaptation.ipynb"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T10:13Z"
+}

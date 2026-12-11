@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/pydantic/pydantic/issues/14527",
+ "repo": "pydantic/pydantic",
+ "number": 14527,
+ "title": "Redundant safe_get_annotations() call per field makes collect_dataclass_fields() quadratic on Python 3.14+",
+ "state": "open",
+ "author": "dhjohan",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug V2",
+   "by": "dhjohan"
+  },
+  {
+   "name": "pending",
+   "by": "dhjohan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Initial Checks\n\n- [x] I confirm that I'm using Pydantic V2\n\n### Description\n\n`collect_dataclass_fields()` fetches a base class's annotations once per dataclass field\ninstead of once per base class. At `pydantic/_internal/_fields.py:675`,\n`_typing_extra.safe_get_annotations(base)` runs inside the loop over `dataclass_fields`\nopened at line 674, while `base` only changes in the outer loop at line 669. The call is\nloop-invariant, and the loop body only uses it for an `in` membership check.\n\nOn Python 3.14+, `safe_get_annotations()` delegates to `annotationlib.get_annotations()`\n(`pydantic/_internal/_typing_extra.py:223-224`), and CPython documents that it \"always,\nalways, always returns a freshly-created dict\". Each per-field call therefore copies the\nwhole annotations mapping, making the loop O(F²) in the number of fields. On Python 3.13\nand earlier it is a plain dict lookup, which hides the cost.\n\nThe sibling functions `get_model_type_hints()` (`pydantic/_internal/_typing_extra.py:255`)\nand `get_cls_type_hints()` (`pydantic/_internal/_typing_extra.py:313`) perform the same\nkind of MRO walk and fetch annotations once per base class, outside the per-field loop.\n`pydantic/_internal/_fields.py:675` is the only per-field annotations fetch in\n`pydantic/_internal`, so this looks unintended rather than a deliberate design.\n\nMeasured on CPython 3.14.10, pydantic 2.15.0a0+dev at 5f7bc41, pydantic-core 2.50.0\n(10 repetitions; \"hoisted\" caches the lookup per base class, and the collected fields are\nidentical in both runs):\n\nTimes in ms on CPython 3.14.10, best of 10 runs; `hoisted` = annotations lookup cached\nper base class, `delta` = as-is minus hoisted.\n\n| Fields | As-is (min / median) | Hoisted (min / median) | Delta (min) |\n|-------:|---------------------:|-----------------------:|------------:|\n| 800    | 20.80 / 21.91 ms     | 16.14 / 16.56 ms       | 4.66 ms     |\n| 1600   | 48.95 / 50.65 ms     | 32.65 / 33.15 ms       | 16.30 ms    |\n| 3200   | 125.02 / 128.67 ms   | 64.33 / 66.03 ms       | 60.69 ms    |\n\nThe delta grows ~3.5-3.7x per doubling of fields (the quadratic term), while the hoisted\nrun doubles (linear). Measuring just the repeated lookups at 1600 fields: 1600 lookups\ntake 13.57 ms vs 0.0092 ms for a single lookup; at 3200 fields, 54.56 ms vs 0.0177 ms\n(exactly 4x per doubling).\n\nThe same 100-calls-for-100-fields pattern (1 after hoisting) was confirmed on CPython\n3.15.2 and on the free-threaded 3.14.10t build, where baseline minima at 800/1600/3200\nfields were 18.83/45.40/120.71 ms (3.15) and 30.25/57.75/144.46 ms (3.14t), versus\n14.38/30.64/56.70 ms and 20.35/40.32/80.08 ms after hoisting.\n\nExpected: one annotations lookup per base class.\nObserved: one per field (100 fields -> 100 lookups).\n\nSeparated from #14412 after confirming a distinct failure path in\n`pydantic/_internal/_fields.py:675`.\n\n\n\n### Example Code\n\n```Python\nimport dataclasses\nfrom pydantic import ConfigDict\nfrom pydantic._internal import _fields, _typing_extra\nfrom pydantic._internal._config import ConfigWrapper\n\nreal = _typing_extra.safe_get_annotations\ncalls = 0\n\ndef counting(obj):\n    global calls\n    calls += 1\n    return real(obj)\n\nD = dataclasses.make_dataclass('D', [(f'f{i}', int) for i in range(100)])\n_typing_extra.safe_get_annotations = counting\ntry:\n    _fields.collect_dataclass_fields(D, config_wrapper=ConfigWrapper(ConfigDict()))\nfinally:\n    _typing_extra.safe_get_annotations = real\nprint(f'fields=100, safe_get_annotations calls={calls} (one call per base would be 1)')\n\nOutput:\n\nfields=100, safe_get_annotations calls=100 (one call per base would be 1)\n```\n\n### Python, Pydantic & OS Version\n\n```Text\npydantic version: 2.15.0a0+dev\n        pydantic-core version: 2.50.0\n          pydantic-core build: profile=release pgo=false\n               python version: 3.14.10 (main, Dec  1 2026, 16:02:26) [MSC v.1944 64 bit (AMD64)]\n                     platform: Windows-10-10.0.19045-SP0\n             related packages: typing_extensions-4.16.0\n                       commit: 5f7bc41\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:13Z"
+}
