@@ -240,6 +240,77 @@ class RedOnBase(unittest.TestCase):
         ms.mark_base([j], self.rest(set(), fail=True)[0], read_job=lambda r, u: "", old=old)
         self.assertEqual(j["flags"], ["red"])
 
+    def test_still_red_after_its_rerun_is_ours(self):
+        log = "Install-Module : Response status code does not indicate success: 502 (Bad Gateway)."
+        first = self.red_item("build")
+        first["red"][0]["url"] = "https://github.com/o/r/actions/runs/1/job/10"
+        ms.mark_base([first], self.rest(set())[0], read_job=lambda r, u: log)
+        self.assertEqual(first["flags"], ["red-transient"])
+        old = {"items": [first]}
+        same = self.red_item("build")   # the same job, next sweep: still waiting on the rerun
+        same["red"][0]["url"] = "https://github.com/o/r/actions/runs/1/job/10"
+        ms.mark_base([same], self.rest(set())[0], read_job=lambda r, u: log, old=old)
+        self.assertEqual(same["flags"], ["red-transient"])
+        rerun = self.red_item("build")  # rerun failed again, even with the same 502 text
+        rerun["red"][0]["url"] = "https://github.com/o/r/actions/runs/1/job/11"
+        ms.mark_base([rerun], self.rest(set())[0], read_job=lambda r, u: log, old=old)
+        self.assertEqual(rerun["flags"], ["red"])
+        self.assertTrue(rerun["red"][0]["after_rerun"])
+        later = self.red_item("build")  # stays ours on later sweeps
+        later["red"][0]["url"] = "https://github.com/o/r/actions/runs/1/job/11"
+        ms.mark_base([later], self.rest(set())[0], read_job=lambda r, u: log, old={"items": [rerun]})
+        self.assertEqual(later["flags"], ["red"])
+        pushed = self.red_item("build", head="h2")  # a new push starts fresh
+        pushed["red"][0]["url"] = "https://github.com/o/r/actions/runs/2/job/20"
+        ms.mark_base([pushed], self.rest(set())[0], read_job=lambda r, u: log, old={"items": [rerun]})
+        self.assertEqual(pushed["flags"], ["red-transient"])
+
+    def test_rerun_under_way_is_remembered_and_a_green_one_forgotten(self):
+        log = "Install-Module : Response status code does not indicate success: 502 (Bad Gateway)."
+        job = "https://github.com/o/r/actions/runs/1/job/%d"
+        def sweep(old, conclusion, n, status="COMPLETED"):
+            check = dict(run("build", conclusion, status=status), detailsUrl=job % n)
+            i = ms.assess(pr(baseRefName="main", commits=with_checks(check)), NOW)
+            i["head"] = "h1"
+            ms.mark_base([i], self.rest(set())[0], read_job=lambda r, u: log, old=old and {"items": [old]})
+            self.assertNotIn("running", i)
+            return i
+        first = sweep(None, "FAILURE", 10)
+        self.assertEqual(first["flags"], ["red-transient"])
+        during = sweep(first, None, 11, status="IN_PROGRESS")   # this sweep lands while the rerun runs
+        self.assertEqual(during["flags"], [])
+        failed = sweep(during, "FAILURE", 11)
+        self.assertEqual(failed["flags"], ["red"])
+        self.assertTrue(failed["red"][0]["after_rerun"])
+        again = sweep(sweep(failed, None, 12, status="IN_PROGRESS"), "FAILURE", 12)   # a second rerun: still ours
+        self.assertEqual(again["flags"], ["red"])
+        green = sweep(during, "SUCCESS", 11)                    # the rerun passed: nothing is remembered
+        self.assertNotIn("transient_jobs", green)
+        self.assertEqual(sweep(green, "FAILURE", 12)["flags"], ["red-transient"])
+
+    def test_two_checks_with_one_key_are_not_each_others_rerun(self):
+        log = "Install-Module : Response status code does not indicate success: 502 (Bad Gateway)."
+        def sweep(old, a, b):
+            i = self.red_item("build", "build")   # the same job name in two workflows
+            i["red"][0]["url"], i["red"][1]["url"] = a, b
+            ms.mark_base([i], self.rest(set())[0], read_job=lambda r, u: log, old=old and {"items": [old]})
+            return i
+        first = sweep(None, "https://x/job/1", "https://x/job/2")
+        self.assertEqual(first["flags"], ["red-transient"])
+        self.assertEqual(sweep(first, "https://x/job/1", "https://x/job/2")["flags"], ["red-transient"])
+        self.assertEqual(sweep(first, "https://x/job/2", "https://x/job/1")["flags"], ["red-transient"])
+        rerun = sweep(first, "https://x/job/1", "https://x/job/3")
+        self.assertEqual(rerun["flags"], ["red"])
+        self.assertEqual([bool(c.get("after_rerun")) for c in rerun["red"]], [False, True])
+
+    def test_status_without_a_url_never_counts_as_rerun(self):
+        def sweep(old):
+            i = self.red_item("build")
+            i["red"][0].update(url=None, summary="connection reset by peer")
+            ms.mark_base([i], self.rest(set())[0], read_job=lambda r, u: "", old=old and {"items": [old]})
+            return i
+        self.assertEqual(sweep(sweep(None))["flags"], ["red-transient"])
+
     def test_check_key(self):
         self.assertEqual(ms.check_key("Build (pull_request)"), ms.check_key("build (push)"))
         self.assertEqual(ms.check_key("ci/appveyor/pr"), ms.check_key("ci/appveyor/branch"))
