@@ -341,6 +341,32 @@ class ReadIssue(unittest.TestCase):
                                        "author": "x", "merged": False}])
         self.assertEqual(got["comment_count"], 2)
 
+    def test_pr_reviews_and_inline_comments_are_read(self):  # mssql-django 641, 2026-12-11
+        it = issue(8, user={"login": "us"}, body="fix", pull_request={"url": "x"})
+        reviews = [{"user": {"login": "copilot-pull-request-reviewer[bot]"}, "author_association": "NONE",
+                    "state": "COMMENTED", "submitted_at": "2026-12-08T00:40:00Z", "body": "2 comments",
+                    "html_url": "https://github.com/o/r/pull/8#pullrequestreview-1"}]
+        inline = [{"id": 11, "user": {"login": "copilot-pull-request-reviewer[bot]"}, "path": "mssql/operations.py",
+                   "line": 634, "created_at": "2026-12-08T00:40:00Z", "body": "escape the apostrophe",
+                   "html_url": "https://github.com/o/r/pull/8#discussion_r11"},
+                  {"id": 12, "in_reply_to_id": 11, "user": {"login": "us"}, "original_line": 630,
+                   "path": "mssql/operations.py", "created_at": "2026-12-08T01:00:00Z", "body": "fixed"}]
+        get, calls = self.fake({"/repos/o/r/issues/8/comments": [], "/repos/o/r/issues/8/timeline": [],
+                                "/repos/o/r/pulls/8/reviews": reviews, "/repos/o/r/pulls/8/comments": inline,
+                                "/repos/o/r/issues/8": it})
+        got = h.read_issue("https://github.com/o/r/pull/8", None, get=get)
+        self.assertEqual(got["reviews"][0]["state"], "COMMENTED")
+        self.assertEqual([(c["id"], c["in_reply_to"], c["line"]) for c in got["review_comments"]],
+                         [(11, None, 634), (12, 11, 630)])
+        self.assertEqual(got["review_comments"][0]["body"], "escape the apostrophe")
+
+    def test_an_issue_reads_no_pr_lists(self):
+        get, calls = self.fake({"/repos/o/r/issues/7/comments": [], "/repos/o/r/issues/7/timeline": [],
+                                "/repos/o/r/issues/7": issue(7)})
+        got = h.read_issue("https://github.com/o/r/issues/7", None, get=get)
+        self.assertEqual((got["reviews"], got["review_comments"]), ([], []))
+        self.assertFalse([c for c in calls if "/pulls/" in c])
+
     def test_fork_commits_forks_and_branch_named_prs_are_read(self):  # mypyllant 497/542, 2026-12-11
         it = issue(497, user={"login": "rep"}, body="refresh token reuse exceeded", created_at="2026-09-26T10:00:00Z")
         sha = "4548aae0d1f0c5c4f2f0a1b2c3d4e5f60718293a"
