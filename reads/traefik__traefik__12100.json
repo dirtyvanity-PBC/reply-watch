@@ -1,0 +1,261 @@
+{
+ "url": "https://github.com/traefik/traefik/issues/12100",
+ "repo": "traefik/traefik",
+ "number": 12100,
+ "title": "ProxyProtocol (to the backend) incompatible with Consul Connect with Traefik > 3.5.1",
+ "state": "open",
+ "author": "dani",
+ "assoc": "NONE",
+ "created": "2025-09-26",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "priority/P2",
+   "by": "rtribotte"
+  },
+  {
+   "name": "kind/bug/confirmed",
+   "by": "rtribotte"
+  },
+  {
+   "name": "contributor/waiting-for-feedback",
+   "by": "amazon7737"
+  },
+  {
+   "name": "area/provider/consulcatalog",
+   "by": "rtribotte"
+  },
+  {
+   "name": "contributor/wanted",
+   "by": "rtribotte"
+  }
+ ],
+ "assignees": [],
+ "body": "### Welcome!\n\n- [x] Yes, I've searched similar issues on [GitHub](https://github.com/traefik/traefik/issues) and didn't find any.\n- [x] Yes, I've searched similar issues on the [Traefik community forum](https://community.traefik.io) and didn't find any.\n\n### What did you do?\n\nI have a nginx service exposed by Traefik. This service has to do TLS termination, but also needs to get the client's IP. For this, I configure Traefik to do tls passthrough, and contact the backend with the ProxyProtocolv2\n\n<details>\n<summary>simplified nginx config</summary>\n\n```\n  server {\n    listen 127.0.0.1:8443 ssl proxy_protocol;\n    server_name _;\n    server_tokens off;\n    ssl_certificate       \"/secrets/cert.bundle.pem\";\n    ssl_certificate_key   \"/secrets/cert.bundle.pem\";\n    real_ip_header proxy_protocol;\n  }\n```\n</details>\n\nUp to Traefik 3.5.1, everything was fine. All I had to do was enabling proxyprotocol at the loadbalancer level with these labels\n```\ntraefik.tcp.routers.test.entrypoints=https\ntraefik.tcp.routers.test.tls.passthrough=true\ntraefik.tcp.services.test.loadbalancer.proxyprotocol.version=2\n```\n\nIn Traefik 3.5.2 this was depcrecated, to use a custom serversTransport instead. 3.5.2 was broken (see bug #12055 ) but it was supposed to be fixed in 3.5.3. So, I create a new serverTransport like this (in Traefik config file)\n```yaml\ntcp:    \n  serversTransports:\n    proxyproto-tcp:\n      proxyProtocol:\n        version: 2\n```\nAnd changed my labels accordingly\n```\ntraefik.tcp.routers.test.entrypoints=https\ntraefik.tcp.routers.test.tls.passthrough=true\ntraefik.tcp.services.test.loadbalancer.serverstransport=proxyproto-tcp\n```\nI expect my nginx backend to receive the client's IP with the proxyprotocol, just as before\n\n### What did you see instead?\n\nInstead, when trying to reach my service through Traefik, the connection is immediatly closed. Nginx logs the errors\n```\n2025-09-26 12:03:26.334 2025/09/26 14:03:26 [error] 20#20: *108 broken header: \"\u0016\u0003\u0001\u0007\u001f\u0001\u0007\u001b\u0003\u0003m\u001c�E\u0003�8\u001a�y�@?8�\u0019t\u0013��}\u0002is� �3m\u0010�a\fh|�\b+�fZ� ::\u0013\u0001\u0013\u0002\u0013\u0003�+�/�,�0�\u0013�\u0014��/5\u0001\u0006�ZZ\u001b\u0019\u0016my.service.com�\u0001\u0001\u0010\u000e\f\u0002h2\bhttp/1.1D�\u0005\u0003\u0002h2\" while reading PROXY protocol, client: 127.0.0.1, server: 127.0.0.1:8443\n2025-09-26 12:03:26.369 2025/09/26 14:03:26 [error] 20#20: *109 broken header: \"\u0016\u0003\u0001\u0006�\u0001\u0006�\u0003\u0003\u001aߧ1�K�[�[�+�n�C6�Zo#X\u001d. p�\u0018�QX�8H]\u0017�Kg�cA�\" while reading PROXY protocol, client: 127.0.0.1, server: 127.0.0.1:8443\n```\nIt looks like the ProxyProtocol header is still not sent in Traefik 3.5.3. I'm not sure what motivated this change, as everything was simple and working in 3.5.1 (and before). Now, it's harder to configure (you must declare a serversTransport in the config file). And it seems not to be working at all (or maybe I'm missing something but I followed the doc)\n\n### What version of Traefik are you using?\n\nVersion:      3.5.3\nCodename:     chabichou\nGo version:   go1.24.7\nBuilt:        2025-09-26T09:20:06Z\nOS/Arch:      linux/amd64\n\n\n### What is your environment & configuration?\n\n```yaml\n# (paste your configuration here)\n```\n\nAdd more configuration information here.\n\n\n### If applicable, please paste the log output in DEBUG level\n\n_No response_",
+ "comments": [
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2025-09-26",
+   "body": "Some more info : I'm using all this using consulcatalog provider, and enabling the consulcatalog.connect. After enabling DEBUG log on Traefik, I can see that when using consulconnect, Traefik automatically creates a serversTransport per service, to configure the TLS part. And afaik, there's no way to customize or override this server transport\n```\n\"tls-default-dc1-test\":{\"tls\":{\"insecureSkipVerify\":true,\"peerCertURI\":\"spiffe:///ns/default/dc/dc1/svc/test\",\"serverName\":\"default-dc1-test\"}}\n```\n```\n\"test\":{\"loadBalancer\":{\"servers\":[{\"address\":\"10.99.9.10:29826\",\"tls\":true}],\"serversTransport\":\"tls-default-dc1-test\"}}\n```\n\nSo it seems ProxyProtocol cant be used at all anymore in this situation. This would really be problematic for me."
+  },
+  {
+   "author": "rtribotte",
+   "assoc": "MEMBER",
+   "date": "2025-09-26",
+   "body": "Hi @dani,\n\nThanks for reporting this, and sorry for the inconvenience.\n\nThe fix for #12055 only fixed the value transmitted into the proxy protocol header.\n\nIf we correctly understand your situation, the serverTransport created automatically for ConsulCatalog Connect isn't customizable and doesn't allow you to enable proxy protocol.\n\nThe option on the load balancer is only deprecated and still functional; does it work when using it?"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2025-09-26",
+   "body": "Nop, using the traefik.tcp.services.test.loadbalancer.proxyprotocol.version=2 label isn't working anymore with Traefik > 3.5.1"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2025-09-26",
+   "body": "After some more tests : I can get the new way to configure ProxyProtocol to work (using a custom serversTransport defined in my dynamic configuration file) only if I disable consul connect (with traefik.consulcatalog.connect=false label). When connect is enabled, the label traefik.tcp.services.test.loadbalancer.serverstransport is ignored, and a default serversTransport is used instead (and this default transport doesn't have proxyprotocol set of course). So this new way to configure ProxyProtocol at the serversTransport level only (instead of the loadbalancer as before) breaks consul connect integration.\n"
+  },
+  {
+   "author": "rtribotte",
+   "assoc": "MEMBER",
+   "date": "2025-09-26",
+   "body": "@dani Thanks again for the report, we identified the bug. As you cannot configure the serversTransport created by the ConsulCatalog provider, and because the serversTransport configuration has the precedence over the load-balancer configuration, there is no way to enable proxy protocol (when using Consul Connect)."
+  },
+  {
+   "author": "rtribotte",
+   "assoc": "MEMBER",
+   "date": "2025-10-02",
+   "body": "Thanks for the bug report, we were able to reproduce it. We would love community support to address it.\n\nWe think some extra conf should be made available at the Connect configuration level to allow configuring Proxy Protocol for the ServersTransport created by Traefik.\n\nIf you or another community member would like to build it, let us know, and we will work with you to make sure you have all the information needed so that it can be merged.  \n\nDon’t forget to check out the [contributor docs](https://doc.traefik.io/traefik/contributing/submitting-pull-requests/) and to link the PR to this issue.\nIf not, we will leave the issue open to any interested community member.\n"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2025-10-02",
+   "body": "I unfortunatly have no Golang skills. I'm kinda stuck for now, I have to keep Traefik v3.5.1"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2025-10-02",
+   "body": "Couldn't Traefik keep the old loadbalancer.proxyprotocol.version label way of configuring ProxyProtocol when used with consul connect, instead of relying on the serversTransport ?"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2026-07-28",
+   "body": "If I were to look at this, would something like this be OK ?\n```\ntraefik.consulcatalog.connect.proxyProtocol.version=2\n```\n\nWith proxyProtocol.value\n- Absent = default, no ProxyProtocol enabled\n- Having a value of 1 or 2, enable the corresponding ProxyProtocol version\n- Any other value : log an error, no ProxyProtocol enabled\n"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2026-07-29",
+   "body": "I'm looking into this. I've applied this patch (against 3.7.9, I know I'd have to rebase on master to create a proper pull request)\n<details>\n<summary>consul_connect_proxyprotocol.diff</summary>\n\n```diff\ndiff --git a/pkg/provider/consulcatalog/connect_tls.go b/pkg/provider/consulcatalog/connect_tls.go\nindex 16456e51a..00fde1f52 100644\n--- a/pkg/provider/consulcatalog/connect_tls.go\n+++ b/pkg/provider/consulcatalog/connect_tls.go\n@@ -81,7 +81,7 @@ func (c *connectCert) tcpServersTransport(item itemData) *dynamic.TCPServersTran\n                item.Name,\n        )\n \n-       return &dynamic.TCPServersTransport{\n+       transport := &dynamic.TCPServersTransport{\n                TLS: &dynamic.TLSClientConfig{\n                        // This ensures that the config changes whenever the verifier function changes\n                        ServerName: fmt.Sprintf(\"%s-%s-%s\", item.Namespace, item.Datacenter, item.Name),\n@@ -94,4 +94,10 @@ func (c *connectCert) tcpServersTransport(item itemData) *dynamic.TCPServersTran\n                        PeerCertURI: spiffeID,\n                },\n        }\n+\n+       if pp := item.ExtraConf.ConsulCatalog.ConnectProxyProtocol; pp != nil {\n+               transport.ProxyProtocol = pp\n+       }\n+\n+       return transport\n }\ndiff --git a/pkg/provider/consulcatalog/label.go b/pkg/provider/consulcatalog/label.go\nindex dd71e9347..0566271f7 100644\n--- a/pkg/provider/consulcatalog/label.go\n+++ b/pkg/provider/consulcatalog/label.go\n@@ -1,6 +1,7 @@\n package consulcatalog\n \n import (\n+       \"github.com/traefik/traefik/v3/pkg/config/dynamic\"\n        \"github.com/traefik/traefik/v3/pkg/config/label\"\n )\n \n@@ -13,6 +14,7 @@ type configuration struct {\n type specificConfiguration struct {\n        Connect bool // <prefix>.consulcatalog.connect is the corresponding label.\n        Canary  bool // <prefix>.consulcatalog.canary is the corresponding label.\n+       ConnectProxyProtocol *dynamic.ProxyProtocol // <prefix>.consulcatalog.connectproxyprotocol.version is the corresponding label.\n }\n \n // getExtraConf returns a configuration with settings which are not part of the dynamic configuration (e.g. \"<prefix>.enable\").\n```\n</details>\n\nWith this applied, I can set a new label\n\n```\ntraefik.tcp.routers.test.entrypoints=https\ntraefik.tcp.routers.test.tls.passthrough=true\ntraefik.consulcatalog.connectproxyprotocol.version=2 # New label added with this patch\n```\n\nI can see that the serversTransport created by Traefik to talk to the backend has the proxyProtocol set\n\n```\n\"tls-default-dc1-test\":{\"proxyProtocol\":{\"version\":2},\"tls\":{\"insecureSkipVerify\":true,\"peerCertURI\":\"spiffe://7291176a-04ef-68b4-e593-d12f3424fda2.consul/ns/default/dc/dc1/svc/test\",\"serverName\":\"default-dc1-test\"}}\n```\n\nYet, when trying to talk to my nginx backend (which is configured to expect ProxyProtocol header) through Traefik, it's failing\n```\n2026/07/29 09:31:38 [error] 26#26: *301 broken header: \"\" while reading PROXY protocol, client: 127.0.0.1, server: 127.0.0.1:8443\n2026/07/29 09:31:38 [error] 26#26: *302 broken header: \"\" while reading PROXY protocol, client: 127.0.0.1, server: 127.0.0.1:8443\n```\n\nIt's different this time, as without this patch (so without Traefik configured to use the ProxyProtocol at all) I was having\n```\n2025/09/26 14:03:26 [error] 20#20: *108 broken header: \"����������m��E��8��y�@?8��t���}�is� �3m��a\fh|��+�fZ� ::�������+�/�,�0������/5���ZZ���my.service.com�����\f�h2�http/1.1D����h2\" while reading PROXY protocol, client: 127.0.0.1, server: 127.0.0.1:8443\n2025/09/26 14:03:26 [error] 20#20: *109 broken header: \"�����������ߧ1�K�[�[�+�n�C6�Zo#X�. p���QX�8H]��Kg�cA�\" while reading PROXY protocol, client: 127.0.0.1, server: 127.0.0.1:8443\n```\n\nIt looks like a ProxyProtocol header is being added, but somehow empty. I'll continue looking into this, but if anyone has an idea of where to look, I'd gladly take some advice\n"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2026-07-29",
+   "body": "Debuging this a bit further : the problem is that adding ProxyProtocol at the serverTransport level won't work with consul connect. Because Traefik adds the ProxyProtocol header during the TLS handshake with Envoy, which breaks the connection. Envoy logs\n```\n2026-07-29 20:52:52.515 [2026-07-29 20:52:52.515][13][debug][connection] [source/common/network/connection_impl.cc:1202] [Tags: \"ConnectionId\":\"154\"] connection in progress\n2026-07-29 20:52:52.515 [2026-07-29 20:52:52.515][13][debug][conn_handler] [source/common/listener_manager/active_tcp_listener.cc:162] [Tags: \"ConnectionId\":\"153\"] new connection from 172.26.64.1:35992\n2026-07-29 20:52:52.515 [2026-07-29 20:52:52.515][13][debug][connection] [source/common/tls/ssl_socket.cc:269] [Tags: \"ConnectionId\":\"153\"] remote address:172.26.64.1:35992,TLS_error:|268435703:SSL routines:OPENSSL_internal:WRONG_VERSION_NUMBER:TLS_error_end\n```\nAnd Traefik logs\n```\n2026-07-29T22:50:30+02:00 ERR Error while dialing backend error=\"TLS handshake failed: remote error: tls: protocol version not supported\"\n```\n\nSeems that before [this commit](https://github.com/traefik/traefik/commit/f9fbcfbb426556fd79ea55645f8d3e4e7cd9b538) which broke the functionnality, the ProxyProtocol header was sent only after the TLS handshake, so the connection could be established with Envoy. "
+  },
+  {
+   "author": "amazon7737",
+   "assoc": "COLLABORATOR",
+   "date": "2026-08-10",
+   "body": "Hey @dani ,\n\nThanks for the debugging.\nfixing it needs both pieces. Could you let us know:\n\n  - whether a Connect-level option enabling PROXY protocol on the auto-created serversTransport, along the lines of the label you proposed, would cover your use case?\n  - whether sending the header after the TLS handshake, inside the TLS tunnel, fixes the Envoy failure in your environment? The current before-handshake behavior would stay the default for regular TLS backends."
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2026-08-10",
+   "body": "Yes, a label in the consulcatalog namespace to configure proxyprotocol in the auto-created serversTranport would cover my need. As for the second point, I think it's what is needed as it would mimic the pre 3.5.1 behavior iiuc. But I wasn't able to test it yet."
+  },
+  {
+   "author": "traefiker",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-10",
+   "body": "Hi! I'm Træfiker :robot: the bot in charge of tidying up the issues.I have to close this one because of its lack of activity :disappointed:Feel free to re-open it or join our [Community Forum](https://community.containo.us/).  "
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2026-10-10",
+   "body": "Last activity was only 2 months old. Could you please reopen ?"
+  },
+  {
+   "author": "amazon7737",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-12",
+   "body": "Hey @dani , \n\nHave you had a chance to test sending the PROXY protocol header after the TLS handshake, inside the Envoy TLS tunnel? If so, did it resolve the connection failure in your environment? Have you found anything else in your investigation since then?"
+  },
+  {
+   "author": "dani",
+   "assoc": "NONE",
+   "date": "2026-10-12",
+   "body": "No, unfortunatly, I didn't managed to modify Traefik to send the proxy protocol header in the inner connection. But IIUC, this was the behavior in Traefik up to 3.5.1, where everything was working"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "I have a fix working that adds an option on the Consul Connect side, as rtribotte was going after. This will have Traefik send the PROXY header after the TLS handshake with the sidecar instead of before. That addresses amazon7737's thought about sending the header after the handshake... regular TLS backends behave the same as today.  I tested it with a real Consul and Envoy sidecar, and the backend saw teh real client IP. I have unit tests written and passing.  What should the label be called?  \"Connect\" is a true/false label.  Would you be happy for me to open a PR? I built it with Claude's help."
+  }
+ ],
+ "comment_count": 18,
+ "prs": [],
+ "claims": [
+  "dirtyvanity"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "eMobility-Innovations/traefik",
+   "pushed": "2026-12-11",
+   "commits": 61,
+   "mentions": [],
+   "files": [
+    ".githooks/pre-push",
+    "REPO-CONTRACT.toml",
+    "cmd/traefik/startup_test.go",
+    "cmd/traefik/traefik.go",
+    "overlay/Dockerfile",
+    "overlay/README.md",
+    "overlay/build-image.sh",
+    "overlay/build-inputs.lock",
+    "overlay/emit-promotion-manifest.sh",
+    "overlay/install-builder.sh",
+    "overlay/promotion-manifest.schema.json",
+    "overlay/reconcile.py",
+    "overlay/tests/builder_install_root_fixture.py",
+    "overlay/tests/check_python_coverage.py",
+    "overlay/tests/fixtures/validate-shell-script-stock.sh",
+    "overlay/tests/test_builder_install_contract.py",
+    "overlay/tests/test_producer_cli.py",
+    "overlay/tests/test_producer_security.py",
+    "overlay/tests/test_promotion_artifact.py",
+    "overlay/tests/test_promotion_manifest.sh",
+    "overlay/tests/test_python_coverage.py",
+    "overlay/tests/test_reconcile.py",
+    "overlay/tests/test_shell_detection.sh",
+    "overlay/tests/test_startup_fixture.py",
+    "overlay/tests/test_validation_bootstrap.sh",
+    "overlay/traefik-readiness-gate",
+    "overlay/validate.sh",
+    "overlay/verify_image_startup.py",
+    "overlay/verify_promotion_artifact.py",
+    "pkg/provider/acme/startup_test.go",
+    "pkg/server/configurationwatcher.go",
+    "pkg/server/configurationwatcher_startup_test.go",
+    "pkg/server/configurationwatcher_test.go",
+    "pkg/server/qlog_tracer.go",
+    "pkg/server/qlog_tracer_nostatfs.go",
+    "pkg/server/qlog_tracer_statfs.go",
+    "pkg/server/qlog_tracer_test.go",
+    "pkg/server/server.go",
+    "pkg/server/server_entrypoint_tcp_http3.go",
+    "pkg/server/server_startup_test.go",
+    "pkg/tls/tlsmanager.go",
+    "pkg/tls/tlsmanager_startup_test.go",
+    "script/validate-shell-script.sh",
+    "verify.sh"
+   ]
+  },
+  {
+   "fork": "Enucatl/traefik",
+   "pushed": "2026-12-10",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/publish.yaml",
+    "README.fork.md",
+    "docs/content/reference/routing-configuration/http/tls/tls-certificates.md",
+    "go.mod",
+    "go.sum",
+    "integration/fixtures/https/clientca/https_2ca2config.toml",
+    "integration/fixtures/https/generate_cert.sh",
+    "integration/fixtures/https/mldsa/ca1.crt",
+    "integration/fixtures/https/mldsa/ca2.crt",
+    "integration/fixtures/https/mldsa/client1.crt",
+    "integration/fixtures/https/mldsa/client1.key",
+    "integration/fixtures/https/mldsa/client2.crt",
+    "integration/fixtures/https/mldsa/client2.key",
+    "integration/fixtures/https/mldsa/client3.crt",
+    "integration/fixtures/https/mldsa/client3.key",
+    "integration/fixtures/https/mldsa/snitest.com.cert",
+    "integration/fixtures/https/mldsa/snitest.com.key",
+    "integration/fixtures/https/mldsa/snitest.org.cert",
+    "integration/fixtures/https/mldsa/snitest.org.key",
+    "integration/https_test.go",
+    "script/test-mldsa-mtls.sh"
+   ]
+  },
+  {
+   "fork": "SatoshiAndKin/traefik",
+   "pushed": "2026-12-08",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    ".github/dependabot.yml",
+    ".github/renovate-upstream.json",
+    ".github/workflows/renovate-upstream.yml",
+    ".github/workflows/security-scan.yml",
+    ".github/workflows/test-unit.yaml",
+    ".github/workflows/validate.yaml",
+    "docs/content/reference/routing-configuration/http/load-balancing/serverstransport.md",
+    "pkg/config/dynamic/http_config.go",
+    "pkg/proxy/httputil/duplex_test.go",
+    "pkg/proxy/httputil/early_response.go",
+    "pkg/proxy/httputil/early_response_test.go",
+    "pkg/proxy/httputil/proxy.go",
+    "pkg/server/service/transport.go",
+    "pkg/server/service/unix_transport_test.go",
+    "upstream-release.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-11T23:47Z"
+}
