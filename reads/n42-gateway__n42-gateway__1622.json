@@ -1,0 +1,22 @@
+{
+ "url": "https://github.com/n42-gateway/n42-gateway/pull/1622",
+ "repo": "n42-gateway/n42-gateway",
+ "number": 1622,
+ "title": "[release-0.15] fix: leave ingress status alone after its class moves to another controller",
+ "state": "open",
+ "author": "jcmoraisjr",
+ "assoc": "MEMBER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [],
+ "assignees": [],
+ "body": "## What this PR does / why we need it\n\nWhen an Ingress moves to another class (for example `spec.ingressClassName` changes from class A to class B), both controllers get the update event. The controller that lost the Ingress still wrote its own load balancer address to `status.loadBalancer.ingress`, so whichever controller wrote last won. If the old one wrote last, the status kept the old address until the new controller restarted, and external-dns pointed the hostname at the wrong load balancer.\n\n`updateIngressStatus` now checks `IsValidIngress` on the freshly read object before writing, so a controller only writes the address status of Ingresses it still owns. Full syncs already filtered by class through `GetIngressList`; this adds the same check to the per-change path.\n\nThe losing controller leaves the status alone rather than clearing it, so it can't race with the new owner's write.\n\nThis fix was found, written and tested by Claude, an AI agent, and checked by a second AI review before opening. A human maintainer of this account oversees the work.\n\n## Which issue(s) this PR fixes\n\nFixes #1608\n\nBackports #1621 from @dirtyvanity \n\n## Release note\n\n* [ ] No release note needed\n* [x] User-visible change, described below\n\nFix the address status of an Ingress that moved to another controller's class: the controller that lost it no longer overwrites the new controller's address.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:44Z"
+}
