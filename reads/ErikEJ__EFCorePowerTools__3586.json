@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/ErikEJ/EFCorePowerTools/pull/3586",
+ "repo": "ErikEJ/EFCorePowerTools",
+ "number": 3586,
+ "title": "Apply efpt.renaming.json column renames to function and stored procedure result classes (CLI)",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [],
+ "assignees": [],
+ "body": "Fixes #3403.\n\nBefore this change, a `Columns` entry under a function or stored procedure in `efpt.renaming.json` was ignored. Only the routine itself got renamed.\n\nWith this change, `ApplyRenamers` copies matching column renames onto the routine's result columns. `Routines/Scaffolder.GenerateProperties` then writes the new property name with `[Column(\"<database name>\")]`, so `SqlQueryRaw`/`FromSql` and the keyless TVF mapping still find the column. A renamed decimal or money column under the data annotations option keeps its existing `[Column(\"<database name>\", TypeName = ...)]` attribute. Columns that aren't renamed are unchanged.\n\nWhat's intentionally not covered:\n• **Procedures with more than one result set.** These are read with Dapper (`reader.Read<T>()`), which ignores `[Column]`. A renamed property would compile but come back empty, so those procedures keep their database column names, as today. I'm happy to handle them separately, for example with a Dapper type map, if you want that.\n• **The VS dialog.** It still drops `Columns` for routines when it saves, which is the Edit UI part of the issue. I left that for a follow-up because I can't test the VSIX on Linux.\n\nAn explicit rename is written as given, the same as table column renames in `ReplacingCandidateNamingService`, and it takes precedence over Pascal-casing.\n\nTests: `RoutineResultColumnRenamingTests` in `NUnitTestCore` covers a renamed function result column, a renamed procedure result column, the decimal annotation case, a multi-result-set procedure (names kept), and a renamer with no matching columns. The rename cases fail on master. `dotnet test src/Core/NUnitTestCore/NUnitTestCore.csproj` passes (278), and `dotnet build src/Core/efcpt.10/efcpt.10.csproj` builds with 0 warnings. I used the .NET 10 SDK on Linux. Once this is in, the wiki section \"Custom renaming with efpt.renaming.json\" could mention routine result columns.\n\nThis change was found, written and tested by Claude, an AI agent, and checked by a second AI review before opening. I oversee the work. Thanks for maintaining EF Core Power Tools!\n",
+ "comments": [
+  {
+   "author": "ErikEJ",
+   "assoc": "OWNER",
+   "date": "2026-12-11",
+   "body": "@dirtyvanity pls address the build errors"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-11",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟡 Changes recommended\n\nA valid efpt.renaming.json value such as `Result-Column` or `class` is emitted directly as a C# property identifier, so the generated result class may not compile; table-column renames are normalized by the usual scaffolding pipeline.\n\n<details open>\n<summary><strong>1 open issue</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Normalize explicit result column names before emitting identifiers](https://github.com/ErikEJ/EFCorePowerTools/pull/3586#discussion_r4892115230) · New\n</details>\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nAdds CLI support for applying `efpt.renaming.json` column renames to function and stored-procedure result classes while preserving database-column mappings and annotations.\n\n**Changes:**\n- Stores renamed routine result-column metadata.\n- Generates renamed properties with `[Column]` mappings.\n- Applies renamers and adds coverage for routine result scenarios.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| src/​Core/​RevEng.Core.Abstractions/​Metadata/​ModuleResultElement.cs | Adds metadata for renamed routine result columns. |\r\n| src/​Core/​RevEng.Core.100/​Routines/​Scaffolder.cs | Generates routine result properties and database-column mappings. |\r\n| src/​Core/​RevEng.Core.100/​ReverseEngineerScaffolder.cs | Applies configured column renamers to routine results. |\r\n| src/​Core/​NUnitTestCore/​RoutineResultColumnRenamingTests.cs | Tests routine result-column renaming and annotation behavior. |\n</details>\n\n<sub>Review effort: Lite</sub>",
+   "url": "https://github.com/ErikEJ/EFCorePowerTools/pull/3586#pullrequestreview-6304266225"
+  }
+ ],
+ "review_comments": [
+  {
+   "id": 4892115230,
+   "in_reply_to": null,
+   "author": "Copilot",
+   "assoc": "CONTRIBUTOR",
+   "path": "src/Core/RevEng.Core.100/Routines/Scaffolder.cs",
+   "line": 101,
+   "date": "2026-12-11",
+   "body": "This path writes `ColumnNamer.NewName` directly as a C# property identifier, bypassing the identifier normalization used by `ScaffoldHelper.GeneratePropertyName`/`CreateIdentifier`. A valid `efpt.renaming.json` value such as `Result-Column` or `class` therefore produces a result class that does not compile, whereas table-column renames are normalized by the normal scaffolding pipeline. Normalize the explicit name before emitting it, while still using the database column name for the mapping attribute.",
+   "url": "https://github.com/ErikEJ/EFCorePowerTools/pull/3586#discussion_r4892115230"
+  }
+ ],
+ "read_at": "2026-12-11T19:38Z"
+}
