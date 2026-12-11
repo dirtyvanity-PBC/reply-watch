@@ -1,0 +1,209 @@
+{
+ "url": "https://github.com/streamlit/streamlit/issues/16388",
+ "repo": "streamlit/streamlit",
+ "number": 16388,
+ "title": "Deleting a widget's session_state key leaves the frontend showing the stale value (backend/frontend divergence for one rerun)",
+ "state": "open",
+ "author": "connortann",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-08-06",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "type:bug",
+   "by": "connortann"
+  },
+  {
+   "name": "area:widgets",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "status:confirmed",
+   "by": "sfc-gh-bnisco"
+  },
+  {
+   "name": "priority:P3",
+   "by": "sfc-gh-bnisco"
+  },
+  {
+   "name": "feature:st.text_input",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "feature:st.session_state",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checklist\n\n- [x] I have searched the [existing issues](https://github.com/streamlit/streamlit/issues) for similar issues.\n- [x] I added a very descriptive title to this issue.\n- [x] I have provided sufficient information below to help reproduce this issue.\n\n### Summary\n\nDeleting a keyed widget's entry from `st.session_state` (e.g. `del st.session_state[\"foo\"]` inside a callback) does not reset the widget, but can lead to an inconsistency between frontend and backend.\n\nThe Python side returns the widget's *default* value for that run, but the frontend keeps displaying the old value, so backend and frontend disagree.\n\nOn the **next** rerun the backend silently re-adopts the stale frontend value, so the deletion is effectively undone.\n\n### Reproducible Code Example\n\n```Python\nimport streamlit as st\n\ntext = st.text_input(\"Foo\", value=\"default\", key=\"foo\")\n\nst.write(\"widget returned:\", repr(text))\n\ndef populate():\n    st.session_state[\"foo\"] = \"hello\"\n\ndef delete():\n    del st.session_state[\"foo\"]\n\nst.button(\"Populate\", on_click=populate)\nst.button(\"Delete\", on_click=delete)\nst.button(\"Noop\")\n\n```\n\n### Steps To Reproduce\n\n1. Run the app.\n2. Click **Populate** (callback sets `st.session_state[\"foo\"] = \"hello\"`). The text input now shows `hello` and `widget returned: 'hello'`.\n3. Click **Delete** (callback runs `del st.session_state[\"foo\"]`).\n4. Observe the text input on screen vs. the `widget returned:` line.\n5. Click **Noop** (any interaction that triggers a plain rerun) and observe again.\n\n### Expected Behavior\n\nThe widget value in the frontent and backend should be consistent. After deleting a widget's key in session state, it should presumably fall back to its default value.\n\n### Current Behavior\n\n- After clicking Delete, the backend returns `widget returned: \"default''` , but the frontend widget still displays `\"hello\"`.\n- After the next rerun (step 5), the backend re-adopts the stale frontend value, and both show `\"hello\"`.\n\n### Screenshot\n\n<img width=\"361\" height=\"307\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/84555ad7-8b24-4ea1-aa42-f46a707562d3\" />\n\n### Is this a regression?\n\n- [ ] Yes, this used to work in a previous version.\n\n### Debug info\n\n- Streamlit version: 1.59.2\n- Python version: 3.14.6\n- Operating System: Ubuntu 22.04\n- Browser: Chromium\n\n\n### Additional Information\n\nLikely related: #5442",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-08-07",
+   "body": "Deleting a keyed widget's entry from `st.session_state` correctly clears backend state and makes the widget return its default for that run, but the frontend is never told to adopt that default. In `SessionState.register_widget`, `widget_value_changed` is only set for programmatic *sets* (`is_new_state_value`), bound/persisted restores, page-scoped drops, and disabled-value discards — not for key deletion. As a result the UI keeps the stale value, and the next rerun's `set_widgets_from_proto` re-imports that frontend value into session state, undoing the delete.\n\n### Related Issues\n\n- https://github.com/streamlit/streamlit/issues/5442 — Near-duplicate (filed as enhancement): deleting a widget key resets the Python return value to the default but leaves the browser widget stuck on the previous selection; the next rerun re-syncs to the stale UI value.\n- https://github.com/streamlit/streamlit/issues/10169 — Related frontend/backend divergence: pending widget edits can remain visible on the client while not being submitted to the backend after programmatic `st.rerun()` / `st.switch_page()`.\n- https://github.com/streamlit/streamlit/issues/9082 — Related session-state/widget sync: widgets in conditional blocks fail to reflect values from `st.session_state` when remounted, another backend-vs-frontend state mismatch.\n\n---\n*This is an automated triage comment using `cursor-grok-4.5-high`. Please verify the suggested labels and related issues.*\n"
+  },
+  {
+   "author": "sahilmathur254",
+   "assoc": "NONE",
+   "date": "2026-08-09",
+   "body": "I’d like to work on this. My proposed scope is to first add an `AppTest` regression covering deletion of a keyed widget from `st.session_state`, its immediate default value, and the following rerun. I would then update the widget-state synchronisation path so the reset value is sent back to the frontend without changing normal programmatic assignments or widget cleanup.\n\nBefore I start, should deleting a keyed widget always reset it to its declared default, or are there cases where removing the key should preserve the current frontend value?"
+  },
+  {
+   "author": "DirkRemmers",
+   "assoc": "NONE",
+   "date": "2026-10-19",
+   "body": "Is there any update on this?"
+  },
+  {
+   "author": "sahilmathur254",
+   "assoc": "NONE",
+   "date": "2026-10-20",
+   "body": "Thanks for checking in, @DirkRemmers. I’m just waiting for a maintainer clarification on the intended behaviour, as asked in my earlier comment: should deleting a keyed widget from `st.session_state` always reset it to its declared default, or are there cases where the current frontend value should be preserved?\n\nOnce that’s clarified, I’d be happy to proceed with the regression test and fix."
+  },
+  {
+   "author": "DirkRemmers",
+   "assoc": "NONE",
+   "date": "2026-10-20",
+   "body": "Thanks for the update! Looking forward to seeing this implemented 😄 !"
+  },
+  {
+   "author": "Trezorro",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "We hit what looks like the same underlying protocol gap, without deleting any key.\n\nWe set widget values server-side through session state, for example when one field's edit recalculates (auto-edits, a user convenience) another field. The new value only reaches the browser at the end of that run. If the user triggers any rerun in that window (a button, an expander toggle, leaving a changed text field), the rerun request still carries the browser's old value for that widget. set_widgets_from_proto adopts it, and the widget's on_change fires with the stale value. The app can't tell this from a deliberate user edit, and the server-side value is lost.\n\nRepro on 1.66.1, with runner.fastReruns both true and false: click A, then C within 2 s. on_change(b) fires with 'old', and b ends up 'old'.\n\n```python\nimport time\nimport streamlit as st\n\nst.session_state.setdefault(\"log\", [])\n\ndef set_b():\n    st.session_state[\"b\"] = \"new\"\n\ndef b_changed():\n    st.session_state[\"log\"].append(f\"on_change(b) fired with {st.session_state['b']!r}\")\n\nst.button(\"A: set b on the server\", on_click=set_b)\nst.button(\"C: any other button\")\ntime.sleep(2)  # a slow script, before b is drawn\nst.session_state.setdefault(\"b\", \"old\")\nst.text_input(\"b\", key=\"b\", on_change=b_changed)\nst.write(\"LOG:\", st.session_state[\"log\"])\n```\n\nAs in the delete case, the server can't tell whether a browser-reported value was written before or after the browser received the server's last write for that widget. Two directions we can think of given how streamlit works currently:\n\n- Echo a write counter. The server sends a counter with each set_value, and the frontend returns, per widget, the last counter it applied. The server drops values that carry an older counter. This is exact, but it changes the proto and every widget's frontend state.\n- Server-side only. After a programmatic set, the server ignores the next incoming value for that widget if it equals the value from before the set. No protocol change, but a user who deliberately sets the old value back within that window is ignored once.\nIs this in scope here, or better as a separate issue for the on_change side?\n\nOur current workaround is to draw the widget under a new key whenever the server changes its value, so a stale value targets a key that is no longer registered. But the downside is thjis triggers component remounts. THat induces some flickering, lost animations for expanders and such. It also just feels hacky."
+  },
+  {
+   "author": "sahilmathur254",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "Thanks for sharing the repro. This sounds related, but since it happens without deleting a key and also triggers `on_change`, it might be worth opening a separate issue and linking it here.\n\nI’d be a little wary of ignoring the next matching value for exactly the reason you mentioned that someone could deliberately change the field back and have that edit dropped.\n\nI’m still waiting for maintainer input on what deleting a widget’s key should do. It would be good to hear their thoughts on how these two cases fit together"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [
+  {
+   "url": "https://github.com/streamlit/streamlit/pull/16453",
+   "title": "[fix] Reset a widget in the browser when its session state key is deleted",
+   "state": "closed",
+   "author": "sfc-gh-bnisco",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "boba-benchmarks/streamlit",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/actions/make_init/action.yml",
+    ".github/workflows/ai-fix-ci-annotations.yml",
+    ".github/workflows/ai-fix-develop-ci.yml",
+    ".github/workflows/ai-fix-flaky-e2e-tests.yml",
+    ".github/workflows/ai-fix-nightly.yml",
+    ".github/workflows/ai-issue-triage.yml",
+    ".github/workflows/ai-pr-review.yml",
+    ".github/workflows/ai-qa-testing.yml",
+    ".github/workflows/ai-test-coverage.yml",
+    ".github/workflows/ai-update-docs.yml",
+    ".github/workflows/autoapprove-dependabot-prs.yml",
+    ".github/workflows/autofix.yml",
+    ".github/workflows/bump-component-v2-lib.yml",
+    ".github/workflows/cherry-pick-to-release-branch.yml",
+    ".github/workflows/cleanup-orphaned-fix-prs.yml",
+    ".github/workflows/cli-regression.yml",
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/community-voting.yml",
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/enforce-pre-commit.yml",
+    ".github/workflows/ensure-relative-imports.yml",
+    ".github/workflows/flaky-js-test-verification.yml",
+    ".github/workflows/flaky-test-verification.yml",
+    ".github/workflows/fork-pr-welcome.yml",
+    ".github/workflows/js-tests.yml",
+    ".github/workflows/js-unit-tests.yml",
+    ".github/workflows/load-testing.yml",
+    ".github/workflows/meta-skill-discovery.yml",
+    ".github/workflows/nightly.yml",
+    ".github/workflows/patch-release-branch-creation.yml",
+    ".github/workflows/performance.yml",
+    ".github/workflows/playwright-changed-files.yml",
+    ".github/workflows/playwright-custom-components.yml",
+    ".github/workflows/playwright.yml",
+    ".github/workflows/pr-preview.yml",
+    ".github/workflows/publish-component-v2-lib.yml",
+    ".github/workflows/python-bare-executions.yml",
+    ".github/workflows/python-tests.yml",
+    ".github/workflows/release-branch-creation.yml",
+    ".github/workflows/release-tag-and-pr-creation.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/require-labels.yml",
+    ".github/workflows/snapshot-autofix.yml",
+    ".github/workflows/snapshot-hygiene.yml",
+    ".github/workflows/spec-validation.yml",
+    ".github/workflows/update-browserslist-db.yml",
+    ".github/workflows/update-emojis-material-icons.yml",
+    ".github/workflows/update-python-lock.yml"
+   ]
+  },
+  {
+   "fork": "good-shepherd-insights/streamlit",
+   "pushed": "2026-12-08",
+   "commits": 91,
+   "mentions": [],
+   "files": [
+    "pyproject.toml",
+    "streamctl/cf-router/DEPLOYED_STACK.md",
+    "streamctl/cf-router/package-lock.json",
+    "streamctl/cf-router/package.json",
+    "streamctl/cf-router/src/conf.ts",
+    "streamctl/cf-router/src/core.ts",
+    "streamctl/cf-router/src/intent.ts",
+    "streamctl/cf-router/src/queue-consumer.ts",
+    "streamctl/cf-router/src/reconcile.ts",
+    "streamctl/cf-router/src/store.ts",
+    "streamctl/cf-router/src/worker.ts",
+    "streamctl/cf-router/systemd/streamctl-routes.service",
+    "streamctl/cf-router/test/core.test.ts",
+    "streamctl/cf-router/test/fixtures/cf_api_key",
+    "streamctl/cf-router/test/fixtures/conf.ts",
+    "streamctl/cf-router/test/fixtures/intent.ts",
+    "streamctl/cf-router/test/fixtures/kv.ts",
+    "streamctl/cf-router/test/fixtures/streamctl.conf",
+    "streamctl/cf-router/test/helpers.ts",
+    "streamctl/cf-router/test/intent.test.ts",
+    "streamctl/cf-router/test/python/conftest.py",
+    "streamctl/cf-router/test/python/helpers.py",
+    "streamctl/cf-router/test/python/test_container_executor.py",
+    "streamctl/cf-router/test/python/test_router_local.py",
+    "streamctl/cf-router/test/store.test.ts",
+    "streamctl/cf-router/test/worker.test.ts",
+    "streamctl/cf-router/tsconfig.json",
+    "streamctl/cf-router/wrangler.toml",
+    "streamctl/cf-streamlit-container/Dockerfile",
+    "streamctl/cf-streamlit-container/app.py",
+    "streamctl/cf-streamlit-container/package-lock.json",
+    "streamctl/cf-streamlit-container/package.json",
+    "streamctl/cf-streamlit-container/src/index.ts",
+    "streamctl/cf-streamlit-container/tsconfig.json",
+    "streamctl/cf-streamlit-container/wrangler.toml",
+    "streamctl/cf_router_local.py",
+    "streamctl/container_executor.py",
+    "streamctl/streamctl",
+    "streamctl/streamctl_api.py",
+    "streamctl/streamctl_core.py",
+    "streamctl/systemd/streamctl-api.service",
+    "streamctl/systemd/streamctl-watch.service",
+    "streamctl/systemd/streamctl-watch.timer",
+    "streamctl/systemd/streamlit@.service",
+    "streamctl/templates/container-index.ts.tmpl",
+    "streamctl/templates/wrangler-container.toml.tmpl"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T08:44Z"
+}

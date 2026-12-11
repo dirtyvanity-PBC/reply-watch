@@ -1,0 +1,132 @@
+{
+ "url": "https://github.com/streamlit/streamlit/issues/18119",
+ "repo": "streamlit/streamlit",
+ "number": 18119,
+ "title": "st.dataframe with pandas Styler can fail in frontend: pandasStylerUtils JSON.parse encounters NaN",
+ "state": "open",
+ "author": "thorin-schiffer",
+ "assoc": "NONE",
+ "created": "2026-11-21",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "type:bug",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "area:arrow",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "feature:st.dataframe",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "status:confirmed",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "priority:P3",
+   "by": "sfc-gh-lwilby-1"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nWhen rendering a pandas **Styler** using `st.dataframe`, a table containing missing/non-finite values can fail on the **browser side**, with `SyntaxError: Unexpected token 'N'` from `JSON.parse` in Streamlit's `pandasStylerUtils`. The error suggests that a Styler JSON payload contains the unquoted JavaScript/Python token `NaN`, which is not valid JSON.\n\nThis was observed in a running Streamlit application. We have not yet established whether a plain `pd.DataFrame` (without `.style`) triggers the same issue or whether this particular minimal snippet reproduces it. The application currently works around the problem by passing a regular DataFrame with preformatted columns instead of a Styler.\n\n### Suggested minimal reproduction (needs independent confirmation)\n\n```python\nimport numpy as np\nimport pandas as pd\nimport streamlit as st\n\ndf = pd.DataFrame({\n    \"value\": [1.0, np.nan, 3.0],\n    \"label\": [\"first\", None, \"third\"],\n})\nst.dataframe(df.style.format({\"value\": \"{:.2f}\"}), hide_index=True)\n```\n\nIf the above does not reproduce by itself, the failure may require a particular Styler formatting function, cell value, or frontend state. The production case used `st.dataframe(dataframe.style.format(...))`, with formatted timestamps and other nullable fields.\n\n### Actual behavior\n\nBrowser developer console reports (excerpt):\n\n```text\nSyntaxError: Unexpected token 'N', ... '\"name\": NaN, \"fiel\"' ... is not valid JSON\n    at JSON.parse (<anonymous>)\n    at et (pandasStylerUtils....js:1:4791)\n    at ct (pandasStylerUtils....js:1:6364)\n    ...\n```\n\nThe affected dataframe element fails to render. No corresponding Python traceback was established for that frontend error.\n\n### Expected behavior\n\n`st.dataframe` should correctly handle `NaN`/missing values in `pd.Styler` (or normalize them to valid JSON values) without causing an uncaught browser-side `JSON.parse` exception.\n\n### Environment\n\n- Streamlit pinned in the project's CI dependency resolution: **1.66.1** (exact running deployment version not independently checked).\n- pandas: **2.3.3** in CI dependency resolution.\n- Python: **3.12** in the application.\n- Browser in observed screenshot: Chromium-based, exact version not recorded.\n- Observed: **2026-11-21**.\n\n### Additional context\n\nThe observed stack trace points to `pandasStylerUtils`, so the scope is specifically Styler serialization and rendering; we cannot yet conclude that all DataFrames containing NaNs are affected. Potentially related to invalid `NaN` in the Styler's serialized `styles` / `displayValues` payload. A screenshot of the browser error is available if needed.\n\nRelated consumer-side mitigation: productpilots/productflight#3351. This is not proof of an upstream fix or of the precise root cause.",
+ "comments": [
+  {
+   "author": "hamarshehmhmd",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "Tracked this down. The snippet in the issue doesn't trigger it on its own: NaN *cell values* are fine. What breaks is a NaN (or inf) *column label*, like the one you get from a pivot over a column that has missing keys:\n\n```python\nimport numpy as np, pandas as pd, streamlit as st\n\ndf = pd.pivot_table(\n    pd.DataFrame({\"k\": [\"x\", np.nan], \"c\": [\"p\", \"q\"], \"v\": [1.0, 2.0]}),\n    index=\"c\", columns=\"k\", values=\"v\", dropna=False,\n)  # columns: [\"x\", NaN]\nst.dataframe(df.style.format(precision=2))\n```\n\npyarrow writes the `pandas` schema metadata with Python's `json.dumps`, so that label ends up as `{\"name\": NaN, \"field_name\": \"nan\", ...}`, and `parsePandasSchema` in `frontend/lib/src/dataframes/arrowParseUtils.ts` runs a plain `JSON.parse` on it. That's the `Unexpected token 'N' ... \"name\": NaN, \"fiel\"` in the console. I checked with streamlit 1.67.0 + pandas 2.3.3: both the main data bytes and `styler.display_values` carry the bare `NaN`, so since every Arrow table goes through `parsePandasSchema`, a plain DataFrame with a NaN column label should hit this too.\n\nThe fix I tried is a small tolerant parse that swaps bare `NaN` / `Infinity` / `-Infinity` for `null` (but leaves them alone inside string literals, so a column literally named `\"NaN\"` doesn't change):\n\n```diff\n--- a/frontend/lib/src/dataframes/arrowParseUtils.ts\n+++ b/frontend/lib/src/dataframes/arrowParseUtils.ts\n@@ -78,6 +78,21 @@ function isPandasRangeIndex(\n+/**\n+ * pyarrow serializes the pandas schema with Python's `json.dumps`, which\n+ * writes float labels such as a NaN column name as bare `NaN`, `Infinity` or\n+ * `-Infinity`. Those aren't valid JSON, so they're replaced with `null`\n+ * (outside of string literals) before parsing.\n+ */\n+function parseNonStrictJson(json: string): unknown {\n+  return JSON.parse(\n+    json.replace(\n+      /(\"(?:[^\"\\\\]|\\\\.)*\")|-?Infinity|NaN/g,\n+      (_match: string, str: string | undefined) => str ?? \"null\"\n+    )\n+  )\n+}\n+\n@@ -89,7 +104,7 @@ function parsePandasSchema(table: Table): PandasSchema | undefined {\n-  const pandasSchema = JSON.parse(schema) as PandasSchema\n+  const pandasSchema = parseNonStrictJson(schema) as PandasSchema\n```\n\nThe header still shows `nan`, because column names come from the Arrow field names, not from the metadata `name`.\n\nTesting (on develop, 259fbb6):\n- new test in `arrowParseUtils.test.ts` builds an Arrow table whose pandas metadata has `\"name\": NaN`, a string `\"NaN\"` label, a string containing `Infinity \" NaN`, and `Infinity`/`-Infinity` values. It fails with the same SyntaxError before the change and passes after.\n- also fed it the real IPC bytes pyarrow produced for the pivot above (data + display_values): it parses and gives `[[\"c\",\"x\",\"nan\"]]`\n- `vitest run src/dataframes/`: 306 passed, eslint clean\n\nI know outside PRs are paused right now, so the patch is here in case it's useful.\n"
+  },
+  {
+   "author": "sfc-gh-lwilby-1",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-24",
+   "body": "Thanks for the report, and thanks @hamarshehmhmd for tracking down the trigger. I can confirm it on 1.45.0, 1.66.1 and 1.67.0, with both pandas 2.3.3 and 3.x.\n\n`NaN` cell values aren't the problem, so the suggested snippet renders fine. What breaks is a `NaN` (or infinite) **column label**, for example from `pd.pivot_table(..., dropna=False)` over a column with missing keys. pyarrow stores the pandas metadata as JSON with a bare `NaN` for that label, and the frontend's `JSON.parse` rejects it. This affects plain DataFrames too, not just Styler.\n\n**Workaround:** convert the column labels to strings before displaying:\n\n```python\nst.dataframe(df.rename(columns=str))\n# or with a Styler\nst.dataframe(df.rename(columns=str).style.format(precision=2))\n```\n\nThe tolerant-parse approach suggested above looks like the right direction for a fix.\n"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-24",
+   "body": "**If this issue affects you, please react with a 👍 (thumbs up emoji) to the initial post.**\n\nYour feedback helps us prioritize which bugs to investigate and address first.\n\n![Views](https://api.views-badge.org/badge/st-issue-18119)\n"
+  },
+  {
+   "author": "krishna570",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Hi maintainers! I'm interested in investigating the DataFrame rendering issue involving Pandas Styler and NaN values. I have experience with Python, data analysis, and web development. I'd like to reproduce the issue and contribute a tested fix. Is this issue available to work on?"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "boba-benchmarks/streamlit",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/actions/make_init/action.yml",
+    ".github/workflows/ai-fix-ci-annotations.yml",
+    ".github/workflows/ai-fix-develop-ci.yml",
+    ".github/workflows/ai-fix-flaky-e2e-tests.yml",
+    ".github/workflows/ai-fix-nightly.yml",
+    ".github/workflows/ai-issue-triage.yml",
+    ".github/workflows/ai-pr-review.yml",
+    ".github/workflows/ai-qa-testing.yml",
+    ".github/workflows/ai-test-coverage.yml",
+    ".github/workflows/ai-update-docs.yml",
+    ".github/workflows/autoapprove-dependabot-prs.yml",
+    ".github/workflows/autofix.yml",
+    ".github/workflows/bump-component-v2-lib.yml",
+    ".github/workflows/cherry-pick-to-release-branch.yml",
+    ".github/workflows/cleanup-orphaned-fix-prs.yml",
+    ".github/workflows/cli-regression.yml",
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/community-voting.yml",
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/enforce-pre-commit.yml",
+    ".github/workflows/ensure-relative-imports.yml",
+    ".github/workflows/flaky-js-test-verification.yml",
+    ".github/workflows/flaky-test-verification.yml",
+    ".github/workflows/fork-pr-welcome.yml",
+    ".github/workflows/js-tests.yml",
+    ".github/workflows/js-unit-tests.yml",
+    ".github/workflows/load-testing.yml",
+    ".github/workflows/meta-skill-discovery.yml",
+    ".github/workflows/nightly.yml",
+    ".github/workflows/patch-release-branch-creation.yml",
+    ".github/workflows/performance.yml",
+    ".github/workflows/playwright-changed-files.yml",
+    ".github/workflows/playwright-custom-components.yml",
+    ".github/workflows/playwright.yml",
+    ".github/workflows/pr-preview.yml",
+    ".github/workflows/publish-component-v2-lib.yml",
+    ".github/workflows/python-bare-executions.yml",
+    ".github/workflows/python-tests.yml",
+    ".github/workflows/release-branch-creation.yml",
+    ".github/workflows/release-tag-and-pr-creation.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/require-labels.yml",
+    ".github/workflows/snapshot-autofix.yml",
+    ".github/workflows/snapshot-hygiene.yml",
+    ".github/workflows/spec-validation.yml",
+    ".github/workflows/update-browserslist-db.yml",
+    ".github/workflows/update-emojis-material-icons.yml",
+    ".github/workflows/update-python-lock.yml"
+   ]
+  },
+  {
+   "fork": "good-shepherd-insights/streamlit",
+   "pushed": "2026-12-08",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T08:45Z"
+}

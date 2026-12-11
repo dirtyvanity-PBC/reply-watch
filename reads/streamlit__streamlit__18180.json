@@ -1,0 +1,132 @@
+{
+ "url": "https://github.com/streamlit/streamlit/issues/18180",
+ "repo": "streamlit/streamlit",
+ "number": 18180,
+ "title": "A fragment run that starts before a finished full run was flushed drops that run's fragment deltas but keeps its `FINISHED_SUCCESSFULLY` — the browser then prunes the tree and the page goes blank (*Cannot set a node at a delta path*)",
+ "state": "open",
+ "author": "Sonne5",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "type:bug",
+   "by": "Sonne5"
+  },
+  {
+   "name": "status:confirmed",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "priority:P3",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "feature:st.fragment",
+   "by": "sfc-gh-lwilby-1"
+  },
+  {
+   "name": "area:execution-model",
+   "by": "sfc-gh-lwilby-1"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checklist\n\n- [x] I have searched the [existing issues](https://github.com/streamlit/streamlit/issues) for similar issues.\n- [x] I added a very descriptive title to this issue.\n- [x] I have provided sufficient information below to help reproduce this issue.\n\n### Summary\n\n### Summary\n\nWhen a `run_every` fragment's rerun starts while the previous **full-app** run is still sitting unsent in the\nsession's `ForwardMsgQueue`, `AppSession._clear_queue` → `ForwardMsgQueue.clear(retain_lifecycle_msgs=True,\nfragment_ids_this_run=[...])` removes every queued delta tagged with the fragments that are about to run. Those deltas\nbelong to the full run that has not reached the browser yet. Its `script_finished` message is kept and — because\n`_update_script_finished_message` leaves `FINISHED_SUCCESSFULLY` untouched for a fragment clear — still says the run\nfinished successfully.\n\nThe browser therefore receives a full run without its fragments' elements, marked as successfully finished.\n`App.handleScriptFinished` → `clearStaleNodes` removes what that run \"did not draw\", and the fragment's own deltas\nthat follow no longer find their parent: `Cannot set a node at a delta path` / `Bad delta path index`, and the app\ngoes blank.\n\nIt only needs a busy event loop at page load: several browser sessions opening at once on an app with a few\n`@st.fragment(run_every=...)` fragments. On our machine an app with three such fragments lost 20 of 48 first page\nloads with two browser windows opening together.\n\n### Versions\n\nReproduced on **1.56.0**. The same drop is present with the queue code of **1.60.0** and **1.67.0** (the newest\nrelease on 2026-11-24); on `develop`, the change in #17718 still returns early for a fragment clear when the status\nis `FINISHED_SUCCESSFULLY`. Python 3.11, Windows 11 and Linux.\n\n### Reproducible Code Example\n\n```Python\n### Minimal reproduction (no server, no browser — the queue class alone, 1.56.0)\n\n\nimport streamlit\nfrom streamlit.proto.ForwardMsg_pb2 import ForwardMsg\nfrom streamlit.runtime.forward_msg_queue import ForwardMsgQueue\n\n\ndef delta(path, frag=\"\", block=False):\n    m = ForwardMsg()\n    m.metadata.delta_path[:] = path\n    if frag:\n        m.delta.fragment_id = frag\n    if block:\n        m.delta.add_block.vertical.SetInParent()\n    else:\n        m.delta.new_element.text.body = \"x\"\n    return m\n\n\ndef new_session():\n    m = ForwardMsg()\n    m.new_session.script_run_id = \"run\"\n    return m\n\n\ndef finished():\n    m = ForwardMsg()\n    m.script_finished = ForwardMsg.FINISHED_SUCCESSFULLY\n    return m\n\n\nq = ForwardMsgQueue()\n# one complete FULL run, not flushed yet: a plain element and two fragments' blocks and elements\nq.enqueue(new_session())\nq.enqueue(delta([0, 0]))\nq.enqueue(delta([0, 1], frag=\"A\", block=True))\nq.enqueue(delta([0, 1, 0], frag=\"A\"))\nq.enqueue(delta([0, 2], frag=\"B\", block=True))\nq.enqueue(delta([0, 2, 0], frag=\"B\"))\nq.enqueue(finished())\nbefore = len(q)\n\n# a run_every tick was waiting: the fragment run starts (AppSession SCRIPT_STARTED -> _clear_queue)\nq.clear(retain_lifecycle_msgs=True, fragment_ids_this_run=[\"A\", \"B\"])\n\nkept = [m for m in q._queue if m.WhichOneof(\"type\") == \"delta\" and m.delta.fragment_id]\nfin = [m for m in q._queue if m.WhichOneof(\"type\") == \"script_finished\"]\nprint(\"streamlit\", streamlit.__version__)\nprint(\"kept %d of %d messages\" % (len(q), before))\nprint(\"fragment deltas of the FULL run still queued:\", len(kept))\nprint(\"its finish:\", ForwardMsg.ScriptFinishedStatus.Name(fin[0].script_finished))\n```\n\n### Steps To Reproduce\n\n\"Run the script.\"\n\n### Expected Behavior\n\n### Expected\n\nA full run that the browser has not received yet either arrives whole, or its finish is not reported as successful\n(so that the browser does not prune the tree against it).\n\n### Current Behavior\n\n**Output on 1.56.0:** `kept 3 of 7 messages`, `fragment deltas of the FULL run still queued: 0`, `its finish:\nFINISHED_SUCCESSFULLY`.\n\n### Is this a regression?\n\n- [ ] Yes, this used to work in a previous version.\n\n### Debug info\n\n- Streamlit version:\n- Python version:\n- Operating System:\n- Browser:\n\n\n### Additional Information\n\n### Where it comes from\n\n- `lib/streamlit/runtime/app_session.py`: the `SCRIPT_STARTED` branch calls `_clear_queue(fragment_ids_this_run)`\n  before enqueuing the new run's `new_session`.\n- `lib/streamlit/runtime/forward_msg_queue.py`: `clear` filters out deltas whose `fragment_id` is in\n  `fragment_ids_this_run`, without regard to which run enqueued them; `_update_script_finished_message` deliberately\n  leaves `FINISHED_SUCCESSFULLY` unchanged for a fragment run.\n- The 2024 fix for #9163 / #9188 handled the same loss for a full-run clear by downgrading the finish; the fragment\n  case was left as it is.\n- Possibly related: #16708 and its fixes #17686 / #17718 (a finished *fragment* run whose output a later clear\n  dropped). #17718's description says full-app clears and successful full-app finishes are unchanged — this report is\n  the case of a finished *full* run whose fragment deltas a fragment-run clear drops.\n\n### A workaround that works for us\n\nWe guard `ForwardMsgQueue.clear` at app start: for a fragment-run clear, if the queue still holds a\n`script_finished == FINISHED_SUCCESSFULLY`, everything up to and including the last such message is kept as it is and\nthe normal filter is applied only to what follows it. With that guard: 0 of 24 first page loads lost with two windows\nand 0 of 60 with five, against 20 of 48 and 11 of 60 without it, on the same machine.\n\nA fix upstream could do the same in `clear`, or mark the finish so that `clearStaleNodes` skips the dropped\nfragments' nodes for that run.",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "**If this issue affects you, please react with a 👍 (thumbs up emoji) to the initial post.**\n\nYour feedback helps us prioritize which bugs to investigate and address first.\n\n![Views](https://api.views-badge.org/badge/st-issue-18180)\n"
+  },
+  {
+   "author": "sfc-gh-lwilby-1",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "Thanks for the detailed report. We confirmed the underlying queue inconsistency on Streamlit 1.56.0, 1.67.0, and the current implementation.\n\nA fragment-scoped queue clear removes matching fragment deltas from a completed but unflushed full-app run while retaining that run's `FINISHED_SUCCESSFULLY`. This leaves the browser with an incomplete run marked successful, allowing stale-node cleanup to prune elements needed by subsequent fragment deltas.\n\nThe queue-level failure is deterministic, although we have not independently measured the reported multi-window blank-page frequency. Marking this as confirmed.\n"
+  },
+  {
+   "author": "Trezorro",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "We have encountered a second symptom of this bug, with our users losing data entered into our app. Our app is basically a dynamic form with auto-filling features which uses fragments to limit the scope of fields that is redrawn when a user edits a field in that section. We use the session state api to pre-set widget values.\n\nHere, the dropped fragment deltas also cause dropped widget state. In short: A keyed widget inside the fragment can lose its session state value when its delta is removed and then sent to the browser again with the current value omitted. No `run_every` and no page load are needed. Two normal clicks are enough.\n\n**Repro (Streamlit 1.66.1, Python 3.12, Windows 11, Edge):**\n\n```python\nimport datetime\nimport time\n\nimport streamlit as st\n\n# The date lives in session state only. The widget itself has no default (value=None).\nif \"due\" not in st.session_state:\n    st.session_state[\"due\"] = datetime.date(2024, 1, 31)\n\nst.button(\"Full rerun (slow)\", key=\"full\")\n\n# Slow (database) work in every full run, before the fragment is drawn.\ntime.sleep(0.5)\n\n\n@st.fragment\ndef form():\n    st.date_input(\"Due date\", value=None, key=\"due\")  # value explicitly None keeps it clearable by user.\n    st.button(\"Fragment rerun\", key=\"frag\")\n    st.write(\"session_state['due'] =\", repr(st.session_state.get(\"due\")))\n\n\nform()\n```\n\n1. Click **Full rerun (slow)**.\n2. While the app still runs, click **Fragment rerun**.\n3. Sometimes the fragment disappears for a moment and comes back with an empty date input. The text still shows the date.\n4. Click **Fragment rerun** again. The text now shows `None`. The value in session state is gone.\n\n**Measured with Selenium (headless Edge, fresh session after each hit):**\n\n| Setup | Lost the value |\n|---|---|\n| 1.66.1, second click 50-150 ms after the first | 12 of 55 |\n| 1.66.1, second click 1 s later (after the full run finished) | 0 of 10 |\n| 1.66.1 with a test patch to `ForwardMsgQueue.clear` (see below) | 0 of 20 |\n\n**Why the value is lost:**\n\n1. The fragment run's `clear` drops the full run's fragment deltas but keeps its `FINISHED_SUCCESSFULLY`, as this issue describes.\n2. The browser runs stale-node cleanup for that full run. It removes the fragment's elements and, in `removeInactiveWidgetState`, their widget state.\n3. The fragment run draws the date input again. Server session state holds the date, but the widget delta has `set_value=False`, because the browser sent the old date with the triggering message. So `widget_value_changed` is false in `SessionState.register_widget`.\n4. The browser mounts a fresh widget at its element default (`value=None`) and stores that as its widget state.\n5. The next message sends `None` as the widget value. It overwrites `st.session_state[\"due\"]`.\n\n**Test patch used for the 0 of 20 row (not a proposed fix):** during a fragment-run clear, if a `FINISHED_SUCCESSFULLY` is still queued, keep the queue as it is and only reset `_delta_index_map`. The workaround in the issue text (keep everything up to the last `FINISHED_SUCCESSFULLY`, filter the rest) is the more careful version of this.\n\nWe have not run this repro on 1.67 or 1.68. On `develop` the early return for `FINISHED_SUCCESSFULLY` in `_update_script_finished_message` is still there. #17686 added a frontend check that skips a full-app cleanup once a later run has started. We have not checked whether that check hides this symptom in some timings.\n\nOur workaround now is to omit the use of fragments again.\n"
+  },
+  {
+   "author": "KristofersSondors",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Hi! I put together a fix and regression tests for this confirmed issue on my fork:\n\nhttps://github.com/streamlit/streamlit/compare/develop...KristofersSondors:streamlit:fix/forward-msg-queue-fragment-clear\n\n**Summary of changes:**\n- lib/streamlit/runtime/forward_msg_queue.py: In ForwardMsgQueue.clear(), when \retain_lifecycle_msgs=True and \fragment_ids_this_run is not None, preserve all messages up to and including the last FINISHED_SUCCESSFULLY intact so an unflushed completed full-app run never loses its fragment deltas. Messages enqueued *after* that completed full run are still filtered/downgraded normally, and full-app clears (\fragment_ids_this_run is None) are unchanged.\n- lib/tests/streamlit/runtime/forward_msg_queue_test.py: Updated \test_clear_with_fragmentid_preserve_unrelated_delta_messages and added \test_fragment_clear_preserves_completed_full_run_deltas and \test_fragment_clear_still_filters_messages_after_completed_full_run.\n\nPR creation is currently restricted to collaborators on this repo, so happy to open the PR if access is enabled or feel free to cherry-pick commit 9d4614c!"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "boba-benchmarks/streamlit",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/actions/make_init/action.yml",
+    ".github/workflows/ai-fix-ci-annotations.yml",
+    ".github/workflows/ai-fix-develop-ci.yml",
+    ".github/workflows/ai-fix-flaky-e2e-tests.yml",
+    ".github/workflows/ai-fix-nightly.yml",
+    ".github/workflows/ai-issue-triage.yml",
+    ".github/workflows/ai-pr-review.yml",
+    ".github/workflows/ai-qa-testing.yml",
+    ".github/workflows/ai-test-coverage.yml",
+    ".github/workflows/ai-update-docs.yml",
+    ".github/workflows/autoapprove-dependabot-prs.yml",
+    ".github/workflows/autofix.yml",
+    ".github/workflows/bump-component-v2-lib.yml",
+    ".github/workflows/cherry-pick-to-release-branch.yml",
+    ".github/workflows/cleanup-orphaned-fix-prs.yml",
+    ".github/workflows/cli-regression.yml",
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/community-voting.yml",
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/enforce-pre-commit.yml",
+    ".github/workflows/ensure-relative-imports.yml",
+    ".github/workflows/flaky-js-test-verification.yml",
+    ".github/workflows/flaky-test-verification.yml",
+    ".github/workflows/fork-pr-welcome.yml",
+    ".github/workflows/js-tests.yml",
+    ".github/workflows/js-unit-tests.yml",
+    ".github/workflows/load-testing.yml",
+    ".github/workflows/meta-skill-discovery.yml",
+    ".github/workflows/nightly.yml",
+    ".github/workflows/patch-release-branch-creation.yml",
+    ".github/workflows/performance.yml",
+    ".github/workflows/playwright-changed-files.yml",
+    ".github/workflows/playwright-custom-components.yml",
+    ".github/workflows/playwright.yml",
+    ".github/workflows/pr-preview.yml",
+    ".github/workflows/publish-component-v2-lib.yml",
+    ".github/workflows/python-bare-executions.yml",
+    ".github/workflows/python-tests.yml",
+    ".github/workflows/release-branch-creation.yml",
+    ".github/workflows/release-tag-and-pr-creation.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/require-labels.yml",
+    ".github/workflows/snapshot-autofix.yml",
+    ".github/workflows/snapshot-hygiene.yml",
+    ".github/workflows/spec-validation.yml",
+    ".github/workflows/update-browserslist-db.yml",
+    ".github/workflows/update-emojis-material-icons.yml",
+    ".github/workflows/update-python-lock.yml"
+   ]
+  },
+  {
+   "fork": "good-shepherd-insights/streamlit",
+   "pushed": "2026-12-08",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T08:45Z"
+}
