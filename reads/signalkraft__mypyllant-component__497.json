@@ -1,0 +1,27 @@
+{
+ "url": "https://github.com/signalkraft/mypyllant-component/issues/497",
+ "repo": "signalkraft/mypyllant-component",
+ "number": 497,
+ "title": "Concurrent commands cause parallel token refresh -> Keycloak revokes session (\"refresh token reuse exceeded\"), entities unavailable without reauth",
+ "state": "open",
+ "author": "VetteLuc",
+ "assoc": "NONE",
+ "created": "2026-09-26",
+ "updated": "2026-09-26",
+ "labels": [],
+ "assignees": [],
+ "body": "### Before submitting a new issue\n\n- [x] I'm running the latest release (v0.9.19, myPyllant 0.9.18) on Home Assistant 2026.9.3\n- [x] I've checked known issues and the Vaillant Health page\n\n### Problem description\n\nConcurrent write commands can make the integration refresh the same OAuth refresh token twice in parallel. Vaillant's Keycloak then revokes the whole session, and all climate entities go `unavailable` until the config entry is reloaded. The config entry stays `loaded` and no reauth/repair issue is raised, so it fails silently (in my case for ~16 hours).\n\n**Cause (as far as I can tell):** `ensure_token_refresh` (`decorators.py`) calls `coordinator._refresh_session()` before every command, and `_refresh_session()` (`coordinator.py`) has no lock. When two `set_hvac_mode` calls start at the same moment (e.g. two automations triggered by the same state change, or one `climate.set_hvac_mode` targeting two zones, which HA runs concurrently) and the token is within the 180 s refresh window, both call `api.refresh_token()` with the same refresh token.\n\n**Sequence in the logs (00:00:01, three automations fired by the same helper change):**\n1. `400 invalid_grant: \"Maximum allowed refresh token reuse exceeded\"`\n2. then on every call: `400 invalid_grant: \"Session doesn't have required client\"`\n3. coordinator: `Error fetching myVAILLANT data: ... Session doesn't have required client`, and the entities become `unavailable`\n\nA reload of the config entry (fresh login) fixes it immediately.\n\n### Suggested fix\n\nSerialize token refreshes, e.g. an `asyncio.Lock` in `_refresh_session()` that re-checks `oauth_session_expires` after acquiring the lock, so a second caller reuses the token the first one just obtained. It would also help to raise `ConfigEntryAuthFailed` (reauth) on `invalid_grant`, so the failure is visible in HA.\n\n**Workaround on my side:** all write commands now go through one script with `mode: queued`, plus a watchdog that reloads the entry when a zone stays `unavailable` for 10 minutes.\n\n### Logs\n\n```\n400, message='Bad Request, response was: {\"error\":\"invalid_grant\",\"error_description\":\"Maximum allowed refresh token reuse exceeded\"}', url='https://identity.vaillant-group.com/auth/realms/vaillant-belgium-b2c/protocol/openid-connect/token'\n  File \"/config/custom_components/mypyllant/decorators.py\", line 9, in wrapper\n    await self.coordinator._refresh_session()\n  File \"/config/custom_components/mypyllant/coordinator.py\", line 141, in _refresh_session\n    await self.api.refresh_token()\n\n400, message='Bad Request, response was: {\"error\":\"invalid_grant\",\"error_description\":\"Session doesn't have required client\"}', url='https://identity.vaillant-group.com/auth/realms/vaillant-belgium-b2c/protocol/openid-connect/token'\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/signalkraft/mypyllant-component/pull/542",
+   "title": "Serialize token refreshes across coordinators",
+   "state": "closed",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "read_at": "2026-12-11T06:21Z"
+}
