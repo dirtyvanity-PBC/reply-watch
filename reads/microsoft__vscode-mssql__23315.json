@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/microsoft/vscode-mssql/issues/23315",
+ "repo": "microsoft/vscode-mssql",
+ "number": 23315,
+ "title": "[Bug]: Query Profiler intermittently duplicates or drops captured events",
+ "state": "open",
+ "author": "Benjin",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Benjin"
+  },
+  {
+   "name": "Triage: Needed",
+   "by": "Benjin"
+  },
+  {
+   "name": "Team-filed (internal)",
+   "by": "aasimkhan30"
+  },
+  {
+   "name": "Area - Query Profiler",
+   "by": "Benjin"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nExpected every batch run against the server to appear in a running Query Profiler session exactly once: one `sql_batch_starting` and one `sql_batch_completed` event per batch.\n\nInstead, the events grid sometimes duplicates or drops events for the same batch. Each of these was observed in the nightly E2E run (#23298, run 44172093157) and in local runs:\n\n- A batch showed **two `sql_batch_starting` rows and no `sql_batch_completed` row**, even after waiting 60 seconds.\n- A batch showed **none of its events**, while the session kept receiving other events (status bar: `Running | 0/42 events` with a quick filter on the batch's unique text).\n- In another attempt, **every event for each batch appeared twice** (two starting and two completed rows per batch).\n- With two sessions running, one session **missed a batch** that ran after the other session stopped.\n\nThis is intermittent: the same tests pass on other runs. The E2E tests that cover these scenarios (`profiler.spec.ts`, \"Captured events\") are tagged `@flaky` until this is resolved. Earlier manual testing also showed duplicate events, so this does not appear to be test-only.\n\n### Steps to Reproduce\n\n1. Connect to SQL Server 2025 and run **Launch Query Profiler** from the server node in Object Explorer, using the `TSQL_OnPrem` template.\n2. Set the quick filter to a unique marker string.\n3. Run `SELECT '<marker>' AS marker;` against a user database a few times, as separate batches.\n4. Observe the grid: some batches are missing, have a duplicated starting event without a completed event, or show every event twice.\n\nIt reproduces more often on a busy server (the E2E server runs other suites concurrently). The events come from SQL Tools Service polling the XEvent session, so the duplication or loss may happen in that polling rather than in the grid.\n\n### Affected Area\n\n- [ ] Connection dialog (SQL Server | Azure browse/Fabric browse)\n- [ ] Query editor\n- [ ] Query results panel\n- [ ] Object Explorer\n- [ ] GitHub Copilot integration\n- [ ] Preview/Edit data\n- [ ] Table Designer\n- [ ] Schema Designer\n- [ ] Schema Compare\n- [ ] Local SQL Server Container provisioning\n- [ ] SQL database in Fabric provisioning\n- [ ] DACPAC/BACPAC export/import\n- [ ] SQL Database projects\n- [ ] Query Plan Visualizer\n- [x] Other (please describe below)\n\n### If you selected \"Other\", please describe the affected area\n\nQuery Profiler (Extended Events sessions)\n\n### Environment Information\n\n- VS Code Version: 1.146.0\n- MSSQL Extension Version: 1.49.0 (pre-release build from #23298)\n- Operating System: Ubuntu (GitHub Actions `ubuntu-latest`); also seen locally on macOS\n- Connection Type: SQL Server 2025 (`mcr.microsoft.com/mssql/server:2025-latest` container)\n\n### Confirmation\n\n- [x] I have searched existing issues and couldn't find a match\n- [ ] I want to work on this issue",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:22Z"
+}

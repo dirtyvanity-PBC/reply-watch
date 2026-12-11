@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/microsoft/vscode-mssql/issues/23332",
+ "repo": "microsoft/vscode-mssql",
+ "number": 23332,
+ "title": "MSSQL extension activates when the GitHub Copilot window opens",
+ "state": "open",
+ "author": "Benjin",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Benjin"
+  },
+  {
+   "name": "Area - GitHub Copilot",
+   "by": "aasimkhan30"
+  },
+  {
+   "name": "Team-filed (internal)",
+   "by": "aasimkhan30"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nOpening the GitHub Copilot window can automatically activate the MSSQL extension even when experimental features are disabled.\n\n## Expected behavior\n\nOpening GitHub Copilot alone should not activate MSSQL through optional direct-API language-model providers in a stable release.\n\n## Context\n\nStable 1.48.0 shipped the anthropic-api, openai-api, and xai-api languageModelChatProviders contributions. Broad language-model discovery can request their activation regardless of the visibility when clauses. This is activation evidence, not evidence of external model API usage.\n\n## Hotfix\n\nSelect the stable build channel consistently throughout ADO build, test-time rebuild, and packaging. The channel excludes direct SDK provider implementations and their manifest contributions while retaining normal SQL and Copilot-backed functionality.\n\nPipeline fix: https://dev.azure.com/msdata/SQLToolsAndLibraries/_git/VSCode-MSSQL/pullrequest/2447248\nGitHub pipeline configuration: https://github.com/microsoft/vscode-mssql/pull/23325\nChangelog PR: https://github.com/microsoft/vscode-mssql/pull/23329\n\nValidation buddy build: https://dev.azure.com/msdata/c6789c20-b819-4bfd-9917-11471655156e/_build/results?buildId=247902074\n\nThe buddy build succeeded; all seven final MSSQL VSIX manifests were verified to exclude the direct-provider declarations.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/microsoft/vscode-mssql/pull/23329",
+   "title": "Update changelog for MSSQL 1.48.1 hotfix",
+   "state": "closed",
+   "author": "Benjin",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T10:22Z"
+}
