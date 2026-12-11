@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/haskell/haskell-language-server/issues/5200",
+ "repo": "haskell/haskell-language-server",
+ "number": 5200,
+ "title": "retrie: Rewrites fail if they encounter a RecCon",
+ "state": "open",
+ "author": "simonhorlick",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "simonhorlick"
+  },
+  {
+   "name": "component: hls-retrie-plugin",
+   "by": "simonhorlick"
+  },
+  {
+   "name": "status: needs triage",
+   "by": "simonhorlick"
+  }
+ ],
+ "assignees": [],
+ "body": "The following error message is seen when trying to Unfold a definition that contains a RecCon:\n\n> retrie: Internal Error: Exception in plugin PluginId \"retrie\" while processing SMethod_CodeActionResolve: conPatHelper RecCon\n\nThis is related to issue https://github.com/facebookincubator/retrie/issues/28. The RecCon handler of conPatHelper is not implemented. It needs to be fixed upstream or not offered by the plugin.\n\n### Steps to reproduce\n\nSee the test in [simonhorlick/retrie-reccon](https://github.com/simonhorlick/haskell-language-server/tree/retrie-reccon) that reproduces this issue.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "simonhorlick/haskell-language-server",
+   "pushed": "2026-12-11",
+   "commits": 17,
+   "mentions": [],
+   "files": [
+    "ghcide/src/Development/IDE/GHC/Compat/Core.hs",
+    "hls-exactprint-utils/src/Development/IDE/GHC/ExactPrint/Annotation.hs",
+    "hls-exactprint-utils/src/Development/IDE/GHC/ExactPrint/IE.hs",
+    "plugins/hls-class-plugin/src/Ide/Plugin/Class/CodeAction.hs",
+    "plugins/hls-class-plugin/src/Ide/Plugin/Class/ExactPrint.hs",
+    "plugins/hls-class-plugin/src/Ide/Plugin/Class/Types.hs",
+    "plugins/hls-explicit-record-fields-plugin/src/Ide/Plugin/ExplicitFields.hs",
+    "plugins/hls-export-plugin/src/Ide/Plugin/Export/ExactPrint.hs",
+    "plugins/hls-overloaded-record-dot-plugin/src/Ide/Plugin/OverloadedRecordDot.hs",
+    "plugins/hls-refactor-plugin/src/Development/IDE/GHC/Compat/ExactPrint.hs",
+    "plugins/hls-refactor-plugin/src/Development/IDE/GHC/ExactPrint.hs",
+    "plugins/hls-refactor-plugin/src/Development/IDE/Plugin/CodeAction.hs",
+    "plugins/hls-refactor-plugin/src/Development/IDE/Plugin/CodeAction/ExactPrint.hs",
+    "plugins/hls-refactor-plugin/src/Development/IDE/Plugin/Plugins/AddArgument.hs",
+    "plugins/hls-retrie-plugin/src/Ide/Plugin/Retrie.hs"
+   ]
+  }
+ ],
+ "errors": [],
+ "read_at": "2026-12-11T09:44Z"
+}

@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/commercialhaskell/stack/issues/6981",
+ "repo": "commercialhaskell/stack",
+ "number": 6981,
+ "title": "`stack new` produces file with no ending newline, for last file in a template",
+ "state": "open",
+ "author": "phlummox",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-08",
+ "labels": [],
+ "assignees": [
+  "mpilgrem"
+ ],
+ "body": "### General summary/comments\n\nWhen `stack new myproject SOME_TEMPLATE` is used to create a new project, the very _last_ file specified in the template is malformed, when created. The last \"line\" of the file contains no trailing newline - meaning it's not actually a \"line\", according to the POSIX definition, and the file is not actually a \"text file\" (see [here][1] and [here][2]), and this will break tools which expect text files to be properly formed.\n\nFor the default template, [new-template.hsfiles][3], that last file is .gitignore - so appending new ignore rules to the file will result in a malformed .gitignore file. Other templates may have different \"last files\" - e.g. for [foundation.hsfiles][4], the last file in the template is `CHANGELOG.md`.\n\n[1]: https://pubs.opengroup.org/onlinepubs//9799919799/basedefs/V1_chap03.html#tag_03_387\n[2]: https://pubs.opengroup.org/onlinepubs//9799919799/basedefs/V1_chap03.html#tag_03_185\n[3]: https://github.com/commercialhaskell/stack-templates/blob/360442dbdc3d114df5fe377306978d4f47694370/new-template.hsfiles\n[4]: https://github.com/commercialhaskell/stack-templates/blob/360442dbdc3d114df5fe377306978d4f47694370/foundation.hsfiles\n\n### Steps to reproduce\n\n1. Run command `stack new myproject`.\n\n2. Run `tail -n 1 myproject/.gitignore | xxd`.\n\n### Expected\n\nThe last line of myproject/.gitignore should be properly terminated:\n\n```\n00000000: 2a7e0a                                   *~.\n```\n\n### Actual\n\nThe last line of myproject/.gitignore is improperly terminated:\n\n```\n00000000: 2a7e                                     *~\n```\n\n### Stack version\n\n~~~text\nstack --version\nVersion 3.11.1, Git revision 2352d78a8ac5b42d021c8064b8f64ac1c8b8b3d5 x86_64 hpack-0.39.6\n~~~\n\n### Method of installation\n\n* Via GHCup\n\n### Platform\n\nx86-64, Ubuntu 22.04.\n\n",
+ "comments": [
+  {
+   "author": "mpilgrem",
+   "assoc": "MEMBER",
+   "date": "2026-12-06",
+   "body": "@phlummox, thanks for reporting. I'll have a look into it."
+  },
+  {
+   "author": "mpilgrem",
+   "assoc": "MEMBER",
+   "date": "2026-12-06",
+   "body": "I do not know where the problem lies, but adding a blank line to the end of a template file seems to fix it. So that is what I have done for now:\n* https://github.com/commercialhaskell/stack-templates/commit/2b8837979a8aa2d82452436a685242276fa9f703\n* https://github.com/commercialhaskell/stack-templates/commit/7e3b7ca092c14c85ae7903afeb9facf5aa48fdd8"
+  },
+  {
+   "author": "phlummox",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Thanks. Might it not be a good idea to also document the behaviour, so that anyone writing their own templates doesn't run into the issue? "
+  },
+  {
+   "author": "mpilgrem",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "@phlummox, agreed - that is now done."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "7e3b7ca092c14c85ae7903afeb9facf5aa48fdd8",
+   "repo": "commercialhaskell/stack-templates",
+   "by": "mpilgrem",
+   "date": "2026-12-06"
+  },
+  {
+   "sha": "0b0db3453ed8ed7c52b14dcfefb8d7f2e9bdd162",
+   "repo": "commercialhaskell/stack-templates",
+   "by": "mpilgrem",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T09:44Z"
+}
