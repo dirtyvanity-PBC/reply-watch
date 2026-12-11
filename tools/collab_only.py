@@ -211,6 +211,10 @@ POLICY_LINK = re.compile(r"\[([^\]\n]{0,200})\]\(<?([^)\s>]{1,500})>?\)|^[ \t]{0
                          re.M)  # bounded: a 400 KB file of newlines took 117 s with unbounded classes (Fable, 12-11)
 POLICY_WORDS = re.compile(r"(?:\b(?:ai|llm)s?[-_ ]?(?:usage[-_ ]?)?polic|ai_policy|llm[-_]usage)", re.I)
 MAX_LINKS = 3
+# An org's policy in its <org>/.github repo binds every repo in the org (nextcloud/.github AI_POLICY.md, 12-11: the
+# gate passed nextcloud/serverinfo, whose own files don't restate it). Read after the repo's own files.
+ORG_PATHS = ("AI_POLICY.md", ".github/AI_POLICY.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md",
+             "CODE_OF_CONDUCT.md", ".github/CODE_OF_CONDUCT.md")
 
 
 def _sentences(text):
@@ -293,7 +297,7 @@ def policy_links(repo, path, text):
 
 
 def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
-    """The line in repo's own files, or in an AI policy they link to, that bars AI-written contributions, AI-written PR
+    """The line in repo's own files, its org's <org>/.github policy files, or an AI policy they link to, that bars AI-written contributions, AI-written PR
     text or AI attribution, or that asks for a step only John can do (a human answers review comments, a human adds the
     DCO sign-off) unless the repo is listed as one where he does it (`replies`, `signoff`), or None. With the default
     reader, a file that couldn't be read (not a 404) raises Unreachable, so a caller fails closed or retries."""
@@ -314,12 +318,16 @@ def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
         return None
 
     links = []
-    for p in AI_PATHS:
-        text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
-        found = bar(text, p)
+    org = (repo or "").split("/")[0]
+    sources = [(repo, p, p) for p in AI_PATHS]
+    if org and repo.lower() != f"{org}/.github".lower():
+        sources += [(f"{org}/.github", p, f"org policy {org}/.github/{p}") for p in ORG_PATHS]
+    for where_repo, p, where in sources:
+        text = get(f"https://raw.githubusercontent.com/{where_repo}/HEAD/{p}")
+        found = bar(text, where)
         if found:
             return found
-        links += [u for u in policy_links(repo, p, text) if u not in links]
+        links += [u for u in policy_links(where_repo, p, text) if u not in links]
     for url in links[:MAX_LINKS]:
         found = bar(get(url), f"links an AI policy ({url}) that")
         if found:
