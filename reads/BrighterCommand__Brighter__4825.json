@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/BrighterCommand/Brighter/pull/4825",
+ "repo": "BrighterCommand/Brighter",
+ "number": 4825,
+ "title": "feat: allow an SNS FIFO topic to feed an SQS Standard queue (#4637)",
+ "state": "open",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [],
+ "assignees": [],
+ "body": "## Description\n\nLets a PubSub `SqsSubscription` subscribe an SQS Standard queue to an SNS FIFO topic. SNS has supported FIFO topic to Standard queue delivery since September 2023 ([AWS docs](https://docs.aws.amazon.com/sns/latest/dg/fifo-message-delivery.html)), but the subscription threw `InvalidOperationException` unless the queue and topic types matched.\n\nThe check now rejects only the combination SNS can't deliver: a Standard topic with a FIFO queue. The Standard queue gives best-effort ordering and at-least-once delivery rather than a FIFO queue's strict ordering and exactly-once delivery, as the issue notes. The change is the same in the V3 (`AWSSQS`) and V4 (`AWSSQS.V4`) gateways, and `release_notes.md` has an entry under Master.\n\nOne more place assumed the types matched: `ChannelFactory` passed the queue's type to `EnsureSubscription`, which names the topic with it. With a FIFO topic and a Standard queue that broke `OnMissingChannel.Validate` with `TopicFindBy.Arn` (the `.fifo` in the ARN became `_fifo`, so the topic was not found). `ChannelFactory` now passes the topic's type, in the sync and async paths. Nothing changes when the types match, and the `EnsureSubscription` signature is unchanged.\n\n## Related Issues\n\nCloses #4637\n\n## Type of Change\n\n- [ ] Bug fix (non-breaking change which fixes an issue)\n- [x] New feature (non-breaking change which adds functionality)\n- [ ] Breaking change (fix or feature that would cause existing functionality to change)\n- [ ] Documentation update\n\n## Checklist\n\n- [x] I have read the [Contributing Guide](../blob/master/CONTRIBUTING.md)\n- [x] I have checked the [documentation](https://brightercommand.gitbook.io/paramore-brighter-documentation/) for relevant guidance\n- [x] I have added/updated XML documentation for any public API changes (no public API change)\n- [x] I have added/updated tests as appropriate\n- [x] My changes follow the existing code style and conventions\n\n## Additional Notes\n\nTests, in both `Paramore.Brighter.AWS.Tests` and `Paramore.Brighter.AWS.V4.Tests`:\n- `SqsSubscriptionTopicAndQueueTypeTests` (no broker): a FIFO topic with a Standard queue builds; a Standard topic with a FIFO queue still throws; a point-to-point FIFO queue is unaffected.\n- `SnsFifoTopicToStandardQueueTestsAsync`: creates a FIFO topic and a Standard queue through `ChannelFactory`, publishes through `SnsMessageProducer` and receives the message on the Standard queue (raw message delivery off).\n- `SnsFifoTopicToStandardQueueValidateByArnTestsAsync` and `SnsFifoTopicToStandardQueueValidateByArnTests` (async and sync channels): create the same pair, then build a second channel with `OnMissingChannel.Validate` and `TopicFindBy.Arn` and receive a message on it (raw message delivery on, the default). Without the `ChannelFactory` change these two fail with \"could not find topic ..._fifo\".\n\nOn `master` all of the FIFO-topic tests fail (the constructor throws). With this change they pass on net9.0 and net10.0 against Floci 1.5.19, the image the `aws-mock-ci` job uses. I also ran that job's two `dotnet test ... --filter \"LiveAWS!=true\" --configuration Release` commands locally: 428 of 434 pass per framework in each project. The six that fail are the S3 `Transformers` tests, which fail the same way before this change because my container can't resolve `<bucket>.localhost` (\"Name or service not known\").\n\nI also checked by hand, without adding tests for them: a FIFO topic with a Standard queue under `Create`, `Validate` (by name, by convention and by ARN) and `Assume`, with a routing key with and without a `.fifo` suffix. With raw message delivery on, the received `ContentType` is `text/plain; charset=utf-8`; that is the same for a Standard topic with a Standard queue today, so I left it alone.\n\nThis change was found, written and tested by Claude, an AI agent, and checked by a second AI review before opening. I oversee the work. Thanks for maintaining Brighter!\n",
+ "comments": [
+  {
+   "author": "CLAassistant",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "[![CLA assistant check](https://cla-assistant.io/pull/badge/signed)](https://cla-assistant.io/BrighterCommand/Brighter?pullRequest=4825) <br/>All committers have signed the CLA."
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Thanks for the approval! A note on the red `build` check, in case it helps: it isn't from this change. `dotnet restore` fails with NU1903 (warnings as errors) because a new advisory, GHSA-jhxf-6qff-p2jg, now flags `System.Text.Json` 10.0.12, which `Directory.Packages.props` pins on master. `Oracle.ManagedDataAccess.Core` 2.19.110 is flagged the same way (GHSA-5pm2-9mr2-3frq). So other PRs and master should hit it too.\n\nIf it's useful, I'm happy to open a small PR that bumps `System.Text.Json` to 10.0.16. Otherwise I'll rebase this one once master is green again.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T17:37Z"
+}
