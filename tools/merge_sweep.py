@@ -21,7 +21,7 @@ Flags per PR (all from one query):
   python3 tools/merge_sweep.py collect --out tracking/sweep.json      # in Actions (needs gh + GraphQL)
   python3 tools/merge_sweep.py report [--sweep FILE]                   # in a session; default reads reply-watch's
                                                                        # watch-state branch through git
-  python3 tools/merge_sweep.py record <pr url> <action> <by> [note]   # action: owner, nudge, rerun, cla, fixed, skip
+  python3 tools/merge_sweep.py record <pr url> <action> <by> [note]   # action: owner, nudge, rerun, cla, fixed, skip, answered
 
 The ledger keeps a nudge or rerun ask from repeating (one each per PR, ever) and says which builder owns a PR.
 Standard library and `gh` only.
@@ -45,7 +45,7 @@ CLA_SIGNED_RE = re.compile(r"all (committers|contributors) have signed|cla (is )
 # Maintainer-side gates (labels, milestones, approvals) fail until a maintainer acts: not ours to fix, not flaky.
 GATE_RE = re.compile(r"milestone|label|approver|approval|ha-bot|triage|required-review|external-contributor", re.I)
 FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE"}
-ACTIONS = {"owner", "nudge", "rerun", "cla", "fixed", "skip"}
+ACTIONS = {"owner", "nudge", "rerun", "cla", "fixed", "skip", "answered"}
 
 GQL = """
 query($q: String!, $after: String, $first: Int!) {
@@ -347,7 +347,8 @@ def record(url, action, by, note="", path=LEDGER):
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
         if new:
             w.writerow(["date", "pr_url", "action", "by", "note"])
-        w.writerow([dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"), url, action, by, note])
+        # A full UTC time, so tools/owed.py can tell an answer from an older note (date-only before 12-11 17:00).
+        w.writerow([dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), url, action, by, note])
 
 
 def main(argv=None):
