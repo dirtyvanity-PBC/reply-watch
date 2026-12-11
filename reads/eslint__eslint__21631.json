@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21631",
+ "repo": "eslint/eslint",
+ "number": 21631,
+ "title": "Bug: no-promise-executor-return wrapBraces suggestion creates invalid syntax",
+ "state": "open",
+ "author": "snitin315",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "snitin315"
+  },
+  {
+   "name": "accepted",
+   "by": "SwetaTanwar"
+  },
+  {
+   "name": "repro:yes",
+   "by": "SwetaTanwar"
+  }
+ ],
+ "assignees": [
+  "snitin315"
+ ],
+ "body": "### Environment\n\nplayground\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nimport { defineConfig } from \"eslint/config\";\n\nexport default defineConfig([\n    {\n        rules: {\n            \"no-promise-executor-return\": \"error\"\n        },\n        languageOptions: {\n            ecmaVersion: \"latest\",\n            sourceType: \"script\"\n        }\n    }\n]);\n```\n\n</details>\n\n```js\n/*eslint no-promise-executor-return: \"error\"*/\n\nnew Promise(x => class x {});\nnew Promise(x => class eval {});\nnew Promise(x => function () {}.call());\nnew Promise(x => let[0]);\n```\n\n### What did you expect to happen?\n\nReport the executor, but do not offer wrapBraces when the braced body is a syntax error. \n\n### What actually happened?\n\nThe rule reports returnsValue and its wrapBraces suggestion rewrites these into invalid syntax:\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiLyplc2xpbnQgbm8tcHJvbWlzZS1leGVjdXRvci1yZXR1cm46IFwiZXJyb3JcIiovXG5cbm5ldyBQcm9taXNlKHggPT4gY2xhc3MgeCB7fSk7XG5cbm5ldyBQcm9taXNlKHggPT4gY2xhc3MgZXZhbCB7fSk7XG5cbm5ldyBQcm9taXNlKHggPT4gZnVuY3Rpb24gKCkge30uY2FsbCgpKTtcblxubmV3IFByb21pc2UoeCA9PiBsZXRbMF0pO1xuIiwib3B0aW9ucyI6eyJydWxlcyI6eyJuby1wcm9taXNlLWV4ZWN1dG9yLXJldHVybiI6ImVycm9yIn0sImxhbmd1YWdlT3B0aW9ucyI6eyJlY21hVmVyc2lvbiI6ImxhdGVzdCIsInNvdXJjZVR5cGUiOiJzY3JpcHQifX19\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [x] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [ ] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\nSimilar to https://github.com/eslint/eslint/issues/21468",
+ "comments": [
+  {
+   "author": "SwetaTanwar",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "I can reproduce. Any suggestion should not lead to syntax error. Marking as accepted.  "
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21641. Thanks, @jeethgame!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21547",
+   "title": "fix:  `array-callback-return` omits invalid wrapBraces suggestion",
+   "state": "open",
+   "author": "synthex-byte",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21641",
+   "title": "fix: omit invalid wrapBraces suggestion in no-promise-executor-return",
+   "state": "closed",
+   "author": "jeethgame",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:33Z"
+}

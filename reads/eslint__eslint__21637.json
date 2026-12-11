@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21637",
+ "repo": "eslint/eslint",
+ "number": 21637,
+ "title": "Bug: `no-dupe-class-members` misses duplicate `AccessorProperty` class members",
+ "state": "open",
+ "author": "ShakilUrRehman21",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ShakilUrRehman21"
+  },
+  {
+   "name": "accepted",
+   "by": "kecrily"
+  },
+  {
+   "name": "repro:yes",
+   "by": "kecrily"
+  }
+ ],
+ "assignees": [
+  "ShakilUrRehman21"
+ ],
+ "body": "### Environment\n\nESLint version: 10.16.0 (main)\n\n### What parser are you using?\n\n@typescript-eslint/parser\n\n### What did you do?\n\n/* eslint no-dupe-class-members: \"error\" */\n\nclass Foo {\n    accessor bar = 1;\n    accessor bar = 2;\n}\n\nclass Bar {\n    accessor baz = 1;\n    baz() {}\n}\n\n### What did you expect to happen?\n\nno-dupe-class-members should report Duplicate name 'bar'. and Duplicate name 'baz'., matching PropertyDefinition and MethodDefinition.\n\n### What actually happened?\n\nNo lint error is reported ([]) because no-dupe-class-members only visits MethodDefinition and PropertyDefinition, not AccessorProperty.\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiLyogZXNsaW50IG5vLWR1cGUtY2xhc3MtbWVtYmVyczogXCJlcnJvclwiICovXG5cbmNsYXNzIEZvbyB7XG4gICAgYWNjZXNzb3IgYmFyID0gMTtcbiAgICBhY2Nlc3NvciBiYXIgPSAyO1xufVxuXG5jbGFzcyBCYXIge1xuICAgIGFjY2Vzc29yIGJheiA9IDE7XG4gICAgYmF6KCkge31cbn1cbiIsIm9wdGlvbnMiOnsicnVsZXMiOnsibm8tZHVwZS1jbGFzcy1tZW1iZXJzIjoiZXJyb3IifSwibGFuZ3VhZ2VPcHRpb25zIjp7InBhcnNlciI6IkB0eXBlc2NyaXB0LWVzbGludC9wYXJzZXIiLCJlY21hVmVyc2lvbiI6ImxhdGVzdCIsInNvdXJjZVR5cGUiOiJtb2R1bGUifX19\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [ ] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [x] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\n_No response_",
+ "comments": [
+  {
+   "author": "kecrily",
+   "assoc": "MEMBER",
+   "date": "2026-12-05",
+   "body": "This can be reproduced. I believe this is an omission, so I've marked it as accepted. Feel free to submit a PR."
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21640. Thanks, @Pranav-Lejith!\n\n[//]: # (issue-pr-link)"
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21647. Thanks, @ShakilUrRehman21!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21640",
+   "title": "fix: detect duplicate TypeScript accessor properties",
+   "state": "closed",
+   "author": "Pranav-Lejith",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21647",
+   "title": "fix: handle AccessorProperty in no-dupe-class-members",
+   "state": "open",
+   "author": "ShakilUrRehman21",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:32Z"
+}

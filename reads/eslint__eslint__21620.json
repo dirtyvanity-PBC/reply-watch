@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21620",
+ "repo": "eslint/eslint",
+ "number": 21620,
+ "title": "Bug: `constructor-super` falsely reports duplicate `super()` with `return`",
+ "state": "open",
+ "author": "hoanle0126",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hoanle0126"
+  },
+  {
+   "name": "accepted",
+   "by": "SwetaTanwar"
+  },
+  {
+   "name": "repro:yes",
+   "by": "SwetaTanwar"
+  }
+ ],
+ "assignees": [
+  "hoanle0126"
+ ],
+ "body": "### Environment\n\nNode version: v24.18.0\nnpm version: 11.16.0\nLocal ESLint version: v10.16.0 (Currently used)\nGlobal ESLint version: Not found\nOperating System: linux 7.0.0-44-generic\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nexport default [\n    {\n        rules: {\n            \"constructor-super\": \"error\",\n        },\n    },\n];\n```\n</details>\n\n```js\nclass Tracked extends Base {\n    constructor(handler) {\n        return new Proxy(super(), handler);\n    }\n}\n\nclass Deferred extends Base {\n    constructor() {\n        try { return {}; } finally { super(); }\n    }\n}\n```\n\n### What did you expect to happen?\n\nNo errors should be reported. In both constructors, `super()` is called only once on every execution path.\n\n### What actually happened?\n\n`constructor-super` reports `Unexpected duplicate 'super()'` for both single calls:\n\n```text\nindex.js\n  3:26  error  Unexpected duplicate 'super()'  constructor-super\n  9:38  error  Unexpected duplicate 'super()'  constructor-super\n\n✖ 2 problems (2 errors, 0 warnings)\n```\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiY2xhc3MgVHJhY2tlZCBleHRlbmRzIEJhc2Uge1xuICAgIGNvbnN0cnVjdG9yKGhhbmRsZXIpIHtcbiAgICAgICAgcmV0dXJuIG5ldyBQcm94eShzdXBlcigpLCBoYW5kbGVyKTtcbiAgICB9XG59XG5cbmNsYXNzIERlZmVycmVkIGV4dGVuZHMgQmFzZSB7XG4gICAgY29uc3RydWN0b3IoKSB7XG4gICAgICAgIHRyeSB7IHJldHVybiB7fTsgfSBmaW5hbGx5IHsgc3VwZXIoKTsgfVxuICAgIH1cbn1cbiIsIm9wdGlvbnMiOnsicnVsZXMiOnsiY29uc3RydWN0b3Itc3VwZXIiOiJlcnJvciJ9LCJsYW5ndWFnZU9wdGlvbnMiOnsiZWNtYVZlcnNpb24iOiJsYXRlc3QiLCJzb3VyY2VUeXBlIjoibW9kdWxlIiwicGFyc2VyT3B0aW9ucyI6eyJlY21hRmVhdHVyZXMiOnt9fX19fQ==\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [x] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [ ] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\n_No response_",
+ "comments": [
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21635. Thanks, @radouane-tamouss!\n\n[//]: # (issue-pr-link)"
+  },
+  {
+   "author": "SwetaTanwar",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "Thanks for the report. I can reproduce both cases. \n\nThis is a false positive. `constructor-super` treats a `return` with an argument as if `super()` had already been called, and it does that before visiting the argument. The real `super()` is then reported as a duplicate.\n\nMarking as accepted. @hoanle0126 Feel free to send a PR\n"
+  },
+  {
+   "author": "eslint-github-bot[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "👋 Hi! This issue is being addressed in pull request https://github.com/eslint/eslint/pull/21644. Thanks, @hoanle0126!\n\n[//]: # (issue-pr-link)"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/eslint/eslint/pull/21635",
+   "title": "fix: avoid false duplicate super() in constructor-super with return",
+   "state": "closed",
+   "author": "radouane-tamouss",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21639",
+   "title": "fix!: correct catch paths in code path analysis",
+   "state": "closed",
+   "author": "Krishnima",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/eslint/eslint/pull/21644",
+   "title": "fix: separate `return` from `super()` in `constructor-super`",
+   "state": "open",
+   "author": "hoanle0126",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:33Z"
+}

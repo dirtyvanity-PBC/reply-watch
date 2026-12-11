@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21658",
+ "repo": "eslint/eslint",
+ "number": 21658,
+ "title": "Bug: `no-param-reassign` false positive when parameter is a destructuring default value",
+ "state": "open",
+ "author": "hoanle0126",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hoanle0126"
+  },
+  {
+   "name": "accepted",
+   "by": "DMartens"
+  },
+  {
+   "name": "repro:yes",
+   "by": "DMartens"
+  }
+ ],
+ "assignees": [
+  "hoanle0126"
+ ],
+ "body": "### Environment\n\nNode version: v24.18.0\nnpm version: 11.16.0\nLocal ESLint version: v10.16.0 (Currently used)\nGlobal ESLint version: Not found\nOperating System: linux 7.0.0-44-generic\n\n### What parser are you using?\n\nDefault (Espree)\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nexport default [\n    {\n        rules: {\n            \"no-param-reassign\": [\"error\", { props: true }],\n        },\n    },\n];\n```\n</details>\n\n```js\nfunction loadConfig(defaultTimeout, source) {\n    let timeout;\n    ({ timeout = defaultTimeout } = source);\n    return timeout;\n}\n```\n\n### What did you expect to happen?\n\nNo error should be reported. `defaultTimeout` is only read as a default value in the destructuring assignment and is never reassigned or mutated.\n\n### What actually happened?\n\n`no-param-reassign` reports an assignment to a property of `defaultTimeout`:\n\n```text\nindex.js\n  3:18  error  Assignment to property of function parameter 'defaultTimeout'  no-param-reassign\n\n✖ 1 problem (1 error, 0 warnings)\n```\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiZnVuY3Rpb24gbG9hZENvbmZpZyhkZWZhdWx0VGltZW91dCwgc291cmNlKSB7XG4gICAgbGV0IHRpbWVvdXQ7XG4gICAgKHsgdGltZW91dCA9IGRlZmF1bHRUaW1lb3V0IH0gPSBzb3VyY2UpO1xuICAgIHJldHVybiB0aW1lb3V0O1xufVxuIiwib3B0aW9ucyI6eyJydWxlcyI6eyJuby1wYXJhbS1yZWFzc2lnbiI6WyJlcnJvciIseyJwcm9wcyI6dHJ1ZX1dfSwibGFuZ3VhZ2VPcHRpb25zIjp7ImVjbWFWZXJzaW9uIjoibGF0ZXN0Iiwic291cmNlVHlwZSI6Im1vZHVsZSIsInBhcnNlck9wdGlvbnMiOnsiZWNtYUZlYXR1cmVzIjp7fX19fX0=\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [x] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [ ] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\n_No response_",
+ "comments": [
+  {
+   "author": "DMartens",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I am able to reproduce this and agree this is a bug.\nFeel free to raise a PR for this."
+  },
+  {
+   "author": "ImGakash",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'd like to work on this"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "ImGakash"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:32Z"
+}

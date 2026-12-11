@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/eslint/eslint/issues/21651",
+ "repo": "eslint/eslint",
+ "number": 21651,
+ "title": "Bug: `one-var` with `always` reports `declare` and non-`declare` declarations in the same scope for TypeScript",
+ "state": "open",
+ "author": "ValentinYoushkevich",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DMartens"
+  },
+  {
+   "name": "rule",
+   "by": "DMartens"
+  },
+  {
+   "name": "accepted",
+   "by": "DMartens"
+  }
+ ],
+ "assignees": [
+  "ValentinYoushkevich"
+ ],
+ "body": "### Environment\n\nNode version: v22.23.2\nnpm version: 12.0.2\nLocal ESLint version: v10.16.0 (also reproduced on `main` at fe57bdc2c)\nGlobal ESLint version: none\nOperating System: Windows 10\n\n### What parser are you using?\n\n@typescript-eslint/parser\n\n### What did you do?\n\n<details>\n<summary>Configuration</summary>\n\n```js\nimport tsParser from \"@typescript-eslint/parser\";\n\nexport default [\n    {\n        files: [\"**/*.ts\"],\n        languageOptions: { parser: tsParser },\n        rules: { \"one-var\": [\"error\", \"always\"] },\n    },\n];\n```\n</details>\n\n```ts\ndeclare const VERSION: string;\nconst version = typeof VERSION === \"undefined\" ? \"dev\" : VERSION;\n```\n\n### What did you expect to happen?\n\nNo error. A `declare` declaration and a regular one can't be written as a single statement without changing what the code does: `declare` applies to the whole statement, so combining them either makes the regular variable ambient (it is no longer emitted to JS) or drops `declare` from the ambient one. Depending on the initializer, the combined form is also a TypeScript error (TS1039 for `let`/`var`, TS1254 for a non-literal `const` initializer). Since #21525, `consecutive` no longer treats a `declare` and a non-`declare` declaration as combinable; `always` should do the same and track `declare` declarations separately from regular ones in the same scope.\n\nThis is different from `export let a = 1; let b = 2;`, which `always` also reports without a fix: that code can still be rewritten to satisfy the rule (`let a = 1, b = 2; export { a };`), while a `declare` and a regular declaration can't be combined into one statement without changing the code.\n\n### What actually happened?\n\n```\n2:1  error  Combine this with the previous 'const' statement  one-var\n```\n\nThe same happens with `var` and `let`, in either order, and with the object forms (`{ const: \"always\" }`, `{ initialized: \"always\", uninitialized: \"always\" }`). Two `declare` declarations in a row are still (correctly) reported.\n\nOn current `main` this report has no autofix (since #21525), and the two statements can't be combined, so the only ways out are a disable comment or moving the `declare` elsewhere (e.g. into a `.d.ts` file). On v10.16.0, which doesn't have #21525 yet, the fix exists and rewrites the code to:\n\n```ts\ndeclare const VERSION: string,\n version = typeof VERSION === \"undefined\" ? \"dev\" : VERSION;\n```\n\nwhich `tsc` rejects (TS1254) and which would no longer emit `version` at runtime; with `let`/`var` the fixed code is a TypeScript error (TS1039).\n\n### Link to Minimal Reproducible Example\n\nhttps://eslint.org/play/#eyJ0ZXh0IjoiZGVjbGFyZSBjb25zdCBWRVJTSU9OOiBzdHJpbmc7XG5jb25zdCB2ZXJzaW9uID0gdHlwZW9mIFZFUlNJT04gPT09IFwidW5kZWZpbmVkXCIgPyBcImRldlwiIDogVkVSU0lPTjtcbiIsIm9wdGlvbnMiOnsicnVsZXMiOnsib25lLXZhciI6WyJlcnJvciIsImFsd2F5cyJdfSwibGFuZ3VhZ2VPcHRpb25zIjp7ImVjbWFWZXJzaW9uIjoibGF0ZXN0Iiwic291cmNlVHlwZSI6Im1vZHVsZSIsInBhcnNlciI6IkB0eXBlc2NyaXB0LWVzbGludC9wYXJzZXIiLCJwYXJzZXJPcHRpb25zIjp7ImVjbWFGZWF0dXJlcyI6e319fX19\n\n### Participation\n\n- [x] I am willing to submit a pull request for this issue.\n\n### AI acknowledgment\n\n- [ ] I did not use AI to generate this issue report.\n- [ ] I used AI to translate the content of this issue report.\n- [ ] I used AI to understand the codebase.\n- [x] I used AI to generate content for this issue report and I reviewed the generated content.\n\n### Additional comments\n\nSplit out of #21525 as requested by @DMartens in https://github.com/eslint/eslint/pull/21525#discussion_r4805463337. I have a draft fix with tests; it only removes reports, never adds them.\n\n`one-var` is frozen, but the [frozen rules](https://github.com/eslint/eslint/blob/HEAD/docs/src/contribute/core-rules.md#frozen-rules) policy says that \"violations are appropriate for TypeScript\", and here the rule asks for a single statement that would change what the code does.\n\nThe pattern is common for build-time constants (`__VERSION__`, DefinePlugin / Vite `define`) and for Angular's generated `test.ts` (`declare const require: any;` followed by `const context = require.context(...)`). Examples:\n\n- https://github.com/kdcokenny/ocx/blob/3652ea80d9e5df9f4d619a43407a1c71f8c7b601/packages/cli/src/cli/bootstrap.ts#L17-L19\n- https://github.com/NicolasConstant/sengi/blob/4c0a9769821407bec4f189be0a8f6a5981658bf0/src/test.ts#L10-L18\n- https://github.com/4gray/iptvnator/blob/6df48803af92f0242059b9539b59db95e002cced/apps/electron-backend/src/environments/environment.ts#L1-L3\n",
+ "comments": [
+  {
+   "author": "nzakas",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "@DMartens you marked this as accepted without a comment. Can you please comment and provide next steps?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "read_at": "2026-12-11T16:32Z"
+}
