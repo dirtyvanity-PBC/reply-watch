@@ -1,0 +1,47 @@
+# Reads upstream issues whole for discovery and builders: body, who set each label, every comment with its author's
+# role, and every PR that references the issue, open or closed (tools/harvest.py read). Cloud sessions can't read
+# upstream issues through the API and the page fetcher serves stale copies (12-11: three queued issues held a claim
+# and an owner fix in comments nobody had read). Start it with
+#   gh api -X POST repos/dirtyvanity-PBC/reply-watch/actions/workflows/issue-read.yml/dispatches -f ref=main -f inputs[urls]='<url> <url>'
+# and read the result a minute later with
+#   git -C reply-watch fetch origin reads && git -C reply-watch show FETCH_HEAD:reads/<owner>__<repo>__<n>.json
+# Copied from dirtyvanity-PBC/oss-contributions (reply-watch/issue-read.yml) by tools/publish-reply-watch.sh; change it there.
+name: issue read
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: Issue URLs, separated by spaces
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: reads
+  cancel-in-progress: false
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      URLS: ${{ inputs.urls }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the issues
+        run: |
+          mkdir -p "$RUNNER_TEMP/reads"
+          python3 tools/harvest.py read $URLS --out "$RUNNER_TEMP/reads"
+      - name: Save to the reads branch
+        run: |
+          git config user.name "issue read (GitHub Action)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin reads; then
+            git checkout -q -B reads FETCH_HEAD
+          else
+            git checkout -q --orphan reads && git rm -rqf --cached . && git clean -qfd
+          fi
+          mkdir -p reads && cp "$RUNNER_TEMP"/reads/*.json reads/
+          git add reads
+          git diff --cached --quiet && exit 0
+          git commit -qm "reads: $(date -u +%FT%H:%MZ)" && git push -q origin HEAD:reads
