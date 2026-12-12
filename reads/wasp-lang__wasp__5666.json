@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/wasp-lang/wasp/issues/5666",
+ "repo": "wasp-lang/wasp",
+ "number": 5666,
+ "title": "`wasp deploy` ignores `client.baseDir` in `WASP_WEB_CLIENT_URL`",
+ "state": "open",
+ "author": "infomiho",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "infomiho"
+  },
+  {
+   "name": "f: deployment",
+   "by": "infomiho"
+  }
+ ],
+ "assignees": [],
+ "body": "`wasp deploy` sets `WASP_WEB_CLIENT_URL` to the bare client URL on Fly and Railway. The server builds client links from that variable, so with `client.baseDir` set they point to the origin root instead of the base dir.\n\nExample with `baseDir: \"/my-app\"` and the client at `https://my-client.fly.dev`:\n\n| Link | Expected | Actual |\n|---|---|---|\n| Password reset email | `https://my-client.fly.dev/my-app/password-reset?token=...` | `https://my-client.fly.dev/password-reset?token=...` |\n| OAuth callback redirect | `https://my-client.fly.dev/my-app/oauth/callback#...` | `https://my-client.fly.dev/oauth/callback#...` |\n\nThe email verification link is affected the same way.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/wasp-lang/wasp/pull/5673",
+   "title": "fix: include client.baseDir in deployed WASP_WEB_CLIENT_URL",
+   "state": "open",
+   "author": "pcbeingused33",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:41Z"
+}

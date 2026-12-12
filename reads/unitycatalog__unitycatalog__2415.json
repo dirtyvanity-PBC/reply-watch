@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/unitycatalog/unitycatalog/issues/2415",
+ "repo": "unitycatalog/unitycatalog",
+ "number": 2415,
+ "title": "[BUG][Server] Server silently replaces its signing key when only public_key.der is missing",
+ "state": "open",
+ "author": "shba24",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "shba24"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug\n\n#### Which Unity Catalog component is this regarding?\n- [x] Server\n- [ ] Client\n- [ ] Spark connector\n- [ ] CLI\n- [ ] Other (fill in here)\n\n### Describe the problem\n\nWhen the server keeps its own signing key in the configuration folder, it checks only whether `public_key.der` and `private_key.der` both exist. If either is missing, it generates a new key pair and overwrites both. An existing `private_key.der` is deleted and replaced without a warning. Every token signed with the old key then stops verifying, including user access tokens and copies of the old admin token.\n\n#### Steps to reproduce\n\n1. Do not set `server.token-signing-private-key-file`.\n2. Start the server once from a directory with `etc/conf`. It writes `etc/conf/private_key.der` and `etc/conf/public_key.der`.\n3. Save a token, for example `bin/uc-admin-token > /tmp/admin.jwt`.\n4. Stop the server and delete only `etc/conf/public_key.der`.\n5. Start the server again.\n6. Call the API with the token saved in step 3.\n\nIn a test, the same thing in code:\n\n```java\nPath folder = tempDir.resolve(\"conf\");\nnew SecurityConfiguration(folder);             // writes both keys\nbyte[] before = Files.readAllBytes(folder.resolve(\"private_key.der\"));\nFiles.delete(folder.resolve(\"public_key.der\"));\nnew SecurityConfiguration(folder);             // second start\nbyte[] after = Files.readAllBytes(folder.resolve(\"private_key.der\"));\nassertThat(after).isEqualTo(before);           // fails today\n```\n\n#### Observed results\n\nThe second start logs \"Initializing security configuration.\", generates a new key pair, deletes the existing `private_key.der` and writes a new one. The token from step 3 gets a 401. No message says that an existing private key was replaced.\n\n#### Expected results\n\nThe server does not replace a private key that exists. Either it derives the missing `public_key.der` from the existing private key, or it fails with a clear message that names the missing file. Tokens signed with the existing key stay valid.\n\n### Further details\n\nRoot cause:\n- `server/src/main/java/io/unitycatalog/server/security/SecurityConfiguration.java:165` `initializeIfMissing` generates a key pair when `Files.notExists(publicKeyFile) || Files.notExists(privateKeyFile)`. It does not check which of the two files is missing.\n- `SecurityConfiguration.java:178` calls `writeOwnerOnly`, and `SecurityConfiguration.java:184` runs `Files.deleteIfExists(file)` on the existing private key before it writes the new one.\n- The code is the same on the merge base of the pull request below, so this is not new.\n\nBug class: startup destroys the signing key the server signs and verifies with. The other member of the class, a signing key file named `token.txt` that startup cleanup deleted, was fixed in the pull request below.\n\nProposed fix:\n- If `private_key.der` exists and `public_key.der` is missing, rebuild the public key from the private key (the class already has the code to do this for a configured key file, see `fromPrivateKeyFile`) and write only `public_key.der`.\n- If `private_key.der` is missing and `public_key.der` exists, fail with an error that names both files. Do not generate a new key, because the public key on disk would no longer match.\n- Generate a key pair only when both files are missing.\n\nTest that proves it, added to the existing `SecurityConfigurationTest`:\n- `keepsAnExistingPrivateKeyWhenThePublicKeyIsMissing`: write both keys, delete the public key, load again, and assert that `private_key.der` has the same bytes and `public_key.der` matches it.\n- `failsWhenOnlyThePublicKeyExists`: delete the private key, load again, and assert an error that names `private_key.der` and that no file was written.\n\nFound while fixing review comments on this pull request (Stop the server from writing the admin token to a file, part 4 of 4 in its stack).\n\nDocumentation: none needed for a library claim; the behavior comes from `java.nio.file.Files.deleteIfExists` as used in the code above.\n\n### Environment information\n\n* Unity Catalog version: main at 7a3c269b\n* Database (H2, PostgreSQL, MySQL): not related to the database\n* Java version: 17\n\n### Willingness to contribute\n\n- [x] Yes. I can contribute a fix for this bug independently.",
+ "comments": [
+  {
+   "author": "AnPod",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Quick status note on `main`: the core bug here (overwriting an existing `private_key.der` when `public_key.der` is missing) was fixed in #2367 (`b2c476f3`), which derives the public key from `private_key.der`, recreates `public_key.der` without touching `private_key.der`, and installs generated private keys via hard link so an existing key is never replaced. (When `private_key.der` is missing and a stale `public_key.der` is left behind, #2367 intentionally generates a new key and replaces the stale public key.) Sharing in case this issue can now be closed."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "timothyw553/unitycatalog",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/labeler.yml",
+    ".github/workflows/pr-labeler.yml"
+   ]
+  },
+  {
+   "fork": "maharanay22/unitycatalog",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:41Z"
+}

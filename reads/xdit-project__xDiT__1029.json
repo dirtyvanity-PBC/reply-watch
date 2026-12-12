@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/xdit-project/xDiT/issues/1029",
+ "repo": "xdit-project/xDiT",
+ "number": 1029,
+ "title": "Qwen-Image-2.1 silently ignores --ulysses_a2a sdma",
+ "state": "open",
+ "author": "jcaraban",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-29",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jcaraban"
+  }
+ ],
+ "assignees": [],
+ "body": "With `--ulysses_a2a sdma`, Qwen-Image-2.1 runs on the regular all-to-all and says nothing about it.\n\n### Reproduce\n\nOn main (cd61d64), 8x MI355X:\n\n```bash\npython -m torch.distributed.run --nproc_per_node=8 -m xfuser.runner \\\n    --model Qwen/Qwen-Image-2.1 --prompt \"A cat on a windowsill\" \\\n    --height 2048 --width 2048 --ulysses_degree 8 --use_torch_compile \\\n    --num_inference_steps 2 --ulysses_a2a sdma\n```\n\n- The log has no `SDMA transport for group ranks ...` line. Qwen-Image (`Qwen/Qwen-Image-2512`) with the same options logs one per rank, plus `--ulysses_a2a sdma: compiling the transformer with mode 'default'`.\n- There is no fallback warning either.\n- The image is byte-identical to the one from the same command without `--ulysses_a2a sdma`.\n\n`docs/runner/communication.md` says that unsupported calls \"fall back to regular collectives with a warning\", so a user who sets the option has no way to tell that it did nothing here. The `--ulysses_sdma_*` options are accepted the same way.\n\n### Cause\n\n`xfuser/model_executor/models/transformers/transformer_qwenimage21.py` does the exchange itself with `usp.py`'s helpers (`_combined_qkv_all_to_all`, `_ft_c_output_all_to_all`) and calls `attention` directly instead of going through `USP`, so its attention never reaches `xfuser/model_executor/layers/usp_sdma.py`. The option itself is only validated as a string in `xfuser/config`.\n\n### Possible fixes\n\n- Smallest: warn once (or refuse) when `--ulysses_a2a sdma` is set for a model whose transformer does not route its Ulysses exchange through `USP`, and list Qwen-Image-2.1 as unsupported in the docs.\n- Larger: route Qwen-Image-2.1's exchange through the SDMA path. Whether it would pay is open: at 2048x2048 with `--ulysses_degree 8`, Qwen-Image and Qwen-Image-Edit were slower with SDMA than without (see the table in the docs).\n",
+ "comments": [
+  {
+   "author": "jcaraban",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-30",
+   "body": "A gfx942 data point for the larger fix. On 8x MI325X with main (cd61d64), Qwen-Image (`Qwen/Qwen-Image-2512`) at 2048x2048 with `--ulysses_degree 8` took 6.63 / 6.65 s on the default all-to-all and 8.01 / 8.00 s with `--ulysses_a2a sdma` (+20%, same image; median of 5 timed calls, two interleaved rounds).\n\nQwen-Image-2.1 runs at the same size and degree, so routing its exchange through SDMA is unlikely to pay on gfx942 either. From this side, the warning (or refusal) looks like the right fix.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:42Z"
+}

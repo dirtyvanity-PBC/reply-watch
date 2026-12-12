@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/wasp-lang/wasp/issues/5664",
+ "repo": "wasp-lang/wasp",
+ "number": 5664,
+ "title": "Child processes inherit `.projectlock` leaving project locked after SIGKILL",
+ "state": "open",
+ "author": "infomiho",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "infomiho"
+  },
+  {
+   "name": "cli",
+   "by": "infomiho"
+  }
+ ],
+ "assignees": [],
+ "body": "On Unix, child processes inherit copies of the parent's open file descriptors by default unless those descriptors are marked close-on-exec (`O_CLOEXEC`).\n\n`.wasp/.projectlock` is opened with `System.IO.openFile` and locked via `Lukko.hTryLock`, and neither `openFile` nor `Lukko.fdOpen` marks the descriptor close-on-exec. As a result, `wasp dev` child processes (Vite, Node server) inherit the lock descriptor.\n\nBecause OS advisory locks stay held until every process with a copy of the descriptor closes it, killing only `wasp dev` with `SIGKILL` (e.g. `kill -9 <pid>`, OOM killer, supervisor) leaves the project locked while the orphaned children stay alive. Other `wasp` commands then fail with `A Wasp command (PID <dead-pid>) is already running`.\n\n### Repro\n1. Run `wasp dev` until client and server are listening.\n2. `kill -9 \"$(jq -r .pid .wasp/.projectlock)\"`\n3. Run `wasp clean` -> fails claiming the dead PID is still running (`lsof .wasp/.projectlock` shows `node` still holding the lock file).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:41Z"
+}
