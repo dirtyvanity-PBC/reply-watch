@@ -1,0 +1,87 @@
+{
+ "url": "https://github.com/getsentry/sentry-rust/issues/1438",
+ "repo": "getsentry/sentry-rust",
+ "number": 1438,
+ "title": "Add AttributeValue type to sentry-types",
+ "state": "open",
+ "author": "szokeasaurusrex",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "szokeasaurusrex"
+  },
+  {
+   "name": "Rust",
+   "by": "szokeasaurusrex"
+  }
+ ],
+ "assignees": [],
+ "body": "Add a public `AttributeValue` type to `sentry-types` for attribute values. It covers the [types the Attributes spec allows](<https://develop.sentry.dev/sdk/foundations/state-management/scopes/attributes/#primitive-types>): `string`, `boolean`, `integer` (i64), `double` (f64), and [homogeneous arrays](<https://develop.sentry.dev/sdk/foundations/state-management/scopes/attributes/#complex-types>) of those. Users pass values [without an explicit type](<https://develop.sentry.dev/sdk/foundations/state-management/scopes/attributes/#changelog>) (spec 1.4.0), so the type comes from the Rust value. It serializes to the spec's `{\"value\": ..., \"type\": ...}` shape.\n\n```rust\n#[non_exhaustive]\n#[derive(Clone, Debug, PartialEq)]\npub enum AttributeValue {\n    /// Sent as Sentry's `string` type.\n    String(AttributeString),\n    /// Sent as Sentry's `boolean` type.\n    Bool(bool),\n    /// Sent as Sentry's `integer` type.\n    I64(i64),\n    /// Sent as Sentry's `double` type.\n    F64(f64),\n    /// Sent as Sentry's `array` type, with `string` elements.\n    StringArray(AttributeArray<AttributeString>),\n    /// Sent as Sentry's `array` type, with `boolean` elements.\n    BoolArray(AttributeArray<bool>),\n    /// Sent as Sentry's `array` type, with `integer` elements.\n    I64Array(AttributeArray<i64>),\n    /// Sent as Sentry's `array` type, with `double` elements.\n    F64Array(AttributeArray<f64>),\n}\n\n// Representations are private.\n#[derive(Clone)]\npub struct AttributeString(Arc<str>);\n\n#[derive(Clone)]\npub struct AttributeArray<T>(Arc<[T]>);\n\nimpl From<String> for AttributeValue { /* ... */ }\nimpl From<&str> for AttributeValue { /* ... */ }\nimpl From<bool> for AttributeValue { /* ... */ }\nimpl From<i64> for AttributeValue { /* ... */ }\nimpl From<f64> for AttributeValue { /* ... */ }\nimpl From<Vec<String>> for AttributeValue { /* ... */ } // likewise for the other element types\n// No From<u64>.\n```\n\nWhy it is shaped like this:\n\n* Scope attributes are copied into every log and metric captured while they are set. With `Arc<str>` / `Arc<[T]>`, each copy only bumps a reference count instead of allocating and copying the string or array. Values are never mutated after they are set, so sharing them is safe.\n* The `Arc` is inside the string and array values, not around the whole `AttributeValue`. Booleans and numbers stay inline and never allocate.\n* `AttributeString` and `AttributeArray` hide the `Arc`, so the storage can change later without a breaking change. One open option is a `&'static str` representation for `AttributeString`, like `AttributeName` has.\n* One variant per array element type makes mixed arrays impossible to build. Sentry [drops mixed and nested arrays](<https://develop.sentry.dev/sdk/foundations/state-management/scopes/attributes/#complex-types>).\n* `#[non_exhaustive]`: the spec says objects and mixed/nested arrays will eventually be supported. Adding variants for them then is not a breaking change.\n* No `From<u64>`: the spec says u64 values [should be sent as `string`](<https://develop.sentry.dev/sdk/foundations/state-management/scopes/attributes/#primitive-types>). A `From` impl would have to pick string or truncate without the caller seeing it, so callers convert explicitly.\n\nAction taken by Junior.",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/RUST-344\">RUST-344</a></p>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SatoshiAndKin/sentry-rust",
+   "pushed": "2026-12-08",
+   "commits": 23,
+   "mentions": [],
+   "files": [
+    ".github/renovate-upstream.json",
+    ".github/workflows/check.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/doc.yml",
+    ".github/workflows/lint.yml",
+    ".github/workflows/renovate-upstream.yml",
+    ".github/workflows/test.yml",
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "Cargo.toml",
+    "sentry-core/Cargo.toml",
+    "sentry-core/src/logger.rs",
+    "sentry-core/src/performance/mod.rs",
+    "sentry-core/src/scope/real.rs",
+    "sentry-core/tests/client_reports.rs",
+    "sentry-log/src/converters.rs",
+    "sentry-minidump/Cargo.toml",
+    "sentry-minidump/src/lib.rs",
+    "sentry-opentelemetry/src/converters.rs",
+    "sentry-slog/Cargo.toml",
+    "sentry-slog/src/converters.rs",
+    "sentry-tracing/Cargo.toml",
+    "sentry-tracing/src/converters.rs",
+    "sentry-tracing/src/layer/span.rs",
+    "sentry-types/Cargo.toml",
+    "sentry-types/src/dsn.rs",
+    "sentry-types/src/macros.rs",
+    "sentry-types/src/project_id.rs",
+    "sentry-types/src/protocol/attachment.rs",
+    "sentry-types/src/protocol/client_report/relay_size.rs",
+    "sentry-types/src/protocol/envelope.rs",
+    "sentry-types/src/protocol/v7.rs",
+    "sentry-types/src/utils.rs",
+    "sentry-types/tests/test_auth.rs",
+    "sentry-types/tests/test_protocol_v7.rs",
+    "sentry/Cargo.toml",
+    "sentry/tests/test_legacy_tracing.rs",
+    "upstream-release.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:16Z"
+}

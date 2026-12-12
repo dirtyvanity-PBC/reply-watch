@@ -1,0 +1,101 @@
+{
+ "url": "https://github.com/getsentry/sentry-rust/issues/1434",
+ "repo": "getsentry/sentry-rust",
+ "number": 1434,
+ "title": "Add AttributeName newtype to sentry-types",
+ "state": "open",
+ "author": "szokeasaurusrex",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "szokeasaurusrex"
+  },
+  {
+   "name": "Rust",
+   "by": "szokeasaurusrex"
+  }
+ ],
+ "assignees": [],
+ "body": "Add a public `AttributeName` newtype to `sentry-types` for attribute keys.\n\n```rust\n#[derive(Clone)]\npub struct AttributeName(Repr);\n\n#[derive(Clone)]\nenum Repr {\n    Static(&'static str),\n    Shared(Arc<str>),\n}\n\nimpl From<&'static str> for AttributeName { /* ... */ }\nimpl From<String> for AttributeName { /* ... */ }\nimpl From<Arc<str>> for AttributeName { /* ... */ }\n\n// Hash and Eq match str.\nimpl Borrow<str> for AttributeName { /* ... */ }\nimpl Deref for AttributeName { type Target = str; /* ... */ }\nimpl Serialize for AttributeName { /* ... */ }\n```\n\nWhy it is shaped like this:\n\n* Attribute names are copied into every log and metric along with their values. With `Arc<str>`, each copy only bumps a reference count instead of allocating and copying the string.\n* Most names are string literals, such as the SDK's own [`user.id`](<https://github.com/getsentry/sentry-rust/blob/dbd14e1b/sentry-core/src/scope/real.rs#L385-L388>). `Static` stores them without any allocation, and copying them costs nothing.\n* `Repr` is private, so the storage can change later without a breaking change.\n* `Borrow<str>` with `str`-compatible `Hash` and `Eq` lets maps keyed by `AttributeName` be looked up with a `&str`, such as in `Scope::remove_attribute(&str)`, without building an `AttributeName`.\n* Names held as a non-`'static` `&str` go through `String`. A `From<&str>` would have to allocate without the caller seeing it, and would conflict with `From<&'static str>`.\n\nProbably we will want to put this in a submodule within `sentry-types`.\n\nAction taken by Junior.",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/RUST-340\">RUST-340</a></p>"
+  },
+  {
+   "author": "schrute08",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Hi @szokeasaurusrex, are you open to an outside contribution on this one? I'd like to take it, since #1436 and #1438 build on it.\n\nIf so, I'd keep it to the newtype as described: the `Static`/`Shared` repr, the three `From` impls, `Hash`/`Eq`/`Borrow<str>`/`Deref` matching `str`, `Serialize`, and unit tests for the equality, hashing and map-lookup-by-`&str` behaviour. No changes to `Log`/`Metric` yet, since that's #1436.\n\nIf the team would rather do this series in-house for 0.50.0, no problem.\n"
+  },
+  {
+   "author": "szokeasaurusrex",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "Hey @schrute08! Thank you for the offer, but we are already planning to implement this issue ourselves in the coming weeks.\n\nMore generally, since this repo is maintained by full-time Sentry engineers, we are not actively looking for outside contributions, though high-quality contributions are of course welcome. Using AI tools is fine, but we expect the human author to understand every line, to have reviewed the change before marking the PR ready for review, and to be able to explain it in their own words. If you'd like to work on something else, please open an issue (or comment on an existing one) first so we can agree on scope."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "schrute08"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SatoshiAndKin/sentry-rust",
+   "pushed": "2026-12-08",
+   "commits": 23,
+   "mentions": [],
+   "files": [
+    ".github/renovate-upstream.json",
+    ".github/workflows/check.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/doc.yml",
+    ".github/workflows/lint.yml",
+    ".github/workflows/renovate-upstream.yml",
+    ".github/workflows/test.yml",
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "Cargo.toml",
+    "sentry-core/Cargo.toml",
+    "sentry-core/src/logger.rs",
+    "sentry-core/src/performance/mod.rs",
+    "sentry-core/src/scope/real.rs",
+    "sentry-core/tests/client_reports.rs",
+    "sentry-log/src/converters.rs",
+    "sentry-minidump/Cargo.toml",
+    "sentry-minidump/src/lib.rs",
+    "sentry-opentelemetry/src/converters.rs",
+    "sentry-slog/Cargo.toml",
+    "sentry-slog/src/converters.rs",
+    "sentry-tracing/Cargo.toml",
+    "sentry-tracing/src/converters.rs",
+    "sentry-tracing/src/layer/span.rs",
+    "sentry-types/Cargo.toml",
+    "sentry-types/src/dsn.rs",
+    "sentry-types/src/macros.rs",
+    "sentry-types/src/project_id.rs",
+    "sentry-types/src/protocol/attachment.rs",
+    "sentry-types/src/protocol/client_report/relay_size.rs",
+    "sentry-types/src/protocol/envelope.rs",
+    "sentry-types/src/protocol/v7.rs",
+    "sentry-types/src/utils.rs",
+    "sentry-types/tests/test_auth.rs",
+    "sentry-types/tests/test_protocol_v7.rs",
+    "sentry/Cargo.toml",
+    "sentry/tests/test_legacy_tracing.rs",
+    "upstream-release.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:16Z"
+}

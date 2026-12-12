@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/grafana/grafana/issues/140121",
+ "repo": "grafana/grafana",
+ "number": 140121,
+ "title": "External Dashboard Provider",
+ "state": "open",
+ "author": "datamuc",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type/feature-request",
+   "by": "grafana-pr-automation[bot]"
+  },
+  {
+   "name": "area/backend/api",
+   "by": "grafana-pr-automation[bot]"
+  },
+  {
+   "name": "area/provisioning",
+   "by": "grafana-pr-automation[bot]"
+  },
+  {
+   "name": "area/dashboard/import",
+   "by": "grafana-pr-automation[bot]"
+  },
+  {
+   "name": "automated-triage",
+   "by": "grafana-pr-automation[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please only use this template for submitting feature requests -->\n\n\n## What would you like to be added \n\nExternal dashboards let administrators configure named HTTP endpoints that provide Grafana dashboard JSON. When a user opens /externaldashboard/<provider>/<path>, Grafana forwards the remaining path and query parameters to the provider, loads the returned dashboard, and renders it using Grafana’s standard dashboard experience.\n\n## Who is this feature for?\n\n* https://github.com/consol-monitoring/histou users.\n* Organizations with good CMDBs.\n\n\n## Why is this needed\n\nWe want to generate dashboards on demand based on external data and logic,\nwithout having to create, store, or maintain individual dashboards in Grafana.\n\n**Use case 1: Histou**\n\n[Histou](https://github.com/consol-monitoring/histou) dynamically generates\ndashboards for Nagios performance data (metrics). It analyzes the metrics\nreturned by a check plugin, identifies counters, applies `rate()` where\nappropriate, and assigns suitable units. Custom backend handlers allow for\nmore sophisticated, plugin-specific dashboards.\n\nCurrently, we use scripted dashboards that simply pass `host` and `service`\nparameters to Histou via HTTP and return the resulting dashboard JSON.\nThe actual dashboard generation already happens entirely outside Grafana.\n\n**Use case 2: CMDB-driven dashboards**\n\nImagine a large organization with thousands of applications documented in\na CMDB. Given an application identifier (e.g. `APP123`), an external backend\ncould look up its instances, databases, dependencies, and locations and\ngenerate a tailored dashboard with the appropriate panels and data sources.\n\nThis eliminates the need to maintain thousands of individual dashboards\nand automatically reflects infrastructure changes. This use case has also\nhistorically been implemented using scripted dashboards.\n\n**In summary**\n\nExternal dashboards would provide a native alternative to scripted dashboards\nfor these use cases, without requiring custom client-side JavaScript.\nExternal backends generate the dashboard JSON, and Grafana takes care of\nrendering it.\n\nHere is a vibe-coded proof of concept: https://github.com/grafana/grafana/compare/main...KIBruh:grafana:feat/external-dashboards?expand=1",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "sanbai123/grafana",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/go-lint.yml"
+   ]
+  },
+  {
+   "fork": "kyu-fg/grafana",
+   "pushed": "2026-12-10",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/workflows/codeql-cli.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:19Z"
+}

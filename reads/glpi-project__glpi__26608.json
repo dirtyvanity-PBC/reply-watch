@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/glpi-project/glpi/issues/26608",
+ "repo": "glpi-project/glpi",
+ "number": 26608,
+ "title": "2FA code input: browser / password manager autofill keeps only the first digit",
+ "state": "open",
+ "author": "flegastelois",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "flegastelois"
+  }
+ ],
+ "assignees": [],
+ "body": "### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct\n\n### Disable plugins\n\n- [x] I reproduce the issue with all plugins disabled\n\n### Is there an existing issue for this?\n\n- [x] I have searched the existing issues\n\n### Version\n\n12.0.3 (code unchanged in `12.0/bugfixes` and `main`)\n\n### Bug description\n\nOn the 2FA prompt, browsers and password managers can no longer fill the TOTP code: only the first digit is kept, the 5 other cells stay empty and the user has to type the code by hand. Reported by a user whose password manager filled the code on GLPI 11.0 and no longer does since the upgrade to 12.0.\n\nThe segmented code field (`templates/twig_components/Mfa/CodeInput.html.twig`, #24710) puts `autocomplete=\"one-time-code\"` on its first cell, but:\n\n- autofill writes the whole code into that field and fires an `input` event, not a `paste` event. `#onInput()` in `js/modules/Security/MfaCodeInput.js` keeps `value.replace(/\\D/g, '').slice(0, 1)`, so 5 digits out of 6 are dropped. Only a real clipboard paste (`#onPaste()`) spreads the digits over the cells;\n- the first cell has `maxlength=\"1\"`, so password managers that \"type\" the code key by key into the `one-time-code` field are blocked after the first digit.\n\nExpected: a code filled in the `one-time-code` cell is spread over the 6 cells, as on paste.\n\n### Page URL\n\n`/MFA/Prompt` (same component in `/MFA/Setup` and in the password form)\n\n### Steps To reproduce\n\n1. Enable TOTP on a user.\n2. Log out, log in again to reach `/MFA/Prompt`.\n3. Let the browser / password manager fill the TOTP code. Without a password manager, run in the console:\n   ```js\n   const first = document.querySelector('[autocomplete=\"one-time-code\"]');\n   first.value = '123456';\n   first.dispatchEvent(new Event('input', { bubbles: true }));\n   ```\n4. Only `1` remains in the first cell, the other cells are empty.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/glpi-project/glpi/pull/26609",
+   "title": "Fix MFA code input autofill",
+   "state": "open",
+   "author": "sanketpatel32",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "saugabriele/glpi_security",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/actions.lock",
+    ".github/workflows/docker-security-scan.yml",
+    ".github/workflows/security-scan.yml",
+    ".github/workflows/sync-upstream.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:17Z"
+}

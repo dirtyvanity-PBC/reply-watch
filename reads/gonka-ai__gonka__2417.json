@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/gonka-ai/gonka/issues/2417",
+ "repo": "gonka-ai/gonka",
+ "number": 2417,
+ "title": "BUG: Severity Low: dapi retry gas escalation never runs, re-queued txs are always broadcast as attempt 0",
+ "state": "open",
+ "author": "pavel-millcreek",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "pavel-millcreek"
+  },
+  {
+   "name": "up-for-grabs",
+   "by": "tcharchian"
+  },
+  {
+   "name": "Priority: Low",
+   "by": "tcharchian"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\ndapi counts retries in `txToSend.Attempts`, but `sendTxs` passes the inner `tx.TxInfo.Attempts` to `broadcastMessagesAtAttemptWithOpts`. Nothing on the send path sets that inner field, so **every retry is broadcast as attempt 0**.\n\nAs a result, the per-attempt gas raise added in #1129 never runs. Neither of its parts fires: the `estimateBatchGas` doubling and the BLS DKG multiplier. The observer also receives attempt 0, so each expiry restarts the count at 1.\n\n## Where\n\nAll links are at `upgrade-v0.2.17` head `d82f639b4`.\n\n- [`putOnRetry` L449](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L449) and [`putBatchOnRetry` L508](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L508) set only the outer `txToSend.Attempts`.\n- [`requeue` L539](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L539) increments only the outer field.\n- `sendTxs` passes the inner field to the broadcast at [L620](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L620) and [L632](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L632). At [L679](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L679) it hands the same field to the observer.\n- The gas raise that never runs:\n  - [`estimateBatchGas` L429](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/gas_estimate.go#L429);\n  - the [BLS DKG loop at L962](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L962).\n- The wiring is the same in the #1129 merge commit (`d7ed8c128`). The PR text says it threads \"the retry count from the queue (`tx.TxInfo.Attempts`)\".\n- The counter lines are the same on `main`, `upgrade-v0.2.18` and `upgrade-v0.2.18-sdk` (L618/L630), and in the mainnet dapi `v0.2.16-post2`. The BLS DKG multiplier exists only on `upgrade-v0.2.17`.\n\n## Observed on testnet\n\ngonka-testnet-3, host 18225, `v0.2.17-testnet-8`, 2026-12-08 18:25–18:28 UTC.\n\nTwo BLS DKG txs for epoch 155 were re-sent from the retry queue: the verification tx 23 times and the dealing tx 18 times. Every attempt logged `attempt=0`, and both txs were dropped at their deadline.\n\n```\n2026/12/08 18:25:00 ERROR BLS gas simulate failed subsystem=Messages tx_id=c4d40b92-… error=\"… DKG for epoch 155 is not in dealing phase (current phase: DKG_PHASE_DISPUTING) …\" attempt=0\n2026/12/08 18:25:00 WARN retryable broadcast error, requeuing subsystem=Messages id=c4d40b92-…\n2026/12/08 18:27:25 WARN tx expired by block deadline, dropping subsystem=Messages id=c4d40b92-… deadline=55734 currentHeight=55736\n```\n\nHere the retries failed because the DKG phase was over, not because of gas. The log shows only that the retry count does not reach the broadcast.\n\n## Mainnet impact today\n\nNone observed.\n\n- The api logs of 8 testnet hosts (testnet-3 and testnet-4) contain 0 \"out of gas\" lines. That count covers both rejections at broadcast and failures inside a block.\n- At broadcast, out of gas can only come from the ante handler, because CheckTx does not run message handlers.\n- An out of gas inside a block is never retried: `checkTxStatus` returns found for any result code ([L809-L813](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L809-L813)).\n\n## Why the tests don't catch it\n\n- `TestRequeue_*` in `tx_manager_test.go` check only the outer `Attempts`.\n- `TestEstimateBatchGas_RetryMultiplier` passes the attempt to the estimator directly.\n- No test runs `sendTxs` on a re-queued tx.\n\n## Possible fixes\n\n1. Pass the real retry count to the broadcast and to the observer.\n2. Raise gas only after an out-of-gas error. If the doubling is wired as it is now, it has three side effects:\n   - it fires on any retryable error ([`errors.go` L54-L90](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/errors.go#L54-L90)): connection errors, `rpc error`, a full mempool;\n   - the fee (gasWanted × price) doubles with it;\n   - HardwareDiff stops re-simulating on retries ([L939](https://github.com/gonka-ai/gonka/blob/d82f639b403a5b06dfb04a89f2f3c91a587ebd63/decentralized-api/cosmosclient/tx_manager/tx_manager.go#L939)).\n3. Or remove the escalation code.\n4. Regression test: run `sendTxs` with a mocked `BroadcastTxSync` that returns out of gas first and code 0 second. Assert that the second gasWanted is 2× the first.\n\n## Repro\n\nAdd the test below to `decentralized-api/cosmosclient/tx_manager/`, then run:\n\n```\ncd decentralized-api\ngo test ./cosmosclient/tx_manager/ -run TestQA_ -v\n```\n\n- On `d82f639b4` both tests fail: expected 3, actual 0.\n- If the counter is also written into `TxInfo` in `putOnRetry`, `putBatchOnRetry` and `requeue`, both pass, and so does the whole package.\n\n```go\npackage tx_manager\n\nimport (\n\t\"encoding/json\"\n\t\"testing\"\n\t\"time\"\n\n\t\"decentralized-api/internal/nats/server\"\n\n\t\"github.com/nats-io/nats.go\"\n\t\"github.com/stretchr/testify/require\"\n)\n\nfunc lastOn(t *testing.T, js nats.JetStreamContext, stream string, out any) {\n\tsub, err := js.SubscribeSync(stream, nats.DeliverLast())\n\trequire.NoError(t, err)\n\tdefer sub.Unsubscribe()\n\tmsg, err := sub.NextMsg(time.Second)\n\trequire.NoError(t, err)\n\trequire.NoError(t, json.Unmarshal(msg.Data, out))\n}\n\nfunc TestQA_AttemptReadByBroadcastAfterRequeue(t *testing.T) {\n\t_, js, _ := startTestNatsServerForTxManager(t)\n\tm := createTestManager(t, js)\n\ttx := &txToSend{TxInfo: txInfo{Id: \"qa-requeue\"}}\n\tfor i := 0; i < 3; i++ {\n\t\trequire.NoError(t, m.requeue(tx))\n\t}\n\tvar got txToSend\n\tlastOn(t, js, server.TxsToSendStream, &got)\n\trequire.Equal(t, 3, got.Attempts)\n\trequire.Equal(t, 3, got.TxInfo.Attempts) // what sendTxs passes to the broadcast (:620/:632)\n}\n\nfunc TestQA_AttemptReadByObserverAfterRequeue(t *testing.T) {\n\t_, js, _ := startTestNatsServerForTxManager(t)\n\tm := createTestManager(t, js)\n\ttx := &txToSend{TxInfo: txInfo{Id: \"qa-observe\"}}\n\tfor i := 0; i < 3; i++ {\n\t\trequire.NoError(t, m.requeue(tx))\n\t}\n\tvar queued txToSend\n\tlastOn(t, js, server.TxsToSendStream, &queued)\n\trequire.NoError(t, m.putInfoToObserve(queued.TxInfo)) // as sendTxs does at :679\n\tvar observed txInfo\n\tlastOn(t, js, server.TxsToObserveStream, &observed)\n\trequire.Equal(t, 3, observed.Attempts)\n}\n```\n",
+ "comments": [
+  {
+   "author": "pavel-millcreek",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "@tcharchian  severity low, put on v0.2.18. Small change in dapi tx_manager, fits up-for-grabs.\n"
+  },
+  {
+   "author": "TheNetherWatcher",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Starting work on this.\n\nPlan is option 1 (carry the retry count into `TxInfo.Attempts` in `putOnRetry`/`putBatchOnRetry`/`requeue` so broadcast and observer see it) plus a regression test. I'll base on `upgrade-v0.2.18` since it's on that milestone.\n\nOne question: with option 1 alone the gas doubling fires on every retryable error (connection errors, full mempool), not just out-of-gas. Should I keep that as-is, or limit the escalation to out-of-gas retries (option 2)?"
+  },
+  {
+   "author": "pavel-millcreek",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "@TheNetherWatcher  thanks for picking this up.\n\nPlease go with option 2: raise gas only when the previous attempt failed with out of gas. The doubling was added for that case (see the gasRetryMultiplier comment), and doubling on connection errors or a full mempool would also double the fee for nothing.\n\nOne way: count out-of-gas retries separately and pass that count to the broadcast instead of Attempts. Attempts keeps counting every retry for maxAttempts and the observer. Then HardwareDiff also keeps re-simulating on retries that were not out of gas."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:17Z"
+}

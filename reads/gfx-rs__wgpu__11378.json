@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/gfx-rs/wgpu/issues/11378",
+ "repo": "gfx-rs/wgpu",
+ "number": 11378,
+ "title": "Refactor `set_acceleration_structure_dependencies` to not create a new vector",
+ "state": "open",
+ "author": "Vecvec",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "area: performance",
+   "by": "Vecvec"
+  },
+  {
+   "name": "feature: raytracing",
+   "by": "Vecvec"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nCurrently, in wgpu-core's `set_acceleration_structure_dependencies` we iterate over all dependencies and add them to a list of all dependencies. It is set on the hal command buffers. On metal this then iterates over all and then adds them to the residency set, and on all other platforms this is a no-op. Nothing on metal requires us to set all the dependencies at once.\n\n**Describe the solution you'd like**\nWe could expose residency sets in core and add the acceleration structures to them. On backends which didn't need this it would be even cheaper and for metal it would eliminate extra memory and copies.\n\n**Describe alternatives you've considered**\nNot doing this - it's just a performance possibility\n\n**Additional context**\nThis isn't particularly important, but could be helpful for scenes with larger numbers of instances as the wouldn't need an extra allocation and memory writes for this.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "dXnSix/wgpu",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "SeStudio/wgpu",
+   "pushed": "2026-12-10",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:17Z"
+}

@@ -1,0 +1,114 @@
+{
+ "url": "https://github.com/gfx-rs/wgpu/issues/11329",
+ "repo": "gfx-rs/wgpu",
+ "number": 11329,
+ "title": "WGSL: support the `fragment_depth` language extension",
+ "state": "open",
+ "author": "ErichDonGubler",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "area: performance",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "backend: dx12",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "backend: metal",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "backend: vulkan",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "backend: webgpu",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "area: naga back-end",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "naga",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "lang: SPIR-V",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "area: naga middle-end",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "area: naga front-end",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "lang: Metal",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "lang: WGSL",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "lang: HLSL",
+   "by": "ErichDonGubler"
+  },
+  {
+   "name": "area: core",
+   "by": "ErichDonGubler"
+  }
+ ],
+ "assignees": [],
+ "body": "Using `@builtin(fragment_depth)` can cause some performance cliffs that can be avoided with some further specification of behavior WRT fragment depth. WebGPU now has grown a new way of dealing with this: a `fragment_depth` language extension that can be used to specify it.\n\n```wgsl\nrequires fragment_depth;\n\n@fragment\nfn main() -> @builtin(frag_depth, greater) f32 {\n    return 1.0f;\n}\n```\n\nGoogle [announced](https://groups.google.com/a/chromium.org/g/blink-dev/c/sS8f4X1SEkk/m/v7fWPbr-DgAJ) an intent to ship this in Chromium, and now it's part of WebGPU! We should support this.\n\n---\n\nDownstream Firefox tracking: [bug 2102849](https://bugzilla.mozilla.org/show_bug.cgi?id=2102849)\n\n---\n\nSuggested increments of work:\n\n- [ ] Initial implementation: language extension definitions, run on WebGPU\n- [ ] Native backends",
+ "comments": [
+  {
+   "author": "DouglasDwyer",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I think this already exists in wgpu (the `SHADER_EARLY_DEPTH_TEST` feature), but with different syntax:\n\nhttps://github.com/gfx-rs/wgpu/issues/3961\nhttps://github.com/gfx-rs/wgpu/pull/7676\nhttps://github.com/gfx-rs/wgpu/pull/10624\n\nSo, all that needs to happen is:\n\n- Naga needs to be updated to support the new syntax\n- The `@early_depth_test(force)` attribute needs to be separated and remain a native only feature, because I don't think it is included in the extension"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "dXnSix/wgpu",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "SeStudio/wgpu",
+   "pushed": "2026-12-10",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ThatzOkay/wgpu",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:16Z"
+}

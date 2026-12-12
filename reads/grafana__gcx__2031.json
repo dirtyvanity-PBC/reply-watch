@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/grafana/gcx/issues/2031",
+ "repo": "grafana/gcx",
+ "number": 2031,
+ "title": "resources pull: say which dashboards it skipped (plugin-managed and provisioned)",
+ "state": "open",
+ "author": "grafana-assistant-ops[bot]",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "status/accepted",
+   "by": "radiohead"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened\n\nUser feedback on gcx v1.10.0: on a Grafana Cloud stack with about 180 dashboards, `gcx resources get dashboards` (with `--limit 0`) listed about 180, but `gcx resources pull` wrote only about 145. The missing ones were plugin-managed and provisioned dashboards. `pull` skipped them without any message, so the export looked complete when it wasn't.\n\n### Ask\n\nWhen `pull` skips resources on purpose, print a short summary, for example `skipped 35 dashboards (plugin-managed: 20, provisioned: 15)`, and include the same counts in JSON/agent output. A flag to list the skipped names would help audits.\n\n### Notes\n\n- Not the same as #1212, which is about `WARN Could not pull resources` for singleton and unsupported types.\n- Not reproduced locally yet; filed from feedback.\n\n<!-- grot-text:a2856795e73f838265063cc7dfe8ce7f425fdf66b8169f88d52e88a7f5f0b543 -->\n\n<!-- grot-comment:8859d638-49fe-41aa-ad13-7a4ee392d13c -->",
+ "comments": [
+  {
+   "author": "hemanthexe",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I'd like to work on this.\n\nThe silent skip is in `internal/resources/remote/puller.go`. The `!res.IsManaged() && req.ExcludeManaged` branch drops the resource without calling `summary.RecordSkipped`, while the read-only branch just above records `\"read-only\"`. Recording a reason there carries the counts through the existing paths, with no new output plumbing. `SkippedReasons()` already fills the receipt's skip reasons in JSON/agent output, and the text line already prints them, for example:\n\n```\n145 resources pulled, 0 errors (20 skipped: plugin-managed, 15 skipped: provisioned)\n```\n\nPlan:\n- **Reason per manager kind**, from `grafanameta.ManagerKind`: `plugin-managed`, `provisioned` (classic file provisioning), `repo-managed`, `terraform-managed`, and `managed by another tool` for an unrecognised kind.\n- **Tests:** a table-driven case in `puller_test.go`, plus one that checks the text line and JSON receipt from `pull`.\n- **Text hint:** when anything was skipped this way, add that `--include-managed` pulls these resources too.\n\nI'd leave the flag that lists skipped names for a follow-up. Does this sound right, or would you like an RFC first?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "hemanthexe"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:18Z"
+}

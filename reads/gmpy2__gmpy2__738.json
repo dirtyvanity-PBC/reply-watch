@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/gmpy2/gmpy2/issues/738",
+ "repo": "gmpy2/gmpy2",
+ "number": 738,
+ "title": "Speedup mpz.to/from_bytes() and use that for mpz <-> int conversion?",
+ "state": "open",
+ "author": "skirpichev",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "skirpichev"
+  },
+  {
+   "name": "needs decision",
+   "by": "skirpichev"
+  }
+ ],
+ "assignees": [],
+ "body": "We could utilize that GMP limbs have no spare bits (i.e. GMP_NAIL_BITS is 0).  With this, we could speedup to/from_bytes() when byte array consists from whole limbs: just by using mpn_copyi() (and mpn_neg(), if needed).\n\nIt also looks, like with above - using PyLong_*NativeBytes() API provides some noticeable speedup for mpz <-> int conversion.  See benchmarks for the python-gmp: https://github.com/diofant/python-gmp/pull/392.  So, we can consider using this instead of the PEP 757 API.\n\nBut I'm not sure if it worth.  There is no speedup for small integers (one-two limbs, that probably cover most cases, i.e. integer literals in code), it also costs extra memory (temporary array of bytes).  I also suspect that mpz_import/export() could be improved.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:17Z"
+}
