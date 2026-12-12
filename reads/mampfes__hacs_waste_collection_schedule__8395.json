@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8395",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8395,
+ "title": "[Feature]: Deprecated source cannot be migrated to its replacement via reconfigure",
+ "state": "open",
+ "author": "mysabbel",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mysabbel"
+  }
+ ],
+ "assignees": [],
+ "body": "### I propose a feature for:\n\nSources\n\n### Describe your wanted feature\n\n\n### The problem\n`awb_mainz_bingen_de` is deprecated and the log says to use `kaw_mainz_bingen_de` instead:\n\n    WARNING [waste_collection_schedule.source.awb_mainz_bingen_de] awb_mainz_bingen_de is deprecated, please use kaw_mainz_bingen_de instead\n\nMy source is set up via the UI. The only way I see to move to the new source is to add a new source and delete the old one. \"Reconfigure\" on the existing source only shows the arguments of the old source (here: district and place); the source/provider itself cannot be changed.\n\nCreating a new source means a new set of entities, so entity IDs can change. Dashboards, automations, and customizations that reference the old calendar/sensor entities then have to be reworked manually.\n\n### What I expected\nOne of these (any would help):\n1. When a source is replaced by a successor (like here), migrate existing config entries automatically, keeping the same arguments and entity IDs.\n2. Allow switching the source/provider in the reconfigure flow while keeping the entities.\n3. At least document the recommended migration path in the deprecation message or in the source docs, including how to keep entity IDs.\n\n### Steps to reproduce\n1. Have a UI-configured source `awb_mainz_bingen_de` \n2. Open the source and choose \"Reconfigure source\".\n3. Only district and place can be edited. There is no way to choose `kaw_mainz_bingen_de`.\n\n### Environment\n- Home Assistant: [version]\n- Waste Collection Schedule: [version]\n- Installation: [HAOS / Container / ...]\n- Source: awb_mainz_bingen_de (deprecated)\n\n### Additional context\nThe same applies to every other deprecated source that was replaced by a successor. A generic migration mechanism would help all users with UI-configured sources.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:55Z"
+}

@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14048",
+ "repo": "radius-project/radius",
+ "number": 14048,
+ "title": "Misleading error diagnostics: env namespace validation message and 401 for authenticated components on protected policy mutations",
+ "state": "open",
+ "author": "sk593",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sk593"
+  }
+ ],
+ "assignees": [],
+ "body": "Two wrong diagnostics were found during adversarial verification of internal RBAC. Both reproduce on `main` (8de54e98f). In each case the request is rejected correctly, but the status code or message is wrong. Neither is an authorization bypass.\n\n### Steps to reproduce\n\n**1. Environment namespace validation message (AD03)**\n\n1. Install Radius and create a resource group.\n2. PUT an `Applications.Core/environments` resource with `compute.namespace` set to an invalid DNS-1123 label that is short, for example `RADIUS-SYSTEM` (uppercase).\n\n**2. Verified component on a protected authorization mutation (U12)**\n\n1. Install with `global.rbac.enabled=true` (enforce) or `global.rbac.dryRun=true`.\n2. From a control-plane component such as `applications-rp`, call UCP's internal listener (`https://ucp.radius-system.svc:9444`). Send a `PUT` to an authorization policy path such as `.../providers/System.Authorization/roleAssignments/...`, using a valid projected ServiceAccount token over TLS.\n\n### Observed behavior\n\n1. HTTP 400 `HttpRequestPayloadAPISpecValidationFailed`, with `ValidValue: \"63 characters or less\"`, even though the value is under 63 characters. `pkg/corerp/api/v20231001preview/environment_conversion.go:277-278` calls `kubernetes.IsValidObjectName` and discards the reason that call returns (`pkg/kubernetes/object.go:150-156`). It always reports the length rule.\n2. HTTP 401 `InvalidAuthenticationInfo`: \"Server failed to authenticate the request\". The component did authenticate: `mtls.Serve` verified its token, and the internal server attaches its `authz` identity (`pkg/ucp/frontend/api/server.go:353-360`).\n   - `ObserveRequests` (`pkg/ucp/authorization/requests.go:55-63`) checks only the request-header (Kubernetes user) identity.\n   - So it treats any caller without one as unauthenticated.\n   - A client that sees 401 may refresh and retry its token, or report a credential problem that doesn't exist.\n\n### Desired behavior\n\n1. The error names the actual DNS-1123 violation, for example \"must consist of lower case alphanumeric characters or '-'...\".\n2. A verified component gets 403 `AuthorizationFailed` for a protected authorization mutation, because it is authenticated but not permitted. Unauthenticated callers still get 401. Verified users still get 503 `AuthorizationUnavailable`.\n\n### Workaround\n\nNone needed. Both requests are rejected; only the diagnostic is wrong.\n\n### rad Version\n\nmain @ 8de54e98ffc5a06e4c21c73968a7db038a1e6588\n\n### Operating system\n\nAny (verified on kind, linux/arm64)\n\n### Additional context\n\nFound while verifying internal RBAC Stack B (#14002). These Stack B-only diagnostics don't exist on `main`, so they will be fixed in the Stack B PRs rather than here:\n- An execution-lease generation mismatch returns 409 `OperationInputMismatch`, not 400.\n- Malformed `X-Radius-Execution-Attempt` headers return 503, not 400, when the deployment-engine work adapter is unavailable.\n\nRelated tracking: #14047.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": ":wave: @sk593 Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "abhinavbansal19961996",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Both halves of this look shipped already, so this can probably be closed:\n\n- AD03 (namespace validation message) — #14051, merged 2026-12-07. `environment_conversion.go` now propagates the real DNS-1123 reason via `kubernetes.IsValidObjectName` instead of the hardcoded 63-character message.\n- U12 (401 where 403 belongs) — #14052, merged 2026-12-08. `pkg/ucp/authorization/requests.go` adds `writeComponentDenied` returning `authz.CodeAuthorizationFailed`, and `TestObserveRequestsProtectedMutationCallers/verified_component` pins it.\n\nNeither PR used a closing keyword, which is likely why this stayed open."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/14051",
+   "title": "fix(corerp): report the actual namespace validation error for environments",
+   "state": "closed",
+   "author": "sk593",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/radius-project/radius/pull/14052",
+   "title": "fix(ucp): return 403 to authenticated components on protected policy mutations",
+   "state": "closed",
+   "author": "sk593",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "7e574e3a10cdb94247a0537fbc6ee645d7c9307a",
+   "repo": "alopsing/radius",
+   "by": "alopsing",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "0e3afe77bc633af696d5f5699ca1e738eb2685cf",
+   "repo": "ceeeeb-hao/radius",
+   "by": "nicolejms",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:53Z"
+}

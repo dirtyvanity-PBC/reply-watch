@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8400",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8400,
+ "title": "[Source Defect]: kaw_mainz_bingen_de broken – KAW Mainz-Bingen migrated to Müllmax (service \"Mzb\")",
+ "state": "open",
+ "author": "derjoerg",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "derjoerg"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\nkaw_mainz_bingen_de\n\n### What's happening?\n\nThe provider **KAW Mainz und Mainz-Bingen AöR** (Landkreis Mainz-Bingen, Germany) has migrated its public waste calendar to **Müllmax** (Grafik-Partner). The dedicated source `kaw_mainz_bingen_de` no longer receives any data; its config entry is stuck in `setup_retry` with the error:\n\n```\nUnable to fetch waste collection data from KAW Mainz und Mainz-Bingen AöR\n```\n\nThe KAW API/calendar site (abfallkalender.awb-mainz-bingen.de / abfallkalender-api-lk.kaw-mainz-bingen.de) has been replaced by the Müllmax system, so this looks permanent rather than a temporary outage.\n\n**Working alternative:** the provider is now available on Müllmax under the service id **`Mzb`**:\n\n```\nhttps://www.muellmax.de/abfallkalender/mzb/res/MzbStart.php\n```\n\nSource `muellmax_de` works when entering the service id manually (it is not yet in the wizard's / SERVICE_MAP's list):\n\n```yaml\nwaste_collection_schedule:\n  sources:\n    - name: muellmax_de\n      args:\n        service: Mzb\n```\n\nWaste types returned include: Bioabfall, Restmüll, Altpapier, Wertstoffe (gelbe Tonne) and Problemmüllbus.\n\n**Suggested fix:**\n\n1. Add `Mzb` (\"KAW Mainz und Mainz-Bingen AöR\") to `SERVICE_MAP` in `service/MuellmaxDe.py` (and to the wizard list / EXTRA_INFO).\n2. Deprecate `kaw_mainz_bingen_de` with a replacement recommendation of `muellmax_de` (service `Mzb`).\n\n\n### Error Logs\n\n```Shell\nLogger: homeassistant.config_entries\nSource: config_entries.py:xxxx\nUnable to fetch waste collection data from KAW Mainz und Mainz-Bingen AöR\n\n\n(Config entry state: `setup_retry`, reason: `Unable to fetch waste collection data from KAW Mainz und Mainz-Bingen AöR`.)\n```\n\n### Source Configuration\n\n```YAML\nwaste_collection_schedule:\n  sources:\n    - name: kaw_mainz_bingen_de\n      args:\n        bezirk: Stadt Bingen\n        ort: xyz\n```\n\n### Integration Version\n\n3.0.0-beta.12 (via HACS, release channel master/beta)\n\n### Home Assistant Version\n\n2026.12.1\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8402",
+   "title": "fix(kaw_mainz_bingen_de): follow KAW Mainz-Bingen's move to Müllmax (Mzb)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8417",
+   "title": "fix(kaw_mainz_bingen_de): follow KAW Mainz-Bingen's move to Müllmax (Mzb) on 3.0",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:54Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8403",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8403,
+ "title": "[Source Defect]: East Lindsey (e_lindsey_gov_uk): \"No collection results found\" since 3 Dec 2026 – results page appears to have changed",
+ "state": "open",
+ "author": "thedevilray",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "thedevilray"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\ne_lindsey_gov_uk (East Lindsey District Council)\n\n### What's happening?\n\nSince 3 Dec 2026 the East Lindsey source returns no collections for a UPRN that worked before (Thursday rounds, Skegness area). The address lookup still succeeds, but the results page's FormData has no entries in RESULTS_1 → FIELD12 → result, so the source raises \"No collection results found\". For a while on 3 Dec the site returned HTTP 403, but it now responds normally. Looks like the council changed the results form/field names. Expected: next Refuse / Recycling / Purple Bin / Food / Garden dates as before.\n\nNote: e_lindsey_gov_uk.py is unchanged on master since 26 Oct (food waste commit), so master behaves the same as 2.36.0.\n\n### Error Logs\n\n```Shell\nfetch failed for source East Lindsey District Council:\n  File \".../source/e_lindsey_gov_uk.py\", line 147, in fetch\n    raise SourceArgumentNotFound(\nwaste_collection_schedule.exceptions.SourceArgumentNotFound: We could not find values for the argument 'uprn' with the value '<redacted>', No collection results found — check that the UPRN is valid\n```\n\n### Source Configuration\n\n```YAML\nwaste_collection_schedule:\n  sources:\n    - name: e_lindsey_gov_uk\n      args:\n        uprn: \"100030786099\"   # example address from the source's test cases\n```\n\n### Integration Version\n\n2.36.0\n\n### Home Assistant Version\n\n2026.12.1\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:54Z"
+}

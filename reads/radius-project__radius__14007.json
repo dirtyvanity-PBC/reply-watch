@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14007",
+ "repo": "radius-project/radius",
+ "number": 14007,
+ "title": "Every Recipe fails when the Bicep registry secret is in the same Environment as bicepSettings",
+ "state": "open",
+ "author": "kachawla",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "DariuszPorowski"
+  },
+  {
+   "name": "bug",
+   "by": "kachawla"
+  }
+ ],
+ "assignees": [],
+ "body": "### Steps to reproduce\n\n1. Create a `Radius.Security/secrets` resource with a `username` and `password` for a registry that needs a password.\n2. Create a `Radius.Core/bicepSettings` resource whose `registryAuthentications` entry for that registry uses `BasicAuth` with `basicAuthSecretId` set to the secret.\n3. Create an Environment with `bicepSettings` set, using the core Recipe Pack, and put the secret from step 1 in that same Environment.\n4. Deploy the Environment, then deploy any resource that uses a Recipe.\n\n### Observed behavior\n\nEvery Recipe in the Environment fails with `failed to locate backing Kubernetes Secret`. This includes the core Recipes, even when they come from a different registry that doesn't need a password. The `secrets` Recipe that would create the registry secret fails the same way, so the Environment can't recover. `rad resource delete` on the secret also fails.\n\nThis still happens after #13489 changed how Radius matches credentials to a registry.\n\n### Desired behavior\n\nA Recipe only looks up credentials for the registry it pulls from. A Recipe from a registry with no entry in `registryAuthentications` deploys without reading the registry secret.\n\n### Workaround\n\nPut the registry secret in a second Environment that has only the core Recipes and no `bicepSettings`, and pull those core Recipes from a registry that doesn't need a password. To recover a stuck Environment, deploy it once with the `bicepSettings` line removed, then deploy the fixed file.\n\n### rad Version\n\n0.62.0\n\n### Operating system\n\nLinux nodes (kind)\n\n### Additional context\n\nRelated: #13489, #13256.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": ":wave: @kachawla Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "abhinavbansal19961996",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'd like to pick this up, if it's still free.\n\nPlan: make the registry credential lookup apply only to the registry a Recipe actually pulls from, so a Recipe from a registry with no `registryAuthentications` entry deploys without reading the registry secret. I'll add a test covering a mixed Environment (one authenticated registry, core Recipes from an unauthenticated one) since that's the case that currently takes the whole Environment down."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/14178",
+   "title": "fix(recipes): resolve only the registry credential a Bicep recipe pulls with",
+   "state": "open",
+   "author": "abhinavbansal19961996",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "abhinavbansal19961996"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:53Z"
+}

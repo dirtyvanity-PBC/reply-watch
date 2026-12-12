@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14154",
+ "repo": "radius-project/radius",
+ "number": 14154,
+ "title": "UCP doesn't retry a Cloud Control request that fails with Throttling",
+ "state": "open",
+ "author": "kachawla",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kachawla"
+  }
+ ],
+ "assignees": [
+  "kachawla"
+ ],
+ "body": "### Steps to reproduce\n\nNot seen in CI yet. It follows from the code: deploy an AWS resource that Cloud Control serves, and have the resource handler get throttled so the Cloud Control request ends with status `FAILED` and handler error code `Throttling`.\n\n### Observed behavior\n\nThe UCP worker that waits for the request (`pkg/ucp/backend/controller/awsresources/await.go`, `failureOf`) reports the failure with the code `Internal`. A failed create removes the record, and a failed update keeps its values as possibly applied. Nothing retries it: the deployment engine retries a `429` or `5xx` HTTP answer, but treats an operation that ends `Failed` as final, whatever its code. So the deployment fails, though trying again later would likely work.\n\nA native handler's throttled failure already reports the code `Throttled` (#13852), but it is also final for the same reason.\n\n### Desired behavior\n\nA Cloud Control request that fails with `Throttling` is retried with backoff, up to a limit, before the deployment fails. Other handler error codes still fail at once.\n\nConstraints any fix has to handle:\n\n- The UCP operation ID is the Cloud Control request token (`track` in `pkg/ucp/frontend/controller/awsproxy/engine.go`), and the execution record binding uses it too. A new request gets a new token.\n- Cloud Control returns the same request for a client token reused within 36 hours, so a retry needs a new client token.\n- The worker doesn't have the template's write-only values, so it can't rebuild a create or update for types that have them.\n- Under the CloudFormation handler contract, a create that failed may already have made the resource. The failed event's identifier tells, and today a failed create's record is removed without checking it.\n- An update patch is computed against what AWS had at PUT time, so sending the same patch again after a partial update may not be safe.\n\nRetrying where the template is available, such as the deployment engine sending the PUT again when an operation fails with `Throttled`, avoids most of these.\n\n### Workaround\n\nDeploy again.\n\n### rad Version\n\n`main`\n\n### Operating system\n\nN/A\n\n### Additional context\n\nSplit from #13700. The failures in #13700 turned out to be CloudFormation API throttling on synchronous calls, which #13852 answers with `429` and the deployment engine retries. This issue tracks the asynchronous case, which the code still doesn't handle.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": ":wave: @kachawla Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/14155",
+   "title": "test(ucp): retry 429 Throttled in ucp-cloud functional tests",
+   "state": "closed",
+   "author": "kachawla",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "6b0af10d5fd8cbe8b3996bfa137bb2b676c26c9e",
+   "repo": "willdavsmith/radius",
+   "by": "willdavsmith",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:53Z"
+}

@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/13962",
+ "repo": "radius-project/radius",
+ "number": 13962,
+ "title": "Check identifier ownership on the identifier a native AWS create returns",
+ "state": "open",
+ "author": "kachawla",
+ "assoc": "MEMBER",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "kachawla"
+  },
+  {
+   "name": "bug",
+   "by": "kachawla"
+  }
+ ],
+ "assignees": [
+  "kachawla"
+ ],
+ "body": "### Steps to reproduce\n\nFound by a security review of #13837 (`AWS::OpenSearchService::OutboundConnection`), confirmed in a live AWS run. Not reproduced end to end through UCP.\n\n1. Alias A deploys an outbound connection. AWS makes it.\n2. Alias B deploys the same source domain, destination domain, and mode.\n3. Alias B's create lists connections first, but AWS's list misses A's connection, for example while it lags.\n4. Alias B's `CreateOutboundConnection` is an exact resend of A's request. AWS usually answers it with A's existing `ConnectionId` instead of an error.\n\n### Observed behavior\n\nUCP saves the identifier a native handler's `Create` returns without the identifier ownership check (`checkIdentifier`, `pkg/ucp/frontend/controller/awsproxy/engine.go:377`). That check runs on the identifier from `Identifier` or `Find`, not on a `Create` result. So alias B's record gets A's connection, both aliases own it, and a DELETE through either removes it from AWS.\n\nAny `RecoverBySearch` type whose create can return an existing resource's identifier has the same gap. #13837 lowers the chance by listing first and refusing an answer whose ID it saw listed, but a list that misses the resource still lets it through.\n\n### Desired behavior\n\nBefore saving the identifier a `Create` returns, UCP checks that no other alias's record holds it, in the type's identity scope. If another alias holds it, UCP answers 409 like the other ownership checks, and keeps this alias's record in a state that doesn't own the resource and never deletes it.\n\n### Workaround\n\nNone in UCP. Don't deploy the same outbound connection under two aliases.\n\n### rad Version\n\nmain (after #13837)\n\n### Operating system\n\nN/A\n\n### Additional context\n\nPart of #13455 (item 41, #13636). Related: #13866 (list lag after a lost create). The handler-level option (refuse a create answer unless its status is `VALIDATING`) was considered and not taken, since this check would cover every type.\n",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": ":wave: @kachawla Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:54Z"
+}

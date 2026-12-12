@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14163",
+ "repo": "radius-project/radius",
+ "number": 14163,
+ "title": "Deleting a resource provider deletes the locations of every resource provider",
+ "state": "open",
+ "author": "sk593",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sk593"
+  }
+ ],
+ "assignees": [],
+ "body": "### Steps to reproduce\n\n1. Install Radius from `main`.\n2. Register a resource provider:\n\n   ```yaml\n   # resourceprovider.yaml\n   namespace: UserPaths.Providers\n   types:\n     widgets:\n       apiVersions:\n         '2025-01-01-preview':\n           schema: {}\n   ```\n\n   ```sh\n   rad resource-provider create --from-file resourceprovider.yaml\n   ```\n\n3. Delete it: `rad resource-provider delete UserPaths.Providers --yes`. The command is hidden, but the UCP `DELETE .../providers/System.Resources/resourceproviders/{name}` API it calls is still reachable.\n4. Run `rad resource-type list`, or deploy a `Radius.Core/environments` resource.\n\n### Observed behavior\n\nThe delete removes the `locations/global` resources of **every** resource provider, including built-in ones such as `Radius.Core`, `Applications.Core` and `Radius.AI`. Before the delete, `rad resource-type list` printed 37 lines; afterwards it printed 3. `GET .../resourceproviders/Radius.Core/locations` returns 0 items. Later deployments fail with `resource type Radius.Core/environments is not registered`.\n\nRestarting UCP or running `rad install kubernetes --reinstall` does not restore the built-in registrations. Only `rad uninstall kubernetes --purge` followed by a fresh install recovers the cluster.\n\n### Desired behavior\n\nDeleting a resource provider deletes only that provider's locations and resource types.\n\n### Workaround\n\nDo not delete resource providers. If one was deleted, purge and reinstall Radius.\n\n### rad Version\n\n`main` at 7f57b6775. The relevant code has not changed since #7967.\n\n### Operating system\n\nkind (arm64) on macOS\n\n### Additional context\n\nThis is the root cause of #9149, which was closed as not planned when `rad resource-provider` was hidden. The API path is still exposed.\n\n`ResourceProviderDeleteController.deleteChildResources` (`pkg/ucp/backend/controller/resourceproviders/resourceprovider_delete.go`) lists child locations with `LocationsClient.NewListPager(scope, providerName)`. Then it lists child resource types the same way. The list handler is `defaultoperation.ListResources` (`pkg/armrpc/frontend/defaultoperation/listresources.go`). It queries only `RootScope` (`/planes/radius/local`) and `ResourceType` (`System.Resources/resourceProviders/locations`). It sets no `RoutingScopePrefix` for the parent provider. So the list returns the locations of every provider, and the controller deletes them all. The resource-type cascade uses the same unscoped list, so it can delete other providers' types too.\n\n`rad resource-type delete` was checked and does not show this problem: after deleting a user type, all 37 types and the `Radius.Core/environments` API versions remained.\n\nLikely fix: scope collection lists of nested System.Resources children (locations, resource types and API versions) to their parent, for example with `RoutingScopePrefix`. Add a test that deletes one provider and asserts that another provider's locations and types survive.\n\nFound while writing the user-path RBAC regression suite. That suite skips `resource-provider delete` until this is fixed.",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": ":wave: @sk593 Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "abhinavbansal19961996",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'd like to take this one, if no one is on it already.\n\nFollowing your diagnosis: scoping the nested `System.Resources` collection lists to their parent provider so `deleteChildResources` only sees its own locations and resource types, plus a test that deletes one provider and asserts another provider's locations and types survive. I'll keep it to the list scoping and won't touch the `rad resource-provider` command's hidden state."
+  },
+  {
+   "author": "abhinavbansal19961996",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I have a fix ready for this, following your diagnosis, which held up exactly. Two asks before I can open a PR: under `AGENTS.md` an external automated contribution needs the `help wanted` or `good first issue` label, and this issue also isn't `triaged` yet. Would you add them?\n\nYour analysis was right in full — `ListResources` builds its query from `RootScope` + `ResourceType` only, and for a child collection the parent's name lives in the *routing* scope, so `.../resourceProviders/<name>/locations` matches every provider's locations. The controller then deletes each returned item by the item's own ID.\n\n**One thing you didn't mention, which may interest you more than the fix.** `rad resource-type delete` avoids the symptom only because `ResourceTypeDeleteController.apiVersions` (`resourcetype_delete.go:121-127`) already post-filters the over-broad list client-side:\n\n```go\nstrings.HasPrefix(*apiVersion.ID, expectedPrefix)\n```\n\nThat is a workaround for the same server-side defect — and the prefix is not segment-aligned, so a type named `testResources` would also match `testResourcesAbc`. With server-side scoping in place that filter becomes a redundant no-op rather than a latent hazard, so I left it alone, but you may well want it removed. That is the call I am least sure of.\n\nThe fix sets `RoutingScopePrefix` to the parent's routing scope when the request targets a child collection. It returns `\"\"` for top-level and plane-scoped collections, so every existing caller renders byte-for-byte unchanged, and also for extension collections, since extension resources store only their extension segments as the routing scope and the parent is therefore not a prefix. All three database backends already honour `RoutingScopePrefix` and normalize it with a trailing separator, so the match is segment-aligned.\n\nI checked the callers of `NewListResources` — UCP's radius/azure/aws routes, `armrpc/builder`, and the testrp fixtures. Every `AddResource` call in the repo is on a namespace root node, so UCP's `System.Resources` is the only place with nested collections. `pkg/dynamicrp/frontend/listresources.go` duplicates the same query but registers no child collections, so I left it.\n\nThe regression test does what you asked for: creates `Applications.Test` and `Applications.Other`, each with a resource type, API version and location, deletes the first, and asserts the second survives. Before the fix it fails with `Applications.Other/locations/east` returning 404; removing the location assertion shows the resource-type half of the cascade fails the same way.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "abhinavbansal19961996",
+  "abhinavbansal19961996"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:53Z"
+}

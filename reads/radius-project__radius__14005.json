@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/radius-project/radius/issues/14005",
+ "repo": "radius-project/radius",
+ "number": 14005,
+ "title": "Forced delete loses skipped recipe deployment IDs if saving the operation status fails",
+ "state": "open",
+ "author": "kachawla",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "triaged",
+   "by": "kachawla"
+  },
+  {
+   "name": "bug",
+   "by": "kachawla"
+  }
+ ],
+ "assignees": [
+  "kachawla"
+ ],
+ "body": "## Bug information\n\n### Steps to reproduce\n\nThis is a gap left by #13841, found by reading the code. It hasn't been reproduced against a running cluster.\n\n1. Deploy a resource whose Bicep recipe fails in a way that leaves an entry in `status.pendingRecipeDeployments` (the deployment engine can't report which resources the failed deployment created).\n2. Delete it with force: `DELETE ...?force=true`, or `rad resource delete --force`.\n3. The forced delete skips that pending deployment, removes the resource record ([deleteresource.go#L150](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/portableresources/backend/controller/deleteresource.go#L150)), and returns the skipped IDs in its result as `properties.skippedRecipeDeployments` ([L157](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/portableresources/backend/controller/deleteresource.go#L157)).\n4. Saving that result to the async operation status fails, for example because the database is briefly unavailable.\n\n### Observed behavior\n\nThe skipped deployment IDs are lost for API callers, and `rad` can only guess at them.\n\n- The worker logs the save error and doesn't finish the queue message ([worker.go#L381](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/armrpc/asyncoperation/worker/worker.go#L381)). On redelivery, the delete controller can't load the resource it already removed, so the operation fails with a not-found error ([deleteresource.go#L68-L71](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/portableresources/backend/controller/deleteresource.go#L68-L71)). The `skippedRecipeDeployments` result is never stored.\n- Callers that use the API directly get a failed delete for a resource that is gone, with no list of deployments whose resources may remain. The IDs only appear in the dynamic-rp logs ([bicep.go#L449](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/recipes/driver/bicep/bicep.go#L449)).\n- `rad` falls back to the `status.pendingRecipeDeployments` it read before deleting, and warns that they \"may have been skipped\" ([cascadedelete.go#L55](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/cli/cmd/cascadedelete.go#L55), [L184](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/cli/cmd/cascadedelete.go#L184)). It can't say which ones were actually skipped.\n- Built-in `Applications.*` types don't return `pendingRecipeDeployments` in their API status (for example [datastoresrp ResourceStatus](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/datastoresrp/api/v20231001preview/zz_generated_models.go#L353)), so for them `rad` has nothing to warn about at all.\n\nWhat was checked:\n- The worker leaves the message unfinished when the status save fails. Its `status save fails` unit test covers the same save call ([worker_runoperation_test.go#L538](https://github.com/radius-project/radius/blob/3be921532ee4e94b70ffa80e2d19460a981a6979/pkg/armrpc/asyncoperation/worker/worker_runoperation_test.go#L538)).\n- The rest of the sequence (redelivery after the record is deleted, the failed operation the caller sees) is traced from the code only.\n\n### Desired behavior\n\nA forced delete that skipped pending recipe deployments always reports them, even when saving the operation status fails the first time. For example, the delete could record its outcome before removing the resource record, so a retried operation can return the same `skippedRecipeDeployments` instead of failing on a missing record. Built-in types that keep pending deployments should report them the same way.\n\n### Workaround\n\n- Search the dynamic-rp logs for `Forced delete is skipping a recipe deployment`.\n- With `rad`, check the deployments listed in its \"may have been skipped\" warning for leftover resources.\n\n## System information\n\n### rad Version\n\nSource at 3be921532ee4e94b70ffa80e2d19460a981a6979 (PR #13841). Not tied to a released version.\n\n### Operating system\n\nN/A\n\n### Additional context\n\n- Follow-up to #13841, which adds forced-delete reporting of skipped recipe deployments (#13807, gap 2).\n- This is separate from radius-project/ai-extensions#1302, which is about the canvas offering force delete.\n",
+ "comments": [
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": ":+1: We've reviewed this issue and have agreed to add it to our backlog. Please subscribe to this issue for notifications, we'll provide updates when we pick it up.\n\nWe also welcome community contributions! If you would like to submit a pull request, please visit our [contribution guidelines](https://github.com/radius-project/radius/blob/main/CONTRIBUTING.md) and assign this to yourself by commenting \"/assign\" on this issue.\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  },
+  {
+   "author": "radius-triage[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": ":wave: @kachawla Thanks for filing this bug report.\n\nA project maintainer will review this report and get back to you soon. If you'd like immediate help troubleshooting, please visit our [Discord server](https://aka.ms/radius/discord).\n\n_For more information on our triage process please visit our [triage overview](https://github.com/radius-project/radius/blob/main/docs/contributing/triage/triage-process.md)_"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/radius-project/radius/pull/13841",
+   "title": "fix(recipes): unblock delete when a pending recipe deployment can't be recovered",
+   "state": "closed",
+   "author": "kachawla",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e335ca67340c98a7c24008a39d5ea56e32fe9c0b",
+   "repo": "tridev-tej/radius",
+   "by": "nicolejms",
+   "date": "2026-12-04"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:53Z"
+}
