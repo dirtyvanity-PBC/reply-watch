@@ -1,0 +1,82 @@
+{
+ "url": "https://github.com/PrefectHQ/prefect/issues/23875",
+ "repo": "PrefectHQ/prefect",
+ "number": 23875,
+ "title": "Filter endpoints ignore unknown top-level body keys, so a misspelled filter returns every row",
+ "state": "open",
+ "author": "SanderSaxBuilds",
+ "assoc": "NONE",
+ "created": "2026-11-13",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SanderSaxBuilds"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug summary\n\n`POST /api/flow_runs/filter` and the other `/filter` and `/count` endpoints ignore unknown keys at the top level of the request body. A typo like `flow_run` instead of `flow_runs`, or `limt` instead of `limit`, gives a 200 with the filter dropped, so the call returns every row.\n\nUnknown keys inside a filter object are already rejected. `{\"flow_runs\": {\"nmae\": ...}}` and `{\"flow_runs\": {\"name\": {\"any\": ...}}}` both get a 422 with `extra_forbidden`, and `FlowRunFilter` has `additionalProperties: false` in the OpenAPI document. The generated body models (`Body_read_flow_runs_flow_runs_filter_post` and similar) do not, so the top-level keys are the gap. #10601 asked for this on `/filter` endpoints in general and was closed with a fix in Prefect Cloud. This report is about the open-source server.\n\nExpected: a 422 for an unknown top-level key, the same as for an unknown key one level down.\n\nRepro against a fresh `prefect server start`. The four calls below are: the correct key with a name that does not exist, the same filter under the misspelled top-level key `flow_run`, a misspelled field one level down for comparison, and `limt` instead of `limit`.\n\n```sh\nAPI=http://127.0.0.1:4200/api\nFLOW_ID=$(curl -s -X POST $API/flows/ -H 'Content-Type: application/json' -d '{\"name\":\"filter-repro\"}' | python -c \"import json,sys;print(json.load(sys.stdin)['id'])\")\ncurl -s -X POST $API/flow_runs/ -H 'Content-Type: application/json' -d \"{\\\"flow_id\\\":\\\"$FLOW_ID\\\",\\\"name\\\":\\\"run-a\\\"}\" > /dev/null\ncurl -s -X POST $API/flow_runs/ -H 'Content-Type: application/json' -d \"{\\\"flow_id\\\":\\\"$FLOW_ID\\\",\\\"name\\\":\\\"run-b\\\"}\" > /dev/null\n\ncurl -s -X POST $API/flow_runs/count -H 'Content-Type: application/json' -d '{\"flow_runs\":{\"name\":{\"any_\":[\"no-such-run\"]}}}'\ncurl -s -X POST $API/flow_runs/count -H 'Content-Type: application/json' -d '{\"flow_run\":{\"name\":{\"any_\":[\"no-such-run\"]}}}'\ncurl -s -X POST $API/flow_runs/count -H 'Content-Type: application/json' -d '{\"flow_runs\":{\"nmae\":{\"any_\":[\"no-such-run\"]}}}'\ncurl -s -X POST $API/flow_runs/filter -H 'Content-Type: application/json' -d '{\"limt\":1}' | python -c \"import json,sys;print(len(json.load(sys.stdin)))\"\n```\n\nOutput:\n\n```\n0\n2\n{\"exception_message\":\"Invalid request received.\",\"exception_detail\":[{\"type\":\"extra_forbidden\",\"loc\":[\"body\",\"flow_runs\",\"nmae\"],\"msg\":\"Extra inputs are not permitted\",\"input\":{\"any_\":[\"no-such-run\"]}}],\"request_body\":{\"flow_runs\":{\"nmae\":{\"any_\":[\"no-such-run\"]}}}}\n2\n```\n\n`POST /api/flow_runs/filter` with `{\"flow_run\": {...}}` returns both runs (`run-a`, `run-b`) with a 200. `POST /api/flows/count` with `{\"flow\": {...}}` behaves the same way.\n\n### Version info\n\n```Text\nVersion:              3.9.2\nAPI version:          0.8.4\nPython version:       3.12.14\nGit commit:           b0479c0c\nBuilt:                Fri, Nov 06, 2026 09:21 PM\nOS/Arch:              win32/AMD64\nProfile:              ephemeral\nServer type:          server\nPydantic version:     2.14.3\nServer:\n  Database:           sqlite\n  SQLite version:     3.53.1\n```\n\n### Additional context\n\nServer started with `prefect server start` on Windows 11 Pro (build 26300), default SQLite database. Related: #10601.",
+ "comments": [
+  {
+   "author": "akashmalbari",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "Would a focused OSS PR be welcome to reject unknown top-level request keys on `/flow_runs/filter` and `/flow_runs/count` with a 422, while preserving existing valid filter behavior? I would add API regressions for misspelled top-level keys and valid nested filters, and document the compatibility implication that previously ignored extra keys would now fail. I would leave other endpoints for a separate follow-up unless you prefer a broader scope. I will wait for explicit maintainer confirmation before implementing."
+  },
+  {
+   "author": "Ajitsharmas",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-28",
+   "body": "I can reproduce this on current main (53237ab29) against a fresh prefect server start with SQLite. /deployments/count, /deployments/filter and /deployments/paginate have the same problem: {\"deployment\": {...}} is ignored and every row comes back. Looking at how the routes are built, all 37 /filter, /count and /paginate endpoints take several Body() params, so they're all affected.\n\nThe cause: for those endpoints, FastAPI validates each body param by looking up its own key and never looks at the rest of the body. The combined Body_* model it generates is only used for the OpenAPI schema. So a fix needs two parts: a runtime check that rejects unknown top-level keys, and additionalProperties: false in the OpenAPI schema for those bodies. PrefectAPIRoute (src/prefect/server/utilities/server.py) already inspects request bodies for unpaired surrogates, so the runtime check could live there. Every route with a body uses it except POST /ui/schemas/validate, which is on a plain APIRouter.\n\nScope matters, though. A check in the route class would apply to every route with more than one body param. That's 70 routes, not just the 37 filter endpoints, and includes set_state, resume, input and the bulk_delete endpoints. I'd limit it to /filter, /count and /paginate unless you want the stricter behavior everywhere.\n\nBuilding on @akashmalbari's compatibility point, the case I'd worry about is client/server version skew. If a newer client sends a top-level key an older server doesn't know, the server would return 422 instead of ignoring it. For filter endpoints that's arguably better than silently returning unfiltered rows. For set_state, which every engine and worker calls, it would be much riskier, which is another reason to keep the scope narrow.\n\nI spot-checked the SDK client (read_flow_runs, count_flow_runs, read_work_queues), and the top-level keys it sends match the server's params. I haven't audited the UIs yet.\n\n@akashmalbari, are you still planning to work on this? If so, I'll leave it to you. If not, I'd be glad to take it once a maintainer confirms the scope and whether the version-skew behavior is acceptable."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/PrefectHQ/prefect/pull/23885",
+   "title": "Reject unknown top-level body keys on embedded-filter endpoints",
+   "state": "closed",
+   "author": "Vivek1898",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/PrefectHQ/prefect/pull/24125",
+   "title": "fix(server): reject unknown top-level body keys on filter, count, and paginate endpoints",
+   "state": "open",
+   "author": "zaidrain06",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "4423f9103fbd666fddaad099eff1a5c01fc7d8a0",
+   "repo": "zaidrain06/prefect",
+   "by": "zaidrain06",
+   "date": "2026-11-28"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "garnet-labs/prefect",
+   "pushed": "2026-12-11",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".agents/skills/garnet-runtime-review/SKILL.md",
+    ".coderabbit.yaml",
+    ".github/scripts/shadow_mirror/mirror.py",
+    ".github/scripts/shadow_mirror/test_mirror.py",
+    ".github/workflows/garnet-record.yml",
+    ".github/workflows/garnet-shadow-mirror.yml",
+    ".pr_agent.toml",
+    "REVIEW.md",
+    "greptile.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:20Z"
+}

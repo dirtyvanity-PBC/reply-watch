@@ -1,0 +1,172 @@
+{
+ "url": "https://github.com/jupyterlab/jupyterlab/issues/20510",
+ "repo": "jupyterlab/jupyterlab",
+ "number": 20510,
+ "title": "\"Revert File to Saved\" fails to revert when the file on disk is empty",
+ "state": "open",
+ "author": "Yash990-bit",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-15",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Yash990-bit"
+  },
+  {
+   "name": "status:Needs Triage",
+   "by": "jupyterlab-probot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nIn `packages/docregistry/src/context.ts`, when reverting an open document to disk contents (`Context._revert()`), the content deserialization is guarded by:\n\n```typescript\nif (contents.content) {\n  if (contents.format === 'json') {\n    model.fromJSON(contents.content);\n  } else {\n    let content = contents.content;\n    ...\n    model.fromString(content);\n  }\n}\n```\n\nBecause an empty string (`\"\"`) is falsy in JavaScript, if a file on disk is empty (0 bytes), `if (contents.content)` evaluates to `false`. As a result, `model.fromString(content)` is never called.\n\nWhen an editor has existing content and the user selects **File > Revert File to Saved** (or the file is reloaded after being emptied externally by Git, a script, or another editor), the document completely fails to revert and retains its stale content instead of clearing to empty.\n\n### Steps to reproduce\n\n1. In JupyterLab, open any existing text file (e.g. `test.txt`) that contains some text (e.g. `\"Hello World\"`).\n2. Outside JupyterLab (or via terminal), empty the file: `echo -n \"\" > test.txt` (or delete all content and save on disk).\n3. In JupyterLab, with `test.txt` open, click **File > Revert File to Saved**.\n4. Confirm the revert dialog.\n5. Notice that the editor does **not** clear to empty — it still displays the old `\"Hello World\"` text!\n\n### Expected behavior\n\n`Context._revert()` should check `if (contents.content !== undefined && contents.content !== null)` so that empty string contents (`\"\"`) correctly trigger `model.fromString(\"\")`, properly reverting the document to the empty disk file.\n\n### Context\n\n* JupyterLab version: 4.x",
+ "comments": [
+  {
+   "author": "KUMAR-AKASH-M",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-16",
+   "body": "Hi — I looked into this and the bug is still there on main: `Context._revert()` in `packages/docregistry/src/context.ts` guards the deserialization with `if (contents.content)`, so an empty file on disk never reaches `model.fromString(\"\")` and the editor keeps its stale content.\n\nI'd like to fix it if it's still wanted — change the guard so empty-string content is handled (checking for null/undefined instead of truthiness) and add a test for reverting to an empty file. Would a PR along those lines be welcome?"
+  },
+  {
+   "author": "sauravsinhadev",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Hi i fixed it with `if (contents.content !== null && contents.content !== undefined) {` now it undertstand `model.fromString(\"\")` .\n\nCan I open PR . Is That allowed "
+  },
+  {
+   "author": "Yash990-bit",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Sorry for the late response! I've been working on this issue as well. I appreciate you looking into it. I'll continue working on the fix and aim to put up a PR soon."
+  },
+  {
+   "author": "krassowski",
+   "assoc": "MEMBER",
+   "date": "2026-11-18",
+   "body": "This feels like a bug that I am not sure should be fixed. I mean I would not introduce it deliberately into the code base, but it looks like the current behaviour is more conservative with protecting user data than proposed fix? Files can be emptied due to FS errors and then reload and user clicking revert (hoping to see updated file) would see no data at all? "
+  },
+  {
+   "author": "Yash990-bit",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Thanks @krassowski, that's a very fair point regarding accidental data loss from filesystem or sync glitches.\n\nThe challenge with the current silent failure is that when a file is intentionally emptied (e.g. via `git checkout`, a script, or clearing a file externally), there is no way to reload it without closing and reopening the tab. Furthermore, because \"Revert\" appears to succeed silently, users are left with a desynced buffer and risk accidentally overwriting the disk file with stale in-memory content on their next save.\n\nWould you be open to a middle ground that protects against accidental data loss while still allowing intentional reverts? For example:\n\n1. **A specific confirmation dialog if the disk file is 0 bytes:**  \n   Prompt: *\"The file on disk is empty (0 bytes). Reverting will clear all editor contents. Are you sure you want to proceed?\"* with a warning button.\n2. **Or an explicit notification/error** explaining why the revert was blocked instead of failing silently (e.g. *\"Cannot revert: the file on disk is empty\"*).\n\nHappy to adapt the implementation to whichever approach you think is best for user safety!"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/jupyterlab/jupyterlab/pull/20541",
+   "title": "fix : revert document to disk contents when file on disk is empty",
+   "state": "open",
+   "author": "Yash990-bit",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "KUMAR-AKASH-M",
+  "Yash990-bit"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "uV-naloN/sillytherin",
+   "pushed": "2026-12-11",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "RangeshPandianPT/jupyterlab",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dongZheX/OrbitTerm",
+   "pushed": "2026-12-09",
+   "commits": 16,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "README.md",
+    "README.zh-CN.md",
+    "dev_mode/templates/template.html",
+    "docs/showcase/01-hero-workspace.png",
+    "docs/showcase/02-minimal-launcher.png",
+    "docs/showcase/03-visual-git-diff.png",
+    "docs/showcase/04-mobile-workspace.png",
+    "jupyterlab/handlers/agent_workspace_handler.py",
+    "jupyterlab/handlers/node_ws_tunnel.py",
+    "jupyterlab/handlers/remote_nodes_handler.py",
+    "jupyterlab/handlers/rust_pty_bridge.py",
+    "jupyterlab/handlers/terminal_paste_handler.py",
+    "jupyterlab/handlers/terminal_share_handler.py",
+    "jupyterlab/jlab_cli.py",
+    "jupyterlab/labapp.py",
+    "jupyterlab/share_assets/addon-fit.js",
+    "jupyterlab/share_assets/xterm.css",
+    "jupyterlab/share_assets/xterm.js",
+    "jupyterlab/staging/templates/template.html",
+    "packages/application-extension/src/commandheader.tsx",
+    "packages/application-extension/src/index.tsx",
+    "packages/application-extension/style/base.css",
+    "packages/apputils-extension/schema/notification.json",
+    "packages/apputils-extension/schema/themes.json",
+    "packages/launcher/src/widget.tsx",
+    "packages/launcher/style/base.css",
+    "packages/notebook/src/windowing.ts",
+    "packages/services/src/terminal/default.ts",
+    "packages/services/src/terminal/terminal.ts",
+    "packages/terminal-extension/package.json",
+    "packages/terminal-extension/schema/plugin.json",
+    "packages/terminal-extension/src/agentapi.ts",
+    "packages/terminal-extension/src/alerts.ts",
+    "packages/terminal-extension/src/diffviewer.tsx",
+    "packages/terminal-extension/src/index.ts",
+    "packages/terminal-extension/src/nodes.ts",
+    "packages/terminal-extension/src/share.ts",
+    "packages/terminal-extension/src/systemstatus.tsx",
+    "packages/terminal-extension/src/terminalsidebar.tsx",
+    "packages/terminal-extension/style/base.css",
+    "packages/terminal-extension/style/index.css",
+    "packages/terminal-extension/style/index.js",
+    "packages/terminal/src/agentstate.ts",
+    "packages/terminal/src/index.ts",
+    "packages/terminal/src/manager.ts",
+    "packages/terminal/src/tokens.ts",
+    "packages/terminal/src/widget.ts",
+    "packages/terminal/style/base.css",
+    "packages/terminal/test/agentstate.spec.ts",
+    "packages/terminal/test/manager.spec.ts",
+    "packages/theme-dark-extension/style/md3.css",
+    "packages/theme-dark-extension/style/theme.css",
+    "packages/theme-dark-extension/style/variables.css",
+    "packages/theme-light-extension/style/md3.css",
+    "packages/theme-light-extension/style/theme.css",
+    "packages/theme-light-extension/style/variables.css",
+    "pyproject.toml",
+    "rust-pty/Cargo.lock",
+    "rust-pty/Cargo.toml",
+    "rust-pty/src/coalescer.rs",
+    "rust-pty/src/main.rs",
+    "rust-pty/src/ringbuf.rs",
+    "rust-pty/src/session.rs",
+    "yarn.lock"
+   ]
+  },
+  {
+   "fork": "Aman-Code31/jupyterlab",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/source/user/workspaces.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:20Z"
+}

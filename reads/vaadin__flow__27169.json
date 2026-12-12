@@ -1,0 +1,75 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27169",
+ "repo": "vaadin/flow",
+ "number": 27169,
+ "title": "1000 JavaScript invocation warning printed when creating big component tree",
+ "state": "open",
+ "author": "Legioth",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Impact: High",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description of the bug\n\nThe \"1000 JavaScript invocations\" warning from `PendingJavaScriptInvocationUtil` is triggered simply by creating and attaching lots of components that enqueue JavaScript invocations.\n\n### Expected behavior\n\n`PendingJavaScriptInvocationUtil` shouldn't trigger the warning for invocations that are certain to be delivered very soon. One potential approach might be to check the number of previously accumulated invocations when the lock is acquired instead of logging immediately when enqueueing.\n\n### Minimal reproducible example\n\n```java\n@Route\npublic class Many extends VerticalLayout {\n    public Many() {\n        for(int i = 0; i < 200; i++) {\n            ComboBox<String> cb = new ComboBox<String>();\n            cb.setItems(\"One\", \"Tow\", \"Three\");\n            add(cb);\n        }\n    }\n}\n```\nRendering the view logs a message like this (with line breaks added for readability):\n```\n1000 JavaScript invocations scheduled for this UI have not been sent to the browser yet.\nThe most recent one was scheduled for node id=1, element with tag 'body', component 'com.vaadin.flow.component.UI', created at BootstrapHandler.java:1290 with the expression '$0.$connector?.reset()'.\nThe UI has an open push connection, so the invocations are most likely scheduled faster than the browser can consume them.\nUndelivered invocations are kept in memory until they are sent, so a growing number of them eventually causes an OutOfMemoryError.\nIf only the latest value is relevant for the client, for example a progress value or the current time, do not schedule a new invocation for every update: either keep the PendingJavaScriptResult returned by executeJs and call cancelExecution() on it before scheduling the next one, or set an element property instead (element.setProperty(...)), since only the last value of a property is sent.\nA background task can also compare UI.getLastUpdateSentTimestamp() against the current time to stop scheduling updates while the client is not receiving them.\nThis is logged once per UI. Enable debug logging for com.vaadin.flow.component.internal.PendingJavaScriptInvocationUtil to also log the call site of the invocation, or turn that logger off to silence the warning.\n```\n\n### Versions\n\n- Vaadin / Flow version: Vaadin 25.4.0-beta2\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "**Triage: confirmed bug.** Building a view with many components that each queue a JavaScript call (e.g. 200 ComboBoxes) logs the \"1000 JavaScript invocations … not been sent\" warning, even though all of them go out in the same response.\n\n- **Affects:** any single request or `UI.access` that queues 1000+ JavaScript calls for one UI, push or no push. Large initial views are the common case.\n- **Affected branches:** main, 25.4 and 25.3. Not 25.2 or older: they have no such warning.\n- **Regression:** yes. The warning is new in 25.3, from #25252.\n- **Severity:** minor. It is a false warning only, nothing breaks. But the text points at an OutOfMemoryError and at the wrong code (here the UI's own `reset()` call), so developers may waste time on it.\n- **Impact:** medium. Data-heavy views with many components reach 1000 queued calls easily.\n- **Workaround:** set the `com.vaadin.flow.component.internal.PendingJavaScriptInvocationUtil` logger to `OFF`. This also hides the real leak warning.\n- **Root cause:** the count is checked each time a call is queued, so it also counts calls that will be sent as soon as the current request or `access` ends.\n- **Next step:** check the count when the session lock is next taken, not when a call is queued, as the issue suggests. Then only calls left over from an earlier round of changes count. Decisions:\n  1. Hook the check into the session lock that Flow creates, the one that already fires the lock events? (recommended: yes. A custom lock from an overridden `VaadinService.getSessionLock` would then get no warning.)\n  2. Change the message so it no longer names \"the most recent\" call? At lock time that call is not known. (recommended: yes, describe the UI and the push state instead.)\n\n  One reply from a maintainer on this issue that mentions `@totally-not-ai` (e.g. `@totally-not-ai do it`, or `@totally-not-ai 1: yes, 2: keep it`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- [`PendingJavaScriptInvocationUtil.invocationScheduled`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/component/internal/PendingJavaScriptInvocationUtil.java#L67-L95) adds 1 to the UI's count and warns as soon as it reaches 1000. It runs from [`PendingJavaScriptInvocation.countWhenAttached`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/component/internal/PendingJavaScriptInvocation.java#L168-L173), i.e. while the request that queued the call still holds the lock.\n- The count only goes down when the calls are sent, in [`UIInternals.dumpPendingJavaScriptInvocations`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/component/internal/UIInternals.java#L924-L928). That happens when the response is written or on push, which is after all the components are built.\n- So inside one round of changes the count is only \"queued so far\". It does not tell whether calls are piling up. The call named in the message is just the one that happened to be number 1000. Here that is the bootstrap's `$0.$connector?.reset()`, which has nothing to do with the problem.\n- Flow's own session lock, [`InstrumentedReentrantLock`](https://github.com/vaadin/flow/blob/99a61c104396321582497a7f2e5dd57e473b6aed/flow-server/src/main/java/com/vaadin/flow/server/InstrumentedReentrantLock.java), already sees every outermost lock taken by requests, `UI.access` and the access queue purge. A count of 1000 or more at that point means the calls really were left undelivered.\n\n</details>\n"
+  },
+  {
+   "author": "Legioth",
+   "assoc": "MEMBER",
+   "date": "2026-11-23",
+   "body": "@totally-not-ai Change to trigger when acquiring the lock. Instead of logging the 1000th invocation, just include information about the newest one that remains in the queue."
+  },
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "@Legioth Done in draft PR #27170.\n\n- The count is now checked when the session lock is taken. Scheduling a call only updates the count, so a big view built in one request no longer logs anything.\n- The warning names the newest call that is still waiting. If that one has been sent while older calls are still queued for invisible owners, it names the newest of those.\n- Caveat: a background `UI.access` without push that queues 1000+ calls in one go is still reported on the next lock. That lock may be the poll request that delivers them.\n- Debug logging no longer prints the call site, because it is not known when the lock is taken.\n- **Next step:** review #27170."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/vaadin/flow/pull/27170",
+   "title": "fix: warn about undelivered JavaScript calls only when lock is taken",
+   "state": "open",
+   "author": "totally-not-ai[bot]",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/vaadin/flow/pull/27178",
+   "title": "fix: warn separately about each way JavaScript invocations pile up",
+   "state": "open",
+   "author": "totally-not-ai[bot]",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:21Z"
+}

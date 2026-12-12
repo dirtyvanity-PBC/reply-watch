@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/dotnet/extensions/issues/7979",
+ "repo": "dotnet/extensions",
+ "number": 7979,
+ "title": "FakeTimeProvider keeps a non-UTC offset in GetUtcNow()",
+ "state": "open",
+ "author": "EamonHetherton",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "untriaged",
+   "by": "EamonHetherton"
+  },
+  {
+   "name": "area-fundamentals",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "bug",
+   "by": "EamonHetherton"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\n`FakeTimeProvider` stores the `DateTimeOffset` passed to its constructor or to `SetUtcNow` unchanged, so `GetUtcNow()` can return a value whose offset is not zero.\n\nThe documentation for `GetUtcNow()` says it returns a value \"whose offset is Zero\", so a fake that returns a non-zero offset breaks the contract the rest of `TimeProvider` relies on.\n\n### Reproduction Steps\n\n```csharp\nvar fakeTimeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.FromHours(10)));\nAssert.Equal(TimeSpan.Zero, fakeTimeProvider.GetUtcNow().Offset);\n```\n\n### Expected behavior\n\n```csharp\nvar fakeTimeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.FromHours(10)));\nAssert.Equal(TimeSpan.Zero, fakeTimeProvider.GetUtcNow().Offset);\n```\n\n### Actual behavior\n\n```csharp\nvar fakeTimeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.FromHours(10)));\nAssert.NotEqual(TimeSpan.Zero, fakeTimeProvider.GetUtcNow().Offset);\n```\n\n### Regression?\n\n_No response_\n\n### Known Workarounds\n\n_No response_\n\n### Configuration\n\n_No response_\n\n### Other information\n\n_No response_",
+ "comments": [
+  {
+   "author": "sk-20231",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "I reproduced this with `Microsoft.Extensions.TimeProvider.Testing` 11.0.1 on .NET 10. The offset is kept after the constructor, after `SetUtcNow` and after `AdjustTime`, and `Start` keeps it too.\n\nIt also makes `GetLocalNow()` return the wrong instant. The base `TimeProvider.GetLocalNow()` treats the result of `GetUtcNow()` as UTC and adds the local zone offset to its clock time:\n\n```csharp\nvar tp = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.FromHours(10))); // = 02:00 UTC\ntp.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById(\"India Standard Time\"));               // +05:30\nConsole.WriteLine(tp.GetLocalNow());\n// Actual:   2026-01-01 17:30:00 +05:30  (= 12:00 UTC)\n// Expected: 2026-01-01 07:30:00 +05:30  (= 02:00 UTC)\n```\n\nA possible fix is to convert the value with `ToUniversalTime()` in the constructor, `SetUtcNow` and `AdjustTime`. Equality checks would not change, because `DateTimeOffset` compares instants, but `Start`, `ToString()` and `.DateTime` would then show UTC.\n\nIf a PR is welcome, I am happy to send one with tests for the three setters and for `GetLocalNow()`.\n\n> [!NOTE]\n> I used an AI assistant (Claude) to help investigate this and write this comment. The results come from a local repro run against the 11.0.1 package."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/dotnet/extensions/pull/7980",
+   "title": "Normalize FakeTimeProvider timestamps to UTC",
+   "state": "open",
+   "author": "lqkhanh295",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "joshmouch/fork-dotnet-extensions",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/labeler-cache-retention.yml",
+    ".github/workflows/labeler-predict-issues.yml",
+    ".github/workflows/labeler-predict-pulls.yml",
+    ".github/workflows/labeler-promote.yml",
+    ".github/workflows/labeler-train.yml",
+    ".github/workflows/locker.yml",
+    ".github/workflows/meai-otel-genai-orchestrator.yml",
+    ".github/workflows/meai-otel-genai-worker.lock.yml",
+    ".github/workflows/update-sdk.yml",
+    ".github/workflows/validate-pat-pool.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:21Z"
+}

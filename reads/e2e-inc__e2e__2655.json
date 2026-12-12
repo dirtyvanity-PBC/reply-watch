@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/e2e-inc/e2e/issues/2655",
+ "repo": "e2e-inc/e2e",
+ "number": 2655,
+ "title": "Mobile: iOS screens read through IDB have no screen title, so replay anchors only on the app",
+ "state": "open",
+ "author": "KayaanT",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "okwasniewski"
+  },
+  {
+   "name": "cache",
+   "by": "okwasniewski"
+  },
+  {
+   "name": "mobile",
+   "by": "okwasniewski"
+  },
+  {
+   "name": "integrations",
+   "by": "okwasniewski"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happens\n\nOn a Revyl iOS simulator the replay cache anchors a step on the app alone (`com.apple.Preferences`), not on `<bundle id> / <screen title>`. Because of that, a step recorded on one Settings screen is also tried from another Settings screen. The start check passes, and the step then misses later, at relocation.\n\nRevyl reads iOS through IDB's accessibility tree, and `@agent-device/revyl` passes its node types through unchanged: `Application`, `Button`, `Group`, `Heading`. That tree has no `NavigationBar`. `screenTitle()` in `packages/mobile/src/nodes.ts` finds an iOS title only through a `navigation-bar` element, so it returns `undefined` here. On Settings > General, captured live with `revyl device hierarchy`, the title comes through as `type: \"Heading\"`, `role: \"AXHeading\"`, traits `Header`, at y=241 on a 956-point screen.\n\nLive, with the replay cache in `read-write` mode:\n- the iOS entry records `startPath` and `endPath` as `com.apple.Preferences`;\n- the same test on a Revyl Android emulator records `com.android.settings / Network & internet`. A run started on another Settings screen is stopped at the start check there (`wrong-context`), but on iOS it is only caught as `target-not-found`.\n\n## Expected\n\nAn iOS tree read through the accessibility service gets a screen title, so replay anchors on `<bundle id> / <screen title>` as it does with XCTest. Trees from XCTest are unchanged.\n\n## Fix\n\nRead the title from the first `Heading` in the top third of the screen when the tree has no navigation bar. XCTest never reports a `Heading` element, so its snapshots keep the bar as their only source.\n",
+ "comments": [
+  {
+   "author": "okwasniewski",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "> Automated triage (AI pass), not yet read by a maintainer.\n\nConfirmed on main `999ee98d20`: [`screenTitle()`](https://github.com/e2e-inc/e2e/blob/999ee98d20/packages/mobile/src/nodes.ts#L906-L924) only looks for a `navigation-bar` entry (iOS) or an Android toolbar id, so an IDB tree with no bar returns `undefined` and the anchor falls back to the bundle id.\n\nThe top-third `Heading` fallback looks reasonable. One thing to check in the PR: #2348 is about iOS `header` traits not reaching `heading` in XCTest snapshots. If that lands, XCTest trees will have headings too, so key the fallback on \"no navigation bar in the tree\" (as proposed), not on the source. Also related: #2635 (start/end path normalization across bundle ids), same anchor fields.\n\nPR welcome; please add a fixture-backed unit test in `nodes.test.ts` with an IDB-shaped tree."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/e2e-inc/e2e/pull/2662",
+   "title": "fix(mobile): read an iOS screen title from a heading when there is no navigation bar",
+   "state": "open",
+   "author": "kolinabir",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/e2e-inc/e2e/pull/2694",
+   "title": "fix(mobile): read an iOS screen title from its top heading where the tree has no navigation bar",
+   "state": "open",
+   "author": "KayaanT",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:19Z"
+}

@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/e2e-inc/e2e/issues/1817",
+ "repo": "e2e-inc/e2e",
+ "number": 1817,
+ "title": "VOLATILE_TEXT misses Japanese (CJK) dates, so recordings break the next day",
+ "state": "open",
+ "author": "mpses",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "okwasniewski"
+  },
+  {
+   "name": "cache",
+   "by": "okwasniewski"
+  }
+ ],
+ "assignees": [],
+ "body": "Thanks for developing this awesome library!\n\nIn e2e 0.23.1 (latest; also unchanged in `0.23.2-nightly-20261114030211`), `VOLATILE_TEXT` in `dist/cache/anchors.js` prevents text that changes with each run from being included in anchors. This covers English month names, ISO-formatted dates, and `H:MM`-formatted times (the shared patterns in `dist/internal/dates.js`), but Japanese dates and times such as `2026年11月15日` or `12時30分` are not covered. Therefore, in Japanese apps displaying fields like \"作成日\" (Creation Date), the execution date gets recorded in `endAnchors` or `goneAnchors`. When running a replay on the following day or later, `deltaMismatch` reports that the \"anchor does not exist,\" which either hands the process over to the model or causes it to fail under the `--strict-cache` option.\n\nSteps to reproduce:\n1. Create a page that displays today's date using `new Intl.DateTimeFormat('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })`.\n2. Record an `agent.act` step that includes an end screen displaying that date. `{ \"text\": \"2026年11月15日\" }` will be included in `endAnchors` of the trace.\n3. Change the system date by one day (or run it the next day) and execute the replay with `--strict-cache` specified. The step will fail with `REPLAY_STALE` because the date anchor no longer matches.\n\nSuggested patterns (e.g. added to `dist/internal/dates.js`)\n```js\n/\\d{1,2}月\\d{1,2}日/,   // also matches 2026年11月15日\n/\\d{1,2}時\\d{1,2}分/,\n```\n\nSince Chinese also uses the same `年月日` format, these patterns should be able to cover it too.\n",
+ "comments": [
+  {
+   "author": "okwasniewski",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "> [!NOTE]\n> Automated review.\n\nThanks for the clear report. Confirmed on main: the date patterns now live in `packages/core/src/internal/dates.ts` and only cover English month names, ISO `YYYY-MM-DD` and `H:MM` clock times. Besides `2026年11月15日` and `12時30分`, numeric dates such as `2026/11/15` (what `ja-JP` prints with `month: \"numeric\"`) and `15.11.2026` are missed too.\n\nA PR is welcome. Suggested scope:\n- CJK dates and times: `年/月/日`, Korean `년/월/일`, `時/分`, `시/분`. Note `\\b` does not fire next to CJK characters, so anchor on the digits.\n- Numeric slash and dot dates with a 4-digit year.\n- A test that formats one date through `Intl.DateTimeFormat` for a few locales (`ja-JP`, `zh-CN`, `ko-KR`, `de-DE`, `en-US`) and asserts each is volatile, plus a plain count like `3月` alone that stays stable if that matters for your app."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/e2e-inc/e2e/pull/1818",
+   "title": "fix(cache): treat CJK and numeric dates as volatile anchor text",
+   "state": "open",
+   "author": "nabeelbaghoor",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/e2e-inc/e2e/pull/2876",
+   "title": "fix(cache): read CJK dates and clock times as volatile",
+   "state": "closed",
+   "author": "ardi-zanki",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:19Z"
+}

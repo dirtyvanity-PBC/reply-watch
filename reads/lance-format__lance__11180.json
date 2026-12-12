@@ -1,0 +1,90 @@
+{
+ "url": "https://github.com/lance-format/lance/issues/11180",
+ "repo": "lance-format/lance",
+ "number": 11180,
+ "title": "bug: fast_search can lose indexed overlay rows after segment merge",
+ "state": "open",
+ "author": "ddupg",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "Physical segment merges for vector and FTS indices retain the minimum source `dataset_version`. This can make an overlay row already indexed by a newer source segment appear stale after the merge.\n\nSince `fast_search` excludes entries classified as stale without re-evaluating their current values, a previously available match can disappear without any data update.\n\n### Example\n\n1. Segment A covers fragment F0 at dataset version 20.\n2. An overlay updates a row in fragment F1 at version 22.\n3. Segment B indexes F1 at version 23, including the updated value.\n4. A physical merge combines A and B and sets the output version to 20.\n\nBefore the merge, the row in B is considered current because `22 <= 23`. After the merge, the same entry is considered stale because `22 > 20`, so `fast_search` excludes it.\n\n### Expected behavior\n\nA merge should not make an already-indexed overlay update appear unindexed solely because the source versions were collapsed into one.\n\nThis does not require `fast_search` to evaluate updates that have never been indexed, or guarantee identical approximate-search results before and after a merge.\n\n### Evidence\n\nSource inspection shows this minimum-version merge policy and stale-row exclusion in the vector and FTS paths. End-to-end reproductions for these two paths are still pending.\n\nA similar merge-only result change was reported while adding distributed MinHash optimize in #10884:\nhttps://github.com/lance-format/lance/pull/10884#discussion_r4548546304\n",
+ "comments": [
+  {
+   "author": "vaibhavdabas16",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-19",
+   "body": "I'd like to work on this. Here's the fix I have in mind. Feedback welcome before I open a PR.\n\n**Why neither min nor max works.** Staleness is decided per segment against one version (`collect_overlay_stale_rows_for_segment` → `stale_offsets_for_fragment(.., segment.dataset_version, ..)`), so a merge has to collapse the sources' versions into one number:\n\n- `min` (today) makes overlays a newer source already indexed look stale (this issue).\n- `max` would make overlays committed after an *older* source was built look fresh, so `fast_search` would return their pre-update values.\n\n**Proposal: take the largest version that is still exact for every source.** For each source `s`, find the earliest overlay that `s` has not indexed: on a fragment in `s.fragment_bitmap`, with `committed_version > s.dataset_version`, that `overlay_affects_index` for `s`'s fields. Call it `next_s`. Then:\n\n```\nmerged_version = min(max_s(s.dataset_version), min_s(next_s - 1))\n```\n\n- For every source, no un-indexed overlay falls in `(s.dataset_version, merged_version]`, so nothing stale is ever reported as fresh.\n- `merged_version >= min_s(s.dataset_version)`, so this is never worse than today. In the example, A has no overlay on F0 after v20, so the merged version becomes 23 and the row stays visible.\n- If an older source does have an overlay in the gap, the merged version stops just below it. That overlay is then correctly stale for A's fragment, and B's rows up to that point stay fresh.\n\nNo metadata or format change is needed, since it only uses `fragment.overlays` from the manifest at merge time. It would replace `source_dataset_version` in `merge_existing_index_segments` (`rust/lance/src/index/lifecycle.rs`), which feeds the vector and FTS merges. The remapped/RTree branch, which already uses the manifest version, stays as it is. The helper would sit next to `collect_overlay_stale_rows_for_segment` in `lance-table`'s `overlay/staleness.rs`, with unit tests for the example above, an overlay landing in the gap of the older source, and an overlay on a field the index doesn't cover.\n\nPer-fragment versions in the merged metadata would be exact in every case, but that needs a format change. The bound above is the best a single version can do.\n"
+  },
+  {
+   "author": "ddupg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "Thanks @vaibhavdabas16 and @wombatu-kun for looking into this.\n\nAfter filing #11180, I looked into how other scalar indices handle overlays and found the same underlying issue. Scalar queries can compensate for stale index entries by reading the updated rows and re-evaluating the predicate. That keeps results correct but adds work at query time. Since the scope had grown and the discussion here was already underway, I opened #11272 to track the broader index maintenance work.\n\nMy preferred approach is to incorporate the relevant overlays during segment merge. We can reuse entries that are already current and refresh the affected ones. Once the index entries and row references are current, the merged segment can record the dataset version used for the merge as its `dataset_version`. This prevents already-indexed FTS rows from being masked as stale solely because of the merge and avoids repeated query-time rechecks for the overlays it incorporates. Scalar indices, including FTS, already have much of the machinery needed for this, so I’m starting with them in #11273.\n\n@vaibhavdabas16, your version bound would fix the original example. The remaining limitation is that one version can still mask a row that was already indexed. Suppose A covers F0 at v20 and B covers F1 at v23, and overlays committed at v22 update the indexed column in both fragments. A still has the old value, so your bound caps the merged version at v21. B already contains the updated value, but `fast_search` would also mask that row because its overlay was committed at v22.\n\n@wombatu-kun, I initially considered a spec change too. After looking into it further, I think we can defer it for now. The merge-time refresh described in #11272 can address the issue for scalar indices, including FTS, within the existing format. I’ll tackle vector indices once the scalar work is complete."
+  },
+  {
+   "author": "vaibhavdabas16",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "Thanks @ddupg, that makes sense. A single version per segment can't tell that row B is already current, so refreshing the affected entries at merge time is the right fix. My bound only narrows the false-stale window; it doesn't close it. I'll drop my branch and follow #11272 / #11273. Glad to help review #11273, or to pick up the vector-index part once the scalar work lands, if that's useful."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/lance-format/lance/pull/10884",
+   "title": "feat(index): support distributed optimize for MinHash LSH",
+   "state": "closed",
+   "author": "ddupg",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/lance-format/lance/pull/11260",
+   "title": "feat(format): add overlay_freshness to vector and inverted index details",
+   "state": "closed",
+   "author": "wombatu-kun",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/lance-format/lance/pull/11261",
+   "title": "fix(index): preserve indexed overlay hits across segment merges",
+   "state": "closed",
+   "author": "wombatu-kun",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/lance-format/lance/pull/11273",
+   "title": "feat(index): incorporate data overlays when merging scalar index segments",
+   "state": "open",
+   "author": "ddupg",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "vaibhavdabas16"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ompatil1906/lance",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "python/python/lance/dependencies.py",
+    "python/python/tests/test_dataset.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:21Z"
+}

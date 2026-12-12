@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/e2e-inc/e2e/issues/2618",
+ "repo": "e2e-inc/e2e",
+ "number": 2618,
+ "title": "rows of a multi-line `test.each` or `test.for` are located at the `])(` line, so `file:line` on the `test.each(` line selects nothing",
+ "state": "open",
+ "author": "Toraastrta",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "okwasniewski"
+  },
+  {
+   "name": "runner",
+   "by": "okwasniewski"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened\nA `test.each` or `test.for` row is located at the line of its second call, `])(`, not the line `test.each(` opens on. With a table written over several lines, as in two examples in `docs/reference/test.mdx`, a `file:line` on the `test.each(` line selects nothing. Lines 3-6 of `tests/each.e2e.ts` in the reproduction:\n\n```ts\ntest.each([                              // line 3\n  ['standard', '5.00'],\n  ['express', '15.00'],\n])('ships %s for %s', async () => {});   // line 6\n```\n\n- `e2e list tests/each.e2e.ts:3` fails with `NO_TESTS: ... tests/each.e2e.ts:3 names no test (declared at lines 6, 6, ...)`.\n- `e2e list tests/each.e2e.ts:6` lists both rows, and their `source` is line 6.\n- A plain `test(` written over several lines is located at the line it opens on.\n\nExpected: the rows are located at line 3. `docs/reference/cli.mdx` says a `:line` selects \"the line its `test(` call opens on\", and #1882, which added `test.each`, says \"Every row is located at its `test.each` call\". The e2e skill tells agents to rerun a test by `file:line` on its `test(` line (`skills/e2e/references/debugging.md`), and on such a table that rerun gets `NO_TESTS`.\n\n### Reproduction\nhttps://github.com/Toraastrta/e2e-each-line-repro\n\n### Steps to reproduce\n1. npm install\n2. npx e2e list tests/each.e2e.ts:3\n3. Expected the two `ships ...` rows; got `NO_TESTS`. The README has the output for lines 3, 6, 8, 11 and 13.\n\n### Versions\ne2e 0.26.0, node 22.22.3, also on main at 83a6319ff (the repro uses an inline engine, no engine package).\n\n### Engine\nnot engine specific\n\n### Anything else\nRows register at the second call, and `registerTest` reads the location off the stack there ([`registry.ts:255`](https://github.com/e2e-inc/e2e/blob/83a6319ffc857487641edc9c6735431c25ff535e/packages/e2e/src/collect/registry.ts#L255)). V8 puts the frame of `f(a)(b)` at the second `(`. `test.skipIf(cond)(` and `test.runIf(cond)(` do the same when `cond` wraps onto its own line. If you want it fixed rather than documented, I can open the PR.\n",
+ "comments": [
+  {
+   "author": "okwasniewski",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "> Automated triage (AI pass), not yet read by a maintainer.\n\nConfirmed on main `931784ead`. `test.each(rows)` / `test.for(rows)` only return a registrar ([registry.ts:962-967](https://github.com/e2e-inc/e2e/blob/931784ead848171563cd39b12c7f6cf7668d2c4e/packages/e2e/src/collect/registry.ts#L962-L967)); rows register in the second call ([registry.ts:859-881](https://github.com/e2e-inc/e2e/blob/931784ead848171563cd39b12c7f6cf7668d2c4e/packages/e2e/src/collect/registry.ts#L859-L881)), and `registerTest` reads the location off that stack ([registry.ts:255](https://github.com/e2e-inc/e2e/blob/931784ead848171563cd39b12c7f6cf7668d2c4e/packages/e2e/src/collect/registry.ts#L255)). V8 reports a curried `f(a)(b)` frame at the second call: a multi-line `f([...])('x')` in Node 24 reports the `])(` line, not the `f(` line. Same for `test.skipIf(cond)(` / `test.runIf(cond)(` ([registry.ts:956-961](https://github.com/e2e-inc/e2e/blob/931784ead848171563cd39b12c7f6cf7668d2c4e/packages/e2e/src/collect/registry.ts#L956-L961)) when the call wraps.\n\nThis contradicts the CLI reference, which says `:line` is \"the line its `test(` call opens on\" ([cli.mdx:587](https://github.com/e2e-inc/e2e/blob/931784ead848171563cd39b12c7f6cf7668d2c4e/docs/reference/cli.mdx#L587)).\n\nRoot cause fix: capture the source in the first call (`each`, `for`, `skipIf`, `runIf`) and hand it to `registerTest` instead of reading it there. A collect test with a multi-line table, asserting `source.line` and `file:line` selection, would cover it. PR welcome.\n"
+  },
+  {
+   "author": "Toraastrta",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "I'm working on this, following the suggested fix: capture the source in the first call (each, for, skipIf, runIf) and pass it to registerTest."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/e2e-inc/e2e/pull/2634",
+   "title": "fix(e2e): report a wrapped test.each or test.for at the line its call opens on",
+   "state": "open",
+   "author": "Toraastrta",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "Toraastrta"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:19Z"
+}
