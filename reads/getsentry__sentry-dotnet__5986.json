@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/getsentry/sentry-dotnet/issues/5986",
+ "repo": "getsentry/sentry-dotnet",
+ "number": 5986,
+ "title": "Sentry.AspNet overwrites the username and user ID the app set",
+ "state": "open",
+ "author": "ric-oliv",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "ric-oliv"
+  },
+  {
+   "name": "Framework: ASP.NET",
+   "by": "ric-oliv"
+  },
+  {
+   "name": ".NET",
+   "by": "ric-oliv"
+  }
+ ],
+ "assignees": [],
+ "body": "\nWhen user info is on, `SystemWebRequestEventProcessor` overwrites the username and user ID that the app set on the scope. It's in the block of code that #5985 covers, and I found both while reviewing #5983.\n\n### What happens\n\n`SentryClient` [applies the scope](https://github.com/getsentry/sentry-dotnet/blob/3e570d5b7999b6c5c5c73c2f35082d62b9eb9339/src/Sentry/SentryClient.cs#L360) before it runs the event processors, so a user the app set with `SentrySdk.ConfigureScope(scope => scope.User = ...)` is already on the event. The System.Web processor then [sets the username and the user ID](https://github.com/getsentry/sentry-dotnet/blob/3e570d5b7999b6c5c5c73c2f35082d62b9eb9339/src/Sentry.AspNet/Internal/SystemWebRequestEventProcessor.cs#L81-L92). The username comes from `HttpContext.User.Identity.Name`, and the user ID comes from the name identifier claim when the principal has one. Neither assignment checks whether the event already has a user.\n\nFor anonymous requests, ASP.NET attaches an identity with an empty name. The [default authentication module](https://github.com/microsoft/referencesource/blob/ec9fa9ae770d522a5b5f0607898044b7478574a3/System.Web/Security/BackStopAuthenticationModule.cs#L131-L132) does it unless [Windows authentication](https://github.com/microsoft/referencesource/blob/ec9fa9ae770d522a5b5f0607898044b7478574a3/System.Web/Security/WindowsAuthenticationModule.cs#L34-L35) already has. The processor copies that empty name, and the SDK [drops blank usernames](https://github.com/getsentry/sentry-dotnet/blob/3e570d5b7999b6c5c5c73c2f35082d62b9eb9339/src/Sentry/SentryUser.cs#L141) when it serializes the event. So the username the app set disappears.\n\nFor signed-in requests, the identity's name replaces the app's username. The name identifier claim, when the principal has one, replaces the app's user ID.\n\nThis only affects events. Transactions don't go through the processor, so they keep the app's user.\n\nASP.NET Core [only fills in the user when the scope doesn't have one](https://github.com/getsentry/sentry-dotnet/blob/3e570d5b7999b6c5c5c73c2f35082d62b9eb9339/src/Sentry.AspNetCore/ScopeExtensions.cs#L41). System.Web can't copy that check as is. By the time the processor runs, the SDK has already [filled in defaults](https://github.com/getsentry/sentry-dotnet/blob/3e570d5b7999b6c5c5c73c2f35082d62b9eb9339/src/Sentry/Internal/Enricher.cs#L17-L31) such as the OS username, `{{auto}}` and the installation ID, so the event always has a user.\n\nThe [Data Collection spec](https://develop.sentry.dev/sdk/foundations/client/data-collection/#user-set-data-and-scrubbing) says the SDK must always attach data the app sets on the scope, and must not modify it.\n\nNo test sets a username or user ID before calling the processor. I traced this through the code and haven't run it end to end on IIS.\n\n### Who it affects\n\nIt affects apps that set a user on the scope and have user info on. Today that's apps with `SendDefaultPii = true`. Once #5983 merges, it's also apps that call `ConfigureDataCollection` and leave `UserInfo` at its default of `true`.\n\n### Open questions\n\n- When the app sets only some user fields, should System.Web fill in the rest from the request, or add nothing, as ASP.NET Core does?\n- Should this be part of #4515, which wants System.Web to share ASP.NET Core's scope logic?\n",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/NET-948\">NET-948</a></p>"
+  },
+  {
+   "author": "jamescrosswell",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-23",
+   "body": "#4515 is probably the root-cause fix for both this and #5985.\n\nSystem.Web fills in request data from an event processor, which runs after the scope has been applied and after the SDK has set its user defaults. By then it can't tell what the app set from what the SDK filled in, so it either overwrites the app's values (this issue) or never writes the request's own (#5985, where `{{auto}}` blocks the `??=`).\n\nASP.NET Core avoids both by writing the request's user to the scope during the request, and only when the scope doesn't already have one. That's also how the Data Collection spec says auto-instrumentation should work: [gate it when writing to the scope](https://develop.sentry.dev/sdk/foundations/client/data-collection/#user-set-data-scrubbing), and leave what the app set alone. Giving System.Web the same scope logic, as #4515 proposes, would fix both issues and give transactions the request's user too, which the processor never touches.\n\nOne thing to watch: the documented hook, `Application_BeginRequest`, runs before authentication, so the user would have to be read later, e.g. in `PostAuthenticateRequest`.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

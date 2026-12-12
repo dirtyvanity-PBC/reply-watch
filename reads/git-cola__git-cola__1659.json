@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/git-cola/git-cola/issues/1659",
+ "repo": "git-cola/git-cola",
+ "number": 1659,
+ "title": "Windows, Git cola contextual actions",
+ "state": "open",
+ "author": "francesco-gallo",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "davvid"
+  },
+  {
+   "name": "windows",
+   "by": "davvid"
+  }
+ ],
+ "assignees": [],
+ "body": "I tried to create some contextual actions for regedit to right-click and open folders and files with git cola and dag.\n\nOn file (`Computer\\HKEY_CLASSES_ROOT\\*\\shell\\[git_cola|git_dag]\\command`)\nCOLA: `\"D:\\Programmi\\git-cola\\Python\\pythonw.exe\" \"D:\\Programmi\\git-cola\\git-cola.launch.pyw\" -r \"%w\"`\nDAG: `powershell.exe -NoProfile -WindowStyle Hidden -Command \"$p = '%1' -replace '\\\\', '/'; $d = (Split-Path -Parent '%1') -replace '\\\\', '/'; Start-Process 'git' -ArgumentList 'dag', '-r', \"\"\"$d\"\"\", \"\"\"$p\"\"\"\"`\n\nOn folder (`Computer\\HKEY_CLASSES_ROOT\\Directory\\Background\\shell\\[git_cola|git_dag\\command`)\nCOLA: `\"D:\\Programmi\\git-cola\\Python\\pythonw.exe\" \"D:\\Programmi\\git-cola\\git-cola.launch.pyw\" -r \"%1\"`\nDAG: \"`D:\\Programmi\\git-cola\\Python\\pythonw.exe\" \"D:\\Programmi\\git-cola\\git-cola.launch.pyw\" dag -r \"%w\" \"%1\\\\\"`\n\nOn folder background (`Computer\\HKEY_CLASSES_ROOT\\Directory\\Background\\shell\\[git_cola|git_dag]\\command`)\nCOLA: `\"D:\\Programmi\\git-cola\\Python\\pythonw.exe\" \"D:\\Programmi\\git-cola\\git-cola.launch.pyw\" -r \"%V\"`\nDAG: `powershell.exe -NoProfile -WindowStyle Hidden -Command \"$p = '%V' -replace '\\\\', '/'; Start-Process 'git' -ArgumentList 'dag', '-r', \"\"\"$p\"\"\", \"\"\"$p\"\"\"\"`\n\nand I have in my ENVs D:\\Programmi\\git-cola\\bin (that's where I installed git-cola)\n\nI put the cola ones in case someone would want to use them, but I had some problems with DAG since it couldn't correctly manage the windows path's backslashes, and I had to use powershell to do some stuff at runtime.\nIs there a better way?",
+ "comments": [
+  {
+   "author": "davvid",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "> Is there a better way?\n\nSwitch to Linux. You'll never look back and won't ever have to deal with these shenanigans again."
+  },
+  {
+   "author": "francesco-gallo",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "Sadly, I had to switch FROM Linux to Windows, that's why I'm stuck with those regedits..."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/git-cola/git-cola/pull/1672",
+   "title": "Windows, Git cola contextual actions",
+   "state": "open",
+   "author": "flaviomartil",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

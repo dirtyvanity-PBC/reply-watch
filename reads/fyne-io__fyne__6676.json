@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/fyne-io/fyne/issues/6676",
+ "repo": "fyne-io/fyne",
+ "number": 6676,
+ "title": "Cursor ignores OS defaults and user settings when hovering over the app window",
+ "state": "open",
+ "author": "zenon-mesic",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dweymouth"
+  },
+  {
+   "name": "Wayland",
+   "by": "dweymouth"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checklist\n\n- [x] I have searched the [issue tracker](https://github.com/fyne-io/fyne/issues) for open issues that relate to the same problem, before opening a new one.\n- [x] This issue only relates to a single bug. I will open new issues for any other problems.\n\n### Describe the bug\n\nWhen I hover over the app window, the cursor’s size and style change instead of following the operating system’s default and user-configured settings.\nThis is particularly bad because it ignores the accessibility settings.\n\nCursor when not hovering the app:\n\n<img width=\"1214\" height=\"602\" alt=\"image\" src=\"https://github.com/user-attachments/assets/93ad83b0-5ff5-429f-ac6d-6051521ea3ab\" />\n\nCursor when hovering the app:\n\n<img width=\"1206\" height=\"605\" alt=\"image\" src=\"https://github.com/user-attachments/assets/7d342ca8-c0e2-4e44-954c-01f737f6f31d\" />\n\n```\nOS: CachyOS x86_64\nHost: Fremont (1)\nKernel: Linux 7.3.4-1-cachyos\nUptime: 19 hours, 18 mins\nPackages: 1395 (pacman)\nShell: bash 5.3.20\nDisplay (Q27G2SG4): 2560x1440 @ 1.25x in 27\", 144 Hz [External]\nDesktop Environment: KDE Plasma 6.8.3\nWindow Manager: KWin (Wayland)\nWM Theme: Breeze\nTheme: Breeze (Dark) [Qt], Breeze-Dark [GTK2], Breeze [GTK3]\nIcons: breeze-dark [Qt], breeze-dark [GTK2/3/4]\nFont: Noto Sans (10pt) [Qt], Noto Sans (10pt) [GTK2/3/4]\nCursor: Bibata-Original-Classic (64px)\nTerminal: konsole 26.8.3\nCPU: AMD Custom 1772 (12) @ 4.86 GHz\nGPU: AMD Steam Machine [Discrete]\nMemory: 5.85 GiB / 15.50 GiB (38%)\nSwap: 292.82 MiB / 15.50 GiB (2%)\nDisk (/): 164.59 GiB / 472.94 GiB (35%) - btrfs\nLocal IP (enp5s0): 192.168.18.19/24\nLocale: en_US.UTF-8\n```\n\n### How to reproduce\n\n1. Use CachyOS with KDE.\n2. Install Bibata classic cursor from the KDE settings.\n3. Follow all introductory instructions on Fyne website, starting with https://docs.fyne.io/started/quick/ and ending with https://docs.fyne.io/started/hello/\n4. Run `go run .`\n\n### Screenshots\n\n_No response_\n\n### Example code\n\n```go\npackage main\n\nimport (\n\t\"fyne.io/fyne/v2/app\"\n\t\"fyne.io/fyne/v2/widget\"\n)\n\nfunc main() {\n\ta := app.New()\n\tw := a.NewWindow(\"Hello World\")\n\n\tw.SetContent(widget.NewLabel(\"Hello World!\"))\n\tw.ShowAndRun()\n}\n```\n\n### Fyne version\n\nrequire fyne.io/fyne/v2 v2.8.2\n\n### Go compiler version\n\ngo 1.27.3\n\n### Operating system and version\n\nCachyOS x86_64\n\n### Additional Information\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

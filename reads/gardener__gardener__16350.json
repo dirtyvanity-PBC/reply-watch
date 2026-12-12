@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/gardener/gardener/issues/16350",
+ "repo": "gardener/gardener",
+ "number": 16350,
+ "title": "[GEP-28] Unify the `gardenadm restore` e2e test and reuse shared helpers for connect + reconcile",
+ "state": "open",
+ "author": "ialidzhikov",
+ "assoc": "MEMBER",
+ "created": "2026-11-16",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "gardener-prow[bot]"
+  },
+  {
+   "name": "area/disaster-recovery",
+   "by": "gardener-prow[bot]"
+  },
+  {
+   "name": "area/testing",
+   "by": "gardener-prow[bot]"
+  },
+  {
+   "name": "area/control-plane",
+   "by": "gardener-prow[bot]"
+  },
+  {
+   "name": "area/ipcei",
+   "by": "gardener-prow[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please ensure that you do not include company internal information. -->\n\n**How to categorize this issue?**\n<!--\nPlease select area, kind, and priority for this issue. This helps the community categorizing it.\nReplace below TODOs or exchange the existing identifiers with those that fit best in your opinion.\nIf multiple identifiers make sense you can also state the commands multiple times, e.g.\n  /area control-plane\n  /area auto-scaling\n  ...\n\n\"/area\" identifiers:     audit-logging|auto-scaling|backup|certification|control-plane-migration|control-plane|cost|delivery|dev-productivity|disaster-recovery|documentation|high-availability|logging|metering|monitoring|networking|open-source|ops-productivity|os|performance|quality|robustness|scalability|security|storage|testing|usability|user-management\n\"/kind\" identifiers:     api-change|bug|cleanup|discussion|enhancement|epic|impediment|poc|post-mortem|question|regression|task|technical-debt|test\n-->\n/area disaster-recovery control-plane testing ipcei\n/kind enhancement\n\n**What would you like to be added**:\nhttps://github.com/gardener/gardener/pull/15665 and https://github.com/gardener/gardener/pull/15823 were merged in close time frame. https://github.com/gardener/gardener/pull/15665 adds a new e2e test for `gardenadm restore` in unmanaged infrastructure scenario. https://github.com/gardener/gardener/pull/15823 extends the gardenadm e2e tests to also test `gardenadm connect`.\n\nThe gardenadm restore e2e test and the regular gardenadm e2e test, they duplicate the \"connect the self-hosted shoot + wait for it to be reconciled\" logic instead of sharing it.\n\n**Why is this needed**:\n- The reconcile-wait budgets diverged: **10 min** (restore.go, connect + reconcile combined) vs **30 min** (gardenadm.go, reconcile alone).\n- The connect logic (`gardenadm token create --print-connect-command` → run connect command → assert success message) is copy-pasted between the two files.\n- restore.go re-implements the reconcile-success check instead of using the shared `shootoperation.ReconciliationSuccessful` that gardenadm.go relies on.\n\n**Proposal**:\n1. Extract a shared, reusable `It` helper in `test/e2e/gardenadm/common.go` for the reconcile-and-healthy wait (the body of `common.go:397-404`), e.g. `ItShouldBeReconciledAndHealthy(gardenClientSet, shoot)` using `shootoperation.ReconciliationSuccessful`, `SpecTimeout(30*time.Minute), WithPolling(30s)`. Have `ItShouldBeReconciledByGardenlet` call it so there's one source of truth.\n2. Optionally extract a shared connect helper for the `gardenadm token create ...` → `connect` → assert success sequence used by both files.\n3. Rewire restore.go to split its bundled spec into connect / shared-reconcile-wait / ShootState specs, handling the `Ordered` block's idempotency guard (skip-if-ShootState-exists) across the split.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/gardener/gardener/pull/16352",
+   "title": "[GEP-28] Align `gardenadm restore` e2e connect + reconcile timeout to 30min",
+   "state": "closed",
+   "author": "ialidzhikov",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e12a2a819b5ade77ed0e665be05fae83b8f6bdc3",
+   "repo": "ialidzhikov/gardener",
+   "by": "ialidzhikov",
+   "date": "2026-11-26"
+  },
+  {
+   "sha": "263cda83b2054876f99c558827f84b99a07c9f6c",
+   "repo": "ialidzhikov/gardener",
+   "by": "ialidzhikov",
+   "date": "2026-11-26"
+  },
+  {
+   "sha": "007f148423f3772833ad8fe9813c982fc5a757ce",
+   "repo": "gardener/gardener",
+   "by": "gardener-prow[bot]",
+   "date": "2026-12-02"
+  },
+  {
+   "sha": "d87454ebeeaa8b376a4b291b3b44b9294d50a9ac",
+   "repo": "DobromirNPeev/gardener",
+   "by": "DobromirNPeev",
+   "date": "2026-12-02"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

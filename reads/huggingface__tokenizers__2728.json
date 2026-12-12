@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/huggingface/tokenizers/issues/2728",
+ "repo": "huggingface/tokenizers",
+ "number": 2728,
+ "title": "[1.0.0-rc4] `BertPreTokenizer` and `Punctuation` split on a different punctuation set than 0.23",
+ "state": "open",
+ "author": "SBrandeis",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SBrandeis"
+  }
+ ],
+ "assignees": [],
+ "body": "v1 and 0.23 disagree on whether 142 characters are punctuation\nBERT-family tokenizers cut words differently on text that contains them.\n\nThe characters are rare. Found while checking #2558 against the released wheels; that PR neither caused nor fixed it.\n\n## Reproduction \n\nReleased 0.23.2:\n\n```python\nfrom tokenizers.pre_tokenizers import BertPreTokenizer\n\n[p for p, _ in BertPreTokenizer().pre_tokenize_str(\"\\u061Db\")]  # ['a\\u061Db']\n[p for p, _ in BertPreTokenizer().pre_tokenize_str(\"a\\u166Db\")]  # ['a', '\\u166D', 'b']\n```\n\nv1 gives the opposite on both: it isolates U+061D and keeps U+166D inside the word.\n\nEnd to end on `bert-base-uncased`, with ` ؝a؝1؝.؝ ؝؝`:\n\n| | ids |\n|---|---|\n| 0.22.2, 0.23.2 | `[100, 1012, 100, 100]` |\n| v1 | `[100, 1037, 100, 1015, 100, 1012, 100, 100, 100]` |\n\n0.23 turns `؝a؝1؝` into one `[UNK]`. v1 isolates each mark, so `a` and `1` become real tokens.\n\n## Cause\n\n0.23 decides punctuation with `char::is_ascii_punctuation` or `unicode_categories::is_punctuation`. The `unicode_categories` crate (0.1.1) carries Unicode data from around 2016.\n\nv1 reads the `PUNCT` mask of bitcannon's atom tables on its fast route. That class is generated from onig's `\\p{P}` (Unicode 16), because the regex-driven splitters need onig's answer. One table class serves two consumers whose reference data differs.\n\nA probe over the whole code space finds exactly 142 code points where the two predicates differ:\n\n- 140 are punctuation only in v1. Unicode added them after the crate's data.\n- 2 are punctuation only in 0.23 (U+166D, U+111C9). Unicode has since moved them out of the punctuation categories.\n\n<details><summary>The 142 code points</summary>\n\nPunctuation only in v1 (140): 061D, 09FD, 0A76, 0C77, 0C84, 1B4E-1B4F, 1B7D-1B7F, 2E43-2E4F, 2E52-2E5D, 10D6E, 10EAD, 10F55-10F59, 10F86-10F89, 113D4-113D5, 113D7-113D8, 1144B-1144F, 1145A-1145B, 1145D, 11660-1166C, 116B9, 1183B, 11944-11946, 119E2, 11A3F-11A46, 11A9A-11A9C, 11A9E-11AA2, 11B00-11B09, 11BE1, 11C41-11C45, 11C70-11C71, 11EF7-11EF8, 11F43-11F4F, 11FFF, 12FF1-12FF2, 16D6D-16D6F, 16E97-16E9A, 16FE2, 1E5FF, 1E95E-1E95F.\n\nPunctuation only in 0.23 (2): 166D, 111C9.\n\n</details>\n\n## v1 also disagrees with itself\n\n`Punctuation` reads the atom table only for the `Isolated` and `Removed` behaviors. For the merge behaviors it calls `is_punc`, which is the `unicode_categories` predicate. So `Punctuation(behavior=\"isolated\")` and `Punctuation(behavior=\"merged_with_previous\")` use different punctuation sets.\n\n## Who is affected\n\nEvery tokenizer with a `BertPreTokenizer` or `Punctuation` pre-tokenizer, **on text that contains one of the 142 characters**. Measured with a sweep of every Unicode scalar value against the 0.22.2 and 0.23.2 wheels.\n\n## Frequency of characters in FineWeb\n\nOccurrences of the affected characters in samples of FineWeb and FineWeb-2\n\nFineWeb: the sample-10BT subset (14.9M English documents). FineWeb-2: the first train shard of each listed language.\n\n| Dataset | Documents | Text scanned (billion characters) | Occurrences | Documents containing one (at most) | Which characters |\n|---|---|---|---|---|---|\n| FineWeb `sample-10BT` (English, all 15 files) | 14,868,862 | 45.8 | 0 | 0 | none |\n| FineWeb-2 Arabic | 2,693,000 | 8.1 | 7 | 4 | U+061D, U+09FD, U+11A41 |\n| FineWeb-2 Bengali | 2,912,000 | 7.2 | 3 | 3 | U+09FD, U+166D |\n| FineWeb-2 Punjabi (Gurmukhi) | 944,160 | 2.4 | 3 | 3 | U+0A76, U+166D |\n| FineWeb-2 Telugu | 1,964,395 | 5.9 | 1 | 1 | U+166D |\n| FineWeb-2 Kannada | 2,390,982 | 5.2 | 169 | 3 | U+0C84 (167, one document), U+166D |\n| **Total so far** | **25,773,399** | **74.6** | **183** | **13** | |\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/huggingface/tokenizers/pull/2746",
+   "title": "Preserve 0.23 punctuation boundaries for BERT pre-tokenizers",
+   "state": "open",
+   "author": "emme1t",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

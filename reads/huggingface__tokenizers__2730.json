@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/huggingface/tokenizers/issues/2730",
+ "repo": "huggingface/tokenizers",
+ "number": 2730,
+ "title": "[1.0.0-rc.4] `Lowercase` and `Digits` depend on rust toolchain's unicode version",
+ "state": "open",
+ "author": "SBrandeis",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SBrandeis"
+  }
+ ],
+ "assignees": [],
+ "body": "**Two components take their Unicode data from the standard library, so the ids a build produces depend on the rustc that compiled it.**\n\nOn rustc 1.100 (Unicode 18), `Lowercase` differs from the 0.23.2 wheel on 20 code points. The characters are rare. 0.23 has the same dependence, so this is a design question for 1.0, not a regression.\n\nFound while checking #2558 against the released wheels.\n\n## `Lowercase`\n\nReleased 0.23.2 leaves these unchanged:\n\n```python\nfrom tokenizers.normalizers import Lowercase\n\nLowercase().normalize_str(\"꟝\")       # unchanged\nLowercase().normalize_str(\"\\U0001DF40\")   # unchanged\n```\n\n`char::to_lowercase` on rustc 1.100 maps U+A7DD to U+0277, U+A7E2 to U+027C, U+AB6C to U+AB4B and U+1DF40 to U+1DF41.\n\nMeasured with a sweep of every Unicode scalar value against the 0.22.2 and 0.23.2 wheels:\n\n| Tokenizer | Code points that differ |\n|---|---|\n| `siglip-base-patch16-224` | 20: A7DD, A7E2, AB6C-AB6D, and 16 in 1DF40-1DF7E |\n| `clip-vit-base-patch32` | the same 20 |\n| a `Whitespace` WordPiece test tokenizer with `Lowercase` | 4: A7DD, A7E2, AB6C-AB6D |\n\n## `Digits` and the atom tables\n\n`Digits` splits on the `NUMERIC` class of bitcannon's atom tables. `bitmap_gen` fills that class from `char::is_numeric`, so the committed `atom_tables.rs` depends on the rustc that last ran the generator. Rust 1.100 left 323 code points stale without any test failing. #2558 regenerates the tables and adds `numeric_mask_matches_std_is_numeric`, which fails on the next such bump.\n\nThat test pins the tables to the toolchain. It does not pin them to 0.23: a wheel built with an older rustc treats fewer characters as digits. I could not measure this against the wheel. A synthetic GPT-2 tokenizer with `Digits` shows no difference, but on a byte-level vocabulary a different split of a rare character usually gives the same ids.\n\n## Why it matters\n\n- Two builds of the same commit can produce different ids.\n- \"Matches 0.23\" has no fixed meaning for these components, because each 0.23 wheel followed its own build toolchain.\n- CI goes red on a rustc release that bumps Unicode, until someone regenerates the tables.\n\n## Options\n\n1. **Document it.** Keep std, state that these two components follow the toolchain. No cost, no guarantee.\n2. **Own the data.** Ship case and numeric tables generated from one fixed Unicode version, the one the 0.23 wheels were built with, and stop calling std. Builds become deterministic. It adds tables to maintain, and we need to find which rustc built the 0.23 wheels.\n3. **Own the data and make it selectable later.** As option 2, with room for a named profile in `tokenizer.json` if we ever want new tokenizers on newer Unicode. An absent field must keep meaning \"0.23 behaviour\", and released 0.23 may refuse a file with an unknown top-level key, so this is a later step.\n\nRelated: the BERT punctuation issue and the normalization data issue come from the same root, several Unicode data sources at different versions.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/huggingface/tokenizers/pull/2760",
+   "title": "fix(tk-encode): match 0.23 lowercase and digits",
+   "state": "open",
+   "author": "maximilian-kornstein",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

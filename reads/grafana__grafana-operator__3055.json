@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/grafana/grafana-operator/issues/3055",
+ "repo": "grafana/grafana-operator",
+ "number": 3055,
+ "title": "Support auto-rotating ServiceAccount tokens in GrafanaDatasource",
+ "state": "open",
+ "author": "bataliero",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "triage/accepted",
+   "by": "theSuess"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi\nThanks a lot for the great work on the operator!\n\nWe use the Grafana Operator and want to query the in-cluster Thanos Querier with a ServiceAccount token. Today the only working option is a long-lived `kubernetes.io/service-account-token` Secret, which never expires. \n\nWe tried the suggestion from #2313 (projected token plus $__file{}) and it didn't work for us:\n\nIn a file-provisioned data source, $__file{} is read only once at startup.\nTested with Grafana Operator v5.25.0 and Grafana 13.1.3.\n\nWe're not the only ones running into this. #2313 asked for projected token support and #2762 asked for native token refresh in GrafanaDatasource; both were closed. In Grafana itself, grafana/grafana#12878 (reloading provisioned data sources) is still open and has been one of the more requested items.\n\n```Describe the solution you'd like:```\n\nA new valuesFrom source that lets the operator request the token itself through the TokenRequest API and refresh it before it expires, for example:\n\n```\nvaluesFrom:\n  - targetPath: secureJsonData.httpHeaderValue1\n    valueFrom:\n      serviceAccountToken:\n        serviceAccountName: grafana-thanos\n        expirationSeconds: 3600\n        # audience: optional\n```\n\nThe operator already re-syncs data sources on a schedule and when Secrets change. Requesting a fresh token on each sync, or when the current one is close to expiry, seems to fit nicely into that loop.\n\nAlternatvely:\nGrafana re-reads a token file: the kubelet already rotates projected tokens (at 80% of TTL), and per the [Kubernetes docs](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#launch-a-pod-using-service-account-token-projection) the app only has to re-read the file. If Grafana re-read $__file{} (or a token-file option) regularly, a projected token mounted via the Grafana CR would just work.\n\nDescribe alternatives you've considered\n\nA long-lived token Secret: works, but the token never expires.\nA CronJob that runs oc create token and writes the result into a Secret: works, but it's an extra moving part that every admin has to build.\nA projected token with $__file{}: doesn't work\n\n",
+ "comments": [
+  {
+   "author": "theSuess",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-16",
+   "body": "This is an interesting idea. We discussed this and are open to accepting contributions here if anyone is interested in working on this"
+  },
+  {
+   "author": "Baarsgaard",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-17",
+   "body": "@theSuess @weisdd \nI was thinking that, although it's suggested as a `valuesFrom` option.\nI could see this being useful for `GrafanaManifest` and `GrafanaContactPoint` as well.\nSupporting this via the `.spec.patch` field might make more sense since we will be adding that to `GrafanaDatasource` as well?"
+  },
+  {
+   "author": "heliapb",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "> [@theSuess](https://github.com/theSuess) [@weisdd](https://github.com/weisdd) I was thinking that, although it's suggested as a `valuesFrom` option. I could see this being useful for `GrafanaManifest` and `GrafanaContactPoint` as well. Supporting this via the `.spec.patch` field might make more sense since we will be adding that to `GrafanaDatasource` as well?\n\nHi I would like to pick this one, based of @Baarsgaard suggestion to add via  `serviceAccountTokenRef` I would imagine something like this should cover it .\n\n```yaml\npatch:\n  scripts:\n    - '.secureJsonData.httpHeaderValue1 = \"Bearer \" + env(THANOS_TOKEN)'\n  env:\n    - name: THANOS_TOKEN\n      valueFrom:\n        serviceAccountTokenRef:\n          name: grafana-thanos        # same namespace as the CR\n          expirationSeconds: 3600     # optional, default 3600, k8s min 600\n          audiences: [thanos-querier] # optional\n```\n\nLet me know if this works. Thanks"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

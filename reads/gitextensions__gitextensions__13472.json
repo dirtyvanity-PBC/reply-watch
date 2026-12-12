@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/gitextensions/gitextensions/issues/13472",
+ "repo": "gitextensions/gitextensions",
+ "number": 13472,
+ "title": "Dashboard: add all repositories from a folder (with category from folder name)",
+ "state": "open",
+ "author": "akk0rd87",
+ "assoc": "NONE",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "akk0rd87"
+  },
+  {
+   "name": "area: dashboard",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature description\n\n### Problem\n\nWhen you work with dozens of repositories, the Dashboard's \"Recent repositories\" list turns into a long, flat list that is hard to navigate.\n\nGit Extensions already supports favourite categories (right-click a repository → Categories), and they work well for this. But every repository has to be categorised one at a time. With 30+ clones this takes a long time, and new clones keep showing up as uncategorised recents.\n\nIn practice, repositories are often already organised on disk, for example:\n\n    C:\\src\\work\\mobile\\   (15 repos)\n    C:\\src\\work\\backend\\  (10 repos)\n    C:\\src\\oss\\           (8 repos)\n\n### Proposal\n\nAdd a Dashboard menu item, e.g. **\"Add repositories from folder...\"** (next to \"Recent repositories settings\"):\n\n1. The user picks a folder.\n2. Git Extensions scans its subfolders for git working directories:\n   - limited depth, e.g. 1 to 2 levels;\n   - does not descend into a folder that is already a repository, so submodules and nested repos are skipped;\n   - skips hidden and inaccessible folders.\n3. A small preview dialog shows:\n   - the found repositories, with checkboxes;\n   - a **Category** field, defaulting to the selected folder's name;\n   - an option for repositories that are already favourites: keep their current category, or overwrite it.\n4. The selected repositories are added to favourites under that category.\n\n### Why this fits the existing design\n\n- It reuses the existing favourite categories. No new storage format or migration is needed. Assigning a category already adds a repository to favourites.\n- All selected repositories can be saved in a single favourites update.\n- The change is small and self-contained: a menu item, a scanner, a preview dialog and one batch method in the local repository manager.\n\n### Open questions\n\n- Scan depth: fixed, or configurable?\n- Should the option also be in Start → Favourite repositories?\n\n### Related\n\n- #6485: a repository has to be opened (and so added to recents) before it can be categorised. This proposal removes that step for bulk setups.\n- #12648: managing many repositories.\n\nI'm happy to test canary builds.\n\n### Environment\n\n- Git Extensions 7.2.1.7\n- Build 0aea2d6df4c120806c46f1797ba6a45f5d14b345\n- Git 2.53.0.windows.1\n- Microsoft Windows NT 10.0.22631.0\n- .NET 10.0.14\n- DPI 144dpi (150% scaling)\n- Portable: False\n- Microsoft.WindowsDesktop.App Versions\n\n```\n    Microsoft.WindowsDesktop.App 6.0.31 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n    Microsoft.WindowsDesktop.App 8.0.13 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n    Microsoft.WindowsDesktop.App 8.0.24 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n    Microsoft.WindowsDesktop.App 9.0.11 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n    Microsoft.WindowsDesktop.App 9.0.13 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n    Microsoft.WindowsDesktop.App 10.0.11 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n    Microsoft.WindowsDesktop.App 10.0.14 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]\n\n```\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

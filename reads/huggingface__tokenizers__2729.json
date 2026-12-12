@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/huggingface/tokenizers/issues/2729",
+ "repo": "huggingface/tokenizers",
+ "number": 2729,
+ "title": "[1.0.0-rc4] NFC, NFKD and NFD use newer unicode than 0.23",
+ "state": "open",
+ "author": "SBrandeis",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SBrandeis"
+  }
+ ],
+ "assignees": [],
+ "body": "v1 normalizes a few dozen characters that the 0.23 wheels leave unchanged, so ids differ on text that contains them.\n\nThe characters are rare, and v1's output is arguably the better one. This needs a decision more than a patch: pin the data to 0.23, or accept the newer data as a deliberate break.\n\nFound while checking #2558 against the released wheels. That PR does not touch normalization.\n\n## Repro\n\nReleased 0.23.2 leaves all of these unchanged:\n\n```python\nfrom tokenizers import normalizers as N\n\nN.NFKC().normalize_str(\"\\U0001FBF0\")            # U+1FBF0, unchanged (v1: the digit 0)\nN.NFC().normalize_str(\"\\U000113C2\\U000113C2\")   # two code points, unchanged (v1: one composed code point)\nN.NFD().normalize_str(\"\\U00011383\")             # unchanged\n```\n\nEnd to end, with the template `\" {c}a{c}1{c}.{c} {c}{c}\"`:\n\n| Tokenizer | `c` | 0.22.2, 0.23.2 | v1 |\n|---|---|---|---|\n| `albert-base-v1` (NFKC) | U+1FBF0 | `[13, 1, 58, 1, 165, 1, 9, 1, 13, 1]` | `[713, 58, 387, 1036, 9, 387, 13, 2032]` |\n| `modernbert-base` (NFC) | U+113C2 | ends with `... 172 228 226 213 172 228 226 213` | ends with `... 172 228 226 216` |\n\nOn albert, 0.23 emits `<unk>` (id 1) for each segmented digit and v1 reads it as a digit.\n\n## Scope\n\nMeasured with a sweep of every Unicode scalar value against the 0.22.2 and 0.23.2 wheels, which agree with each other:\n\n| Tokenizer | Normalizer | Code points that differ |\n|---|---|---|\n| `albert-base-v1` | NFKC | 52: A7F1-A7F4, 107A5, 1CCD6-1CCF9, 1F16C, 1FBF0-1FBF9 |\n| `modernbert-base` | NFC | 3: 113C2, 1611E, 16D67 (when doubled) |\n| `clip-vit-base-patch32` | NFC | the same 3 |\n| `openai-gpt` | `BertNormalizer` with accent stripping | 19: 11383, 11385, 1138E, 11391, 113C5, 113C7-113C8, 11938, 16121-16128, 16D68-16D6A |\n\nAll are characters or compositions that Unicode added after the data in the 0.23 wheels. No frequency was measured on a real corpus.\n\nThe cause is read from the code points and from the 0.23.2 outputs above. I did not trace which crate version each side resolves.\n\n## Options\n\n1. **Pin the normalization data to what the 0.23 wheels ship.** Ids stay identical. It freezes the data, and new characters keep producing `<unk>` on vocabularies that could represent them.\n2. **Accept the newer data.** Document it as a deliberate break in the 1.0 notes, and skip these cells in the oracle with the reason.\n\nWhichever we pick, add a whole-code-space comparison against the release so the next data bump is a visible decision.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/huggingface/tokenizers/pull/2759",
+   "title": "fix(tk-encode): match normalization in 0.23",
+   "state": "open",
+   "author": "maximilian-kornstein",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "62cbf13692838f930bf7890950c0d8c59153c186",
+   "repo": "maximilian-kornstein/tokenizers",
+   "by": "maximilian-kornstein",
+   "date": "2026-11-24"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

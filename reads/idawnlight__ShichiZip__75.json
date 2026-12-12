@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/idawnlight/ShichiZip/issues/75",
+ "repo": "idawnlight/ShichiZip",
+ "number": 75,
+ "title": "quickLook overrides other APK previewers, showing ZIP contents instead",
+ "state": "open",
+ "author": "uxbug",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "idawnlight"
+  }
+ ],
+ "assignees": [],
+ "body": "QuickLook overrides other APK QuickLook plugins intended for viewing original APK properties, so pressing Space previews the APK as a ZIP archive instead, could this be resolved by adding a setting option?   ",
+ "comments": [
+  {
+   "author": "idawnlight",
+   "assoc": "OWNER",
+   "date": "2026-11-24",
+   "body": "Thanks for bringing this up!\n\nBecause of how macOS Quick Look extensions work, a single Quick Look `.appex` unfortunately can't hand off individual file types to another third-party Quick Look plugin at runtime:\n\n- Supported content types (`QLSupportedContentTypes`) have to be declared statically in the signed `.appex`'s `Info.plist`.\n- macOS (`PlugInKit`) picks a single winning extension before launching it. Even if an extension checks a user preference at runtime and returns an error to \"skip\" `.apk`, Quick Look falls back to Finder's generic file-info card rather than trying the next third-party Quick Look plugin.\n\nBecause of that, the only way to truly hand `.apk` back to another plugin (without disabling Quick Look for `.zip`, `.7z`, etc.) is to move those types into a separate `.appex` target. Since every `.appex` shows up as a separate row in macOS System Settings, we can't really do one toggle per file extension either 🤔\n\nWe could split package/installer formats (like `.apk`, `.exe`, `.msi`, etc) into a second Quick Look extension that can be turned off separately, or simply stop registering `.apk` in Quick Look altogether (similar to how we already skip `.pkg`).\n\nWhat would you prefer here?"
+  },
+  {
+   "author": "uxbug",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "classic apple 😨. splitting it up might actually do a better job of catering to users who want the best of both worlds. thanks for your work\n\n> just to add, the IPA file has the same issue.   "
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/henrygd/beszel/issues/2929",
+ "repo": "henrygd/beszel",
+ "number": 2929,
+ "title": "[Bug]: consolidate Intel GPU information across GPU collectors",
+ "state": "open",
+ "author": "hollisticated-horse",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "svenvg93"
+  },
+  {
+   "name": "needs-review",
+   "by": "svenvg93"
+  }
+ ],
+ "assignees": [],
+ "body": "### Welcome!\n\n- [x] I have read the [Documentation](https://beszel.dev/guide/getting-started)\n- [x] I have checked the [Common Issues Guide](https://beszel.dev/guide/common-issues) and my problem was not mentioned there.\n- [x] I have searched open and closed issues and my problem was not mentioned before.\n- [x] I have verified I am using the latest version available. You can check the latest release [here](https://github.com/henrygd/beszel/releases).\n\n### Component\n\nHub & Agent\n\n### Problem Description\n\nCurrently, running an agent with multiple gpu collectors, the card is displayed twice in charts or there are multiple charts for the same stat. \n\n\n\n\n\nI wonder if other GPUs also have this issue. \n\n### Expected Behavior\n\nMultiple GPU collectors are sometimes needed to display data that is missing from another tool. It would be nice for beszel agent to consolidate the stats and data in charts. _An alternative would be to be able to hide certain data from charts, or hide charts entirely._\n\n### Steps to Reproduce\n\nIn this example: \n\n<img width=\"2694\" height=\"2096\" alt=\"image\" src=\"https://github.com/user-attachments/assets/96e11a80-72d2-4de5-84b1-c10651ddf04f\" />\n\nThere is only one GPU on that system (i915), but `intel_sysfs` and `intel_gpu_top` detect it differently, and I need both to be able to have power draw and the GPU usage. Please note that the duplicates: GPU/Card0 in GPU Power Draw; two charts for usage, but the intel_sysfs is empty. \n\n### OS / Architecture\n\nlinux/amd64 (hub/agent)\n\n### Beszel version\n\n0.21.2 (hub/agent)\n\n### Installation method\n\nDocker\n\n### Configuration\n\n```yaml\nimage: henrygd/beszel-agent-intel:latest\nenv:\n      GPU_COLLECTOR: intel_sysfs,intel_gpu_top\n      INTEL_GPU_DEVICE: drm:/dev/dri/card0\npid: host\ncap_add:\n      - CAP_PERFMON\ndevices:\n      - /dev/dri/card0:/dev/dri/card0\n```\n\n### Hub Logs\n\n```json\nnone\n```\n\n### Agent Logs\n\n```shell\n2026/11/25 12:01:05 DEBUG Using sysfs for Intel GPU data collection cards=1\n2026/11/25 12:01:05 DEBUG Intel sysfs card detected card=card0 hwmon=/sys/class/drm/card0/device/hwmon/hwmon4\n2026/11/25 12:01:05 DEBUG GPU data=\"map[card0:{Name:Intel GPU card0 Temperature:49 MemoryUsed:0 MemoryTotal:0 Usage:0 Power:0 Count:1 Engines:map[] PowerPkg:0}]\"\n2026/11/25 12:01:05 DEBUG Stats data=\"&{Stats:{Cpu:91.67 MaxCpu:0 Mem:30.26 MaxMem:0 MemUsed:6.02 MemPct:19.91 MemBuffCache:18.72 MemZfsArc:0 Swap:8 SwapUsed:3.31 DiskTotal:456.35 DiskUsed:278.54 DiskPct:64.31 DiskReadPs:0 DiskWritePs:0 NetworkSent:0 NetworkRecv:0 MaxNetworkSent:0 MaxNetworkRecv:0 Temperatures:map[Intel GPU card0:49 i915:49 jc42:39.31 jc42_6:37.38 k10temp_tctl:68.13 k10temp_tdie:58.13 nvme_composite:45.85 nvme_sensor_1:45.85 nvme_sensor_2:62.85] ExtraFs:map[Data:0x225631c781c0 NCData:0x225631c780e0] GPUData:map[card0:{Name:Intel GPU card0 Temperature:49 MemoryUsed:0 MemoryTotal:0 Usage:0 Power:0 Count:1 Engines:map[] PowerPkg:0}] Bandwidth:[0 0] MaxBandwidth:[0 0] LoadAvg:[14.56 9.45 5.62] Battery:[0 0] NetworkInterfaces:map[enp34s0:[0 0 214302708919 51674547577] tailscale0:[0 0 174070099392 2308974912]] DiskIO:[0 0] MaxDiskIO:[0 0] CpuBreakdown:[36.9 23.81 0 0 8.33 0 1.19 29.76] CpuCoresUsage:[80 100 75 100 100 83 100 75 100 86 100 83 83 100 100 100] DiskIoStats:[0 0 0 0 0 0] MaxDiskIoStats:[0 0 0 0 0 0] Fans:map[i915_fan1:0] Batteries:map[] ZfsPools:map[] DiskIOTotal:[0 0] WiFi:map[] MemBytes:[32494497792 6468669440 20102627328 0] MaxMemBytes:0 SwapBytes:[8589930496 3554541568]} Info:{Hostname: KernelVersion: Cores:0 Threads:16 CpuModel: Uptime:186356 Cpu:91.67 MemPct:19.91 DiskPct:64.31 Bandwidth:0 AgentVersion:0.21.2 Podman:false GpuPct:0 DashboardTemp:68.125 Os:0 BandwidthBytes:0 LoadAvg:[14.56 9.45 5.62] ConnectionType:0 ExtraFsPct:map[Data:73.6 NCData:42.08] Services:[] Battery:[0 0] RootDiskName: PackageUpdates:[] WiFi:map[] SystemdLogs:false} Containers:[0x225631b741a0 0x225631b745b0 0x225631904000 0x225631a944e0 0x225631b22270 0x225631a95ad0 0x225631b74000 0x2256318ac410 0x2256318ade10 0x225631c54410 0x225631b74340 0x225631c541a0 0x225631b224e0 0x225631a94680 0x225631b22340 0x225631a94ea0 0x225631b22680 0x225631a95930 0x225631c54000 0x225631c54340 0x225631a94410 0x225631a945b0 0x225631a955f0 0x225631a95790] SystemdServices:[] Details:0x225631a921d0 SystemdServicesUpdated:false Monitors:map[]}\"\n2026/11/25 12:01:08 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.58978396814462\n2026/11/25 12:01:11 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.56002487905174\n2026/11/25 12:01:14 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.558860447628035\n2026/11/25 12:01:17 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.54773149207436\n2026/11/25 12:01:20 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.53922529977382\n2026/11/25 12:01:23 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.53523335409636\n2026/11/25 12:01:26 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.522922437085754\n2026/11/25 12:01:29 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.56587401212541\n2026/11/25 12:01:32 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.544868086249984\n2026/11/25 12:01:35 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.56252018443181\n2026/11/25 12:01:38 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.57099492323049\n2026/11/25 12:01:41 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.562380409340406\n2026/11/25 12:01:44 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.5815886320179\n2026/11/25 12:01:47 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.56616493516464\n2026/11/25 12:01:50 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.569719820362806\n2026/11/25 12:01:53 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.563822396075345\n2026/11/25 12:01:56 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.57106712500001\n2026/11/25 12:01:59 DEBUG Computed Intel sysfs GPU power card=card0 watts=40.56843214756479\n2026/11/25 12:02:00 DEBUG GPU data=\"map[card0:{Name:Intel GPU card0 Temperature:49 MemoryUsed:0 MemoryTotal:0 Usage:0 Power:40.56 Count:19 Engines:map[] PowerPkg:0}]\"\n```",
+ "comments": [
+  {
+   "author": "svenvg93",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-25",
+   "body": "Thanks for the detailed report, logs and screenshot.\n\nBeszel can run multiple GPU collectors at once, but only one per vendor. With `GPU_COLLECTOR=intel_sysfs,intel_gpu_top`, the list works as a priority order, so only `intel_sysfs` starts and `intel_gpu_top` is skipped without a message. Your agent logs match this, as they only show `card0`. The docs don't mention this limit, so the confusion is understandable.\n\nYou could try `GPU_COLLECTOR=nvtop` on its own. It's included in the Intel image, but I haven't confirmed that it reports both usage and power on your hardware. If you try it, please let us know what you get."
+  },
+  {
+   "author": "hollisticated-horse",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Cheers for your answer. \n\n> Beszel can run multiple GPU collectors at once, but only one per vendor.\n\nThis does not fit what I've seen: \n\n      GPU_COLLECTOR: intel_sysfs\n\n<img width=\"1686\" height=\"1350\" alt=\"image\" src=\"https://github.com/user-attachments/assets/41b4d151-86da-463a-98d5-5749d0cb6f09\" />\n\n      GPU_COLLECTOR: intel_gpu_top\n\n<img width=\"1690\" height=\"1408\" alt=\"image\" src=\"https://github.com/user-attachments/assets/507ca966-41b9-4d1a-900f-bdc44207b2c4\" />\n\n      GPU_COLLECTOR: nvtop\n\n<img width=\"1680\" height=\"2768\" alt=\"image\" src=\"https://github.com/user-attachments/assets/327185e6-506e-4976-bd72-6f93d09dce2d\" />\n\nIn all cases, I ran a job that used the GPU. \n\nNote that the UI is never the same, some tools don't report usage, and the intel_sysfs does not match the initial comment's screenshot. \n\nThis is why I was led to believe that multiple gpu collectors could be run together. As I mentioned earlier, it makes sense to me, since none of the three tools provide the same info. \n\nI would find being able to compose the information I need mighty handy, and all of those merged as one device in the UI (similar as labeling volumes in extra filesystems).  \n"
+  },
+  {
+   "author": "svenvg93",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-25",
+   "body": "The collectors don't run together. Only one collector per vendor is used, so with `intel_sysfs,intel_gpu_top` only `intel_sysfs` runs. Your logs show only `card0`, which comes from sysfs.\n\nThe duplicates in your first screenshot come from your earlier test runs. Each collector saves the GPU under a different name (`GPU` vs `card0`), so the charts show both. If you stick with one collector, you'll see a single device after a while.\n\nCombining data from several collectors into one device would be a feature request. Combining two collectors into one device is harder than it looks:\n\n- `intel_gpu_top` only watches one card. Without `INTEL_GPU_DEVICE` it picks the first one it finds, so we can't be sure both collectors are looking at the same card.\n- Both collectors report power, so it would be counted twice.\n- It doesn't help on every Intel card. `intel_gpu_top` isn't used with the `xe` driver, and `intel_sysfs` usually can't see integrated GPUs. Only dedicated GPUs on `i915`, like yours, work with both.\n- `intel_sysfs` can't show usage on Intel. That's why its usage chart is empty. Only `intel_gpu_top` can read it."
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "👋 This issue has been automatically marked as stale due to inactivity. If this issue is still relevant, please comment to keep it open. Without activity, it will be closed in 7 days."
+  },
+  {
+   "author": "hollisticated-horse",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "@svenvg93 can this be turned into a feature request ? I can update the description etc.\n\nYou were right, the data does clear out and only data available via certain sources is displayed. It takes a bit of time, for sure."
+  },
+  {
+   "author": "svenvg93",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "> [@svenvg93](https://github.com/svenvg93) can this be turned into a feature request ? I can update the description etc.\n> \n> You were right, the data does clear out and only data available via certain sources is displayed. It takes a bit of time, for sure.\n\nSure thing, I changed the labels. Feel free to change the descirption and title 😃 "
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}

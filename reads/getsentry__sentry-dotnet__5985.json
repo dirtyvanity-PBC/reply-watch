@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/getsentry/sentry-dotnet/issues/5985",
+ "repo": "getsentry/sentry-dotnet",
+ "number": 5985,
+ "title": "Sentry.AspNet reports the server's IP as the user's IP",
+ "state": "open",
+ "author": "ric-oliv",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "ric-oliv"
+  },
+  {
+   "name": "Framework: ASP.NET",
+   "by": "ric-oliv"
+  },
+  {
+   "name": ".NET",
+   "by": "ric-oliv"
+  }
+ ],
+ "assignees": [],
+ "body": "\nWhen user info is on, events and transactions from classic ASP.NET apps never get the client's IP. They get `{{auto}}`, and Relay turns that into the address the server reaches Sentry from. This affects 5.15.1 and later. I found it while reviewing #5983.\n\n### What happens\n\n1. The enricher in `MainSentryEventProcessor` [sets `User.IpAddress` to `{{auto}}`](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/src/Sentry/Internal/Enricher.cs#L17-L25) when user info is on.\n2. `SystemWebRequestEventProcessor` runs after it, because `AddAspNet` [registers it with `AddEventProcessor`](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/src/Sentry.AspNet/SentryAspNetOptionsExtensions.cs#L40). Its [`IpAddress ??= context.Request.UserHostAddress`](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/src/Sentry.AspNet/Internal/SystemWebRequestEventProcessor.cs#L87) never assigns anything, because the IP is already `{{auto}}`.\n3. Relay [resolves `{{auto}}`](https://github.com/getsentry/relay/blob/b95381eca6c2d794bf9b13afce6f48bd02c2cfe3/relay-event-normalization/src/event.rs#L461-L477) to `request.env.REMOTE_ADDR` when the event has one, and otherwise to the address the envelope came from. System.Web events have no `REMOTE_ADDR`, so they get the server's address, or the address of a NAT gateway or proxy in front of it. Relay then [looks up the location](https://github.com/getsentry/relay/blob/b95381eca6c2d794bf9b13afce6f48bd02c2cfe3/relay-event-normalization/src/event.rs#L296-L298) of that IP, so the user shows up wherever the server runs.\n\nTransactions [go through the same enricher](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/src/Sentry/SentryClient.cs#L210), and System.Web has no transaction processor, so they carry `{{auto}}` too.\n\nASP.NET Core doesn't have this problem. It [puts the client IP on the scope's user](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/src/Sentry.AspNetCore/DefaultUserFactory.cs#L55-L64) before the SDK captures anything, and it also [sets `request.env.REMOTE_ADDR`](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/src/Sentry.AspNetCore/ScopeExtensions.cs#L159).\n\nI confirmed the processor order with a probe on .NET 10. A processor added with `AddEventProcessor` that does the same `??=` always sees `{{auto}}` when user info is on. I haven't run it end to end on IIS.\n\n### Who it affects\n\nUser info is on when the app calls `ConfigureDataCollection` and leaves `UserInfo` at its default of `true`. It's also on when the app doesn't call `ConfigureDataCollection` and sets `SendDefaultPii = true`.\n\n| User info | The app sets `User.IpAddress` | `user.ip_address` in Sentry |\n|---|---|---|\n| On | No | The server's IP |\n| On | Yes | The app's value |\n| Off | No | None |\n\n### How it got here\n\nThe enricher has set `{{auto}}` for apps with `SendDefaultPii` on since before 4.0.0. System.Web used to overwrite it with `UserHostAddress`, which also replaced IPs that apps set themselves, as #3337 reported. #4513 fixed that in 5.15.1 by switching to `??=`, and since then `{{auto}}` wins.\n\n### Why the tests don't catch it\n\nThe `SystemWebRequestEventProcessor` tests call `Process` directly, so the enricher never runs. [`Process_PresetUserIP_NotOverwritten`](https://github.com/getsentry/sentry-dotnet/blob/d5e4fa9a3ab0ba61a5ba0c3af489642b51da11eb/test/Sentry.AspNet.Tests/Internal/SystemWebRequestEventProcessorTests.cs#L90) sets an IP before calling the processor, and the processor can't tell that apart from `{{auto}}`.\n\n### Open questions\n\n- Which IP should a System.Web event carry when user info is on and the app didn't set one? `UserHostAddress` is the address of the TCP connection, so behind a load balancer or a CDN it's the proxy's IP. #3337 asked for proxy handling too.\n- Should this wait for #4515, which wants System.Web to share ASP.NET Core's scope logic?\n\nThe same processor also replaces a username the app set on the scope, and the user ID when the principal has a name identifier claim. That's a separate bug, so it should get its own issue.\n",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/NET-947\">NET-947</a></p>"
+  },
+  {
+   "author": "jamescrosswell",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-23",
+   "body": "Same root cause as #5986, and #4515 is probably the fix for both. System.Web sets the IP from an event processor that runs after the enricher has already put `{{auto}}` there, so its `??=` never fires. If System.Web wrote the client IP to the scope's user during the request, as ASP.NET Core does, the enricher would leave it alone and transactions would get it too. That's the shared scope logic #4515 asks for. More detail in #5986.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/getsentry/sentry-dotnet/pull/5983",
+   "title": "feat: Sentry.AspNet now follows DataCollection for user info, cookies, headers, query strings and request bodies",
+   "state": "closed",
+   "author": "jamescrosswell",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:35Z"
+}
