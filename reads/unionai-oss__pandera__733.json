@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/unionai-oss/pandera/issues/733",
+ "repo": "unionai-oss/pandera",
+ "number": 733,
+ "title": "write to YAML - support custom checks",
+ "state": "open",
+ "author": "benjaminbluhm",
+ "assoc": "NONE",
+ "created": "2022-01-12",
+ "updated": "2022-03-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benjaminbluhm"
+  },
+  {
+   "name": "help wanted",
+   "by": "cosmicbboy"
+  }
+ ],
+ "assignees": [],
+ "body": "In the pandera documentation it is mentioned that [currently, only built-in Check methods are supported under the checks key](https://pandera.readthedocs.io/en/stable/schema_inference.html#write-to-yaml) when writing schema to yaml. \r\n\r\nWhen I execute code below, yaml schema will nicely show the checks key even for the custom check, but unfortunately only for the last custom check if the same custom check is included more than once with different inputs. As I need to build some reporting capabilities on top of pandera it would be super useful to have all the custom checks included, otherwise it will be difficult to track the validated schema.  \r\n\r\nJust wanted to share that I would find this a very useful addition in case this feature is not yet on the roadmap,\r\n\r\n```python\r\nimport pandera.extensions as extensions\r\nimport pandera as pa\r\nimport pandas as pd\r\n\r\n@extensions.register_check_method(\r\n    statistics=[\"columns_to_sum\", \"target_column\"], supported_types=pd.DataFrame,\r\n)\r\ndef equals_colsum(df, *, columns_to_sum, target_column):\r\n    return df[columns_to_sum].sum(axis=1) == df[target_column]\r\n\r\ndf= pd.DataFrame(\r\n        {\r\n            \"a\": [1.0, 2.0, 3.0],\r\n            \"b\": [4.0, 2.0, 6.0],\r\n            \"c\": [5.0, 4.0, 9.0],\r\n            \"d\": [6.0, 7.0, 8.0],\r\n        }\r\n    )\r\n\r\nschema = pa.DataFrameSchema(\r\n    checks=[pa.Check.equals_colsum([\"a\", \"b\"], \"c\"),\r\n            pa.Check.equals_colsum([\"a\", \"b\"], \"d\")]\r\n)\r\n\r\nyaml_schema = schema.to_yaml()\r\nprint(yaml_schema)\r\n\r\n```\r\n\r\n![image](https://user-images.githubusercontent.com/40917599/149177771-ec92207e-7475-4631-8089-f639625270e7.png)\r\n",
+ "comments": [
+  {
+   "author": "cosmicbboy",
+   "assoc": "COLLABORATOR",
+   "date": "2022-02-10",
+   "body": "hi @benjaminbluhm this feature makes sense to have!\r\n\r\nThe original assumption of the `checks` key in the yaml format was that, generally speaking, the built-in checks are unique, but it's clear this was the wrong assumption :)\r\n\r\nSo the problem here is that, in the yaml file, the data under the `checks` key is a mapping of check names to their statistics (in this case `equals_colsum` maps to its statistics `columns_to_sum` and `target_column`.\r\n\r\nOnly the last one is being serialized since it overrides the previous one.\r\n```python\r\n    checks=[pa.Check.equals_colsum([\"a\", \"b\"], \"c\"),  # the first one\r\n            pa.Check.equals_colsum([\"a\", \"b\"], \"d\")]  # is overriden ^^\r\n```\r\n\r\nSo this poses the challenge: how to serialize multiple built-in or registered checks?\r\n\r\n### Solution 1: Serialize `checks` as a list instead of a mapping\r\n\r\n```\r\nchecks:\r\n  - equals_colsum:\r\n      columns_to_sum: [\"a\", \"b\"]\r\n      target_column: \"c\"\r\n  - equals_colsum:\r\n      columns_to_sum: [\"a\", \"b\"]\r\n      target_column: \"d\"\r\n```\r\n\r\n### Solution 2: Add an index identifier for checks with the same key\r\n\r\n```\r\nchecks:\r\n  equals_colsum0:\r\n    columns_to_sum: [\"a\", \"b\"]\r\n    target_column: \"c\"\r\n  equals_colsum1:\r\n    columns_to_sum: [\"a\", \"b\"]\r\n    target_column: \"d\"\r\n```\r\n\r\nI sort of like solution (1) better, as it reflects the actual list of checks that a user specifies when defining a `DataFrameSchema`. The con of (1) is that it changes the yaml format data structure... which means we'd need to add complexity to the codebase to handle yaml schemas for different versions of pandera. I think this is fine, since I'd anticipate the yaml schema would need to be updated in the future anyway.\r\n\r\nWhat do you think?"
+  },
+  {
+   "author": "cosmicbboy",
+   "assoc": "COLLABORATOR",
+   "date": "2022-02-10",
+   "body": "Just added the \"help wanted\" tag here, let me know if you want to contribute to this feature! @benjaminbluhm"
+  },
+  {
+   "author": "cosmicbboy",
+   "assoc": "COLLABORATOR",
+   "date": "2022-02-10",
+   "body": "In the mean time, a workaround here would be to collapse the multiple checks into a single one. I generally don't recommend this, since the error reporting wouldn't be able to tell you which target column caused the error, but to enable your use case it makes sense:\r\n\r\n```python\r\n# WARNING: NOT TESTED!\r\n@extensions.register_check_method(\r\n    statistics=[\"columns_to_sum\", \"target_columns\"], supported_types=pd.DataFrame,\r\n)\r\ndef equals_colsum(df, *, columns_to_sum, target_columns):\r\n    results = []\r\n    for target_column in target_columns:\r\n        results.append(df[columns_to_sum].sum(axis=1) == df[target_column])\r\n    return pd.concat(results, axis=\"columns\").all(axis=\"columns\")\r\n```"
+  },
+  {
+   "author": "benjaminbluhm",
+   "assoc": "NONE",
+   "date": "2022-02-15",
+   "body": "Hi @cosmicBboy, thanks for proposed workaround!\r\n\r\nRegarding proposed solutions, I would also favor solution (1) as it reflects the actual function name specified by the user. \r\n\r\nCan you point towards the code parts / sketch the adjustments that would need to be implemented for this change?   \r\n\r\n"
+  },
+  {
+   "author": "cosmicbboy",
+   "assoc": "COLLABORATOR",
+   "date": "2022-03-26",
+   "body": "hi @benjaminbluhm, sorry for the delay in responding!\r\n\r\nSo the main function to look at is [`_serialize_dataframe_stats`](https://github.com/pandera-dev/pandera/blob/dev/pandera/io.py#L70-L84)\r\n\r\nRight now it outputs a `dict` where keys are check names and values are a dict containing all the check metadata, so that should output a list.\r\n\r\nYou may also need to change [`parse_checks`](https://github.com/pandera-dev/pandera/blob/7e1742fa4b750fdd47530c4107693ed72aa0f8e6/pandera/schema_statistics.py#L138), which similarly returns a `dict` of check names to `Check` objects. This'll also need to output a list of checks.\r\n\r\nFor backwards compatibility, [`_deserialize_schema`](https://github.com/pandera-dev/pandera/blob/7e1742fa4b750fdd47530c4107693ed72aa0f8e6/pandera/io.py#L212) and [`_deserialize_check_stats`](https://github.com/pandera-dev/pandera/blob/7e1742fa4b750fdd47530c4107693ed72aa0f8e6/pandera/io.py#L155) need to handle the case for parsing the `dict`-based checks and raising a warning to re-serialize those schemas to the new format.\r\n\r\nLet me know if you have the capacity to help with this change!"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:44Z"
+}

@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/ML4SCI/DeepLense-AI-Scientist/issues/240",
+ "repo": "ML4SCI/DeepLense-AI-Scientist",
+ "number": 240,
+ "title": "run_ai_scientist.py accepts identical training and validation directories, compromising validation results",
+ "state": "open",
+ "author": "Adityasingh9369",
+ "assoc": "NONE",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Adityasingh9369"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened\n\nThe combined AI Scientist runner does not validate whether the training and validation datasets point to the same directory.\n\nIn `scripts/run_ai_scientist.py`, the `_ref()` function creates separate `DatasetRef` objects for the supplied training and validation paths without checking whether those paths resolve to the same location.\n\nThese references are subsequently passed to architecture search and `ExperimentLoop.run()`. The experiment loop trains using `train_ref` and evaluates using `val_ref` without checking for dataset overlap.\n\nConsequently, a user can accidentally provide the same directory for both training and validation. The model may then be evaluated on samples it has already trained on, producing misleading validation metrics and potentially affecting architecture selection and hyperparameter tuning.\n\nThis is particularly concerning for scientific experiments where validation performance is expected to measure generalization to unseen samples.\n\n### Steps to reproduce\n\n1. Prepare a valid dataset directory containing the expected class-specific `.npy` files.\n\n2. Keep the training and validation directory arguments identical.\n\n3. Run the combined AI Scientist pipeline with the following command:\n\n```bash\nuv run python scripts/run_ai_scientist.py \\\n  --data-root /path/to/dataset \\\n  --train-dir train \\\n  --val-dir train \\\n  --num-candidates 1 \\\n  --top-k 1 \\\n  --rounds 1 \\\n  --candidate-epochs 1 \\\n  --tune-epochs 1 \\\n  --tune-iterations 1\n```\n\n4. Observe that the runner does not reject the identical training and validation paths during dataset initialization.\n\n5. Inspect the source execution path: the same underlying dataset reference is used for model training and validation inference.\n\n6. Check whether the experiment proceeds without any warning about training-validation overlap.\n\n### Expected behavior\n\nThe pipeline should validate training and validation dataset paths before starting architecture search or model training.\n\nIf both paths resolve to the same directory, execution should stop with a clear and actionable validation error.\n\nIdeally, the pipeline should also detect duplicate samples across different directories using file hashes or stable sample identifiers, preventing accidental training-validation leakage.\n\nThe validation process should ensure that validation metrics are calculated on samples independent of the training dataset.\n\n### Output or traceback\n\n```shell\nNo exception or traceback is currently observed because this is a silent data-integrity issue.\n\nThe source-level behavior is:\n\n- `_ref()` creates DatasetRef objects without checking directory identity.\n- The combined runner passes both references into the experiment pipeline.\n- `ExperimentLoop.run()` trains using `train_ref` and performs validation inference using `val_ref`.\n- No training-validation overlap check is performed in this execution path.\n\nThe potential consequence is that the same samples can be used for both training and validation, making the reported validation performance unreliable.\n\nA full runtime reproduction has not yet been completed.\n```\n\n### Environment\n\n- Repository: ML4SCI/DeepLense-AI-Scientist\n- Operating System: macOS 26.7.3\n- Python: 3.12.14\n- Package Manager: uv 0.13.13\n- PyTorch: 2.13.0\n- Shell: zsh\n- Execution environment: Local development environment\n- Branch: main (verify your actual local branch before submitting)\n\n\n### Before submitting\n\n- [x] I searched the open issues and pull requests and didn't find this.\n- [x] I removed API keys, tokens and other secrets from everything above.",
+ "comments": [
+  {
+   "author": "Adityasingh9369",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Note: I noticed that issue #151 addresses a related data-leakage concern involving normalization statistics and the early-stopping holdout dataset.\n\nHowever, this report focuses on a different problem: the absence of checks to prevent identical or overlapping training and validation datasets. This can cause the model to evaluate on samples it has already seen during training, resulting in misleading validation metrics.\n\nI am raising this separately to address dataset-level train-validation leakage and ensure reliable evaluation.\n\n@aatmaj28 assign me this.\n"
+  },
+  {
+   "author": "ritvik122004",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Hey! Since this is still open and unassigned, I'd love to pick this up. I'll wait for assignment before making any changes, then add a regression test reproducing identical train/val directories along with the fix."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "Adityasingh9369"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mugenkyou/DeepLense-AI-Scientist",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "pyproject.toml",
+    "uv.lock"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:42Z"
+}

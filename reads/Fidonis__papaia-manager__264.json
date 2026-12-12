@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/Fidonis/papaia-manager/issues/264",
+ "repo": "Fidonis/papaia-manager",
+ "number": 264,
+ "title": "[Bug]: the manager never reads prefs, because the core's platform catalog does not list Mein Bereich",
+ "state": "open",
+ "author": "marko-boehm",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "marko-boehm"
+  },
+  {
+   "name": "merged-to-milestone",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nOn papAIa core 1.11.0 and newer, with Mein Bereich running (profile `me`, which runs `prefs`), the manager never asks `prefs`. Its pages ignore the language and appearance a person chose in Mein Bereich, and the choices of its footer and account menu stay in the manager instead of going to `prefs`. Neither a call to `prefs` nor a token exchange for `papaia-prefs` happens, at sign-in or on a change.\n\n`active()` in `src/app/core/prefs.py` makes `prefs` the source only when the platform catalog `platform/services.json` lists a surface `me`:\n\n```python\nreturn catalog is not None and catalog.surface(\"me\") is not None\n```\n\nThe core never writes such a surface. Mein Bereich is a core profile and by design not in the platform catalog: the core's `src/infra/me/exposes.yaml` says \"The profile is not in the platform catalog\", and `tools/lib/catalog.py` puts only the profiles `rag`, `librechat-websearch`, `connect` and `work` into it. The manager says the same in `src/app/core/module_catalog.py`, which takes the state of My area from `COMPOSE_PROFILES` of the core's `.env`.\n\nThe reference catalogs of papaia-kit (`shell/inputs/rs-*.json`) list `me` as a surface, and `tests/test_prefs.py` installs one of them as `platform/services.json`. So the tests pass, while a real core never turns the path on. Kit and core disagree here; the manager has to work with the catalog the core writes.\n\nThe core side is in place: since Fidonis/papaia#593 the realm sync pairs `papaia-manager` with `papaia-prefs` (effect `r`), and the core's README describes the manager rendering its pages in the language and appearance chosen in Mein Bereich (Fidonis/papaia#560).\n\n### Steps to reproduce\n\n1. Set up a core from `releases/1.12.0` with the manager; `COMPOSE_PROFILES` in the core's `.env` contains `me`.\n2. In Mein Bereich, set the language to English and the appearance to dark.\n3. Sign in to the manager: its pages follow the browser's language and the system appearance, and the access log of `prefs` has no request from the manager.\n4. Change the language in the manager's account menu: the change applies to the manager alone, `prefs` is not called.\n\n### Expected behavior\n\nWhile the core runs the profile `me`, `prefs` is the source of the language and the appearance, as the README describes under \"On a platform with Mein Bereich\". The signal is the profile in `COMPOSE_PROFILES` of the core's `.env`, read the way `module_catalog.py` already reads it. A platform catalog that lists the surface `me` keeps working as well. Without the profile and without the surface, the manager keeps its own choices as before.\n\n### Version / commit SHA\n\npapaia-manager 1.9.0 and `releases/1.10.0` (bdd6c5d); core v1.11.1 and `releases/1.12.0` (8f358ae)\n\n### Environment\n\n- papAIa core 1.11.1 and `releases/1.12.0`, single node, profiles including `me`\n- Seen in an end-to-end run of the core with the manager image 1.9.0; the code of `releases/1.10.0` is unchanged in this place\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "✅ Merged into milestone branch `releases/1.10.0` via PR #266 (_fix(prefs): read prefs while the core runs the profile me_).\n\nWill be closed when `releases/1.10.0` is merged into `main`."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/Fidonis/papaia-manager/pull/266",
+   "title": "fix(prefs): read prefs while the core runs the profile me",
+   "state": "closed",
+   "author": "marko-boehm",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/Fidonis/papaia-manager/pull/269",
+   "title": "fix(modules): find Mein Bereich by the core profile me at /me and on the modules page",
+   "state": "closed",
+   "author": "marko-boehm",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "9175e2b2bfa9bf6df594a3db1e3c4694f8335709",
+   "repo": "Fidonis/papaia-manager",
+   "by": "marko-boehm",
+   "date": "2026-12-12"
+  },
+  {
+   "sha": "af59702585667bf90b1652f8e38cf1c5fd12fb20",
+   "repo": "Fidonis/papaia-manager",
+   "by": "marko-boehm",
+   "date": "2026-12-12"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:42Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/sima-neat/sima-cli/issues/498",
+ "repo": "sima-neat/sima-cli",
+ "number": 498,
+ "title": "cloudex: --key-stdin echoes a key pasted at a terminal",
+ "state": "open",
+ "author": "shanguangzai",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "shanguangzai"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nWhen `--key-stdin` is used at a terminal, the pasted CloudEx allocation key is echoed on screen. It can then stay in the terminal scrollback or show up in a screen share or recording.\n\nAffects `sima-cli cloudex connect --key-stdin` and `sima-cli cloudex power-cycle --key-stdin --yes`.\n\n## Steps to reproduce\n\n1. Run `sima-cli cloudex connect --key-stdin` in a terminal, without piping anything in.\n2. Paste an allocation key.\n\n**Actual:** the key is shown as it is pasted.\n**Expected:** the key is not shown, as with `--key-prompt`.\n\n## Cause\n\n`_read_allocation_profile` in `sima_cli/cloudex/commands.py` reads the key with `sys.stdin.readline()`, which leaves terminal echo on. Piped input is not affected.\n\n## Workaround\n\nFor `connect`, use `--key-prompt`.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "<!-- sima-neat-codex-issue-triage -->\nThanks for the clear reproduction. This appears to be an actionable CLI bug affecting CloudEx key input in both `connect` and `power-cycle` when standard input is an interactive terminal.\n\nThe report identifies the observable behavior: pasted keys remain visible because terminal echo is enabled, while piped input is unaffected. The `--key-prompt` option provides a workaround for `connect`; the `power-cycle` path may still require a code-level correction.\n\nPriority recommendation is Medium. Echoing a sensitive allocation key has meaningful security impact, but `connect` has a safe prompt workaround and non-interactive piped input is unaffected."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/sima-neat/sima-cli/pull/497",
+   "title": "fix(cloudex): do not echo a key pasted with --key-stdin",
+   "state": "open",
+   "author": "shanguangzai",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:42Z"
+}

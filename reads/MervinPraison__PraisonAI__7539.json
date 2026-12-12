@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/MervinPraison/PraisonAI/issues/7539",
+ "repo": "MervinPraison/PraisonAI",
+ "number": 7539,
+ "title": "[BUG] PolicyConfig rules are never applied: Agent(policy=...) is rejected and PolicyEngine(config=...) ignores rules / rules_file",
+ "state": "open",
+ "author": "czTangt",
+ "assoc": "NONE",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "czTangt"
+  },
+  {
+   "name": "documentation",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "javascript",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## SDK / package\n- [x] Python (`pip install praisonai` / `praisonaiagents`)\n- [ ] TypeScript / JavaScript (`npm install praisonai`) — fixes in `src/praisonai-ts/`\n- [ ] Cross-language / parity (file here on PraisonAI)\n\n## Environment\n- Provider (select one):\n  - [ ] Anthropic\n  - [ ] OpenAI\n  - [ ] Google Vertex AI\n  - [ ] AWS Bedrock\n  - [x] Other: N/A (reproduced directly with `Agent` / `PolicyEngine` / `PolicyConfig`)\n- PraisonAI version: `praisonaiagents==1.9.0`\n- Operating System: Linux\n\n## Full Code\n\n```python\nimport importlib.metadata\nimport json\nimport os\nimport tempfile\n\nfrom praisonaiagents import Agent\nfrom praisonaiagents.policy import PolicyConfig, PolicyEngine\n\nprint(\"praisonaiagents:\", importlib.metadata.version(\"praisonaiagents\"))\n\nwith tempfile.TemporaryDirectory() as tmpdir:\n    rules_path = os.path.join(tmpdir, \"policy.rules\")\n    with open(rules_path, \"w\") as f:\n        json.dump({\"rules\": [{\"action\": \"deny\", \"resource\": \"tool:delete_file\", \"reason\": \"Denied by rules_file\"}]}, f)\n\n    config = PolicyConfig(\n        rules=[{\"action\": \"deny\", \"resource\": \"tool:run_shell\", \"reason\": \"Denied by inline rule\"}],\n        rules_file=rules_path,\n        learn=True,\n    )\n\n    # 1. Usage shown in the PolicyConfig docstring\n    try:\n        Agent(name=\"assistant\", policy=config)\n    except TypeError as exc:\n        print(\"Agent(policy=PolicyConfig(...)):\", exc)\n\n    # 2. Passing the config to the engine directly\n    engine = PolicyEngine(config=config)\n    print(\"config.get_all_rules():\", len(config.get_all_rules()))\n    print(\"engine.policies       :\", len(engine.policies))\n    print(\"check_tool('run_shell')  :\", engine.check_tool(\"run_shell\"))\n    print(\"check_tool('delete_file'):\", engine.check_tool(\"delete_file\"))\n```\n\n\n## Steps to Reproduce\n1. Install `praisonaiagents==1.9.0`.\n2. Create a `PolicyConfig` with inline `rules` and a `rules_file` (`learn=True`).\n3. Pass it to `Agent(policy=...)` as shown in the `PolicyConfig` docstring, and separately to `PolicyEngine(config=...)`, then call `engine.check_tool(...)` on a denied tool.\n\n## Expected Behavior\nThe `PolicyConfig` docstring (`src/praisonai-agents/praisonaiagents/policy/config.py:31,47-56`) documents `Agent(policy=PolicyConfig(...))` with inline `rules=` and a `rules_file=`. Rules configured this way should be enforced: either through `Agent(policy=...)`, or at least when the config is passed to `PolicyEngine(config=...)`, in which case `check_tool(\"run_shell\")` and `check_tool(\"delete_file\")` should return `PolicyAction.DENY`.\n\n## Actual Behavior\nNeither path applies the rules:\n\n- `Agent(policy=...)` is rejected with `TypeError` because `Agent.__init__` has no `policy` parameter.\n- `PolicyEngine.__init__()` (`policy/engine.py:56-64`) only stores `self.config` and creates an empty `self._policies = {}`. It never calls `self.config.get_all_rules()`, so both checks fall through to `\"No policy matched\"` and return `ALLOW`.\n\n\n```text\npraisonaiagents: 1.9.0\nAgent(policy=PolicyConfig(...)): Agent.__init__() got unexpected keyword argument(s): policy\nconfig.get_all_rules(): 2\nengine.policies       : 0\ncheck_tool('run_shell')  : PolicyResult(allowed=True, action=<PolicyAction.ALLOW: 'allow'>, policy_name=None, rule_name=None, reason='No policy matched', metadata={})\ncheck_tool('delete_file'): PolicyResult(allowed=True, action=<PolicyAction.ALLOW: 'allow'>, policy_name=None, rule_name=None, reason='No policy matched', metadata={})\n```\n\n## Additional Context\n- `PolicyConfig.get_all_rules()` (`policy/config.py:125-145`) already merges inline rules and learned rules from `rules_file`, but nothing in `praisonaiagents` calls it.\n- Loading `self.config.get_all_rules()` into a default `Policy` inside `PolicyEngine.__init__()` would make `PolicyEngine(config=...)` honor the config. Either wiring `policy=` into `Agent` or updating the docstring would resolve the documented `Agent(policy=PolicyConfig(...))` usage.\n\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "👋 Thanks for opening this issue, @czTangt!\n\nA maintainer will review this shortly. In the meantime:\n- Make sure you've included steps to reproduce (for bugs)\n- Check [existing issues](https://github.com/MervinPraison/PraisonAI/issues) for duplicates\n- Review the [documentation](https://docs.praison.ai) for related guides\n\n_A maintainer will decide whether to investigate or request an automated fix._\n\n**Routing:** Agent-callable tools → [PraisonAI-Tools](https://github.com/MervinPraison/PraisonAI-Tools); lifecycle plugins (tracing/hooks/guardrails) → [PraisonAI-Plugins](https://github.com/MervinPraison/PraisonAI-Plugins). TypeScript/JavaScript SDK fixes land in `src/praisonai-ts/` in this repo."
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "Claude completed issue triage. [Read the triage summary](https://github.com/MervinPraison/PraisonAI/actions/runs/48952587745#summary).\n\n<!-- claude-triage:48952587745 -->"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:42Z"
+}

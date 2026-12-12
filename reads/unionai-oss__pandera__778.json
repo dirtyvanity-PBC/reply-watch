@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/unionai-oss/pandera/issues/778",
+ "repo": "unionai-oss/pandera",
+ "number": 778,
+ "title": "Adding soft-dependency exceptions",
+ "state": "open",
+ "author": "aiwalter",
+ "assoc": "NONE",
+ "created": "2022-03-03",
+ "updated": "2022-03-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "aiwalter"
+  },
+  {
+   "name": "help wanted",
+   "by": "cosmicbboy"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\r\nI would recommend to introduce soft-dependency machanism that gives the user a proper exception and hinting to that multiple install options. Currently there is no custom exception message or anything that tells the user to e.g. do `pip install pandera[io]` if he want to use particular functionality of `pandera`.\r\n\r\n**Describe the solution you'd like**\r\nHow to do that, you can look into: https://github.com/alan-turing-institute/sktime/blob/24f6be86f95bfc1ec246dee7dcdd455e0a84a872/sktime/utils/validation/_dependencies.py#L5\r\n\r\nThis is then called in the particualar files that require additional packages that are not contained in the default installation.\r\n\r\n**Additional context**\r\nUX",
+ "comments": [
+  {
+   "author": "cosmicbboy",
+   "assoc": "COLLABORATOR",
+   "date": "2022-03-26",
+   "body": "thanks @aiwalter ! adding the _help wanted_ tag here"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/609",
+   "title": "remove frictionless from core pandera deps",
+   "state": "closed",
+   "author": "cosmicbboy",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:45Z"
+}

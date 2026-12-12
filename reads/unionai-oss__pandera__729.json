@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/unionai-oss/pandera/issues/729",
+ "repo": "unionai-oss/pandera",
+ "number": 729,
+ "title": "Add option for specifying labels or indices as refferal to columns in Fields.",
+ "state": "open",
+ "author": "Fransisnk",
+ "assoc": "NONE",
+ "created": "2022-01-11",
+ "updated": "2022-03-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Fransisnk"
+  },
+  {
+   "name": "help wanted",
+   "by": "cosmicbboy"
+  }
+ ],
+ "assignees": [],
+ "body": "In instances where the DataFrame has column names with any arbitrary value, but the index of the column is used it would be nice with a way to refer to these columns by index instead of name when creating Schema Models.\r\nExamples:\r\n\r\n```python\r\nclass IntStrFrame(pa.SchemaModel):\r\n    first_col: Series[int]\r\n    second_col: Series[str]\r\n\r\n\r\ndf1 = pd.DataFrame({'cola': [1, 2, 3], 'colb': ['a', 'b', 'c']})\r\ndf2 = pd.DataFrame({'1': [1, 2, 3], '2': ['a', 'b', 'c']})\r\ndf3 = pd.DataFrame({'1': ['a', 'b', 'c'], '2': [1, 2, 3]})\r\n\r\n\r\n@pa.check_types\r\ndef some_func(df: DataFrame[IntStrFrame]):\r\n    return df\r\n\r\n\r\nsome_func(df1)# <- Shoud pass as the first col is of type int, and the second is of type str\r\nsome_func(df2)# <- Shoud pass as the first col is of type int, and the second is of type str\r\nsome_func(df3)# <- Shoud fail as the first col is of type str\r\n```\r\n\r\nProposed Schema Model solutution by @cosmicBboy:\r\n\r\n```python\r\nclass Schema(pa.SchemaModel):\r\n    col1: Series[int] = Field(..., indexes=[0])\r\n    col2: Series[str] = Field(..., indexes=[1])\r\n```\r\nThis proposal is in line with how the 'regex' argument in 'Field' works as it can match multiple columns. \r\nThis solution can also be extended to allow for multiple lables instead of indices for when you have multiple columns with the same restrictions:\r\n\r\n```python\r\nclass Schema(pa.SchemaModel):\r\n    col_type_1: Series[int] = Field(..., labels=['foo', 'bar'])\r\n```",
+ "comments": [
+  {
+   "author": "cosmicbboy",
+   "assoc": "COLLABORATOR",
+   "date": "2022-03-27",
+   "body": "Hi @Fransisnk this use case makes sense!\r\n\r\nWelcoming PRs to fulfill this use case, adding the _help wanted_ tag"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:44Z"
+}
