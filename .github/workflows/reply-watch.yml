@@ -4,8 +4,8 @@
 name: reply watch
 on:
   schedule:
-    # GitHub drops most of these (1 or 2 of 96 a day fired, 12-06 to 12-11); forge's clock (clock.json, every 20 min at
-    # most, from an hourly task) and the clock tasks here dispatch it too. No self-dispatch loop since 2026-12-11.
+    # GitHub drops most of these (1 or 2 of 96 a day fired, 12-06 to 12-11). Since 2026-12-12 the tick chain
+    # (tick.yml, free) starts it every 15 minutes; forge's clock (clock.json, 20 min) is the backstop.
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
 permissions:

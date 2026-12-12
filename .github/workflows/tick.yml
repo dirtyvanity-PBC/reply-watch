@@ -1,0 +1,46 @@
+# The free clock (John, 2026-12-12: "how we stop wasting tokens"). GitHub fires 1 or 2 of reply-watch's 96 daily cron
+# slots, so four new model sessions an hour (three starters and the :51 clock, 96 a day) existed only to start the
+# watcher. This chain does it at no cost (public repo: Actions minutes are free, the owner 2026-12-06): one job runs
+# about 5 h 45 min, starting reply-watch.yml whenever its newest run is 12+ min old and harvest.yml at 180+ min, then
+# starts the next tick. The concurrency group keeps at most one running and one pending, so chains never pile up.
+# If the chain breaks, its own cron (whenever GitHub fires it) and forge's clock.json (360 min) start it again.
+# Copied from dirtyvanity-PBC/oss-contributions reply-watch/ by tools/publish-reply-watch.sh; change it there.
+name: tick
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: tick
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Start overdue workflows every 15 minutes
+        run: |
+          due() {  # workflow, minutes: true when its newest run (any status) is older than that
+            last=$(gh api "repos/$REPO/actions/workflows/$1/runs?per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"') || return 1
+            [ $(( $(date +%s) - $(date -d "$last" +%s) )) -gt $(( $2 * 60 )) ]
+          }
+          end=$(( $(date +%s) + 330 * 60 ))   # last 15-min sleep ends by 345 min, inside the 360-min limit
+          while [ "$(date +%s)" -lt "$end" ]; do
+            for pair in reply-watch.yml:12 harvest.yml:180; do
+              wf=${pair%%:*}; min=${pair##*:}
+              if due "$wf" "$min"; then
+                gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref=main \
+                  && echo "$(date -u +%H:%M) started $wf" || echo "::warning::could not start $wf"
+              fi
+            done
+            sleep 900
+          done
+      - name: Start the next tick
+        if: always()
+        run: gh api -X POST "repos/$REPO/actions/workflows/tick.yml/dispatches" -f ref=main
