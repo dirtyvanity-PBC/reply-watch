@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/fossasia/voxbento/issues/1419",
+ "repo": "fossasia/voxbento",
+ "number": 1419,
+ "title": "fix(tts): stale room TTS config cache on edits/key rotation and global ElevenLabs model refusal poisoning",
+ "state": "open",
+ "author": "VineetRamshetty",
+ "assoc": "MEMBER",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "VineetRamshetty"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the Bug\n\nLive TTS synthesis caches per-room configuration (`tts_provider`, `voice`, `voice_languages`, decrypted API keys, and `None` results) in `portal/tts/worker.py` (`_config_cache`) for 300 seconds, and ElevenLabs tracks refused models in a process-global set (`_refused_models`) in `portal/tts/providers/elevenlabs.py`. This causes four reliability and credential-lifecycle bugs during live events:\n\n1. **API key rotation/revocation staleness**: Updating or clearing a Deepgram or ElevenLabs API key via `/admin/events/{event_id}/api-settings` (`admin_event_api_settings_post`) or `PATCH /api/v1/events/{event_slug}/api_keys` (`update_event_api_keys`) does not invalidate `_config_cache`. Live rooms continue using the old/revoked key for up to 5 minutes, and rooms that ran before a key was added keep returning cached `None` (`tts_unavailable`) for up to 5 minutes.\n2. **Stale room voice/language edits & soft-delete reload**: `invalidate_config(room_id)` is only called in `admin_room_setup_save`. Editing `floor_tts_enabled`, `floor_tts_provider`, `floor_tts_voice`, `floor_translation_enabled`, or `RoomTranslationLanguage` via `admin_edit_room` or `upsert_room`, or deleting rooms/events (`admin_delete_room`, `admin_delete_event`, `api_v1.delete_room`, `api_v1.delete_event`), leaves `_config_cache` stale for up to 300 seconds. Additionally, `_load_config` queries `Event` without `Event.deleted_at.is_(None)`, allowing soft-deleted events to be re-cached.\n3. **Unhandled decryption `ValueError`**: `_load_config` calls `decrypt_val(...)` on Deepgram and ElevenLabs keys without catching `ValueError` if `API_KEY_ENCRYPTION_KEY` is rotated without keeping the old key, causing `synthesize()` to raise instead of degrading cleanly.\n4. **Cross-tenant ElevenLabs model refusal poisoning**: `_refused_models: set[str]` in `portal/tts/providers/elevenlabs.py` is process-global. If any single event's key or request (or the homepage Live Demo) receives HTTP `400` or `422` on `eleven_v4_turbo`, `eleven_v4_turbo` is skipped globally for all other events on the server until restart.\n\n## Steps to Reproduce\n\n1. Configure an event with a Deepgram or ElevenLabs API key and enable floor translation + AI voice on a room.\n2. Trigger TTS synthesis (`portal.tts.worker.synthesize`) for a translated caption segment so `_config_cache[room_id]` is populated.\n3. Rotate or clear the event's TTS API key on `/workspace/events/{id}/api-settings` (or via `PATCH /api/v1/events/{slug}/api_keys`), or change `floor_tts_provider` / `floor_tts_voice` / `floor_tts_enabled` via `/workspace/events/{id}/rooms/{room_id}/edit`.\n4. Trigger TTS synthesis again within 300 seconds: `synthesize()` continues using the old provider/voice/key (or cached `None`).\n5. Separately, trigger HTTP `422` on `eleven_v4_turbo` using Event A's `ElevenLabsTTSProvider`, then synthesize with Event B's API key: Event B skips `eleven_v4_turbo` completely.\n\n## Expected Behavior\n\n- Every admin/workspace and API v1 route that modifies room TTS/translation settings, updates/clears event TTS API keys, or deletes a room/event invalidates affected `_config_cache` entries strictly **after** transaction commit, and in-flight `_load_config` reads cannot overwrite a concurrent invalidation.\n- `_load_config` filters `Event.deleted_at.is_(None)` and handles `decrypt_val` `ValueError` cleanly without raising out of `synthesize()`.\n- ElevenLabs model refusals are isolated per API key (e.g. bounded key-digest map) and only recorded when the fallback model is not also rejected with `400`/`422`.\n\n## Screenshots / Console Logs\n\nN/A (reproducible via HTTP/worker integration tests).\n\n## Environment:\n - OS: Windows 11 / Linux (server)\n - Browser: Not applicable (backend TTS worker & HTTP API)\n - Version: `dev` (`a5fe36e`)\n\n## Additional Context\n\n- Issue #1020 fixed the parallel API-key rotation staleness bug for floor transcription workers (`meeting_source.py` / `program_ingest.py`), leaving `portal/tts/worker.py` unaddressed.\n- Note on `api_v1.py`: `upsert_room`, `delete_room`, and `delete_event` rely on `get_db_session()` to commit after the route returns, so cache invalidation should be tied to post-commit (e.g. SQLAlchemy `after_commit`) rather than running pre-commit inside the handler.\n- Relevant files: `portal/tts/worker.py`, `portal/tts/providers/elevenlabs.py`, `portal/routers/admin.py`, `portal/routers/api_v1.py`, `tests/test_tts_providers.py`.\n\nStarted working on the fix, will raise a PR soon.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/fossasia/voxbento/pull/1420",
+   "title": "fix(tts): invalidate room config cache on edits/key rotation and isolate ElevenLabs model state (#1419)",
+   "state": "open",
+   "author": "VineetRamshetty",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:21Z"
+}

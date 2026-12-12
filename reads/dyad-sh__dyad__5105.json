@@ -1,0 +1,116 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5105",
+ "repo": "dyad-sh/dyad",
+ "number": 5105,
+ "title": "[session report] Follow-up on blocked PDF extraction in Agent mode (Dyad 1.24.0, Windows)",
+ "state": "open",
+ "author": "aaanapolios-hash",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  },
+  {
+   "name": "issue/incomplete",
+   "by": "dyad-assistant[bot]"
+  },
+  {
+   "name": "pro",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please fill in all fields in English -->\n\n## What happened\nThe original PDF report used Dyad 1.24.0 stable, Windows x64, Node v24.18.0, Agent/local-agent mode. Please use the current system information attached through Help to assess the installed version.\n\nNo extraction, import, financial mutation, live ERP/PLC access or blocked-command retry was performed while preparing this follow-up. Sanitized evidence can be provided; private PDFs, financial rows and credentials will not be attached publicly.\n\n## Screenshot\nScreenshot status: declined\n\n## Chat session\nSession ID: v2:18c246d8-ffdd-4e4d-8a8c-6fda464cd269\nSession Schema: v2.0\nCrash dumps: none on the reporter's machine\n\n## System Information\n- Dyad Version: 1.24.0\n- Platform: win32\n- Architecture: x64\n- Node Version: v24.18.0\n- PNPM Version: 11.28.9\n- Node Path: C:\\Users\\ALEXANDROS\\AppData\\Roaming\\dyad\\managed-tools\\node\\v24.18.0\\node.exe\r\nC:\\Program Fi\n- Pro User ID: ****tC2O\n- Telemetry ID: 14da2b02-b0b1-4beb-8005-f99f95dd765c\n- Model: auto:auto | customId: undefined\n\n## Settings\n- Selected Model: auto:auto\n- Chat Mode: local-agent\n- Auto Approve Changes: n/a\n- Dyad Pro Enabled: true\n- Effort Level: medium\n- Runtime Mode: n/a\n- Release Channel: stable\n\n## Logs\n```\nnding?utm_source=errorcode_524&#38;utm_campaign=api.supabase.com\" id=\"brand_link\" target=\"_blank\">Cloudflare</a></span>\n    </p>\n    <script>(function(){function d(){var b=a.getElementById(\"cf-footer-item-ip\"),c=a.getElementById(\"cf-footer-ip-reveal\");b&&\"classList\"in b&&(b.classList.remove(\"hidden\"),c.addEventListener(\"click\",function(){c.classList.add(\"hidden\");a.getElementById(\"cf-footer-ip\").classList.remove(\"hidden\")}))}var a=document;document.addEventListener&&a.addEventListener(\"DOMContentLoaded\",d)})();</script>\n  </div><!-- /.error-footer -->\n    </div>\n</div>\n</body>\n</html>\r\n[2026-12-02 12:48:36.737] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:48:54.101] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:49:35.303] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:50:00.464] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:50:11.213] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:51:03.753] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:51:15.215] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n[2026-12-02 12:51:23.315] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 21\r\n```\n\n## Auto-Updater Logs\n```\nLast updater error (this session):\n[2026-12-02T10:43:11.659Z] Command failed: 4294967295\nSystem.AggregateException: �������������� ��� � ����������� ��������. ---> System.Net.WebException: � ��������\n```\n",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi @aaanapolios-hash, thanks for sending this from Dyad.\n\n**What's going on:** This looks like a follow-up to your earlier reports about the PDF extraction being blocked in Agent mode (#5093 and #5094). A team member said there that the safety check bug blocking scripts in the hidden .dyad folder is fixed, and the fix will ship in the next release. It isn't in any released version yet, including 1.25.0-beta.1. This report doesn't say what went wrong this time, so we can't tell yet whether it's the same problem or a new one. Please tell us what you tried and what Dyad showed you.\n\n**Others with the same problem:** #5093 (fix merged in #5098, ships in the next release) · #5094 (follow-up of #5093)\n\n**To help us fix it:** Reply with what you were doing and what you saw instead.\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- 1.24.0 stable (current 1.25.0-beta.1), win32 x64, Pro, auto:auto, Agent mode (local-agent), effort medium. Screenshot declined. Session ID: v2:18c246d8-ffdd-4e4d-8a8c-6fda464cd269.\n- The body is a status follow-up to the 'original PDF report' (#5093/#5094, same reporter, toro-erp). It says nothing was run and states no new failure or request. Title was the template placeholder.\n- RyanGroch on #5094: the `.dyad` inspection restriction is a bug, fixed in #5098, which ships in the next release. #5098 is the HEAD commit, after the 1.25.0-beta.1 cut, so it isn't released yet. I left `fixedIn` null and didn't give an update step.\n- The logs end with a Cloudflare 524 (origin timeout) HTML page from api.supabase.com, so a Supabase API call timed out. Supabase status is operational now, and the reporter doesn't mention it. After that, only `Normalized local-agent tool-call transcript before step` warnings appear (chat 21), the same noise as in #5093/#5104. Auto-updater failure is #4466, ignored.\n- A maintainer could probably close this in favor of #5093 once the fix ships, unless the reporter describes a new failure.\n- Confidence: high that this is a follow-up with no new problem described.\n- Assessment: needs_info · Playbook: no match\n- Possibly related: #5104 (same reporter; safety review blocks a test file over the 24 KB read cap), #5096 (same reporter; tests blocked by PowerShell policy and safety review)\n</details>"
+  },
+  {
+   "author": "RyanGroch",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-02",
+   "body": "Hi there - like `dyad-assistant` said I did recently merge a fix for this (#5098). It isn't going to work today, but it will in the next release."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  },
+  {
+   "fork": "SingleShadow/dyad",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TriangleOS/dyad",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/siteworks-release.yml",
+    "AGENTS.md",
+    "forge.config.ts",
+    "rules/siteworks.md",
+    "src/components/siteworks/PleskExportButton.tsx",
+    "src/components/siteworks/QuickSiteForm.tsx",
+    "src/ipc/handlers/siteworks_handlers.ts",
+    "src/ipc/ipc_host.ts",
+    "src/ipc/preload/channels.ts",
+    "src/ipc/types/index.ts",
+    "src/ipc/types/siteworks.ts",
+    "src/main.ts",
+    "src/pages/app-details.tsx",
+    "src/pages/home.tsx",
+    "src/siteworks/benchmark.test.ts",
+    "src/siteworks/benchmark.ts",
+    "src/siteworks/industry.test.ts",
+    "src/siteworks/industry.ts",
+    "src/siteworks/layout_probe.ts",
+    "src/siteworks/quick_site.test.ts",
+    "src/siteworks/quick_site.ts",
+    "src/siteworks/research.test.ts",
+    "src/siteworks/research.ts"
+   ]
+  },
+  {
+   "fork": "TheGreatMido/Triad",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:20Z"
+}

@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/geojupyter/jupytergis/issues/2036",
+ "repo": "geojupyter/jupytergis",
+ "number": 2036,
+ "title": "Symbology: \"classify\" should be automatic when you pick a new colormap",
+ "state": "open",
+ "author": "martinRenou",
+ "assoc": "MEMBER",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "martinRenou"
+  }
+ ],
+ "assignees": [],
+ "body": "### JupyterGIS version\n\n_No response_\n\n### Description\n\nWe shouldn't require to press \"classify\" after picking a new colormap, or when adding a colormap rule, we should classify automatically",
+ "comments": [
+  {
+   "author": "arjxn-py",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Related https://github.com/geojupyter/jupytergis/issues/1416"
+  },
+  {
+   "author": "martinRenou",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Some notes from a private discussion with @MMesch.\n\nAssuming what \"Classify\" does is only \"Compute the colorstops, given the min/max/steps and the picked colormap\", then we should do what the PR top comment suggests. I believe we should.\n\nNow \"Classify\" does a bit more currently, according to @MMesch it seems we also try to figure out the min/max too. There are multiple cases:\n- **we have the whole data** (e.g. GeoJSON format), we can compute min/max ourselves on the whole data easily if it's not provided in some metadata\n- **the file format provides the metadata we need** (I don't have an example of this, maybe some GeoTiff files?) then we have that for free\n- **the format does not provide the information for us**: \n  - we can compute the min/max based on the current viewport. We are in agreement with @MMesch  that this should be an explicit ask from the user, so we would need a \"Classify from viewport\" button in the UI\n  - default should be that the user provides this information to us. We should not try to magically figure out the min/max of a TB file upstream. The user should provide the information to us, if they don't have it, not our problem"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:22Z"
+}

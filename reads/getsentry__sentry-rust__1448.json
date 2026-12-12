@@ -1,0 +1,99 @@
+{
+ "url": "https://github.com/getsentry/sentry-rust/issues/1448",
+ "repo": "getsentry/sentry-rust",
+ "number": 1448,
+ "title": "Transaction envelopes are sent without the `trace` (DSC) envelope header",
+ "state": "open",
+ "author": "schrute08",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "linear-code[bot]"
+  },
+  {
+   "name": "Rust",
+   "by": "linear-code[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### How do you use Sentry?\n\nSentry SaaS (sentry.io)\n\n### SDK version\n\n0.49.6\n\n### Steps to reproduce\n\n1. Start a local HTTP server that logs the first line (the envelope header) of each request body.\n2. Run the following with the default transport:\n\n```rust\nfn main() {\n    let _guard = sentry::init((\n        \"http://public@127.0.0.1:8765/1\",\n        sentry::ClientOptions::new().traces_sample_rate(1.0),\n    ));\n    sentry::start_transaction(sentry::TransactionContext::new(\"tx\", \"op\")).finish();\n    sentry::Hub::current()\n        .client()\n        .unwrap()\n        .flush(Some(std::time::Duration::from_secs(5)));\n}\n```\n\n### Expected result\n\nThe envelope header contains `trace` with the dynamic sampling context:\n\n```\n{\"event_id\":\"…\",\"trace\":{\"trace_id\":\"…\",\"public_key\":\"public\",\"sample_rate\":\"1\",\"sampled\":\"true\"}}\n```\n\n### Actual result\n\nThe envelope header contains only `event_id`:\n\n```\n{\"event_id\":\"…\"}\n```\n\n<!-- junior-request-attribution:start -->\nvia @szokeasaurusrex.\n<!-- junior-request-attribution:end -->\n\n<!-- junior-session-footer:start -->\n<!-- junior-conversation-id:local%3Aweb%3Af86cd1e2439f2b3da0a86d2b -->\n\n--\n\n[View Session](https://junior-prod.sentry.dev/conversations/local%3Aweb%3Af86cd1e2439f2b3da0a86d2b) [[Sentry]](https://sentry.sentry.io/explore/conversations/local%3Aweb%3Af86cd1e2439f2b3da0a86d2b/?project=4510944073809921)\n\n<!-- junior-session-footer:end -->",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/RUST-349\">RUST-349</a></p>"
+  },
+  {
+   "author": "schrute08",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "@szokeasaurusrex following your note on #1434 about agreeing on scope in an issue first: this one and #1449 are bugs I hit and reproduced against the reqwest transport, both small and contained. Would you like a PR for either? If so I'll keep it to the fix and tests described above.\n"
+  },
+  {
+   "author": "szokeasaurusrex",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "Hey @schrute08, this indeed looks like a bug, thank you for reporting 🙏 \n\nI rewrote the issue description to make it a bit clearer what the bug is. "
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SatoshiAndKin/sentry-rust",
+   "pushed": "2026-12-08",
+   "commits": 23,
+   "mentions": [],
+   "files": [
+    ".github/renovate-upstream.json",
+    ".github/workflows/check.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/doc.yml",
+    ".github/workflows/lint.yml",
+    ".github/workflows/renovate-upstream.yml",
+    ".github/workflows/test.yml",
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "Cargo.toml",
+    "sentry-core/Cargo.toml",
+    "sentry-core/src/logger.rs",
+    "sentry-core/src/performance/mod.rs",
+    "sentry-core/src/scope/real.rs",
+    "sentry-core/tests/client_reports.rs",
+    "sentry-log/src/converters.rs",
+    "sentry-minidump/Cargo.toml",
+    "sentry-minidump/src/lib.rs",
+    "sentry-opentelemetry/src/converters.rs",
+    "sentry-slog/Cargo.toml",
+    "sentry-slog/src/converters.rs",
+    "sentry-tracing/Cargo.toml",
+    "sentry-tracing/src/converters.rs",
+    "sentry-tracing/src/layer/span.rs",
+    "sentry-types/Cargo.toml",
+    "sentry-types/src/dsn.rs",
+    "sentry-types/src/macros.rs",
+    "sentry-types/src/project_id.rs",
+    "sentry-types/src/protocol/attachment.rs",
+    "sentry-types/src/protocol/client_report/relay_size.rs",
+    "sentry-types/src/protocol/envelope.rs",
+    "sentry-types/src/protocol/v7.rs",
+    "sentry-types/src/utils.rs",
+    "sentry-types/tests/test_auth.rs",
+    "sentry-types/tests/test_protocol_v7.rs",
+    "sentry/Cargo.toml",
+    "sentry/tests/test_legacy_tracing.rs",
+    "upstream-release.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:22Z"
+}

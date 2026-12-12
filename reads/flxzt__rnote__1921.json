@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/flxzt/rnote/issues/1921",
+ "repo": "flxzt/rnote",
+ "number": 1921,
+ "title": "Pen input lands offset on Windows at 150% display scaling (grows from the top-left corner)",
+ "state": "open",
+ "author": "YuvalDahn",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "flxzt"
+  },
+  {
+   "name": "input",
+   "by": "flxzt"
+  },
+  {
+   "name": "Windows",
+   "by": "flxzt"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nOn Windows with the display at 150% scaling, pen strokes in Rnote land away from the pen tip. At the top-left corner of the screen there is no offset; it grows toward the bottom-right, where it is largest, so each point seems to land at a fraction of its true position (pulled toward the top-left). With the same pen input, MS Paint draws exactly under the tip, and on a second monitor at 100% Rnote is exact too.\n\nThis looks related to the GTK4-on-Windows scaling quirk explained in #1895 (no fractional scaling, 150% rounds down to scale 1, upstream https://gitlab.gnome.org/GNOME/gtk/-/work_items/1036): if pen coordinates are converted with the system scale (1.5) while the surface uses scale 1, points would land at about 2/3 of their real position, which matches what I see. Similar symptoms on Linux: #338, #779.\n\n**To Reproduce**\n1. Windows 11, set the display scale to 150% (Settings > System > Display).\n2. Open Rnote 0.14.2 and draw with a pen near the top-left corner, the centre and the bottom-right corner.\n3. Strokes near the top-left are under the tip; strokes further right and down land increasingly up and to the left of it.\n4. Set the scale to 100% (or move the window to a 100% monitor): strokes land under the tip.\n\n**Expected behavior**\nStrokes land under the pen tip at any display scale, as in other apps (MS Paint).\n\n**Details**\n- Rnote 0.14.2 (`C:\\Program Files\\Rnote\\bin\\rnote.exe`), Windows 11 26H2 build 26300.\n- Display: 2560x1600 panel at 150% (144 dpi). Rnote's process reports DPI awareness \"system aware\" (`GetProcessDpiAwareness` = 1).\n- Pen input in my setup comes from a tablet used as a pen display (Inkbridge, an open-source project that streams the screen to an Android tablet and injects its pen as a Windows pen pointer via `InjectSyntheticPointerInput` / `PT_PEN`, at physical pixel coordinates). I have not tested a hardware pen built into the laptop. The injected positions were logged and are correct: they land exactly in MS Paint, and at 100% scaling in Rnote.\n\n**Console Output**\nNone.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "gurkebaui/HyprNote",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "anyhowfeel/rnote-egui",
+   "pushed": "2026-12-09",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:21Z"
+}

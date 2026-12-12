@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/falkordb/falkordb/issues/4110",
+ "repo": "falkordb/falkordb",
+ "number": 4110,
+ "title": "[Rust] Variable-length traverse costs 3–4x C per start node: 16,000 short walks take 22 ms against C's 6.5 ms (LDBC IC12 1.4x C)",
+ "state": "open",
+ "author": "DvirDukhan",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DvirDukhan"
+  },
+  {
+   "name": "rust",
+   "by": "DvirDukhan"
+  },
+  {
+   "name": "performance",
+   "by": "DvirDukhan"
+  }
+ ],
+ "assignees": [],
+ "body": "Found while comparing LDBC IC12 with C for #4091. In the perf nightly's run against C v4.22.5 (run 45809791507, main@4d72ac1), IC12's median was 1.35x C's.\n\n## What happens\n\nLocal run: the `ldbc` check on IC12 alone, main 3bba59f against C v4.22.5, both images arm64, 25 parameter rows.\n\n- **Median:** 57 ms on main, 41 ms on C.\n- **Cheapest rows:** main stays at about 47 ms, while C goes down to 26 ms (1.78x).\n- **Heaviest row:** `tagClassName` \"Thing\", which matches every tag. Main is faster here: 400 ms against 516 ms.\n\nBoth engines run the same plan. The difference is IC12's first step, which walks the tag hierarchy from every `Tag`:\n\n```cypher\nMATCH (tag:Tag)-[:HAS_TYPE|IS_SUBCLASS_OF*0..]->(baseTagClass:TagClass)\n```\n\nOn SF0.1 that step starts from 16,080 tags and produces 65,380 rows. Its `Conditional Variable Length Traverse` takes 37.0 ms on main and 11.8 ms on C (PROFILE). The step does not depend on the person, so every IC12 run pays it.\n\n## Repro without LDBC\n\nThe graph has 16,000 `Tag`s, each with one `HAS_TYPE` to a leaf class. There are 60 leaf classes under 10 roots.\n\n```\nGRAPH.QUERY g \"UNWIND range(0, 9) AS r CREATE (:TagClass {name: 'root' + r, k: r})\"\nGRAPH.QUERY g \"MATCH (p:TagClass) UNWIND range(1, 6) AS j CREATE (:TagClass {name: p.name + '_' + j, k: 100 + p.k * 10 + j})-[:IS_SUBCLASS_OF]->(p)\"\nGRAPH.QUERY g \"MATCH (c:TagClass) WHERE c.k >= 100 WITH collect(c) AS cs UNWIND range(0, 15999) AS i WITH cs[i % size(cs)] AS c, i CREATE (:Tag {name: 't' + i})-[:HAS_TYPE]->(c)\"\nGRAPH.PROFILE g \"MATCH (t:Tag)-[:HAS_TYPE|IS_SUBCLASS_OF*0..]->(c:TagClass) RETURN count(*)\"\n```\n\nThese are the traverse operator's times, as the median of 7 PROFILEs per engine:\n\n| pattern in `MATCH (t:Tag)-[...]->(c:TagClass)` | rows | main | C | main / C |\n|---|---:|---:|---:|---:|\n| `[:HAS_TYPE\\|IS_SUBCLASS_OF*0..]` | 32,000 | 22.4 ms | 6.5 ms | 3.4x |\n| `[:HAS_TYPE*1..]` | 16,000 | 8.2 ms | 2.0 ms | 4.2x |\n| `[:HAS_TYPE]` (fixed hop, `Conditional Traverse`) | 16,000 | 0.86 ms | 0.69 ms | 1.2x |\n\n`[:HAS_TYPE*1..]` returns the same 16,000 rows as the fixed hop. Per start node, the variable-length operator costs about 0.46 µs more than the fixed hop on main, and about 0.08 µs more on C.\n\n## Cause\n\nNot investigated.\n\n## Expected\n\nThe variable-length traverse costs no more per start node than C's does.\n",
+ "comments": [
+  {
+   "author": "gkorland",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Triage: **Bug**. Reproduced on the 16,000-tag synthetic graph. After two warmups, the seven-run median traverse time was 31.2 ms on Rust `edge-rs-redis` versus 12.8 ms on `edge-c`, both producing 32,000 rows. The one-type variable-length case was 14.4 vs 3.4 ms. I did not rerun full LDBC IC12; the synthetic slowdown persists and is distinct from plan selection issues."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:21Z"
+}

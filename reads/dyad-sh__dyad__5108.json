@@ -1,0 +1,114 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5108",
+ "repo": "dyad-sh/dyad",
+ "number": 5108,
+ "title": "Preview of TanStack Start app breaks with script SyntaxError (links dead, /admin blank) while deployed site works",
+ "state": "open",
+ "author": "HarmesFinest",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please fill in all fields in English -->\n\n## What happened\n## Dyad Preview: JavaScript initialization failure\n\n**Project:** austin-sober-home-voices  \n**Dyad version:** 94\n\n### Problem\nThe deployed website works, but the Dyad preview is broken.\n\n- Homepage renders, but none of the links respond.\n- `/admin` displays a blank page.\n- Opening the preview in a separate window does not resolve it.\n- Restarting the preview did not fix it.\n- Clearing the preview cache temporarily restored the homepage, but the issue returned.\n\n### Browser errors\nSafari reports:\n\n`TypeError: Importing a module script failed.`\n`Module Code (virtual:tanstack-start-dev-client-entry:6)`\n\n`SyntaxError: Unexpected token ':'. Expected ')' to end an argument list.`\n`(anonymous function) (admin:1376)`\n\nDyad System Messages repeatedly report:\n\n`clientIframe error: SyntaxError: missing ) after argument list`\n\nThe component selector reports that it is waiting for tagged elements and later says it was not initialized because no DOM elements were tagged.\n\nVite connects successfully. CSS requests return HTTP 200.\n\n### Investigation already completed\n- Application routes and authentication code inspected read-only.\n- No `clientIframe` or service-worker registration code found in project source.\n- Preview restarted; problem persists.\n- Production and Supabase are working and must remain untouched.\n\nPlease investigate the generated preview runtime, injected scripts, or module-loading failure. I need to know whether this is a Dyad preview issue and how to restore the preview without changing the working application.\n\n## Screenshot\nScreenshot status: declined\n\n## Chat session\nSession ID: v2:506ce11c-e879-41a2-a554-7369286d1408\nSession Schema: v2.0\nCrash dumps: none on the reporter's machine\n\n## System Information\n- Dyad Version: 1.24.0\n- Platform: darwin\n- Architecture: arm64\n- Node Version: v24.18.0\n- PNPM Version: 11.29.0\n- Node Path: /Users/tommy/Library/Application Support/dyad/managed-tools/node/v24.18.0/bin/node\n- Pro User ID: n/a\n- Telemetry ID: 4533d29e-7919-40d3-a48c-6eeb5066ac98\n- Model: openai:gpt-6-luna | customId: undefined\n\n## Settings\n- Selected Model: openai:gpt-6-luna\n- Chat Mode: local-agent\n- Auto Approve Changes: n/a\n- Dyad Pro Enabled: n/a\n- Effort Level: medium\n- Runtime Mode: n/a\n- Release Channel: stable\n\n## Logs\n```\n) Normalized local-agent tool-call transcript before step for chat 5\n[2026-12-02 13:04:10.314] [warn]  (runShellCommand) Stderr from \"node --version\": /bin/sh: node: command not found\n[2026-12-02 13:04:10.314] [error] (runShellCommand) Command \"node --version\" failed with code 127\n[2026-12-02 13:04:10.321] [error] (runShellCommand) Command \"command -v node\" failed with code 1\n[2026-12-02 13:05:31.194] [warn]  (runShellCommand) Stderr from \"node --version\": /bin/sh: node: command not found\n[2026-12-02 13:05:31.194] [error] (runShellCommand) Command \"node --version\" failed with code 127\n[2026-12-02 13:05:31.198] [error] (runShellCommand) Command \"command -v node\" failed with code 1\n[2026-12-02 13:08:15.898] [warn]  (runShellCommand) Stderr from \"node --version\": /bin/sh: node: command not found\n[2026-12-02 13:08:15.898] [error] (runShellCommand) Command \"node --version\" failed with code 127\n[2026-12-02 13:08:15.901] [error] (runShellCommand) Command \"command -v node\" failed with code 1\n[2026-12-02 13:10:46.045] [warn]  (runShellCommand) Stderr from \"node --version\": /bin/sh: node: command not found\n[2026-12-02 13:10:46.045] [error] (runShellCommand) Command \"node --version\" failed with code 127\n[2026-12-02 13:10:46.048] [error] (runShellCommand) Command \"command -v node\" failed with code 1\n[2026-12-02 13:12:34.730] [warn]  (runShellCommand) Stderr from \"node --version\": /bin/sh: node: command not found\n[2026-12-02 13:12:34.731] [error] (runShellCommand) Command \"node --version\" failed with code 127\n[2026-12-02 13:12:34.735] [error] (runShellCommand) Command \"command -v node\" failed with code 1\n```\n\n## Auto-Updater Logs\n```\nLast updater error (this session):\n[2026-12-02T18:58:40.158Z] Update check failed. The server sent an invalid response. Try again later.\nError: Update check failed. The server sent an invalid response. Try again later.\n```\n",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi @HarmesFinest, thanks for sending this from Dyad.\n\n**What's going on:** Thanks for the detailed report. Your deployed site works and only the Dyad preview breaks, and the error comes from a script inside the preview page itself, so this looks like a problem with how Dyad's preview loads your app rather than with your app's code. We're not fully sure yet, and we don't have a known workaround to give you right now; the team will look into it.\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- 1.24.0 (latest stable; CURRENT_VERSION 1.25.0-beta.1), darwin arm64, openai:gpt-6-luna, local-agent mode, stable channel. Session ID provided, no screenshot (declined).\n- App: TanStack Start (`virtual:tanstack-start-dev-client-entry`). Preview: homepage renders but links dead, `/admin` blank. Deployed build fine. Clearing preview cache helps briefly, then it comes back.\n- Signatures: Safari `SyntaxError: Unexpected token ':'. Expected ')'` at `admin:1376` (an inline script in the served HTML document), `TypeError: Importing a module script failed` (tanstack-start dev client entry), and Dyad system messages `clientIframe error: SyntaxError: missing ) after argument list`. The component selector never sees tagged elements, which suggests hydration never ran.\n- Likely area: `worker/proxy_server.js` `injectHTML` (~L248) adds about 10 inline `` blocks (stacktrace, shim, component selector, recorder, auth bootstrap, html-to-image, screenshot, visual editor, logs, sw-register) into the HTML response. A parse error in an inline script that happens only in the preview fits either injection breaking TanStack Start's SSR-streamed inline scripts (e.g., the injection point lands inside or before a streamed script) or a problem with the injected scripts themselves. Also possible: the dev server's own SSR inline payload is broken (not Dyad). Worth reproducing with a TanStack Start template behind the proxy.\n- The `node: command not found` lines in Logs are a PATH probe of system node. Managed node at managed-tools/v24.18.0 is in use and Vite connects, so they are probably not causing this. Auto-updater error ignored (#4466).\n- No playbook match. No earlier report of the same thing found.\n- Confidence: medium-low that this is a Dyad preview defect (it rests on the inline-script error appearing only in the preview).\n- Assessment: likely_dyad_bug · Playbook: no match\n- Possibly related: #4435 (TanStack Start app fails to run in Dyad (different error: getWebRequest is not a function))\n</details>"
+  },
+  {
+   "author": "HarmesFinest",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Thanks for confirming this may be a preview-loading issue.\n\nSince the deployed application is working, I want to avoid making application or production changes to address a failure isolated to Dyad Preview.\n\nThe most useful next step would be to identify the generated script responsible for the syntax error at `admin:1376`, or the failing code in `virtual:tanstack-start-dev-client-entry`.\n\nCould the team advise whether this is a known Preview/runtime regression in Dyad 1.24.0, and whether there is a safe way to reset or repair the preview runtime without changing the project source or deployed environment?\n\nI can provide additional logs if needed."
+  },
+  {
+   "author": "RyanGroch",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-04",
+   "body": "Hi @HarmesFinest, thanks for the report.\n\nThe `SyntaxError` is a real bug in Dyad from what I can tell, but it's largely harmless and I don't think it's what's breaking the preview. The `clientIframe error` is essentially the same as the `SyntaxError`. \n\nThe `TypeError` is a separate problem and I think it's the actual issue here. However, the cause of the `TypeError` isn't something I can determine from the chat session. So, those additional logs would probably help.\n\nCould you do the following? \n1. In the preview you opened from Dyad in Safari, visit your `/admin` endpoint\n2. Open the dev tools in Safari and go to the Network tab\n3. Refresh the page\n4. Copy/paste or screenshot any errors (red rows) that appear. You can redact anything personal. \n5. If there aren't any errors there, check the Console in the dev tools instead.\n\nI don't know of any recent preview regression, so this is puzzling. It's hard to say for sure though without seeing the actual failing requests.\n\nAlso, since you mentioned that it works in production - how did you deploy it? Is it through Lovable?  And have you changed the code at all since your last deploy?"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  },
+  {
+   "fork": "SingleShadow/dyad",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TriangleOS/dyad",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/siteworks-release.yml",
+    "AGENTS.md",
+    "forge.config.ts",
+    "rules/siteworks.md",
+    "src/components/siteworks/PleskExportButton.tsx",
+    "src/components/siteworks/QuickSiteForm.tsx",
+    "src/ipc/handlers/siteworks_handlers.ts",
+    "src/ipc/ipc_host.ts",
+    "src/ipc/preload/channels.ts",
+    "src/ipc/types/index.ts",
+    "src/ipc/types/siteworks.ts",
+    "src/main.ts",
+    "src/pages/app-details.tsx",
+    "src/pages/home.tsx",
+    "src/siteworks/benchmark.test.ts",
+    "src/siteworks/benchmark.ts",
+    "src/siteworks/industry.test.ts",
+    "src/siteworks/industry.ts",
+    "src/siteworks/layout_probe.ts",
+    "src/siteworks/quick_site.test.ts",
+    "src/siteworks/quick_site.ts",
+    "src/siteworks/research.test.ts",
+    "src/siteworks/research.ts"
+   ]
+  },
+  {
+   "fork": "TheGreatMido/Triad",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:20Z"
+}

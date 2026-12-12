@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/fossasia/voxbento/issues/1411",
+ "repo": "fossasia/voxbento",
+ "number": 1411,
+ "title": "fix(tts): avoid synthesizing and streaming TTS audio for text-only caption and overlay listeners",
+ "state": "open",
+ "author": "VineetRamshetty",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "VineetRamshetty"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the Bug\n\nWhen a room has `floor_tts_enabled=True` and a target language has `tts_enabled=True`, VoxBento still runs TTS synthesis (Deepgram Aura, ElevenLabs v4, or Supertonic ONNX) and broadcasts 24 kHz PCM binary audio frames even when **zero listeners want TTS audio**:\n\n1. **Caption-only / OBS overlay listeners (`portal/translations/worker.py`):**\n   `_build_language_tasks` sets `youtube_only = not has_tts and not has_text` and passes `synthesize_audio=not youtube_only` (`has_tts or has_text`). When only `/ws/captions/{booth_id}` or OBS `/overlay/` clients are connected (`has_text=True, has_tts=False`), `_translate_and_broadcast` still calls `portal.tts.worker.synthesize(...)` even though no `/ws/tts/` client is listening.\n\n2. **Listener page with Translated Captions ON and AI Voice OFF (`portal/static/js/listener-event.js`, `portal/websockets/handlers.py`, `portal/websockets/manager.py`):**\n   - `applyTtsOverlay()` opens `/ws/tts/{room_id}/{language_code}/{booth_id}` whenever `wantsTranslationText || wantsTtsAudio` is true — including when `ttsSyncEnabled` is `false` (AI Voice OFF) or `canSyncTts` is `false` (human booth channels).\n   - `startTtsWs()` unconditionally creates an `AudioContext` and `AudioScheduler` and calls `updateTapToListen()`, even when `wantsTtsAudio` is `false`.\n   - `TTSConnectionManager` tracks every `/ws/tts/` socket identically in `self._rooms[key]`: `has_listeners()` returns `True` for text-only sockets, and `broadcast_bundle()` sends Stage-2 binary PCM audio frames to text-only browsers that discard `frame.audioBytes`.\n   - Even when `floor_tts_enabled=False` or `lang.tts_enabled=False` (where `portal.tts.worker.synthesize()` returns `None`), `_translate_and_broadcast` still runs `synthesize()` and emits a redundant Stage-2 `tts_unavailable` bundle.\n\n## Steps to Reproduce\n\n1. Configure a room with floor transcription, translation (e.g., Spanish `es` with `tts_enabled=True`), and `floor_tts_enabled=True` (Deepgram, ElevenLabs, or Supertonic).\n2. **Case A (Overlay / caption-only):** Open only the OBS subtitle overlay (`/overlay/...`) or connect only to `/ws/captions/{event_slug}-{room_id}-es` with no `/ws/tts/` connections.\n3. **Case B (Text-only listener):** Open `/listener/{event_slug}`, select the floor channel, set **Captions Mode** to Translated / Bilingual (`es`), and leave **AI Voice (TTS)** toggled **OFF** (`ttsSyncEnabled === false`).\n4. Speak on the floor so segments are transcribed and translated.\n5. Observe that `TranslationWorker._translate_and_broadcast` still invokes `portal.tts.worker.synthesize(...)` and (in Case B) `TTSConnectionManager.broadcast_bundle()` still transmits Stage-2 24 kHz PCM frames over `/ws/tts/`.\n\n## Expected Behavior\n\n- When only `/ws/captions/` or `/overlay/` clients are connected (no audio subscribers on `/ws/tts/`), `TranslationWorker` translates and broadcasts text captions without calling `portal.tts.worker.synthesize(...)`.\n- When a listener enables translated captions with AI Voice OFF (`wantsTtsAudio === false`), the client connects in text-only mode (e.g., `/ws/tts/...?audio=0`), does not allocate `AudioContext` / `AudioScheduler`, does not trigger TTS synthesis on the server, and does not receive Stage-2 PCM audio frames.\n- When both an AI Voice listener (`?audio=1` / default) and a text-only listener (`?audio=0`) are connected to the same channel, TTS is synthesized once, the audio listener receives Stage-1 + Stage-2 PCM frames, and the text-only listener receives only Stage-1 text headers.\n- Existing `/ws/tts/` clients that omit `?audio` remain audio subscribers by default for backward compatibility.\n\n## Screenshots / Console Logs\n\nVerified in local source inspection (`dev` @ `a5fe36e`):\n- `portal/translations/worker.py`: `_build_language_tasks` sets `synthesize_audio=not youtube_only` (`has_tts or has_text`), and `_translate_and_broadcast` checks `if not synthesize_audio: return` only after Stage-1 text delivery.\n- `portal/websockets/manager.py`: `TTSConnectionManager.has_listeners` checks `bool(self._rooms.get(key, set()))` with no audio-interest distinction, and `broadcast_bundle` sends `frame` (with `audio_bytes`) to all sockets in `self._rooms[key]`.\n- `portal/static/js/listener-event.js`: `applyTtsOverlay()` calls `startTtsWs(...)` for `wantsTranslationText || wantsTtsAudio`, allocating `AudioContext` + `AudioScheduler` regardless of `wantsTtsAudio`.\n\n## Environment:\n - OS: Windows\n - Browser: N/A (code-level / WebSocket & worker pipeline issue)\n - Version: `dev` (observed at `a5fe36e`; `PR #1266` on `upstream/dev` refactored `startTtsWs` / `openTtsWs` while keeping the same `/ws/tts/` behavior)\n\n## Additional Context\n\nProposed implementation notes to handle edge cases cleanly:\n1. **Dynamic audio check before synthesis (`portal/translations/worker.py`):** Re-check `tts_manager.has_audio_listeners(room.id, lang_code, booth_id_str)` right before `synthesize(...)` (rather than only freezing it before the async LLM call), so late-joining or early-disconnecting audio listeners are handled accurately. Pass `audio_pending=False` on Stage-1 when no audio listener is present.\n2. **Preserve `TTSConnectionManager._rooms` as `set[WebSocket]` (`portal/websockets/manager.py`):** Existing tests (e.g., `tests/test_fastapi_app.py`) inspect `tts_manager._rooms.get(key, set())` directly, so audio-subscriber tracking should live in a separate structure (e.g., `_audio_rooms`) cleaned up in `remove()` and any room/booth/event clear helpers.\n3. **Backward-compatible WS query parameter (`portal/websockets/handlers.py`, `listener-event.js`):** Read `audio` query param in `ws_tts` (defaulting to `\"1\"` when omitted). In `listener-event.js`, compose `?audio=0` cleanly with `URLSearchParams` (compatible with `?replay=1` in #1392 and merged `openTtsWs` in #1266) and defer `AudioContext` / `AudioScheduler` creation until audio is actually requested.\n\nI have started working on the fix. Will raise a PR soon. ",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/fossasia/voxbento/pull/1412",
+   "title": "fix(tts): avoid synthesizing and streaming TTS audio for text-only listeners (#1411)",
+   "state": "open",
+   "author": "VineetRamshetty",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/fossasia/voxbento/pull/1480",
+   "title": "feat(usage): record transcription, translation, AI voice and listening per event",
+   "state": "closed",
+   "author": "shashank03-dev",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:22Z"
+}

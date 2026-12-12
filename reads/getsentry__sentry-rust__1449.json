@@ -1,0 +1,99 @@
+{
+ "url": "https://github.com/getsentry/sentry-rust/issues/1449",
+ "repo": "getsentry/sentry-rust",
+ "number": 1449,
+ "title": "Rate limiter ignores the monitor category, so check-ins are sent while rate limited",
+ "state": "open",
+ "author": "schrute08",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "linear-code[bot]"
+  },
+  {
+   "name": "Rust",
+   "by": "linear-code[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### How do you use Sentry?\n\nNot deployment-specific (SDK transport bug)\n\n### SDK version\n\n0.49.6\n\n### Steps to reproduce\n\n1. Init the SDK with the default transport.\n2. Have the server respond with `X-Sentry-Rate-Limits: 60:monitor:organization`.\n3. Send several `MonitorCheckIn` envelopes.\n\n### Expected result\n\nCheck-ins are dropped while the `monitor` rate limit is active, and recorded as `ratelimit_backoff` losses.\n\n### Actual result\n\nAll check-ins are sent. Only a global rate limit (e.g. `60::organization`) stops them.\n\n<!-- junior-request-attribution:start -->\nvia @szokeasaurusrex.\n<!-- junior-request-attribution:end -->\n\n<!-- junior-session-footer:start -->\n<!-- junior-conversation-id:local%3Aweb%3A1453fc14c7ec4637d42e8df3 -->\n\n--\n\n[View Session](https://junior-prod.sentry.dev/conversations/local%3Aweb%3A1453fc14c7ec4637d42e8df3) [[Sentry]](https://sentry.sentry.io/explore/conversations/local%3Aweb%3A1453fc14c7ec4637d42e8df3/?project=4510944073809921)\n\n<!-- junior-session-footer:end -->",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/RUST-350\">RUST-350</a></p>"
+  },
+  {
+   "author": "schrute08",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "@szokeasaurusrex same as #1448: reproduced end to end with the reqwest transport against a mock ingest server. If you'd like a PR, I'll keep it to the `monitor` category and tests, mirroring `trace_metric`.\n"
+  },
+  {
+   "author": "szokeasaurusrex",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "I checked how this was introduced; it seems that the reason this bug arose in the first place was that the monitor envelope item type was added without adding a corresponding rate limiting category.\n\nWhile adding the monitor variant would fix the immediate issue, we should aim for a more comprehensive solution that would make it impossible to introduce such failures in the future, i.e. by having the compiler/type system enforce that every envelope item type has a corresponding rate limit category defined.\n\nAs that might end up being a public API breaking change, we may have to settle for the simple solution first, then in a breaking release we can redesign the API to prevent such failures going forward. As that's a larger task, we can take it on internally."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SatoshiAndKin/sentry-rust",
+   "pushed": "2026-12-08",
+   "commits": 23,
+   "mentions": [],
+   "files": [
+    ".github/renovate-upstream.json",
+    ".github/workflows/check.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/doc.yml",
+    ".github/workflows/lint.yml",
+    ".github/workflows/renovate-upstream.yml",
+    ".github/workflows/test.yml",
+    "CHANGELOG.md",
+    "Cargo.lock",
+    "Cargo.toml",
+    "sentry-core/Cargo.toml",
+    "sentry-core/src/logger.rs",
+    "sentry-core/src/performance/mod.rs",
+    "sentry-core/src/scope/real.rs",
+    "sentry-core/tests/client_reports.rs",
+    "sentry-log/src/converters.rs",
+    "sentry-minidump/Cargo.toml",
+    "sentry-minidump/src/lib.rs",
+    "sentry-opentelemetry/src/converters.rs",
+    "sentry-slog/Cargo.toml",
+    "sentry-slog/src/converters.rs",
+    "sentry-tracing/Cargo.toml",
+    "sentry-tracing/src/converters.rs",
+    "sentry-tracing/src/layer/span.rs",
+    "sentry-types/Cargo.toml",
+    "sentry-types/src/dsn.rs",
+    "sentry-types/src/macros.rs",
+    "sentry-types/src/project_id.rs",
+    "sentry-types/src/protocol/attachment.rs",
+    "sentry-types/src/protocol/client_report/relay_size.rs",
+    "sentry-types/src/protocol/envelope.rs",
+    "sentry-types/src/protocol/v7.rs",
+    "sentry-types/src/utils.rs",
+    "sentry-types/tests/test_auth.rs",
+    "sentry-types/tests/test_protocol_v7.rs",
+    "sentry/Cargo.toml",
+    "sentry/tests/test_legacy_tracing.rs",
+    "upstream-release.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:22Z"
+}

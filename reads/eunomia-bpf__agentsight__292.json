@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/eunomia-bpf/agentsight/issues/292",
+ "repo": "eunomia-bpf/agentsight",
+ "number": 292,
+ "title": "[BUG] Codex CLI 0.171/0.172: 1.0.35 attaches but captures no request bytes; 1.0.36 refuses to attach",
+ "state": "open",
+ "author": "yunwei37",
+ "assoc": "MEMBER",
+ "created": "2026-12-01",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "yunwei37"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happens\n\nWith Codex CLI 0.172.0 (`@openai/codex`, x86_64 musl binary), no request Codex sends over TLS is captured:\n\n- **AgentSight 1.0.35:** `debug ssl --binary-path <codex>` attaches (\"Attached Codex/rustls buffer_plaintext copies (17 offsets)\"). Every outbound write then arrives with `buf_filled` 0: `\"data\": null`, `\"truncated\": true`. That holds for a 425-byte MCP request and for the 62,794-byte `POST /v1/responses` alike, so it isn't the 64 KiB cap. Nothing reaches the HTTP parser.\n- **AgentSight 1.0.36:** it no longer attaches. \"Failed to attach to …/codex: Codex/rustls plaintext write signatures were not recognized\", then \"binary-path attach failed …; refusing to continue with partial SSL capture\", and `debug ssl` exits 1. Codex 0.171.0 gets the same result: 1.0.35 attaches 17 offsets, while 1.0.36 doesn't recognize the signatures.\n\nI couldn't find a change to `bpf/sslsniff.c` or `bpf/codex_offsets.h` between v1.0.35 and v1.0.36, so the 1.0.36 result surprised me. Both are the release binaries (x86_64 sha256 `6b7c7760…` and `d501f562…`).\n\n## Reproduce\n\nNo model account is needed; Codex talks to a local HTTPS stand-in.\n\n```sh\n# a CA and a leaf for 127.0.0.1 (rustls rejects a self-signed CA used as the server cert)\nopenssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj \"/CN=test CA\"\nopenssl req -newkey rsa:2048 -nodes -keyout key.pem -out leaf.csr -subj \"/CN=localhost\"\nprintf \"subjectAltName=IP:127.0.0.1\\nbasicConstraints=CA:FALSE\\nextendedKeyUsage=serverAuth\\n\" > ext.cnf\nopenssl x509 -req -in leaf.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out cert.pem -days 2 -extfile ext.cnf\n\n# an HTTPS server that answers every POST with 400 and logs the request size\npython3 server.py 8443 &        # http.server + ssl.wrap_socket(cert.pem, key.pem)\n\nCODEX=.../@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex   # 0.172.0\nsudo agentsight debug ssl --binary-path \"$CODEX\" > ssl.jsonl &\nCODEX_HOME=$PWD/codexhome OPENAI_API_KEY=sk-dummy SSL_CERT_FILE=$PWD/ca.pem \\\n  \"$CODEX\" exec --skip-git-repo-check \\\n  -c 'model_providers.sb={name=\"sb\",base_url=\"https://127.0.0.1:8443/v1\",wire_api=\"responses\",env_key=\"OPENAI_API_KEY\"}' \\\n  -c 'model_provider=\"sb\"' -c 'features.plugins=false' \\\n  -c 'mcp_servers.s.url=\"https://127.0.0.1:8443/mcp\"' \"say hi\"\n```\n\nThe server logs `POST /v1/responses` (61,391-byte body). With 1.0.35, `ssl.jsonl` holds only these from Codex:\n\n```\nWRITE/SEND tokio-rt-worker len 425   truncated true data null\nWRITE/SEND tokio-rt-worker len 62794 truncated true data null\n```\n\nWith 1.0.36 the probe exits at startup with the error above.\n\nEnvironment: Linux 7.3 x86_64, root with CAP_BPF and BTF.\n\n## Expected\n\nThe request headers and body appear as they did for Codex 0.160 after #225. On 1.0.36, a Codex build whose layout isn't recognized still lets the rest of the capture run, or the error says which Codex versions are supported.\n",
+ "comments": [
+  {
+   "author": "yunwei37",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Verdict: reported regression — release-artifact comparison is needed before changing the probe.\n\nThanks for the self-contained localhost reproduction. I verified that `bpf/sslsniff.c`, `bpf/sslsniff.bpf.c`, `bpf/codex_offsets.h`, and even the checked-in `agentsight-capture/vendor/bpf/sslsniff` have identical Git blob IDs in v1.0.35 and v1.0.36. That rules out a direct change to those tracked files, but not a difference in the probe embedded in the published release, its build inputs, or the target binary. The zero-byte capture in 1.0.35 is a separate failure mode from the attach refusal in 1.0.36; matching offsets alone is not evidence of a working capture.\n\nCould you provide the full SHA-256 and exact distribution URL of the Codex 0.171/0.172 executable you tested (not just the npm wrapper)? The next verification is to compare the actual published probe artifacts and reproduce against that same executable and your local test server. I cannot verify those binaries or the privileged runtime here, so no speculative signature change has been pushed.\n\n*AI patrol review*"
+  },
+  {
+   "author": "yunwei37",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "Verdict: needs information from the reporter — the 1.0.36 refusal does not follow from the released code on the published Codex binaries\n\nNew evidence, gathered without a privileged runtime:\n\n1. **The matcher recognizes both published Codex builds.** I ran `bpf/codex_offsets.h` (the same blob, `612833f6`, in v1.0.35, v1.0.36 and current `master`) against the npm packages `@openai/codex@0.172.0-linux-x64` and `@openai/codex@0.171.0-linux-x64`, file `vendor/x86_64-unknown-linux-musl/bin/codex`:\n\n   | Codex | SHA-256 of the musl binary | TLS markers | write / write_vectored | buffer_plaintext (v1) | buffer_plaintext v2 funnels |\n   | --- | --- | --- | --- | --- | --- |\n   | 0.172.0 | `ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d` | yes | 0 | no | 17 |\n   | 0.171.0 | `b76a027d6b210f9a8da7aaf321dd235c700f0ef7a794d4a5314b9af6c134f0f0` | yes | 0 | no | 17 |\n\n   17 is the count 1.0.35 reported in your run.\n\n2. **Both releases ship the same probe binary.** The `sslsniff` embedded in the v1.0.35 asset (`6b7c7760…`) and in the v1.0.36 asset (`d501f562…`) is byte-identical: 1,733,112 bytes, SHA-256 `2b16d0190fcfc6b3fa31595e506ea323e230cf55e345d60086ae92490f2fc2f3`, found at different offsets in the two collectors. Nothing between the tags changes how the collector passes `--binary-path` to it.\n\nSo the same `sslsniff` given the same file cannot find 17 funnels under 1.0.35 and none under 1.0.36. In `attach_codex_ssl()` the \"signatures were not recognized\" error is printed whenever all three finders return false, and each finder also returns false when `open()`, `fstat()` or `mmap()` of the target fails — an unreadable path or a failed 321 MB mapping produces the same message as a real signature mismatch.\n\nTo separate the two, could you rerun 1.0.36 and post:\n\n- `sha256sum` and `realpath` of the exact file passed to `--binary-path` in that run (the table above has the published hashes);\n- the full stderr of `agentsight debug ssl --binary-path <that file>`, and whether the same command with 1.0.35 on the same file still attaches 17 offsets.\n\nThe `data null` / `buf_filled 0` result under 1.0.35 is a separate question: the v2 prefix match includes the four `OutboundChunks` loads the probe depends on, so the field layout matches what the probe reads, and the empty buffers have to be explained in the BPF read path. That part needs a privileged run I cannot do here; the next step on it is a privileged run that records which of the 17 attach points fire and what the user-memory read returns there.\n\n*AI patrol review*\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/datrail/railmon/pull/183",
+   "title": "DR-332: RailMon runs AgentSight 1.0.36, with its streamed SSE replies joined by http_exchange_id",
+   "state": "open",
+   "author": "gugunund",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/datrail/railmon/pull/202",
+   "title": "Bump agentsight-capture from 1.0.35 to 1.0.36 in the agentsight group",
+   "state": "closed",
+   "author": "dependabot[bot]",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:20Z"
+}

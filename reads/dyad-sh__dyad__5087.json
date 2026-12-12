@@ -1,0 +1,106 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5087",
+ "repo": "dyad-sh/dyad",
+ "number": 5087,
+ "title": "[bug] AI requests fail with \"Cannot connect to API: other side closed\" on Dyad Pro (Dyad 1.24.0, Windows)[bug] Persistent AI_RetryError: Cannot connect to API: other side closed (Dyad Pro)",
+ "state": "open",
+ "author": "DAHR09",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  },
+  {
+   "name": "pro",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please fill in all fields in English -->\n\n## What happened\nPersistent AI_RetryError: Failed after 3 attempts. Last error: Cannot connect to API: other side closed (socket undici closed by peer) when using Dyad Pro (tested with Claude Opus 5.5 on Windows win32/x64, Abidjan, Côte d'Ivoire). All requests fail before receiving a response. Already tested switching DNS to 1.1.1.1 / 1.0.0.1 and starting a new chat. Please check server/Cloudflare logs around this session and Request ID.\n\n## Screenshot\nScreenshot status: uploaded\n\n![Screenshot of the Dyad window](https://storage.googleapis.com/dyad-issue-screenshots/79e64363-e47e-4f61-b310-d652336d0aa1.png)\n\n## Chat session\nSession ID: v2:1613deb7-f9f4-4e18-af4f-8942d7e3811b\nSession Schema: v2.0\nCrash dumps: none on the reporter's machine\n\n## System Information\n- Dyad Version: 1.24.0\n- Platform: win32\n- Architecture: x64\n- Node Version: v26.13.1\n- PNPM Version: 11.28.13\n- Node Path: C:\\Program Files\\nodejs\\node.exe\n- Pro User ID: ****ptKy\n- Telemetry ID: 5e4b63f3-1099-40c2-ab96-e9f26adac195\n- Model: anthropic:claude-opus-5-5 | customId: undefined\n\n## Settings\n- Selected Model: anthropic:claude-opus-5-5\n- Chat Mode: local-agent\n- Auto Approve Changes: n/a\n- Dyad Pro Enabled: true\n- Effort Level: medium\n- Runtime Mode: n/a\n- Release Channel: stable\n\n## Logs\n```\nectron/js2c/browser_init:2:5469)\n    at ChildProcess.emit (node:events:508:28)\n    at ChildProcess._handle.onexit (node:internal/child_process:294:12)\r\n[2026-11-28 14:09:44.094] [warn]  (model_request) [c6928e40-c5fa-4694-bf23-9fec688c27ca:attempt-1] model request failed after 15196ms with no response: TypeError (UND_ERR_SOCKET)\r\n[2026-11-28 14:09:58.869] [warn]  (turn_stall_watchdog) Chat 1: no model output after 30s; in phase \"waiting for model response\" for 30s\r\n[2026-11-28 14:10:01.302] [warn]  (model_request) [c6928e40-c5fa-4694-bf23-9fec688c27ca:attempt-2] model request failed after 15189ms with no response: TypeError (UND_ERR_SOCKET)\r\n[2026-11-28 14:10:20.504] [warn]  (model_request) [c6928e40-c5fa-4694-bf23-9fec688c27ca:attempt-3] model request failed after 15192ms with no response: TypeError (UND_ERR_SOCKET)\r\n[2026-11-28 14:10:20.505] [error] (local_agent_handler) Local agent stream error: AI_RetryError: Failed after 3 attempts. Last error: Cannot connect to API: other side closed\r\n[2026-11-28 14:10:20.507] [error] (local_agent_handler) Local agent error: AI_RetryError: Failed after 3 attempts. Last error: Cannot connect to API: other side closed\n    at OJe (C:\\Users\\djedj\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:1526:5999)\n    at async Ct (C:\\Users\\djedj\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:1533:31350)\n    at async fn (C:\\Users\\djedj\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:1533:38037)\n    at async C:\\Users\\djedj\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:1526:1520\r\n```\n\n## Auto-Updater Logs\n```\nLast updater error (this session):\n[2026-11-28T14:09:25.503Z] Command failed: 4294967295\nSystem.AggregateException: Une ou plusieurs erreurs se sont produites. ---> System.Net.WebException: Le serveur distant a retourn� une erreur�: (404) Introuvable.\r\n   � System.Net.HttpWebRequest.EndGetResponse(IAsyncResult asyncResult)\r\n   � System.Net.WebClient.GetWebResponse(WebRequest request, IAsyncResult result)\r\n   � System.Net.WebClient.DownloadBitsResponseCallback(IAsyncResult result)\r\n--- Fin de l\n```\n",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-28",
+   "body": "Hi @DAHR09, thanks for sending this from Dyad.\n\n**What's going on:** Every message you send is cut off before the AI can reply, the same problem as your earlier report #5083. The team found no outage on Dyad's side at that time, so the most likely cause is the network between your computer and Dyad, for example a proxy or provider blocking the connection. We're fairly but not completely sure, and changing DNS alone doesn't rule this out.\n\n**What you can do now:**\n1. Try a different internet connection (a phone hotspot works well) and send your message again.\n2. Turn off any VPN or proxy you have running, then try again.\n3. While the error is happening, open the health check page the team linked on your earlier report #5083, using the same computer and network, and reply there with what it shows, including any error message.\n\n**Others with the same problem:** #5083 (same reporter, same error two days earlier) · #4632 (network or proxy cause)\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- 1.24.0 (latest stable; CURRENT_VERSION 1.25.0-beta.1, reporter on stable channel), win32/x64, anthropic:claude-opus-5-5, local-agent mode, Dyad Pro on. Reporter in Abidjan, Côte d'Ivoire.\n- Log: `model_request ... failed after ~15190ms with no response: TypeError (UND_ERR_SOCKET)` x3 then `AI_RetryError: Failed after 3 attempts. Last error: Cannot connect to API: other side closed` (local_agent_handler). Consistent ~15s before peer close suggests something in the path (proxy/ISP/Cloudflare) dropping the socket.\n- Same reporter as #5083 (2026-11-26). There azizmejri1 said no service-wide outage, likely network/proxy, and asked them to open the engine health-check page while failing; reporter hasn't answered there yet but filed this new report. Consider consolidating into #5083.\n- Reporter already tried DNS 1.1.1.1 and a new chat. Requests server/Cloudflare log check for request c6928e40-c5fa-4694-bf23-9fec688c27ca and session v2:1613deb7-f9f4-4e18-af4f-8942d7e3811b — worth a quick engine-side lookup given this is the second report.\n- Auto-Updater 404 is #4466 noise, ignored.\n- Evidence: playbook `network-dns`; maintainer comment on #5083 and #4632. Confidence: medium.\n- Assessment: environment_setup · Playbook: network-dns\n- Possibly related: #645 (older 'Cannot connect to API' report, resolved by email), #4167 (requests failing with no server-side errors; hotspot advice)\n</details>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  },
+  {
+   "fork": "SingleShadow/dyad",
+   "pushed": "2026-12-05",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TriangleOS/dyad",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/siteworks-release.yml",
+    "AGENTS.md",
+    "forge.config.ts",
+    "rules/siteworks.md",
+    "src/components/siteworks/PleskExportButton.tsx",
+    "src/components/siteworks/QuickSiteForm.tsx",
+    "src/ipc/handlers/siteworks_handlers.ts",
+    "src/ipc/ipc_host.ts",
+    "src/ipc/preload/channels.ts",
+    "src/ipc/types/index.ts",
+    "src/ipc/types/siteworks.ts",
+    "src/main.ts",
+    "src/pages/app-details.tsx",
+    "src/pages/home.tsx",
+    "src/siteworks/benchmark.test.ts",
+    "src/siteworks/benchmark.ts",
+    "src/siteworks/industry.test.ts",
+    "src/siteworks/industry.ts",
+    "src/siteworks/layout_probe.ts",
+    "src/siteworks/quick_site.test.ts",
+    "src/siteworks/quick_site.ts",
+    "src/siteworks/research.test.ts",
+    "src/siteworks/research.ts"
+   ]
+  },
+  {
+   "fork": "TheGreatMido/Triad",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:20Z"
+}

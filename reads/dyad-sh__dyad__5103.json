@@ -1,0 +1,142 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5103",
+ "repo": "dyad-sh/dyad",
+ "number": 5103,
+ "title": "Persistent AI Provider and Supabase API Connection Timeouts",
+ "state": "open",
+ "author": "salasalander5",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  },
+  {
+   "name": "pro",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please fill in all fields in English -->\n\n## What happened\n**Subject: Persistent AI Provider and Supabase API Connection Timeouts**\n\nI am experiencing recurring API connectivity issues while developing my VBI eDR System using the Dyad Desktop application on Windows.\n\nThe issue began on December 2, 2026, during an existing project development session.\n\n**Providers and models tested:**\n- ChatGPT subscription — GPT-6.2 Sol\n- ChatGPT subscription — GPT-6.2 Astra\n- OpenRouter — Nemotron 3 Super (Free)\n- OpenRouter — Free model routing\n- Dyad Pro Trial — Auto model with Pro Agent\n\n**Errors encountered:**\n- AI_RetryError: Failed after 3 attempts. Cannot connect to API: Connect Timeout Error.\n- Failed to fetch API keys for the connected Supabase project.\n- Error 400: Invalid model name — dyad/free.\n- The model's safety system rejected this request.\n- DyadError: All 3 models failed for stream. Last error: Cannot connect to API: Connect Timeout Error.\n\n**Troubleshooting already performed:**\n- Restarted Dyad and the computer.\n- Created a new summarized conversation.\n- Reduced prompt complexity and context.\n- Switched AI providers and models.\n- Activated the Dyad Pro trial.\n- Verified general internet connectivity.\n- Confirmed DNS resolution and TCP port 443 connectivity to api.supabase.com.\n- Successfully accessed the Supabase API root through Chrome.\n- Confirmed that curl and PowerShell HTTPS requests to the Supabase API time out.\n- Tested both resolved Supabase IP addresses independently.\n- Checked Windows proxy settings.\n- Temporarily tested Chrome with QUIC disabled and restored the original setting.\n\nI am using a wired Ethernet connection. General internet access is working normally. Whether corporate network filtering is involved remains unconfirmed.\n\nThe issue is intermittent and sometimes occurs after Dyad successfully reads local project files.\n\nPlease help identify the un\n\n## Screenshot\nScreenshot status: declined\n\n## Chat session\nSession ID: v2:8d2b9d59-2985-4fbf-aad5-62ba91062c75\nSession Schema: v2.0\nCrash dumps: none on the reporter's machine\n\n## System Information\n- Dyad Version: 1.24.0\n- Platform: win32\n- Architecture: x64\n- Node Version: v26.13.0\n- PNPM Version: 11.29.0\n- Node Path: C:\\Program Files\\nodejs\\node.exe\n- Pro User ID: ****KAmB\n- Telemetry ID: 5eeb6396-3fa6-4afd-8979-c6eda2231f83\n- Model: auto:auto | customId: undefined\n\n## Settings\n- Selected Model: auto:auto\n- Chat Mode: local-agent\n- Auto Approve Changes: n/a\n- Dyad Pro Enabled: true\n- Effort Level: medium\n- Runtime Mode: n/a\n- Release Channel: stable\n\n## Logs\n```\n\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:594:30061)\n    at async Promise.all (index 1)\n    at async C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:7050:5251\n    at async n (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:130:15149)\r\n[2026-12-02 15:38:24.265] [warn]  (app_handlers) Failed to load Supabase project name for app 1; returning the app without it. TypeError: fetch failed\n    at node:internal/deps/undici/undici:15845:13\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async c (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:594:2142)\n    at async a4.getProjects (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:594:4149)\n    at async Zf (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:594:18517)\n    at async g6e (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:594:31141)\n    at async C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:7030:8007\n    at async n (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:130:15149)\n    at async _m.onTrustFailure (C:\\Users\\USER_1\\AppData\\Local\\dyad\\app-1.24.0\\resources\\app.asar\\.vite\\build\\main-azY3YhLx.js:130:15599)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:110632)\r\n```\n\n## Auto-Updater Logs\n```\nLast updater error (this session):\n[2026-12-02T07:30:53.372Z] Command failed: 4294967295\nSystem.AggregateException: One or more errors occurred. ---> System.Net.WebException: The remote server returned an error: (404) Not Found.\r\n   at System.Net.HttpWebRequest.EndGetResponse(IAsyncResult asyncResult)\r\n   at System.Net.WebClient.GetWebResponse(WebRequest request, IAsyncResult result)\r\n   at System.Net.WebClient.DownloadBitsResponseCallback(IAsyncResult result)\r\n--- End of stack trace from previous location where exception was thrown\n```\n",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi @salasalander5, thanks for sending this from Dyad.\n\n**What's going on:** Every AI provider you tried (ChatGPT, OpenRouter, and Dyad Pro) and Supabase are all timing out at the same time, and you saw the same timeouts from outside Dyad. That points to something on the network blocking or slowing these connections, rather than a problem in Dyad itself. We're fairly confident but not certain. Supabase is also reporting a partial service problem right now, which could explain some of the Supabase errors.\n\n**What you can do now:**\n1. Try another network, such as a phone hotspot, or turn off any VPN, then try again.\n2. Check https://status.supabase.com for the current Supabase incident before retrying anything that uses Supabase.\n\n**Others with the same problem:** #4632 (same connection timeout on every model; no Dyad outage at the time) · #1958 (same timeout; other network suggested)\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- 1.24.0 (latest stable; CURRENT_VERSION 1.25.0-beta.1, reporter on stable channel), win32/x64, auto:auto, local-agent mode, Dyad Pro on (trial).\n- Reported errors: `AI_RetryError ... Connect Timeout Error`, `DyadError: All 3 models failed for stream ... Connect Timeout Error`, Supabase API key fetch failing. Logs show `(app_handlers) Failed to load Supabase project name ... TypeError: fetch failed` from getProjects.\n- Timeouts across OpenAI subscription, OpenRouter, Dyad engine and api.supabase.com at once, and the reporter says curl/PowerShell HTTPS to the Supabase API also time out outside Dyad. Wired Ethernet, possible corporate filtering unconfirmed. Strongly suggests client-side network/proxy/firewall.\n- Supabase status is currently Partial System Degradation, which may contribute to the Supabase-specific failures but doesn't explain the AI provider timeouts.\n- Side errors in the report (`Invalid model name — dyad/free`, safety-system rejection) are likely fallout from model switching; not investigated.\n- Evidence: playbook `network-dns`; wwwillchen on #4632 and #1958 and azizmejri1 on #5083 gave the same network/proxy answer (no outage). Maintainers have asked reporters to open the engine health-check page in a browser; worth asking here if the hotspot test doesn't help.\n- Auto-Updater 404 is #4466 noise; ignored.\n- Confidence: medium-high.\n- Assessment: environment_setup · Playbook: network-dns\n- Possibly related: #5083 (all models failing with 'other side closed' on 1.24.0 Windows, Pro), #5087 (same 'other side closed' pattern, 1.24.0 Windows, Pro), #4167 (requests failing with no server-side errors; hotspot advice)\n</details>"
+  },
+  {
+   "author": "salasalander5",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Additional diagnostic update:\n\nI accessed https://engine.dyad.sh/health-check using Chrome on the same Windows computer and Ethernet connection.\n\nThe endpoint returned:\n\n```json\n{\"success\":true,\"message\":\"Service is healthy\",\"responseObject\":null,\"statusCode\":200}\n```\n\nHowever, Dyad Desktop has been experiencing API connection timeouts across multiple AI providers and models.\n\nInterestingly, a similar behavior occurs with the Supabase API: Chrome can access the endpoint successfully, but curl and PowerShell HTTPS requests time out.\n\nNo manual proxy or WinHTTP proxy is configured.\n\nI currently cannot test an alternative mobile hotspot connection because mobile data is unavailable.\n\nCould this indicate an application-level networking, TLS, or network filtering issue affecting desktop applications differently from Chrome?\n"
+  },
+  {
+   "author": "RyanGroch",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-02",
+   "body": "Hi @salasalander5, thanks for the report. Given that requests to the Supabase API are failing with curl and PowerShell as well, I suspect that this is a network connectivity issue rather than a bug in Dyad. We can still try to help, but our ability to diagnose/fix it might be limited.\n\nWhat output do you get when you make a request to the Supabase API with curl? Maybe try something like this:\n\n```powershell\ncurl.exe -v https://api.supabase.com\n```\n\nThat should hopefully at least give a hint as to where in the request it's failing.\n\nAlso, what happened when you disabled QUIC on Chrome? Was it still working?\n"
+  },
+  {
+   "author": "salasalander5",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Thank you for your response and assistance.\n\nI performed a verbose curl test yesterday using the following command:\n\ncurl.exe -4 -v --connect-timeout 15 https://api.supabase.com\n\nThe output was:\n\n* Host api.supabase.com:443 was resolved.\n* IPv6: (none)\n* IPv4: 172.64.145.26, 104.18.42.230\n*   Trying 172.64.145.26:443...\n*   Trying 104.18.42.230:443...\n* schannel: disabled automatic use of client certificate\n* ALPN: curl offers http/1.1\n* Connection timed out after 15005 milliseconds\n* closing connection #0\ncurl: (28) Connection timed out after 15005 milliseconds\n\nI also tested both IP addresses individually, and both timed out. However, a curl request to Google successfully returned HTTP 200 OK.\n\nRegarding QUIC, Chrome continued to access the Supabase API successfully even after I disabled the Experimental QUIC protocol and relaunched Chrome. It returned the expected \"Cannot GET /\" response. I subsequently restored QUIC to its default setting."
+  },
+  {
+   "author": "salasalander5",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Update: Unfortunately, the Supabase API key retrieval error has returned after a period of successful connectivity and development. No network or application configuration changes were made between the successful and failed requests. The issue appears to be intermittent.\n"
+  },
+  {
+   "author": "salasalander5",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Additional update — December 3, 2026:\n\nThe intermittent connectivity issue continues.\n\nDuring the latest attempt, Dyad successfully retrieved the Supabase project metadata and verified the correct project ID. However, the subsequent read-only SQL preflight failed with \"fetch failed.\"\n\nThis has happened repeatedly despite successful connection checks between failures.\n\nNo API keys, application settings, or network configurations were changed.\n\nThe issue is now preventing database migration execution and further development.\n\nIs there a way to obtain more detailed network or request logs from Dyad to identify why metadata requests succeed while subsequent database requests fail?\n"
+  },
+  {
+   "author": "RyanGroch",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-04",
+   "body": "Thanks for those additional details. My best guess currently is that something on your network or PC is interfering (albeit inconsistently) with some of your requests. You mentioned earlier that you weren't sure whether there's a corporate filter, so I'd look more into that if you can. It could also be a filter at the ISP level, or maybe even antivirus on your machine. It's really tough to say.\n\nOne thing that might be relevant is the fact that Supabase, OpenAI, OpenRouter, and Dyad Engine sit behind Cloudflare, whereas Google doesn't. Maybe for some reason your network is interfering specifically with requests that go through Cloudflare? You could try something like this and see whether it also fails: \n\n```powershell\ncurl.exe -v https://www.cloudflare.com\n```\n\nDyad won't really be able to give you more detailed logs on this unfortunately. Given that the curl request to Supabase was also failing, I'm fairly confident at this point that this isn't a bug in Dyad. So, the answers to this likely won't be in Dyad either.\n"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  },
+  {
+   "fork": "SingleShadow/dyad",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TriangleOS/dyad",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/siteworks-release.yml",
+    "AGENTS.md",
+    "forge.config.ts",
+    "rules/siteworks.md",
+    "src/components/siteworks/PleskExportButton.tsx",
+    "src/components/siteworks/QuickSiteForm.tsx",
+    "src/ipc/handlers/siteworks_handlers.ts",
+    "src/ipc/ipc_host.ts",
+    "src/ipc/preload/channels.ts",
+    "src/ipc/types/index.ts",
+    "src/ipc/types/siteworks.ts",
+    "src/main.ts",
+    "src/pages/app-details.tsx",
+    "src/pages/home.tsx",
+    "src/siteworks/benchmark.test.ts",
+    "src/siteworks/benchmark.ts",
+    "src/siteworks/industry.test.ts",
+    "src/siteworks/industry.ts",
+    "src/siteworks/layout_probe.ts",
+    "src/siteworks/quick_site.test.ts",
+    "src/siteworks/quick_site.ts",
+    "src/siteworks/research.test.ts",
+    "src/siteworks/research.ts"
+   ]
+  },
+  {
+   "fork": "TheGreatMido/Triad",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:20Z"
+}

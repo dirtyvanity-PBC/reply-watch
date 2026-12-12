@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/falkordb/falkordb/issues/4088",
+ "repo": "falkordb/falkordb",
+ "number": 4088,
+ "title": "[Rust] Small writes cost 1.2–3.6x C's cycles, and bulk node and edge creation 2.4–2.6x (micro-hw against C v4.22.5; the same on 6.2.1)",
+ "state": "open",
+ "author": "DvirDukhan",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-29",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DvirDukhan"
+  },
+  {
+   "name": "rust",
+   "by": "DvirDukhan"
+  },
+  {
+   "name": "performance",
+   "by": "DvirDukhan"
+  }
+ ],
+ "assignees": [],
+ "body": "Found by the perf nightly's `micro-hw` check (#3974) in a run against C: run 45809791507, main@4d72ac1 against C v4.22.5.\n\n`micro-hw` loads each engine's module into the same redis-server (`THREAD_COUNT 4`). It reads `perf stat` instructions and cycles of the server process for each execution of each query, over two passes per side. The queries are in `bench/src/falkorbench/queries.py`.\n\n## What happens\n\nOf the 68 write queries, 51 cost main more than 1.1x C's cycles, and 13 cost less than 0.91x. The median is 1.47x. Reads go the other way: main costs 0.65x C's cycles over 292 read queries (geomean).\n\nThe rows where main costs most, per execution:\n\n| query | main cycles | C cycles | main / C, cycles | main / C, instructions |\n|---|---:|---:|---:|---:|\n| `UNWIND id MATCH edge 1 row` | 691,170 | 189,770 | 3.64x | 4.38x |\n| `delete indexed edge` | 700,962 | 195,265 | 3.59x | 4.27x |\n| `UNWIND index MATCH edge 1 row` | 713,720 | 205,087 | 3.48x | 4.04x |\n| `edge create at 200k` | 684,319 | 204,132 | 3.35x | 4.19x |\n| `bulk edges 200k` | 1,959,973,002 | 767,753,838 | 2.55x | 2.09x |\n| `create indexed node` | 319,116 | 128,512 | 2.48x | 3.07x |\n| `create 10k` | 31,588,440 | 13,311,620 | 2.37x | 2.07x |\n| `create node` | 246,524 | 108,812 | 2.27x | 2.45x |\n| `MERGE edge on create/match` | 392,990 | 173,636 | 2.26x | 2.11x |\n\nThree of them:\n- `create node`: `CREATE (:Tmp {x: 1})`\n- `create 10k`: `UNWIND range(1, 10000) AS i CREATE (:Tmp {x: i})`\n- `bulk edges 200k`: `UNWIND range(1, 200000) AS i CREATE (:Wide)-[:WIDE]->(:Wide)`\n\nMain costs less than C where one query creates and then deletes, and where it deletes or updates many entities:\n- `write 1` … `write 1m` (`UNWIND range(1, N) AS i CREATE (t:Tmp {x: i}) WITH t DELETE t`): 0.22–0.84x\n- `delete 10k`: 0.23x\n- `SET unindexed edge prop` over every `WREL` edge: 0.11x\n\nInstructions follow cycles, up to 4.4x on the worst row, so main is doing more work, not waiting longer. The C module's worker thread busy-waits, and that time is counted against C here (bench/README.md, \"Nightly micro check\"). It cannot explain main's higher numbers.\n\nThis is not a regression. In the 2026-11-27 nightly (run 45917119044), main@3bba59f costs 0.96x 6.2.1's cycles on the same 68 writes (geomean).\n\n## Cause\n\nNot investigated. The next step is a profile of `create node` and `UNWIND id MATCH edge 1 row` on both engines.\n\n## Expected\n\nEach write row costs main no more cycles than C.\n",
+ "comments": [
+  {
+   "author": "gkorland",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Triage: **Bug**. Could not remeasure CPU cycles: this host does not allow hardware performance counters. For context only, Rust `edge-rs-redis` vs C 4.22.5 gave median server times of 0.075 vs 0.114 ms for one node, 3.46 vs 3.52 ms for 10k nodes, and 188.2 vs 186.8 ms for 200k edges. These latency samples do not verify or disprove the reported `micro-hw` cycle gap. No duplicate found beyond the parent #4090."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:21Z"
+}
