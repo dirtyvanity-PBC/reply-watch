@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/aws/aws-sdk-pandas/issues/3573",
+ "repo": "aws/aws-sdk-pandas",
+ "number": 3573,
+ "title": "Update soupsieve to 4.0 in AWSSDKPandas-Python312 managed Lambda layer",
+ "state": "open",
+ "author": "zeba19",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "zeba19"
+  }
+ ],
+ "assignees": [],
+ "body": "**## Description**\nThe current `AWSSDKPandas-Python312` managed Lambda layer bundles **soupsieve 3.0.4**, which has been flagged with a **7.5 High severity vulnerability**.\n\n**soupsieve 4.0** was released on November 3, 2026, and resolves this vulnerability (reduced to 5.3 Medium). It is fully compatible with Python 3.12 (requires Python ≥ 3.10).\n\n**## Current State**\n- **Layer:** `AWSSDKPandas-Python312`\n- **Layer version:** 32\n- **soupsieve version in layer:** 3.0.4 (Oct 22, 2026)\n- **Vulnerability severity:** 7.5 High\n- **beautifulsoup4 version in layer:** 4.15.0 (latest - no update needed)\n\n**## Requested Change**\nUpdate the soupsieve dependency from **3.0.4** → **4.0** in the managed Lambda layer for Python 3.12.\n\n**## Justification**\n1. **Security:** soupsieve 3.0.4 carries a 7.5 High severity vulnerability. Version 4.0 reduces this to 5.3 Medium.\n2. **Compatibility:** soupsieve 4.0 supports Python ≥ 3.10, so it is fully compatible with the Python 3.12 runtime.\n3. **User impact:** Users relying on the managed layer cannot easily upgrade individual dependencies without creating custom layers. Many users (including myself) are unable to change the Python runtime due to other dependency constraints, so we depend on the managed layer being kept up to date.\n\n**## Environment**\n- **Runtime:** Python 3.12\n- **Region:** ca-central-1\n- **AWS SDK for pandas version:** 3.17.0 (as bundled in the managed layer)\n- **Layer version:** 32\n\n**## Additional Context**\nThe current managed layer (version 32) still bundles soupsieve 3.0.4 despite the availability of soupsieve 4.0. A layer update that includes the soupsieve 4.0 dependency bump would address the high severity vulnerability for users relying on the managed layer.",
+ "comments": [
+  {
+   "author": "hannahbrown7",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "It would be great if this change could be implemented asap please, is it being actively worked on? "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

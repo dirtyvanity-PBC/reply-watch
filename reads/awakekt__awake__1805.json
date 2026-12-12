@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/awakekt/awake/issues/1805",
+ "repo": "awakekt/awake",
+ "number": 1805,
+ "title": "Detail levels and animation rate: a per-entity pin that keeps chosen entities at full detail",
+ "state": "open",
+ "author": "ronjunevaldoz",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "priority: P3",
+   "by": "ronjunevaldoz"
+  },
+  {
+   "name": "area: render",
+   "by": "ronjunevaldoz"
+  },
+  {
+   "name": "area: scene",
+   "by": "ronjunevaldoz"
+  },
+  {
+   "name": "type: feature",
+   "by": "ronjunevaldoz"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nCore has two ways to spend less on what is far from the camera, and both decide by camera distance alone:\n\n- **Mesh detail levels**: `LodGroup`, picked each frame by `LodSelectionPass` from the group's thresholds and the lens.\n- **Animation update rate**: `AnimationUpdateRate.intervalFor(cameraDistance)`, which poses a far skinned model less often.\n\nNeither can say \"never reduce this one\". A consumer therefore can't tighten either for a crowd without also degrading the entities a player is looking at:\n\n- A third-person camera zooms out. The player's own character is then tens of metres from the camera and falls into the same band as the crowd around it.\n- So does whatever the player has targeted, a party member, or a mount.\n\nA private consumer pack shows the cost of that. It sets its animation band's near distance to 100 m, on purpose, so that nothing in sight steps at a reduced rate when the camera is zoomed out. The result is that a town crowd is posed at full rate every frame, which is that pack's largest remaining frame cost in crowded areas on the web.\n\nThe render quality presets (`RenderQuality`: Auto, High, Balanced, Performance) don't help here either. They scale the resolution of the whole 3D scene (`Renderer.renderScale`), so the player's character blurs with everything else, and they change nothing about detail levels or animation rate.\n\n## Proposal\n\nThree parts, each usable without the others.\n\n- [ ] **A per-entity detail pin.** In #1842 (open): `DetailPin`, an `EcsTag` with a `detail_pin` scene component. Was: one small component (working name `DetailPin`) that marks an entity as always full detail. `LodSelectionPass` selects level 0 for a pinned group and for its followers. `AnimationSystem` poses a pinned model every frame. It is data on the entity, so a game adds and removes it as the target or party changes, and a scene document can carry it.\n- [ ] **The pin reaches attached entities.** In #1842 (open): through enabled `SocketAttachmentComponent`s, up to four attachments deep, for detail levels and the animation rate. An entity attached to a pinned one (a socket attachment such as a weapon, or a rider and its mount) is treated as pinned, so a pinned character doesn't hold a full-detail body with a reduced weapon.\n- [ ] **Quality presets can tighten detail, not only resolution.** A preset carries a detail scale that multiplies the detail-level thresholds and the animation band, with pinned entities exempt. Core ships the mechanism and a neutral default of 1 for every preset; the distances and the per-preset scale stay the consumer's to tune, as the animation rate's do today.\n\n## Where it lives\n\n- The selection rule (pinned means level 0, pinned means interval 0) belongs with the feature code: `core.lod.LodSelector` and the animation rate, outside `awake/scene/`.\n- `awake:scene:*` holds only the component, its schema and binding, and the systems that read it (`verifyFeatureLayering`).\n\n## Acceptance\n\n- A pinned `LodGroup` far beyond its last threshold draws level 0; an unpinned one beside it draws its far level. Covered by a test beside the existing detail-level selection tests.\n- A pinned skinned model beyond the animation band's far distance is posed every frame; an unpinned one is held. Covered beside `AnimationUpdateRateSystemTest`.\n- Selection stays allocation-free with pins present.\n- [ ] A measurement on the crowd fixture: frame cost with a tight band and N pinned entities, against today's wide band, recorded here before the defaults are chosen. Not in #1842, which claims no frame-rate change.\n\n## Not proposed\n\nDrawing pinned entities in a second full-resolution pass over a reduced-resolution scene. The depth buffers of the two resolutions don't match at silhouettes, and the seams cost more than the gain. A consumer that wants a sharp player keeps resolution up and reduces detail elsewhere, which this issue makes possible.\n\n## Existing work this builds on\n\n\"Mesh LOD: distance-based LOD groups and cook-time simplification\", \"AnimationSystem poses every skinned model at full rate regardless of distance\" and \"Project runtime: let a game set the skinned animation update rate\", all closed.\n",
+ "comments": [
+  {
+   "author": "ronjunevaldoz",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-20",
+   "body": "Measured before building, on a private consumer pack's crowd, JVM, `AnimationSystem.update` alone (clip sampling and joint palettes), 1,800 frames, three rounds:\n\n| Crowd within 60 m | Band | ms per frame | Poses per frame |\n|---|---|---|---|\n| 50 characters + 20 creatures | near 100 m / far 150 m | 0.355 | 70 of 71 |\n| 50 + 20 | near 12 m / far 40 m | 0.108 | 20.5 of 71 |\n| 100 + 20 | near 100 m / far 150 m | 0.671 | 120 of 121 |\n| 100 + 20 | near 12 m / far 40 m | 0.191 | 36.2 of 121 |\n\nSo the tight band a pin would allow saves about 0.25 ms a frame at 50 characters and 0.48 ms at 100: 1.5% and 2.9% of a 16.7 ms frame. Allocation is 0 B a frame in every case.\n\nNot measured: wasm (the JVM figure is a lower bound), palette upload, GPU skinning and drawing, none of which the band changes. The crowd was spread evenly over the disc; a crowd bunched near the camera saves less.\n\nConclusion: the animation-rate half of this issue is a small gain, not a reason to build the pin now. The pin stays worth having for mesh detail levels and for correctness when the camera is zoomed out, at low priority. A crowd's cost is elsewhere and should be found by a profile of the crowded frame first.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/awakekt/awake/pull/1842",
+   "title": "feat(scene): a detail pin that keeps chosen entities at full detail",
+   "state": "closed",
+   "author": "ronjunevaldoz",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/aws/aws-cdk/issues/39885",
+ "repo": "aws/aws-cdk",
+ "number": 39885,
+ "title": "aws-lambda: support service-managed Elastic IP addresses on NetworkConnector",
+ "state": "open",
+ "author": "aqoshi",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "p2",
+   "by": "alvazjor"
+  },
+  {
+   "name": "feature-request",
+   "by": "aqoshi"
+  },
+  {
+   "name": "@aws-cdk/aws-lambda",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "mixins",
+   "by": "kumsmrit"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\n  ### Describe the feature\n\n  Support `ElasticIpConfiguration` (`Type: ServiceManaged`) on the `NetworkConnector` L2 in `aws-lambda`.\n\n  ### Use Case\n\n  Lambda network connectors can assign a service-managed Elastic IP address to each connector network interface, so Lambda MicroVMs and Web Functions reach the internet through the VPC's internet gateway as an alternative to a NAT gateway. The L1 (`CfnNetworkConnector`) supports it as of\n  2.278.0, but the L2 has no option for it, and the operator role also needs Elastic IP permissions that the default managed policy doesn't include.\n\n  ### Proposed Solution\n\n  Add `elasticIpConfiguration` to `NetworkConnectorConfiguration.vpcEgress()`, add the Elastic IP permissions to the operator role when enabled, and order the connector after the VPC's internet gateway attachment.\n\n  ### Other Information\n\n  PR: https://github.com/aws/aws-cdk/pull/39884\n\n  ### Acknowledgements\n\n  - [x] I may be able to implement this feature request\n  - [x] This feature might incur a breaking change\n\n  ### AWS CDK Library version (aws-cdk-lib)\n\n  2.278.0\n\n  ### AWS CDK CLI version\n\n  N/A\n\n  ### Environment details (OS name and version, etc.)\n\n  N/A\n\n### Use Case\n\nLambda network connectors support service-managed Elastic IP addresses (ElasticIpConfiguration with Type: ServiceManaged), which let Lambda MicroVMs and Web Functions reach the internet through the VPC's internet gateway as an alternative to a NAT gateway. The L1 CfnNetworkConnector supports it as of 2.278.0, but the NetworkConnector L2 has no option for it. Using it today means dropping to the L1 or an escape hatch, writing the operator role's Elastic IP permissions by hand (the AWSLambdaNetworkConnectorOperatorPolicy managed policy doesn't include them), and adding the dependency on the VPC's internet gateway attachment yourself.\n\n### Proposed Solution\n\nAdd an `elasticIpConfiguration` option to `NetworkConnectorConfiguration.vpcEgress()`:\n\n  ```ts\n  new lambda.NetworkConnector(this, 'Connector', {\n    configuration: lambda.NetworkConnectorConfiguration.vpcEgress({\n      computeType: lambda.NetworkConnectorComputeType.WEB_FUNCTION,\n      vpc,\n      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },\n      securityGroups: [securityGroup],\n      elasticIpConfiguration: {\n        type: lambda.NetworkConnectorElasticIpType.SERVICE_MANAGED,\n      },\n    }),\n  });\n  ```\n\n  With `SERVICE_MANAGED`, the construct:\n  - Renders `VpcEgressConfiguration.ElasticIpConfiguration`.\n  - Adds `ec2:AllocateAddress` and `ec2:AssociateAddress` (scoped to the connector's tagged addresses and its network interfaces) to the operator role it creates, or to a provided role defined in the app. For an imported role, it warns instead.\n  - Orders the connector after the VPC's internet gateway attachment when the VPC is defined in the app, since the service rejects the create with `InternetGatewayNotAttached` otherwise.\n\n  Implementation: (https://github.com/aws/aws-cdk/pull/39884\n\n### Other Information\n\n_No response_\n\n### Acknowledgements\n\n- [x] I may be able to implement this feature request\n- [x] This feature might incur a breaking change\n\n### AWS CDK Library version (aws-cdk-lib)\n\n2.278.0\n\n### AWS CDK CLI version\n\n2.1148.1 (build fcf5e34)\n\n### Environment details (OS name and version, etc.)\n\nAmazon Linux 2, Linux 5.10, Node.js 20.19.5",
+ "comments": [
+  {
+   "author": "alvazjor",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-24",
+   "body": "Hi @aqoshi,\n\n```\n┌────────────────────────────────────────────────────────┐\n│ 🔴 Reported State                                      │\n│ NetworkConnector L2 has no option for                  │\n│ ElasticIpConfiguration (ServiceManaged)                │\n└────────────────────────────┬───────────────────────────┘\n                             │\n                             ▼\n┌────────────────────────────────────────────────────────┐\n│ 🔍 Root Cause                                          │\n│ vpcEgress() _render() never emits it; no EIP           │\n│ IAM perms or IGW-attachment ordering                   │\n│ aws-lambda/lib/network-connector.ts L155-L162          │\n└────────────────────────────┬───────────────────────────┘\n                             │\n                             ▼\n┌────────────────────────────────────────────────────────┐\n│ 🟢 Suggested Fix                                       │\n│ Mixin workaround today; native                         │\n│ elasticIpConfiguration via PR #39884                   │\n└────────────────────────────────────────────────────────┘\n```\n\nThanks for the detailed request and for already opening #39884!\n\nI was able to confirm the gap on `aws-cdk-lib@2.278.0` with a synth-only app. `CfnNetworkConnector.VpcEgressConfigurationProperty.elasticIpConfiguration` exists at L1, but [`NetworkConnectorConfiguration.vpcEgress()`](https://github.com/aws/aws-cdk/blob/b74b07e25dd8946d7c9d23e6c431c984eb60fa96/packages/aws-cdk-lib/aws-lambda/lib/network-connector.ts#L122) only renders subnets, security groups, protocol and compute type:\n\nhttps://github.com/aws/aws-cdk/blob/b74b07e25dd8946d7c9d23e6c431c984eb60fa96/packages/aws-cdk-lib/aws-lambda/lib/network-connector.ts#L155-L162\n\nThe operator role the construct creates only gets the `AWSLambdaNetworkConnectorOperatorPolicy` managed policy:\n\nhttps://github.com/aws/aws-cdk/blob/b74b07e25dd8946d7c9d23e6c431c984eb60fa96/packages/aws-cdk-lib/aws-lambda/lib/network-connector.ts#L378-L388\n\n**Workaround until the L2 supports it:** you can use the L1 property Mixin from `@aws-cdk/cfn-property-mixins` (version 2.278.0 includes `ElasticIpConfiguration`) and add the permissions and ordering yourself. I synthesized this and it emits `ElasticIpConfiguration: { Type: ServiceManaged }` while keeping the rest of the L2 output:\n\n```ts\nimport { Validations } from 'aws-cdk-lib';\nimport { CfnNetworkConnectorPropsMixin } from '@aws-cdk/cfn-property-mixins/aws-lambda';\n\nconst operatorRole = new iam.Role(this, 'OperatorRole', {\n  assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),\n});\n// Scope these down as described in the Lambda Developer Guide\noperatorRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['ec2:AllocateAddress', 'ec2:AssociateAddress'],\n  resources: ['*'],\n}));\n\nconst connector = new lambda.NetworkConnector(this, 'Connector', {\n  operatorRole, // the L2 still attaches the managed policy to it\n  configuration: lambda.NetworkConnectorConfiguration.vpcEgress({\n    computeType: lambda.NetworkConnectorComputeType.WEB_FUNCTION,\n    vpc,\n    vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },\n    securityGroups: [securityGroup],\n  }),\n});\n\nconnector.with(new CfnNetworkConnectorPropsMixin({\n  configuration: {\n    vpcEgressConfiguration: {\n      elasticIpConfiguration: { type: 'ServiceManaged' },\n    },\n  },\n}));\n\n// Create the connector after the public routes (which depend on the IGW attachment)\n// and after the role's inline policy\nconnector.node.addDependency(\n  vpc.selectSubnets({ subnetType: ec2.SubnetType.PUBLIC }).internetConnectivityEstablished,\n  operatorRole,\n);\n\n// The bundled template-validation schema doesn't know ElasticIpConfiguration yet\nValidations.of(this).acknowledge({\n  id: 'CloudFormation-Validate::F3002',\n  reason: 'ElasticIpConfiguration is newer than the bundled schema',\n});\n```\n\nOne thing I noticed: `vpc.internetConnectivityEstablished` alone only made the connector depend on the `AWS::EC2::InternetGateway`, not on the `VPCGatewayAttachment`. That's why the snippet depends on the public subnets' connectivity instead. Your PR already targets the attachment, which in my opinion is the right call.\n\nYour proposed design (mirroring the CFN shape, adding the permissions only for `SERVICE_MANAGED`, warning for imported roles) looks reasonable to me, and the maintainers will review the details on the PR. One small suggestion: add `Closes #39885` to the PR description so the bot links the two, as it pointed out on the PR.\n\n---\n\n_This response was generated automatically by our issue triage automation and may contain mistakes._\n\n_Please react with 👍 or 👎 to let us know if this response was helpful!_\n\n_Thank you for helping improve CDK! 🙌_"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/39884",
+   "title": "feat(lambda): support service-managed Elastic IP addresses on NetworkConnector",
+   "state": "open",
+   "author": "aqoshi",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

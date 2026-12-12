@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/authpass/authpass/issues/469",
+ "repo": "authpass/authpass",
+ "number": 469,
+ "title": "Cloud storage credentials are stored without an explicit keychain accessibility class",
+ "state": "open",
+ "author": "hpoul",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hpoul"
+  }
+ ],
+ "assignees": [],
+ "body": "`getStorage` is called with `authenticationRequired: false` for the cloud provider credentials (`authpass/lib/cloud_storage/cloud_storage_helper.dart:22-26`) and for the AuthPass Cloud token (`authpass/lib/bloc/authpass_cloud_bloc.dart:135-139`).\n\nWith that option the Darwin implementation sets neither `kSecAttrAccessControl` nor `kSecAttrAccessible` (`deps/biometric_storage/darwin/biometric_storage/Sources/biometric_storage/BiometricStorageImpl.swift:275-298`), so the item takes the keychain default. Apple documents that default as `kSecAttrAccessibleWhenUnlocked` — notably not a `ThisDeviceOnly` variant — which puts these items in an encrypted device backup and makes them restorable onto a different device.\n\nQuick unlock, by contrast, gets `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` together with `.biometryCurrentSet`, so the inconsistency is within the app's own usage of the same plugin.\n\nOn Android the same flag yields a keystore key with no user-authentication binding (`deps/biometric_storage/android/src/main/kotlin/design/codeux/biometric_storage/BiometricStorageFile.kt:56`).\n\nThese are OAuth tokens for the storage account rather than vault credentials, so they are worth less than the database itself — but they are long-lived and they grant access to the stored file.\n\n### Suggested fix\n\nPass explicit `StorageFileInitOptions` with a `ThisDeviceOnly` accessibility for these items.\n\nThis needs a decision about device migration before it ships: today a user who restores onto a new device finds their cloud connections intact, and after the change they would have to re-authenticate each provider. That may well be the right trade, but it should be a deliberate one rather than a surprise in a release.\n\n### Not verified\n\nThe \"Apple default is `WhenUnlocked`\" half is from Apple's documentation, not read out of this repository. Worth confirming directly before acting.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

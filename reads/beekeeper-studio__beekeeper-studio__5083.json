@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/beekeeper-studio/beekeeper-studio/issues/5083",
+ "repo": "beekeeper-studio/beekeeper-studio",
+ "number": 5083,
+ "title": "BUG: Cassandra/ScyllaDB: decimal, varint and duration values show as raw driver JSON in query results (and float shows 3.140000104904175)",
+ "state": "open",
+ "author": "rathboma",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-14",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rathboma"
+  },
+  {
+   "name": "automated-qa",
+   "by": "not-night-but"
+  }
+ ],
+ "assignees": [],
+ "body": "Found in the 2026-11-14 daily release QA (Cassandra day). Version: **6.2.2**, Linux AppImage, free trial active, server `cassandra:latest`. Only tested on Cassandra; ScyllaDB shares the client class so it very likely behaves the same (not tested).\n\n## Problem\n`SELECT *` on a table with the less common CQL scalar types renders three of them as the driver's internal object serialised to JSON, so the real value cannot be read in the grid (or copied/exported from it):\n\n| CQL type | Value in cqlsh | Shown in Beekeeper Studio |\n|---|---|---|\n| `decimal` | `12345.6789` | `{\"_intVal\":{\"bits_\":[123456789],\"sign_\":0},\"_scale\":4}` |\n| `varint` | `123456789012345678901234567890` | `{\"bits_\":[1312754386,-1015815954,-1897328650,1],\"sign_\":0}` |\n| `duration` | `1h30m` | `{\"months\":0,\"days\":0,\"nanoseconds\":{\"low\":1226108928,\"high\":1257,\"unsigned\":false}}` |\n| `float` | `3.14` | `3.140000104904175` (float widened to double; the value in cqlsh is `3.14`) |\n\nEverything else in the same row looked right: `uuid`, `timeuuid`, `bigint` (`9007199254740993`, no precision loss), `blob` (`cafebabe`), `inet`, `date`, `time`, `timestamp`, `boolean`, `map<text,int>`, `set<text>`, `list<int>`.\n\n## Cause\n`convertScalar()` in `apps/studio/src-commercial/backend/lib/db/clients/cassandra/valueConverter.ts` handles bigint, timestamp, time/date, uuid/timeuuid and inet, and returns everything else unchanged (`default: return value`). `BigDecimal`, `Integer` (varint) and `Duration` from `cassandra-driver` are class instances, so they reach the renderer as their raw internals. They need `toString()` (and float needs a shortest-representation conversion, e.g. `Number(value.toPrecision(7))`).\n\n## Steps to reproduce\n1. Run Cassandra and create the table:\n```\ncreate table store.types_t (id int primary key, d decimal, v varint, du duration, f float);\ninsert into store.types_t (id,d,v,du,f) values (1, 12345.6789, 123456789012345678901234567890, 1h30m, 3.14);\n```\n2. Connect from Beekeeper Studio (Cassandra, localhost:9042, Local Data Center `datacenter1`), select keyspace `store`.\n3. In a query tab run `SELECT * FROM store.types_t;`.\n4. Look at columns `d`, `v`, `du`, `f`.\n\nReproduced twice (query tab; the same conversion code backs the table data tab).\n\n## Expected\n`12345.6789`, `123456789012345678901234567890`, `1h30m` (or an ISO-8601 duration), `3.14`.\n\n## Actual\nRaw JSON objects for decimal/varint/duration, and a widened double for float. Editing such cells from the data tab is not possible in a meaningful way either.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/beekeeper-studio/beekeeper-studio/pull/5102",
+   "title": "Convert Cassandra decimal, varint, duration and float values for the grid",
+   "state": "open",
+   "author": "chmolto",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/beekeeper-studio/beekeeper-studio/pull/5251",
+   "title": "build(deps): bump mongodb from 6.21.0 to 7.9.0",
+   "state": "open",
+   "author": "dependabot[bot]",
+   "merged": false,
+   "updated": "2026-12-11",
+   "head": "beekeeper-studio:dependabot/npm_and_yarn/mongodb-7.9.0"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

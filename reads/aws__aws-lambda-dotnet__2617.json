@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/aws/aws-lambda-dotnet/issues/2617",
+ "repo": "aws/aws-lambda-dotnet",
+ "number": 2617,
+ "title": "Durable execution: pause the execution from a retry decision",
+ "state": "open",
+ "author": "ParidelPooya",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "dscpinheiro"
+  },
+  {
+   "name": "durable-functions",
+   "by": "dscpinheiro"
+  }
+ ],
+ "assignees": [],
+ "body": "Add pause from a retry decision to `Amazon.Lambda.DurableExecution`, as in the JavaScript, Python, Go and Rust durable execution SDKs.\n\n## What to add\n\n- An optional `Pause` field on the retry decision. When the step retries and `Pause` is true, the SDK pauses the execution.\n- A `PauseEvery` option on the retry strategy helper. It sets `Pause` when `attempt % PauseEvery == 0`. It keeps the configured jitter.\n- The order: save the RETRY checkpoint, call `PauseDurableExecution`, then end the invocation.\n- The `ClientToken` for the pause call includes the execution ARN, the step id and the attempt.\n- If the pause call fails, the step retries as usual and the SDK logs a warning.\n- `Amazon.Lambda.DurableExecution.Testing` can pause and resume an execution.\n- Docs on the permissions: `lambda:PauseDurableExecution` for the function role, and `kms:Decrypt` when a customer managed key protects the execution.\n\n## Why\n\nCustomers ask how to redrive a failed execution from where it failed. With this feature, a step pauses instead of failing. The customer fixes the cause, then calls `ResumeDurableExecution`. The execution continues from the paused step.\n\n## References\n\n- JavaScript: aws/aws-durable-execution-sdk-js#1253\n- Python: aws/aws-durable-execution-sdk-python#961\n- Go: aws/aws-durable-execution-sdk-go#190\n- Rust: aws/aws-durable-execution-sdk-rust#214\n- Docs: aws/aws-durable-execution-docs#317",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

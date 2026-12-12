@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/beekeeper-studio/beekeeper-studio/issues/5082",
+ "repo": "beekeeper-studio/beekeeper-studio",
+ "number": 5082,
+ "title": "BUG: Cassandra/ScyllaDB: table export writes uuid columns as `\"\"\"uuid\"\"\"` in CSV and as a raw Buffer object in JSON",
+ "state": "open",
+ "author": "rathboma",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-14",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rathboma"
+  },
+  {
+   "name": "automated-qa",
+   "by": "not-night-but"
+  }
+ ],
+ "assignees": [],
+ "body": "Found in the 2026-11-14 daily release QA (Cassandra day). Version: **6.2.2**, Linux AppImage, free trial active, server `cassandra:latest`. Only tested on Cassandra; ScyllaDB shares the same cursor code so it very likely behaves the same (not tested). Related to the empty-first-record bug in #5081 (same cursor, separate defect).\n\n## Problem\nExporting a table with a `uuid` column writes the value in a driver-internal form instead of the UUID string:\n\n**CSV** (right-click table > Export To File, CSV): the cell is JSON-stringified and then CSV-escaped, so it is wrapped in literal quotes:\n```\n\"\"\"c9d93d03-8770-4524-994f-61fa454d2c62\"\"\",plain,2026-11-14T11:20:35.222Z\n```\nA CSV parser gives the value `\"c9d93d03-8770-4524-994f-61fa454d2c62\"` (with the quote characters as part of the data), so the file cannot be re-imported or joined on id without cleaning.\n\n**JSON**: the id becomes the raw driver object:\n```\n{\"id\":{\"buffer\":{\"type\":\"Buffer\",\"data\":[201,217,61,3,135,112,69,36,153,79,97,250,69,77,44,98]}},\"alpha\":\"plain\",...}\n```\n\nThe same table shown in the grid (query result or table data tab) and exported through **Download as CSV** from a query result displays/exports `c9d93d03-8770-4524-994f-61fa454d2c62` correctly, so only the table-export cursor path is affected. Multi-table **Tools > Export Data** has the same output.\n\n## Cause\n`CassandraCursor.start()` (`apps/studio/src-commercial/backend/lib/db/clients/cassandra/CassandraCursor.ts`) pushes raw driver values (`row[k]`) into the buffer. The non-streaming query path runs values through `convertValueByType()` (`cassandra/valueConverter.ts`), which turns `Uuid`, `Long`, `InetAddress` etc. into plain values, but the cursor never does. Other driver types are probably affected too (see the decimal/varint/duration issue filed from the same run).\n\n## Steps to reproduce\n1. Run Cassandra, create `create table store.qa_items (id uuid primary key, alpha text);` and `insert into store.qa_items (id, alpha) values (uuid(), 'plain');`\n2. Connect from Beekeeper Studio (Cassandra, localhost:9042, Local Data Center `datacenter1`), select keyspace `store`.\n3. Right-click `qa_items` > **Export To File**, format CSV, **Run**; repeat with format JSON.\n4. Open the files.\n\nReproduced every time (CSV, JSON, multi-table export CSV).\n\n## Expected\n`c9d93d03-8770-4524-994f-61fa454d2c62` as a plain string in both formats.\n\n## Actual\n`\"\"\"c9d9...\"\"\"` (CSV) and a Buffer object (JSON).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/beekeeper-studio/beekeeper-studio/pull/5096",
+   "title": "Convert Cassandra values in the export cursor like query results",
+   "state": "open",
+   "author": "chmolto",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}
