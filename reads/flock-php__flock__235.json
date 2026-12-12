@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/flock-php/flock/issues/235",
+ "repo": "flock-php/flock",
+ "number": 235,
+ "title": "Allow FrankenPHP Worker mode without Laravel Octane",
+ "state": "open",
+ "author": "donnysim",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "onairmarc"
+  }
+ ],
+ "assignees": [],
+ "body": "### The problem\n\nThe FrankenPHP worker mode currently is strictly limited to Laravel Octane and does not work with anything else.\n\n### The solution you'd like\n\nAllow enabling Worker mode as a separate option that just adds the `worker` to the Caddyfile phpserver section. For example Symfony should work with worker mode OOB, but it needs the `worker` line pointing to the worker file (which in Symfony it would just be the same `./public/index.php` as Symfony works with it OOB), but the Caddyfile is rewritten on every Franken restart so it is never kept.\n\n### Alternatives you've considered\n\nRethink Caddyfile generation so that it is not constantly being rewritten from scratch so that we can also configure the site properly if needed. The `flock.yml` - `caddyfile` directive reaches only the Flock front web server, not the FrankenPHP processes which still results in `worker` mode not working.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "elhoceyne/flock",
+   "pushed": "2026-12-05",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:13Z"
+}

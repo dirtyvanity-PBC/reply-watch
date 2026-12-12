@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/fluentmigrator/fluentmigrator/issues/2484",
+ "repo": "fluentmigrator/fluentmigrator",
+ "number": 2484,
+ "title": "AsVector<float>, AsVector<Half> data types and ITypeMap values (for ML embeddings)",
+ "state": "open",
+ "author": "jzabroski",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "jzabroski"
+  }
+ ],
+ "assignees": [],
+ "body": "In .NET, SQLServer supports `SqlVector<float>` and `SqlVector<Half>` in Microsoft.Data.SqlClient 8.0.0. PostgreSQL relies on the Pgvector.Vector type via Npgsql, while MySQL lacks a standard native C# vector struct in its open-source drivers and instead uses binary byte arrays (byte[]) or JSON strings (string) alongside SQL conversion functions.\n\n### .NET Driver & Type Comparison\n\n\nFeature\tSQL Server\tPostgreSQL (pgvector)\tMySQL 9.0+\nDatabase Column Type\tvector(n)\tvector(n), halfvec(n)\tVECTOR(n)\nPrimary .NET Type\tSqlVector<float> / SqlVector<Half>\tPgvector.Vector / Pgvector.HalfVector\tbyte[] or string (no standard OSS struct)\nWire Serialization\tBinary (TDS 7.4+)\tBinary (via UseVector())\tBinary (TO_VECTOR) or JSON text (STRING_TO_VECTOR)\nPrimary NuGet Packages\tMicrosoft.Data.SqlClient (6.1+)\tPgvector, Pgvector.EntityFrameworkCore, Pgvector.Dapper\tMySqlConnector or MySql.Data\n\n\n#### PostgreSQL (Pgvector)\n\nPostgreSQL handles vectors through the pgvector extension, which has first-class binary wire support in C# via the pgvector-dotnet ecosystem. [1] (https://github.com/pgvector/pgvector-dotnet), [2] (https://www.tinybird.co/blog/postgres-vs-mysql)\n• C# Types: Pgvector.Vector (for float32), Pgvector.HalfVector (for float16), and Pgvector.SparseVector. [1] (https://context7.com/websites/deepwiki_pgvector_pgvector-dotnet)\n• Npgsql Setup: Call .UseVector() on your NpgsqlDataSourceBuilder to register binary serialization over the PostgreSQL wire protocol. [1] (https://learn.microsoft.com/en-us/semantic-kernel/concepts/vector-store-connectors/out-of-the-box-connectors/postgres-connector), [2] (https://milanjovanovic.tech/blog/getting-started-with-pgvector-in-dotnet-for-simple-vector-search)\n• ORM Support:\n\t• EF Core: Use Pgvector.EntityFrameworkCore and call .UseVector() inside UseNpgsql(...). Properties map directly to Vector with [Column(TypeName = \"vector(1536)\")].\n\t• Dapper: Use Pgvector.Dapper and register SqlMapper.AddTypeHandler(new VectorTypeHandler()). [1] (https://milanjovanovic.tech/blog/getting-started-with-pgvector-in-dotnet-for-simple-vector-search), [2] (https://github.com/pgvector/pgvector-dotnet), [3] (https://learn.microsoft.com/en-us/semantic-kernel/concepts/vector-store-connectors/out-of-the-box-connectors/postgres-connector)\n\n#### MySQL (MySQL 9.0+ / HeatWave)\n\nMySQL introduced the native VECTOR(n) column type in MySQL 9.0, but neither Oracle's official MySql.Data nor the open-source MySqlConnector / Pomelo EF Core providers include a built-in C# Vector type yet. [1] (https://github.com/PomeloFoundation/Pomelo.EntityFrameworkCore.MySql/issues/1999)\n• Standard C# Approach (Binary or String):\n\t• Binary transport (Recommended for performance): Serialize a float[] into a little-endian byte[] (Buffer.BlockCopy) and pass it into MySQL's TO_VECTOR(@bytes) function (or read it back using FROM_VECTOR(col)).\n\t• Text transport: Pass a JSON array string (\"[0.1, 0.2, 0.3]\") into STRING_TO_VECTOR(@json) and read it back via VECTOR_TO_STRING(col). [1] (https://docs.devart.com/dotconnect/mysql/VectorFloat.html)\n• Commercial Exception: Devart's commercial dotConnect for MySQL driver provides a proprietary MySqlFloatVector struct for ADO.NET and EF Core. [1] (https://docs.devart.com/dotconnect/mysql/VectorFloat.html), [2] (https://docs.devart.com/dotconnect/mysql/VectorFloatEFCore.html)\n• Database Engine Caveat: In standard MySQL 9.x Community and Enterprise editions, VECTOR columns can store data, but vector indexes and distance functions (DISTANCE() / VECTOR_DISTANCE()) are restricted to MySQL HeatWave on OCI and MySQL AI. ",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:13Z"
+}

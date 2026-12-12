@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/fluentmigrator/fluentmigrator/issues/2481",
+ "repo": "fluentmigrator/fluentmigrator",
+ "number": 2481,
+ "title": "ADR: SDK: Generate c#/TypeScript models from .sql SourceModel",
+ "state": "open",
+ "author": "jzabroski",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "jzabroski"
+  }
+ ],
+ "assignees": [],
+ "body": "[SqlSource](https://github.com/mbcrawfo/SqlSource) is pretty neat. I was also unaware of sqlc/sqlx that inspired it. I'm currently working on adding an Sdk feature to FluentMigrator that allows \"bring your own source control model\". The idea is to subsumed Flyway, Dacpac/Bacpac, dbt, Ready2Roll, Roundhouse and other source control models into the FluentMigrator approach. This would allow agents to more easily port Java or Python applications to .NET, as well as help people stranded by Microsoft on old DacPac configurations now that it mainly supports only Fabric (or so I understand). It also would allow people to save money by not paying Red-Gate for SQL Source Control, at least potentially. \n\nAs I see it:\n\nSqlSource, sqlc and sqlx expand the frontier of what may be possible. For example, post MSBuild `dbmigrate`, I could have `AfterTargets=DbMigrate` to run `GenerateModelsFromSourceModel`.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:13Z"
+}

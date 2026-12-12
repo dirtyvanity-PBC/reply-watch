@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/flock-php/flock/issues/233",
+ "repo": "flock-php/flock",
+ "number": 233,
+ "title": "Add Rust and Go toolchain management to the Settings UI",
+ "state": "open",
+ "author": "vladimir-kuzn",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "onairmarc"
+  }
+ ],
+ "assignees": [],
+ "body": "### The problem\n\nFlock now supports Laravel for Rust, and Laravel for Go support has already been merged into the main branch (#231).\n\nHowever, unlike PHP and Node.js, Rust toolchain management is not exposed in the Settings UI. Users currently need to use the CLI to check whether Rust is installed, view its version, or install and update it.\n\nThe same limitation appears to apply to the upcoming Go integration.\n\nThis makes these features less discoverable and creates an inconsistent experience when managing development environments in Flock.\n\n### The solution you'd like\n\nAdd dedicated Rust and Go sections to the Settings UI, consistent with the existing PHP and Node.js sections.\n\nEach section could provide:\n- Current toolchain installation status.\n- Installed and latest available versions.\n- Toolchain provider (Flock-managed or externally installed).\n- Installation and update actions for Flock-managed toolchains.\n- Installation path, with an option to copy it for IDE configuration.\n- Installation and update progress, including error messages.\nIt would also be useful to display the installed Laravel CLI version and indicate whether it is managed by Flock.\n\nThe existing on-demand installation behavior should remain unchanged. The graphical interface would simply provide an additional way to discover and manage these features.\n\nThere is no need to introduce multiple-version management for Rust or Go as part of this feature.\n\nIdeally, this functionality should be available consistently across macOS, Windows, and Linux.\n\n### Alternatives you've considered\n\nThe existing CLI commands already provide the essential functionality:\n- `flock rust install`\n- `flock rust list`\n- `flock go install`\n- `flock go list`\nHowever, exposing these capabilities in the graphical interface would improve discoverability, usability, and consistency with the existing PHP and Node.js integration.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "elhoceyne/flock",
+   "pushed": "2026-12-05",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:13Z"
+}

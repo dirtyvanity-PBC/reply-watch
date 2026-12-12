@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/fluent/fluent-plugin-opensearch/issues/215",
+ "repo": "fluent/fluent-plugin-opensearch",
+ "number": 215,
+ "title": "opensearch_data_stream: retry temporary bulk item failures instead of sending them to @ERROR",
+ "state": "open",
+ "author": "Watson1978",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Watson1978"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\n`opensearch_data_stream` sends every failed bulk item to `@ERROR`, except `409`. This includes temporary failures such as `503 unavailable_shards_exception`. The record is not sent again, so it is lost unless the `@ERROR` label sends it back to the output.\n\nhttps://github.com/fluent/fluent-plugin-opensearch/blob/0ba12d5/lib/fluent/plugin/out_opensearch_data_stream.rb#L232-L244\n\nThe regular `opensearch` output handles failed items with `OpenSearchErrorHandler`. It retries some of them, and `400` items go to `@ERROR`.\n\nhttps://github.com/fluent/fluent-plugin-opensearch/blob/0ba12d5/lib/fluent/plugin/opensearch_error_handler.rb#L152-L180\n\nI checked this on 0ba12d5 with a fake OpenSearch server. It returned `503 unavailable_shards_exception` for a document once, and `201` after that.\n\n- `@type opensearch`: the item was retried in the next flush and indexed.\n- `@type opensearch_data_stream`: the item went to `@ERROR` and was not sent again.\n\nUsers may route `@ERROR` back to the same output to get these retries. Then items that always fail, such as `400 mapper_parsing_exception`, loop forever (#214).\n\n### Describe the solution you'd like\n\nRetry temporary item failures in `opensearch_data_stream`, and send only permanent failures such as `400` to `@ERROR`.\n\nWe should decide how to handle `429 rejected_execution_exception` first. The regular output does not retry only that item. This type is in the default `unrecoverable_error_types`, so the error handler raises `OpenSearchRequestAbortError`. `send_bulk` turns it into `RecoverableRequestFailure`, and Fluentd retries the whole chunk.\n\nhttps://github.com/fluent/fluent-plugin-opensearch/blob/0ba12d5/lib/fluent/plugin/out_opensearch.rb#L1307-L1324\n\nI checked this with the same fake server. A chunk had one good item and one item that always got `429`.\n\n- `@type opensearch`: both items were sent again on every retry, and the chunk stayed in the buffer after a restart. Without an `_id`, the good item would be indexed again each time.\n- `@type opensearch_data_stream`: the good item was indexed once, and only the `429` item went to `@ERROR`.\n\nSo reusing the regular output's logic as is would change the effect of one `429` item from one record to the whole chunk.\n\n### Describe alternatives you've considered\n\nKeep the current behavior and document it. Users must then write an `@ERROR` label that retries only some errors, and that is easy to get wrong.\n\n### Additional context\n\nFound while triaging #214. In 1.1.5 and earlier, failed items were only logged and dropped. #175 started sending them to `@ERROR` in 1.1.6.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:13Z"
+}
