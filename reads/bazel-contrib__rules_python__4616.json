@@ -5,9 +5,9 @@
  "title": "feat(runfiles): add the bazel_runfiles import name to the bazel-runfiles wheel",
  "state": "open",
  "author": "dirtyvanity",
- "assoc": "NONE",
+ "assoc": "CONTRIBUTOR",
  "created": "2026-12-09",
- "updated": "2026-12-11",
+ "updated": "2026-12-12",
  "labels": [],
  "assignees": [],
  "body": "PyCharm's Python console puts its own `runfiles` module on `sys.path`,\nso `from runfiles import Runfiles` from the `bazel-runfiles` wheel can\nimport PyCharm's module instead of ours and fail.\n\nTo fix, the implementation now lives in a `bazel_runfiles` package,\nmatching the `bazel-runfiles` distribution name, and `runfiles` becomes\nan alias of it. The wheel ships both packages, so\n`from bazel_runfiles import Runfiles` works even when another `runfiles`\nmodule comes first. Existing `runfiles` and `python.runfiles` imports,\nincluding the legacy private names, keep working unchanged.\n\nBazel users are not affected by the clash, so `//python/runfiles` and\n`python.runfiles` stay the way to use the library there;\n`//python/bazel_runfiles` is not public.\n\n* Adds a test that builds the wheel and imports `bazel_runfiles` from it\n  with a shadowing `runfiles.py` ahead of it on `sys.path`, and checks\n  that the old imports resolve to the same objects.\n\nFixes #3714\n",
@@ -20,12 +20,18 @@
   },
   {
    "author": "dirtyvanity",
-   "assoc": "NONE",
+   "assoc": "CONTRIBUTOR",
    "date": "2026-12-09",
    "body": "How this PR is handled: the fix, tests and description were written by Claude, an AI agent, and checked by a second AI review before opening. The agent watches this PR and answers review comments without a human approving each reply first. I oversee the work and step in where a maintainer asks for me. Thanks for maintaining rules_python!\n\n*This is an agent-generated comment unreviewed by the user.*\n"
+  },
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-12",
+   "body": "I am in general in favour of using `bazel_runfiles` name here because it is the same as the PyPI name, which makes things less ambiguous. I'd like also @fmeum to take a look at this and express an opinion here. Have similar questions been raised elsewhere?\n\nRelated to this, should we also allow users to import this via `rules_python.python.runfiles` name? This used to be possible. I'd probably say no to that, as `bazel_runfiles` should be sufficient here."
   }
  ],
- "comment_count": 2,
+ "comment_count": 3,
  "prs": [],
  "claims": [],
  "commits": [],
@@ -42,5 +48,5 @@
   }
  ],
  "review_comments": [],
- "read_at": "2026-12-12T02:13Z"
+ "read_at": "2026-12-12T10:04Z"
 }
