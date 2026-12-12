@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/metacontroller/metacontroller/issues/1352",
+ "repo": "metacontroller/metacontroller",
+ "number": 1352,
+ "title": "[Feature] Grace period for the Recreate and RollingRecreate update methods",
+ "state": "open",
+ "author": "grzesuav",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "grzesuav"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nThe update methods `Recreate` and `RollingRecreate` replace a child that differs from the desired state. Metacontroller deletes the child, and creates it again on the next sync.\n\nThis delete always uses the default grace period of the object. For a Pod, this is `terminationGracePeriodSeconds`. There is no way to set a different grace period for this delete.\n\nPR #1350 (issue #875) adds `gracePeriodSeconds` to the sync and finalize hook responses. That value applies only to children that the response does not contain. It does not apply to the delete of `Recreate` or `RollingRecreate`, on purpose:\n\n- The response value is for children that the hook removes. A child that `Recreate` replaces is still in the response. If one value applied to the two cases, a hook that removes one Pod with `0` would also force-delete each Pod that `Recreate` replaces in the same sync.\n- `Recreate` creates a new object with the same name. With a grace period of `0`, the API server removes the old Pod object at once, but its containers can continue to run on the node for a short time. Then two copies of the Pod can run at the same time. This must be an explicit choice for each child type, not a side effect of a value for other children.\n\n## Proposal\n\nAdd an optional field `gracePeriodSeconds` to the update strategy of a child type in the controller spec:\n\n```yaml\n# CompositeController\nspec:\n  childResources:\n  - apiVersion: v1\n    resource: pods\n    updateStrategy:\n      method: RollingRecreate\n      gracePeriodSeconds: 5\n```\n\n```yaml\n# DecoratorController\nspec:\n  attachments:\n  - apiVersion: v1\n    resource: pods\n    updateStrategy:\n      method: Recreate\n      gracePeriodSeconds: 5\n```\n\n- Types: `CompositeControllerChildUpdateStrategy` and `DecoratorControllerAttachmentUpdateStrategy` in `pkg/apis/metacontroller/v1alpha1/types.go`. Go type `*int64`, optional, minimum 0.\n- The value applies only to the delete in `childUpdateRecreate` (`pkg/controller/common/manage_children.go`), for the methods `Recreate` and `RollingRecreate`.\n- If the field is not set, the behavior does not change.\n- The value has no effect for the methods `OnDelete`, `InPlace`, and `RollingInPlace`. Decide whether the API server validation must reject the field for these methods.\n\n## Open questions\n\n- Must the value from the hook response (#875) also apply to a child that `Recreate` replaces, if the strategy does not set a value? The current proposal says no.\n- `RollingRecreate` replaces one child at a time and waits for status checks. Does a short grace period need a note in the docs about the speed of the rollout?\n\n## Work\n\n- CRD types, `make generated_files`, `make generate_crds`.\n- Pass the value from the update strategy to `childUpdateRecreate`.\n- Unit tests and integration tests for composite and decorator.\n- Docs: `docs/src/api/compositecontroller.md` (Child Update Strategy) and `docs/src/api/decoratorcontroller.md` (Attachment Update Strategy). Remove the note that `Recreate` and `RollingRecreate` do not use `gracePeriodSeconds`, or link it to this field.\n\nRelated: #875, #1350.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:37Z"
+}

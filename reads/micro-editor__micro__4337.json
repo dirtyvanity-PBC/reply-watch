@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/micro-editor/micro/issues/4337",
+ "repo": "micro-editor/micro",
+ "number": 4337,
+ "title": "Rectangle selection",
+ "state": "open",
+ "author": "gabbsmo",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "gabbsmo"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nNot sure if this is a bug or a feature. I already read #380 that ended closed with a comment that vertical block selection should be possible with the multi cursor feature. Maybe I misunderstood that request or I am using it wrong. I also have no experience with FAR.\n\nThese are the behaviors that I observe:\n\n- `Shift+Alt+Up/Down`: Spawns a cursor above or below, if there is a character there, else it spawns at start of line\n- `Arrows`: Moves the cursors. Probably as expected.\n- `Shift+Arrows`: Selects one character at the time, but wraps at end of the line\n- `Shift+Alt+Arrows`: Selects to the end of the line, doesn't wrap when trying to go further\n- `Shift+Ctrl+Arrows`: Selects one word at a time, wraps\n\nMy typical use case for rectangle selection is to select a block of code without some or all indentation for pasting somewhere else – often outside the editor.  So for me, the wrapping behavior is undesirable. Another use case is reordering markdown table columns.\n\nSo in my view, I would prefer if:\n\n1. New cursors always spawned at the same column below or above even if there is nothing there\n2. Selections didn't wrap when using multiple cursors, like with `Shift+Alt+Arrows` keys / `SelectToEndOfLine` action. Though that action doesn't wrap regardless of number of cursors.\n\nAnd on a final note, thank you to all the developers for sharing micro. I don't see myself implementing the necessary changes in the foreseeable future as I don't know Go.\n\nA possible workaround is to use the copy mode in tmux. Below is a partial solution for adding shift selection to `.tmux.conf` with `Shift+Alt+Up/Down` spawning cursors vertically and releasing `Alt` disables the rectangular selection mode.\n\n```\nbind -T copy-mode-vi Up        {send -X cursor-up;     send -X clear-selection; send -X rectangle-off}\nbind -T copy-mode-vi Right     {send -X cursor-right;  send -X clear-selection; send -X rectangle-off}\nbind -T copy-mode-vi Down      {send -X cursor-down;   send -X clear-selection; send -X rectangle-off}\nbind -T copy-mode-vi Left      {send -X cursor-left;   send -X clear-selection; send -X rectangle-off}\n\nbind -T copy-mode-vi S-Up      if -F \"#{selection_present}\" {send -X cursor-up}     {send -X begin-selection; send -X cursor-up}\nbind -T copy-mode-vi S-Right   if -F \"#{selection_present}\" {send -X cursor-right}  {send -X begin-selection; send -X cursor-right}\nbind -T copy-mode-vi S-Down    if -F \"#{selection_present}\" {send -X cursor-down}   {send -X begin-selection; send -X cursor-down}\nbind -T copy-mode-vi S-Left    if -F \"#{selection_present}\" {send -X cursor-left}   {send -X begin-selection; send -X cursor-left}\n\nbind -T copy-mode-vi M-S-Up    if -F \"#{selection_present}\" {send -X cursor-up}     {send -X rectangle-on; send -X begin-selection; send -X cursor-up}\nbind -T copy-mode-vi M-S-Right if -F \"#{selection_present}\" {send -X cursor-right}  {send -X begin-selection; send -X cursor-right}\nbind -T copy-mode-vi M-S-Down  if -F \"#{selection_present}\" {send -X cursor-down}   {send -X rectangle-on; send -X begin-selection; send -X cursor-down}\nbind -T copy-mode-vi M-S-Left  if -F \"#{selection_present}\" {send -X cursor-left}   {send -X begin-selection; send -X cursor-left}\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:37Z"
+}

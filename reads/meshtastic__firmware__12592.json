@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/meshtastic/firmware/issues/12592",
+ "repo": "meshtastic/firmware",
+ "number": 12592,
+ "title": "[Feature Request]: Allow GFSK bootloader for fast upgrades for distances not covered by BLE",
+ "state": "open",
+ "author": "domusonline",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "domusonline"
+  }
+ ],
+ "assignees": [],
+ "body": "### Platform\n\nNRF52\n\n### Description\n\n### The problem\nWe implement a node on top of a hill in an HAM radio tower, or we are granted permission to install but it's difficult to gain regular access to the vicinity of the node. Any case where the range of BLE (10m?...) don't allow OTA to be an option. Or we have a 5-story building with risk and complex access to the roof.\nIt's difficult to upgrade such a node and they tend to be stuck in older firmwares. \n\n### Introduction\nGFSK is a modulation supported by some LoRa chips (SX1262) which if much faster than LoRa and has less range. Meshtastic doesn't really use GFSK although there's an open \"issue\" referring to it: https://github.com/meshtastic/firmware/issues/12353\nMeshtastic currently supports over the air (OTA) firmware upgrades, using BLE. This is very useful in many situations and may solve the problem for many users, as long as they can get within a relatively short range of the node (probably around 10m or so, depending on node's BLE antenna etc.)\nThs BLE OTA is achieved by using a special bootloader that initializes the listening of BLE radio and receives the firmware file from the application.\n\n### Solution\nhttps://github.com/jbrazio/ created a mechanism that allows the use of GFSK to run OTA upgrades which are relatively fast and provide much longer range (hundreds of meters). This allows a user to be \"close\" but at a distance which can be translated into:\n- At the bottom of a radio tower while the node is high above\n- Outside a secured area where permission was granted to install a node, but gaining access is complicated\n\n#### How it works\nIt required three components and one capability:\nComponents:\n1. A special bootloader (based on https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX) where the BLE use was replaced by GFSK. The bootloader repository is here: https://github.com/jbrazio/gdfu-bootloader\n2. A special firmware for an ESP32 radio that acts as a prorxy, sending data to the target node also using GFSK. The proxy is required because the phones cannot \"talk\" GFSK. The repository for the proxy is here: https://github.com/jbrazio/gdfu-proxy\n3. An application that connects to the proxy radio, asks to search any radio that is sending the GFSK beacons and allows us to choose a ZIP file with the firmware we want to upgrade to. The system was created for Meshcore initially and at release time allows the automatic search of a MC firmware, but will accept a local ZIP file. The repository for the application is here: https://github.com/jbrazio/gdfu and it's available in Google and iOS app stores\n\nThe magic piece is the capability: A method to force the boot into OTA mode remotely, using the LoRa communication.\n\n### Proof of concept\nI tested the procedure with a catch. It shows the mechanism works with Meshtastic as the principles are not specific to any particular mesh. The catch was that the method used to force the node into OTA was the use of Meshtastic Android APP connected to the node using BLE. Naturally, if we have BLE we don't need GFSK, but this was the way to overcome the limitation this issue hopes to solve.\n\nThe steps followed were:\n1. Grab the uf2 file for the GDFU bootloader\n2. Grab the .bin file for the GDFU proxy\n3. Install the GDFU application from Google Play store\n4. Install the GDFU bootloader on a T114 node\n5. Install the Meshtastic firmware Beta version (2.7.26) on the T114 node\n6. Install the .bin file for the proxy into an Heltec WSL V3 node as we would install a Meshtastic firmware\n7. Grab the 2.8.3 zip file containing the firmware for Meshtastic (this is inside the nRF*zip file that contains the various flavors and extracting the correct zip (AdaFruit format)\n8. Start the proxy and the T114 nodes\n9. Start the GDFU application, search for the proxy, and setting it to 868Mhz\n10. Start the Meshtastic application, connect to T114 (after initial node configuration) and start the OTA firmware upgrade (nevermind about the version... this is used only to put the T114 into GFSK listening)\n11. On the GDFU application, run a search for radios emitting the GFSK beacon. The T114 should appear in the list\n12. On the GDFU application choose the ZIP file with the 2.8.3 version\n13. Press \"Send firmware\"\n14. After less then 5m the file sending should complete... T114 will reboot and will run 2.8.3\n\n### The request for enhancement\nAs explained above in the process, we triggered the node into GFSK boot using the Meshtastic application \"Upgrade firmware via OTA\" option. This would require being in BLE range of the target node which would make GFSK useless. We want to do this from a greater distance, so we need a method to remotely (through LoRa) trigger the remote node into an OTA reboot.\n\nCurrently we have no way to do this. CLI has an option named \"--reboot-ota\" but apparently there is nothing responding to this request. So we need a remote admin command that causes the remote node to boot into OTA. Exactly what the firmware does for the \"upgrade via OTA\" option in the application.\n\nThis should be allowed from the CLI and/or Application. In that case we would need a third node to be involved. One that is authorized for remote admin in the target (T114) node. Eventually this request will need:\n1. Changes in the protobuf to specify the remote \"boot into OTA\" command\n2-Changes in the firmware to accept the remote option and do whatever it's already doing for the command from the application\n3- Changes in the CLI to be able to run the command remotely (using --dest NODE_ID option)\n4- Changes in the application to allow it as an option in the remote admin actions\n\n\n#### Overview:\nOverall view of the GDFU application:\n<img width=\"540\" height=\"1170\" alt=\"Screenshot_20261203_094220_GFSK DFU\" src=\"https://github.com/user-attachments/assets/4cd091af-a2a6-4cae-a582-1ec287c63c85\" />\n\nUploading the firmware:\n<img width=\"540\" height=\"1170\" alt=\"Screenshot_20261203_020525_GFSK DFU\" src=\"https://github.com/user-attachments/assets/09638dae-1027-4d3d-ad59-a77d960ad617\" />\n\nProcess completed\n<img width=\"540\" height=\"1170\" alt=\"Screenshot_20261203_021042_GFSK DFU\" src=\"https://github.com/user-attachments/assets/22535cd8-9a79-4b7d-8eed-418a9e9662b3\" />\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/meshtastic/firmware/pull/12638",
+   "title": "fix(nrf52, nrf54): hand the DFU peer data to the bootloader safely, at the nRF54L's NOINIT",
+   "state": "open",
+   "author": "caveman99",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:37Z"
+}

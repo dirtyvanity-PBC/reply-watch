@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/microsoft/PyRIT/issues/5062",
+ "repo": "microsoft/PyRIT",
+ "number": 5062,
+ "title": "FEAT: Record objective-target requests per attack and let the adaptive selector order techniques by success per request",
+ "state": "open",
+ "author": "barkha1research-ai",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "barkha1research-ai"
+  }
+ ],
+ "assignees": [],
+ "body": "#### Is your feature request related to a problem? Please describe.\n\nThe adaptive scenario picks up to `max_attempts_per_objective` techniques per objective with `EpsilonGreedyTechniqueSelector` and runs them in that order in a `SequentialAttack` with `FIRST_SUCCESS`. The selector ranks by estimated success rate only, so an expensive technique with a slightly higher rate always goes before a cheap one. With first-success execution the order does not change which techniques can succeed for an objective, only how many requests are spent before one does.\n\nThe selector cannot weigh requests today because results do not record them. `executed_turns` is not a request count:\n\n| Attack | Requests the target received | `executed_turns` |\n|---|---:|---:|\n| `PromptSendingAttack`, `max_attempts_on_failure=3` | 4 | 1 |\n| `PromptSendingAttack`, `max_attempts_on_failure=19` | 20 | 1 |\n| `CrescendoAttack`, 3 turns, 2 backtracks | 5 | 3 |\n| `TreeOfAttacksWithPruningAttack`, width 2, depth 2, branching 2 | 6 | 2 |\n\n(Counted with a target that records every request; Crescendo against a local model.)\n\n#### Describe the solution you'd like\n\n1. Record on each target-facing `AttackResult` how many requests the attack sent to the objective target. Every attack except `BargeInAttack` already calls `AttackContext._record_objective_target_invocation` before each send (PromptSending and its subclasses, RedTeaming, Crescendo, TAP and PAIR nodes, ChunkedRequest, MultiPromptSending), so a counter there counts each send without extra queries. Orchestration results such as a `SequentialAttack` summary would get none, since their children carry their own.\n2. An analytics helper that returns the mean recorded requests per technique eval hash over decided runs (the runs behind the success estimate), next to `compute_technique_stats_async`.\n3. An opt-in option on `EpsilonGreedyTechniqueSelector` that keeps the chosen set and orders it by estimated success per request (`(s + 1) / (n + 1)` divided by mean requests). The default stays as it is.\n\nOrdering by success probability divided by cost is the well-known rule for trying independent options until one succeeds at the lowest expected cost (see Ünlüyurt, \"Sequential testing of complex systems: a review\", Discrete Applied Mathematics 142, 2004, and §1.2 of arXiv 2208.03810). Fang et al. (arXiv 2610.25897) study scheduling attacks from a jailbreak library under an attempt budget, including ranking by historical success rate; their budget counts attempts, so this would add per-technique request costs.\n\nIn a simulation with six hypothetical techniques with assumed success probabilities and mean costs (from 1 request for a plain send to 14 for a larger tree search), reordering the same chosen set kept the success rate and reduced requests per objective. The ordering used the true probabilities and costs, so estimation error and exploration are not modelled:\n\n| Techniques per objective | Success rate (current → reordered) | Requests per objective |\n|---:|---|---|\n| 2 | 0.611 → 0.614 | about 6% fewer |\n| 3 | 0.696 → 0.693 | about 15% fewer |\n| 4 | 0.745 → 0.741 | about 15% fewer |\n| 3, success correlated with objective difficulty | 0.612 → 0.613 | about 14% fewer |\n\nThe success-rate differences are within simulation noise. Real savings depend on how different the techniques' costs are; when they are similar, the order barely changes.\n\n#### Describe alternatives you've considered, if relevant\n\nI am opening a PR that implements this with the following choices, and I am happy to change any of them:\n\n1. The count is a key in `AttackResult.metadata` (`objective_target_requests`), read through an `AttackResult.objective_target_requests` property, so there is no schema change. A field next to `executed_turns` with a column and migration would let the SQL analytics aggregate it.\n2. A request is each send by the attack. Retries inside the target, such as retries after a rate-limit error, are not counted (they are in `retry_events`); a send that fails is counted.\n3. The mean comes from a separate helper, `compute_technique_mean_requests_async`, so `compute_technique_stats_async` and `AttackStats` do not change. It averages over decided runs only (success or failure), the same runs the `(s + 1) / (n + 1)` estimate uses, so a technique that often errors is not ranked by its errors' costs against its decided success rate. The selector queries it only when ordering is enabled and more than one technique is chosen.\n4. The selector option is `order_by=\"success_per_request\"` (default `\"success\"`). Techniques without a recorded count keep their positions; the others are reordered among theirs.\n\n`BargeInAttack` streams through `open_streaming_session` without recording sends, so its results carry no count.\n\n#### Additional context\n\nThe PR includes tests for the counts (prompt sending with retries, multi-prompt sending, TAP, sequential attacks and error results) and for the selector ordering.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/microsoft/PyRIT/pull/5063",
+   "title": "FEAT: Record objective-target requests per attack and order adaptive techniques by success per request",
+   "state": "open",
+   "author": "barkha1research-ai",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:37Z"
+}
