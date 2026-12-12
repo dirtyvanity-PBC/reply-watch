@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/libgdx/libgdx/issues/7895",
+ "repo": "libgdx/libgdx",
+ "number": 7895,
+ "title": "Publish SBOM for dependency management",
+ "state": "open",
+ "author": "LarsBodewig",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "LarsBodewig"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nHi, not sure if here or gdx-liftoff is the correct place, but I would like to request the publishing of a software bills of material to use in projects that rely on libgdx.\n\nUpdating libgdx in an existing game or during the development process is quite significant and requires to run gdx-liftoff again to find out the latest versions for all dependencies. Tools like Dependabot suggest updates to single dependencies that are not guaranteed to work together with the used libgdx version.\n\nPublishing a SBOM including all version that are used in the libgdx universe would a) make upgrading projects way easier and b) therefore allow for more frequent upgrades, which is beneficial for security.\n\nIn case I missed an existing solution, please hint me in right direction.\nThanks.\n\n### Additional Information\n\n_No response_",
+ "comments": [
+  {
+   "author": "tommyettinger",
+   "assoc": "MEMBER",
+   "date": "2026-11-29",
+   "body": "Liftoff doesn't even guarantee the most recent versions of dependencies. In earlier versions, it would take some time (sometimes quite a while) to fetch the most recent versions published from mvnrepository or Maven Central, but that was unpredictable and the APIs basically stopped working over time. The mvnrepository one had to scrape that website, which is not ideal, and Maven Central's search is non-functional last I checked. Not to mention, I can't currently publish many of my projects to Maven Central because of its wafer-thin limits on how many files, releases, and bytes of data you can publish monthly, so I use JitPack.\n\nCurrently, I manually update the versions in [ThirdPartyExtensions.kt](https://github.com/libgdx/gdx-liftoff/blob/master/src/main/kotlin/gdx/liftoff/data/libraries/unofficial/ThirdPartyExtensions.kt) when I'm made aware of a new release, and projects only see those updates when there's a new Liftoff release. I do my best to keep projects all working on the current latest libGDX version, which sometimes involves forking a dormant repo, like I did for rafaskb/typing-label, or pointing a version to a JitPack commit, like I did for box2d-lights.\n\nI'm not at all familiar with SBOMs or how they are published/generated/consumed. I don't know how many games make use of them, though I think large enterprise Java projects are more likely to use them. Are there any tools you would recommend to look into? libGDX is built with Gradle and also needs some native code, if it matters."
+  },
+  {
+   "author": "LarsBodewig",
+   "assoc": "NONE",
+   "date": "2026-11-29",
+   "body": "Hi, thanks for the quick reply.\nIn my opinion the manual version management (instead of blindly using the latest of everything) strengthens the argument for a (S)BOM.\n\nUsually you create a BOM subproject/sideproject with all the versions, that is published as a java-platform and serves as input for all other projects. This would replace ThirdPartyExtension.kt and other version catalogues:\n\n(code snippets were created with ai)\n\nBOM subproject:\n```groovy\nplugins {\n    id 'java-platform'\n    id 'maven-publish'\n}\ndependencies {\n    constraints {\n        // these constraints can also be populated from a catalogue or Kotlin file\n        api 'com.badlogicgames.gdx:gdx:1.13.0'\n        api 'com.github.yourusername:typing-label:1.4.0'\n        api 'com.github.yourusername:box2d-lights:abc1234'\n    }\n}\npublishing {\n    publications {\n        mavenBom(MavenPublication) {\n            from components.javaPlatform\n        }\n    }\n}\n```\n\nUsage in other projects:\n```groovy\nrepositories {\n    mavenCentral()\n    maven { url 'https://jitpack.io' }\n}\ndependencies {\n    implementation platform('com.github.yourusername:gdx-bom:1.13.0-1')\n    // Versions are resolved automatically from the BOM\n    implementation 'com.github.yourusername:typing-label'\n}\n```\n\nThat way other libgdx projects would only need to update the version of the platform-bom they depend on."
+  },
+  {
+   "author": "tommyettinger",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "Sorry for my late reply this time, but I've been trying to figure out if a SBOM actually could replace ThirdPartyExtensions. To save you the hassle of opening the file, here's the first library in it:\n\n```kt\n/**\n * A high performance Entity-Component-System framework.\n * If you target GWT, this setup tool handles some of this library's complicated steps for you.\n * @author junkdog\n */\n@Extension\nclass ArtemisOdb : ThirdPartyExtension() {\n  override val id = \"artemisOdb\"\n  override val defaultVersion = \"2.3.0\"\n  override val url = \"https://github.com/junkdog/artemis-odb\"\n  override val group = \"net.onedaybeard.artemis\"\n  override val name = \"artemis-odb\"\n\n  override fun initiateDependencies(project: Project) {\n    addDependency(project, Core.ID, \"net.onedaybeard.artemis:artemis-odb\")\n\n    addSpecialDependency(\n      project,\n      GWT.ID,\n      \"implementation(\\\"net.onedaybeard.artemis:artemis-odb-gwt:\\$${id}Version\\\") {exclude group: \\\"com.google.gwt\\\", module: \\\"gwt-user\\\"}\",\n    )\n    addSpecialDependency(\n      project,\n      GWT.ID,\n      \"implementation(\\\"net.onedaybeard.artemis:artemis-odb-gwt:\\$${id}Version:sources\\\") {exclude group: \\\"com.google.gwt\\\", module: \\\"gwt-user\\\"}\",\n    )\n    addDependency(project, GWT.ID, \"net.onedaybeard.artemis:artemis-odb:sources\")\n    addGwtInherit(project, \"com.artemis.backends.artemis_backends_gwt\")\n    if (project.hasPlatform(GWT.ID)) {\n      project.files.add(\n        CopiedFile(\n          projectName = GWT.ID,\n          original = path(\"generator\", GWT.ID, \"jsr305.gwt.xml\"),\n          path = path(\"src\", \"main\", \"java\", \"jsr305.gwt.xml\"),\n        ),\n      )\n      addGwtInherit(project, \"jsr305\")\n    }\n  }\n}\n```\n\nAs I said before, I'm not very familiar with SBOMs, but I doubt they have the capability to do what this currently does, at least, not easily. If we didn't have GWT as a platform to worry about, this would be easier, as would many other things. TeaVM could probably use an SBOM without much trouble.\n\nTypically, a maintained library should be compatible with the most recent libGDX, but in practice this isn't the case. There are also a lot of unmaintained libraries out there now, since libGDX is over 12 years old (since 1.0.0, and there were releases before that, too). When I encounter a library that isn't working with the latest libGDX, I typically will fork it on GitHub, make changes to get it working (which are rarely very major), and PR it to the parent repo. If that PR gets merged and released, the release gets updated in Liftoff's next version. If that PR doesn't get merged, like [this one I made over a year ago](https://github.com/rafaskb/typing-label/pull/33), I usually make my fork the one Liftoff uses so the current libGDX functions with it. There aren't libGDX releases that break things very often, and sometimes when some change is breaking, it is so minor that it only affects a few libraries, if any. For a while, KTX was a concern, since it wasn't compatible with the latest libGDX, but it's maintained again. Mostly, if a library is useful, someone will step up and keep it up-to-date. It sometimes takes a while, but it generally happens."
+  },
+  {
+   "author": "LarsBodewig",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Hi, I tried to create a first draft (as a subproject, for simplicity), but this might still need some work: https://github.com/libgdx/gdx-liftoff/pull/278\n\nI only checked with the generated sample project and did not migrate the libgdx project itself, also the liftoff project might have more functionality I missed.\n\nThe Kotlin files essentialy stay the same (and should therefore work similar as before), but omit the version. That way the dependencies are resolved against the added platform."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/libgdx/gdx-liftoff/pull/278",
+   "title": "Add gdx-bom to create a Gradle platform with centralized dependency versions for libGDX projects",
+   "state": "open",
+   "author": "LarsBodewig",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}

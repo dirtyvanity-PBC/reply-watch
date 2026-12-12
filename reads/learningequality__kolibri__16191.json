@@ -1,0 +1,94 @@
+{
+ "url": "https://github.com/learningequality/kolibri/issues/16191",
+ "repo": "learningequality/kolibri",
+ "number": 16191,
+ "title": "Redirect unmatched coach URLs and restrict coach id params to 32-character hex",
+ "state": "open",
+ "author": "rtibbles",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "APP: Coach",
+   "by": "rtibbles"
+  },
+  {
+   "name": "DEV: frontend",
+   "by": "rtibbles"
+  },
+  {
+   "name": "help wanted",
+   "by": "rtibbles"
+  },
+  {
+   "name": "good first issue",
+   "by": "rtibbles"
+  },
+  {
+   "name": "community-contribution-in-progress",
+   "by": "learning-equality-bot[bot]"
+  }
+ ],
+ "assignees": [
+  "Satish-2004"
+ ],
+ "body": "<!---HEADER START-->\n\n<img height=\"20px\" src=\"https://i.imgur.com/0ZZG9qx.jpeg\">\n\n🙂 Looking for an issue? Welcome! This issue is open for contribution. If this is the first time you’re requesting an issue, please:\n\n- **Read <a href=\"https://learningequality.org/contributing-to-our-open-code-base/\" target=\"_blank\">Contributing guidelines</a>** carefully. **Pay extra attention to [Using generative AI](https://learningequality.org/contributing-to-our-open-code-base/#using-generative-ai)**. **Pull requests and comments that don’t follow the guidelines won’t be answered.**\n- **Confirm that you’ve read the guidelines** in your comment.\n\n<img height=\"20px\" src=\"https://i.imgur.com/0ZZG9qx.jpeg\">\n\n<!---HEADER END-->\n\n## Overview\n\nCoach URLs that match no route render a blank page. This includes ids that aren't 32-character hex in segments that already require hex: `classId`, `learnerId`, `courseSessionId`. Coach should redirect unmatched URLs to its root the way Learn does, and its remaining id params should also match only 32-character hex.\n\n**Complexity:** Low\n**Target branch:** develop\n\n### Context\n\n- `RouteSegments` already restricts `classId`, `learnerId` and `courseSessionId` to `COMPACT_UUID_PATTERN` ([`routes/utils.js#L21-L45`](https://github.com/learningequality/kolibri/blob/673b0838e9934f85e8ffa47302e1c9e63b6bdd97/kolibri/plugins/coach/frontend/routes/utils.js#L21-L45)), and `coursesRoutes.js` does the same for `objectiveId` and `unitContentnodeId`. Coach has no `path: '*'` route, so a URL that fails these patterns renders a blank page.\n- Learn ends its routes with `{ path: '*', redirect: '/' }` ([`learn/frontend/routes/index.js#L191-L194`](https://github.com/learningequality/kolibri/blob/673b0838e9934f85e8ffa47302e1c9e63b6bdd97/kolibri/plugins/learn/frontend/routes/index.js#L191-L194)).\n- Coach's `/` route redirects to the class list, or to all facilities for a multi-facility admin ([`coach/frontend/routes/index.js#L141-L152`](https://github.com/learningequality/kolibri/blob/673b0838e9934f85e8ffa47302e1c9e63b6bdd97/kolibri/plugins/coach/frontend/routes/index.js#L141-L152)).\n\n### The Change\n\n- Coach routes should end with `{ path: '*', redirect: '/' }`, as Learn's do.\n- Every coach route param holding an id should match `COMPACT_UUID_PATTERN`. Today these don't: `lessonId`, `quizId`, `groupId`, `exerciseId`, `resourceId`, `contentId`, `courseId`, `attendanceId`, `facility_id`, plus `classId` in `OPTIONAL_CLASS`, `baseRoutes.js` and the `routes/index.js` paths.\n- `questionId`, `tryIndex`, `interactionIndex` and `tabId` aren't ids and stay unrestricted.\n\n### How to Get There\n\n1. Sign in as a coach and open **Coach > \\<class\\> > Lessons > \\<lesson\\>**.\n2. Replace the class id in the URL with `abc` and press Enter.\n3. Do the same with the lesson id.\n\n### Out of Scope\n\n- Well-formed ids for records that aren't in the class: #15708.\n\n### Acceptance Criteria\n\n- [ ] Each URL from How to Get There redirects to the class list.\n- [ ] Quiz and lesson question reports still open from **Difficult questions** and the exercise question list.\n- [ ] A Jest test resolves coach paths with a malformed id for each restricted param to the `*` route, and the same paths with 32-character hex ids to their named routes.\n\n## AI usage\n\nI split malformed URLs out of #15708 and chose to follow Learn's catch-all. Claude Code checked the coach routes against develop and drafted the sections.\n",
+ "comments": [
+  {
+   "author": "Varshar21-07",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi @rtibbles, would like to work on this issue.\n\nI checked `kolibri/plugins/coach/frontend/routes/utils.js` and Coach's route definitions:\n1. I can add a catch-all `{ path: '*', redirect: '/' }` route to Coach (matching `learn/frontend/routes/index.js`) so unmatched URLs redirect instead of rendering a blank page.\n2. I can restrict the remaining Coach ID params (`LESSON`, `PREVIEW`, `RESOURCE`, `EXERCISE`, `QUESTION`, `GROUP`, `OPTIONAL_GROUP`, `QUIZ`, `OPTIONAL_CLASS`) to `COMPACT_UUID_PATTERN` (32-character hex) and add unit tests for both the hex restriction and the wildcard redirect.\n\nCould you please assign this issue to me? Thanks!"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi! 👋 \n\n Thanks so much for your interest! **This issue is not open for contribution. Visit [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base) to learn about the contributing process and how to find suitable issues. If there are no unassigned 'help wanted' issues available, please wait until new ones are added.** \n\n We really appreciate your willingness to help. 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "Satish-2004",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "/assign"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi! 👋 \n\n Thanks so much for your interest! **This issue is not open for contribution. Visit [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base) to learn about the contributing process and how to find suitable issues. If there are no unassigned 'help wanted' issues available, please wait until new ones are added.** \n\n We really appreciate your willingness to help. 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi! 👋 \n\n Thanks so much for your interest! **This issue is not open for contribution. Visit [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base) to learn about the contributing process and how to find suitable issues. If there are no unassigned 'help wanted' issues available, please wait until new ones are added.** \n\n We really appreciate your willingness to help. 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "<!-- ASSIGN_GUIDANCE -->\n\nHi! 👋\n\nThis issue is available for contribution and supports **self-assignment**. Here's how to get started:\n\n- **Comment `/assign` to assign yourself** to this issue\n- You can have up to **2 issues** assigned at a time across all community repos\n- Dropping an issue has a **7-day cooldown** before the slot opens up\n- **Link your pull request** to this issue when you submit it\n\n📖 **Read the [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base/) before starting.**\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [
+  {
+   "url": "https://github.com/learningequality/.github/pull/154",
+   "title": "Add help wanted when good first issue is added without it",
+   "state": "closed",
+   "author": "rtibbles",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}

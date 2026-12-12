@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/langchain-ai/deepagents/issues/8330",
+ "repo": "langchain-ai/deepagents",
+ "number": 8330,
+ "title": "Allow specific tools to opt out of large tool result eviction in FilesystemMiddleware",
+ "state": "open",
+ "author": "ngadminq",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type:feature",
+   "by": "ngadminq"
+  },
+  {
+   "name": "topic:middleware",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "package:deepagents",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "org:external",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "topic:filesystem",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "priority:triage",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Submission checklist\n\n- [x] This is a feature request, not a bug report.\n- [x] I searched existing issues and didn't find this feature.\n- [x] I checked the docs and README for existing functionality.\n- [x] This request applies to this repo (deepagents) and not an external package.\n\n### Area (Required)\n\n- [x] deepagents (SDK)\n- [ ] dcode\n- [ ] talon\n- [ ] acp\n- [ ] evals\n- [ ] daytona\n- [ ] modal\n- [ ] quickjs\n- [ ] runloop\n- [ ] vercel\n- [ ] langsmith-sandbox\n- [ ] Other / not sure / general\n\n### Feature description\n\n`FilesystemMiddleware` evicts any tool result larger than `tool_token_limit_before_evict` to `/large_tool_results/<tool_call_id>` and replaces the `ToolMessage` content with a short notice. The only tools exempt from this are the built-in ones listed in the module-level constant `deepagents.middleware.filesystem.TOOLS_EXCLUDED_FROM_EVICTION`.\n\nSome custom tools return output that must reach the model and the application unchanged, for example a tool whose result is a structured payload that the frontend renders, or a marker that a later middleware turns into a multimodal message. When such a result crosses the token limit, the agent receives the eviction notice instead of the payload, and downstream consumers of the `ToolMessage` lose the content.\n\nThere is no public way to exempt a single tool:\n\n- `FilesystemMiddleware.__init__` and `create_deep_agent` have no parameter for it.\n- `tool_token_limit_before_evict=None` turns eviction off for every tool, including the ones that benefit from it.\n- Reassigning `TOOLS_EXCLUDED_FROM_EVICTION` works, but it mutates a module constant, so the exemption applies to every agent in the process rather than to the agent that owns the tool.\n\nReproduction on `deepagents==0.7.48` (no API key needed):\n\n```python\nfrom langchain_core.language_models.fake_chat_models import GenericFakeChatModel\nfrom langchain_core.messages import AIMessage, ToolMessage\nfrom langchain_core.tools import tool\n\nfrom deepagents import create_deep_agent\n\n\nclass FakeToolModel(GenericFakeChatModel):\n    def bind_tools(self, tools, **kwargs):\n        return self\n\n\n@tool\ndef render_chart(series: str) -> str:\n    \"\"\"Return a chart specification that a frontend renders verbatim.\"\"\"\n    return '{\"type\": \"line\", \"points\": [' + \",\".join(str(i) for i in range(40_000)) + \"]}\"\n\n\nmodel = FakeToolModel(\n    messages=iter(\n        [\n            AIMessage(content=\"\", tool_calls=[{\"name\": \"render_chart\", \"args\": {\"series\": \"a\"}, \"id\": \"call_1\"}]),\n            AIMessage(content=\"done\"),\n        ]\n    )\n)\n\nagent = create_deep_agent(model=model, tools=[render_chart])\nresult = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": \"draw it\"}]})\n\ntool_message = next(m for m in result[\"messages\"] if isinstance(m, ToolMessage))\nprint(\"ToolMessage length:\", len(tool_message.content))\nprint(tool_message.content[:120])\n```\n\nOutput:\n\n```\nToolMessage length: 1588\nTool result too large, the result of this tool call call_1 was saved in the filesystem at this path: /large_tool_results\n```\n\nWith `TOOLS_EXCLUDED_FROM_EVICTION` extended by `\"render_chart\"` before building the agent, the same script prints `ToolMessage length: 228919` and the full payload.\n\n### Proposed solution (optional)\n\nAdd an optional per-instance parameter that extends the built-in exclusions:\n\n```python\nFilesystemMiddleware(\n    backend=backend,\n    tool_token_limit_before_evict=20_000,\n    tools_excluded_from_eviction=[\"render_chart\"],\n)\n```\n\n- The middleware stores `frozenset(TOOLS_EXCLUDED_FROM_EVICTION) | set(tools_excluded_from_eviction or ())` and checks it in `wrap_tool_call` / `awrap_tool_call` instead of the module constant.\n- `create_deep_agent` forwards the same argument to the `FilesystemMiddleware` it builds for the main agent and for subagents.\n- The default (`None`) keeps current behavior, so the change is backward compatible.\n\nI can implement this, including tests, if a maintainer assigns the issue to me.\n\n### Additional context (optional)\n\nRelated: #2783, #4749 and #5123 asked for eviction thresholds to be configurable through `create_deep_agent`. This request is narrower and complementary: keep the threshold, and let specific tools opt out of eviction.\n\nEnvironment: Windows 11, Python 3.12.3, deepagents 0.7.48, langchain 1.5.3, langchain-core 1.9.3, langgraph 1.3.1. The behavior is platform-independent. The eviction check in `FilesystemMiddleware.wrap_tool_call` / `awrap_tool_call` is identical on `main` at 019342e835.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

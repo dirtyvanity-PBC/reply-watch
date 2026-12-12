@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/leandrocp/lumis/issues/2177",
+ "repo": "leandrocp/lumis",
+ "number": 2177,
+ "title": "Java: support all five formatters and their options",
+ "state": "open",
+ "author": "leandrocp",
+ "assoc": "OWNER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "leandrocp"
+  },
+  {
+   "name": "priority:P2",
+   "by": "leandrocp"
+  },
+  {
+   "name": "category:api",
+   "by": "leandrocp"
+  },
+  {
+   "name": "category:formatters",
+   "by": "leandrocp"
+  },
+  {
+   "name": "java",
+   "by": "leandrocp"
+  }
+ ],
+ "assignees": [],
+ "body": "`fixtures/formatter-options.json` lists every built-in formatter and the options each accepts. Rust, the CLI, JavaScript and Elixir each have a test that reads it. Java has four of the five formatters and **none** of the 40 options, because `Formatter` is an enum that can't hold any:\n\n| Formatter | Options in the manifest | In Java |\n| --- | --- | --- |\n| `html_inline` | language, structure, theme, pre_class, pre_attrs, code_attrs, italic, include_highlights, highlight_lines, line_numbers, header | language, theme |\n| `html_linked` | language, structure, pre_class, pre_attrs, code_attrs, highlight_lines, line_numbers, header | language |\n| `html_multi_themes` | language, structure, themes, default_theme, css_variable_prefix, pre_class, pre_attrs, code_attrs, italic, include_highlights, highlight_lines, line_numbers, header | formatter missing |\n| `terminal` | language, theme, background, width, highlight_lines, line_numbers | language, theme |\n| `bbcode_scoped` | language, highlight_lines | language |\n\nThe defaults also differ (D5 in #2172):\n\n```java\nlumis.highlighter().build().highlight(\"x = 1\").string();\n// ANSI escapes in github_dark colors. TERMINAL and a theme are always applied.\n```\n\n```elixir\nLumis.highlight!(\"x = 1\")\n# <pre class=\"lumis\">...  html_inline with no theme, so no colors\n```\n\nRust, JavaScript and Elixir render without colors when the theme is unset. Java always injects `github_dark` and can't express \"no theme\".\n\n## Example of what can't be done today\n\n```rust\nlet formatter = HtmlInlineBuilder::new()\n    .language(Language::Rust)\n    .theme(Some(themes::get(\"dracula\")?))\n    .pre_class(Some(\"code\"))\n    .line_numbers(true)\n    .highlight_lines(Some(HighlightLines { lines: vec![2..=3], ..Default::default() }))\n    .build()?;\n```\n\n```elixir\n{:html_multi_themes, themes: [light: \"github_light\", dark: \"github_dark\"], default_theme: \"light-dark()\"}\n```\n\n## Proposal\n\nShape per D1 and D5 in #2172. One builder per formatter, with the manifest's option names in camelCase:\n\n```java\nString html = lumis.highlight(source,\n    HtmlInline.builder()\n        .language(Lang.RUST)\n        .theme(\"dracula\")\n        .preClass(\"code\")\n        .lineNumbers(true)\n        .highlightLines(HighlightLines.of(2, 3))\n        .build());\n\nString themed = lumis.highlight(source,\n    HtmlMultiThemes.builder()\n        .themes(Map.of(\"light\", \"github_light\", \"dark\", \"github_dark\"))\n        .defaultTheme(\"light-dark()\")\n        .build());\n```\n\n- Formatter values serialize to the request from #2173; the module builds the Rust formatter from it. Java doesn't validate options itself, the Rust builder does, and its errors come back as exceptions.\n- The deprecated `Highlighter` becomes a thin wrapper that builds one of these, keeping its current defaults so existing output doesn't change.\n- `HTML_LINKED`/`BBCODE` + theme stops being a Java `switch` in `Highlighter.Builder.build()`: those builders have no `theme` setter, as in Rust.\n- Record `highlight` in `fixtures/api.json` with its new spelling.\n- `BBCODE` stays as a deprecated alias for `bbcode_scoped`.\n\n## Tests\n\nAdd `FormatterOptionsTest.java`, checking `formatter-options.json` in both directions like the other four runtimes: every option in the manifest has a builder method, and every public builder method is in the manifest. That file's `waived` section is asserted empty, so the test lands with the last formatter. Add a row for it to the table in `CONTRIBUTING.md` and drop \"Java … does not read this contract yet\".\n\nThis can land as one PR per formatter, with the manifest test in the last one.\n\n## Docs\n\nAdd a Java tab to each `docs/content/formatters/*.mdx` page that lacks one, and to `recipes/multi-theme-html.mdx`, `recipes/terminal-output.mdx`, `recipes/linked-html-css-theme-file.mdx`, `recipes/wrap-output-with-custom-html.mdx` and `recipes/tailwind-css.mdx`. Rewrite \"Formatter options, multi-theme output, and custom formatters are not available\" in `usage/java.mdx`.\n\nDepends on #2172, #2173 and #2176.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/leandrocp/lumis/pull/2203",
+   "title": "docs: drop leftover lumis4j references",
+   "state": "open",
+   "author": "andreaTP",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}

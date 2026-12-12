@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/lakekeeper/lakekeeper/issues/2394",
+ "repo": "lakekeeper/lakekeeper",
+ "number": 2394,
+ "title": "Add liveness and readiness endpoints next to `/health`",
+ "state": "open",
+ "author": "Midor",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Midor"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\n`/health` combines the catalog database, the secret store and the authorizer, and returns 503 if any of them is unhealthy. The Helm chart uses it for both liveness and readiness. So when a dependency is down, Kubernetes restarts every replica, although a restart can't fix the dependency. Pods end up in CrashLoopBackOff and come back minutes after the dependency does (lakekeeper/lakekeeper-charts#170). An HA Vault behind a load balancer causes the same, because its standby nodes answer 429/473 (#1929).\n\nFollows up on #2353.\n\n### Describe the solution you'd like\n\nTwo new endpoints, `/health/live` and `/health/ready`. Like `/health`, they are unauthenticated and served on the API port (8181), and on the health endpoint of workers that don't serve the API (`new_health_router`).\n\n| Endpoint | Probe | Question it answers |\n|---|---|---|\n| `/health/live` | liveness | Would restarting this process help? Only if the process itself no longer works. |\n| `/health/ready` | readiness | Should this replica get new requests? Not while it is shutting down. |\n| `/health` | none | What is the overall health of the process and every dependency? For people and monitoring. Unchanged. |\n\nExpected responses:\n\n| Situation | `/health/live` | `/health/ready` | `/health` |\n|---|---|---|---|\n| Everything works | 200 | 200 | 200 |\n| Postgres, Vault or OpenFGA unreachable | 200 | 200 | 503 |\n| Stop signal received, process still serving | 200 | 503 | unchanged |\n| Process stuck | no answer | no answer | no answer |\n\nGuidance:\n\n- **Liveness checks nothing beyond answering.** Background services already run under one supervisor in `serve.rs`: if one of them exits or panics, the process exits. So liveness doesn't need to watch them.\n- **Readiness is about shutdown.** Lakekeeper initialises its database, secret store and authorizer before it opens the listener, so a replica that answers has started. After a stop signal the process can keep serving for a while, for example while it drains task workers (`task_drain_timeout`). Readiness must already return 503 then. Today the listener closes right after the signal when draining is off. Whether to keep serving for a short delay, so Kubernetes removes the endpoint first, is up to you.\n- **Readiness ignores dependencies on purpose.** Every replica shares Postgres, Vault and OpenFGA. Failing readiness on them would take every replica out of the Service at once. Clients would then get \"connection refused\" instead of Lakekeeper's own 503, and rollouts would stall. Spring Boot's probe defaults follow the same reasoning.\n\n**Additional work**, needed for the whole feature to work:\n\n- **Prometheus metrics for dependency health.** Once dependencies are out of the probes, metrics are what alerts on an outage. Export each health check as a gauge on the metrics port, set by the existing health loop: `1` when ok, `0` otherwise. For example, `lakekeeper_health_check_up{service=\"catalog\", check=\"read_pool\"}` mirrors the services and checks in `/health`. The name and labels are up to you. Document the metric in `monitoring.md` with an alerting example, like `lakekeeper_role_provider_up`.\n- **Vault standby nodes count as healthy.** Call `sys/health` with `standbyok=true&perfstandbyok=true`, so standby and performance-standby nodes answer 200. Vault still answers with an error status when it is sealed, uninitialised, or a standby has lost its leader (474). This doesn't catch a leader that Vault still advertises but can no longer reach: that needs real Vault requests, which land in Vault's audit log.\n- **A hung health check stops reporting its last status.** When `update_health` runs past its timeout, the provider keeps its previous status, which may say healthy. It should report `unknown` instead.\n- **Docs.** `monitoring.md` and `production.md` say which probe uses which endpoint, describe `/health` as the overall status, and drop \"database-dependent\". Also fix the secrets cache TTL doc comment in `config.rs`: it says 60 seconds, but the default is 600.\n\n**To be discussed:**\n\n- **Start while a dependency is unreachable.** This is about process startup, not the probes. Before it serves anything, Lakekeeper connects to Postgres, logs in to Vault and checks the OpenFGA store. If one of them is unreachable, it exits. With the new probes, running pods ride out an outage, but a pod that starts during one (node drain, rollout, scale-up) still exits and crash-loops until the dependency is back. Starting anyway would close that gap: Lakekeeper would serve, report the dependency as unhealthy in `/health`, and connect once it is back. That changes how the secret store and the authorizer are initialised. Part of this issue, or a follow-up?\n\nLeft to the implementation: the response bodies (for example, whether `/health` names the failing dependency), whether a new health status is needed, and the code structure. The work can go in several PRs.\n\n### Describe alternatives you've considered\n\n- **Readiness gated on the catalog database only.** A replica whose own connection pool is exhausted shouldn't get traffic. A `SELECT 1` can't tell that apart from a Postgres outage, though.\n- **`/livez` and `/readyz`.** `/health/live` and `/health/ready` sit next to the existing `/health`. Keycloak and Quarkus use the same names.\n- **A `tcpSocket` liveness probe in the chart.** It would work today, but the chart should use endpoints Lakekeeper defines.\n\n### Additional context\n\nThe chart change is tracked in lakekeeper/lakekeeper-charts#180.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

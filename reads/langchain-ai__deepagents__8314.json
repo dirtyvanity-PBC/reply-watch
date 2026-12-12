@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/langchain-ai/deepagents/issues/8314",
+ "repo": "langchain-ai/deepagents",
+ "number": 8314,
+ "title": "quickjs: make the PTC tool-argument injection helpers public",
+ "state": "open",
+ "author": "daniel-joica",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "type:feature",
+   "by": "daniel-joica"
+  },
+  {
+   "name": "org:external",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "integration:quickjs",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "priority:triage",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Submission checklist\n\n- [x] This is a feature request, not a bug report.\n- [x] I searched existing issues and didn't find this feature.\n- [x] I checked the docs and README for existing functionality.\n- [x] This request applies to this repo (deepagents) and not an external package.\n\n### Area (Required)\n\n- [ ] deepagents (SDK)\n- [ ] dcode\n- [ ] talon\n- [ ] acp\n- [ ] evals\n- [ ] daytona\n- [ ] modal\n- [x] quickjs\n- [ ] runloop\n- [ ] vercel\n- [ ] langsmith-sandbox\n- [ ] Other / not sure / general\n\n### Feature description\n\nWe wrap some tools before they're exposed to the REPL through `ptc`: the wrapper runs our checks (guardrails) around the real tool and then calls it. We need the wrapper because the bridge calls `tool.arun` directly, so the agent's `wrap_tool_call` middleware doesn't run for calls made from `eval`.\n\nThe bridge fills in injected arguments (`ToolRuntime`, `InjectedState`, `InjectedStore`, `InjectedToolCallId`) for the tool it calls. When that tool is our wrapper, nothing gets injected for the real tool behind it: the wrapper exposes the real tool's `tool_call_schema`, which leaves out the injected parameters. So the wrapper has to inject them itself, exactly as the bridge would. Otherwise a tool that takes `runtime: ToolRuntime` behaves differently depending on whether it's wrapped.\n\nThe only way to match the bridge exactly is to call its private helpers. That has already broken once: in 0.3.x they were `_repl._inject_tool_args_for_ptc` and `_repl._tool_uses_injected_tool_call_id`, and in 0.4.0 they moved to `_ptc.inject_tool_args` and `_ptc.uses_injected_tool_call_id`. Both are still in a private module, so a patch release can move them again.\n\n### Proposed solution (optional)\n\nExport both from the package root, with the same behaviour:\n\n```python\nfrom langchain_quickjs import inject_tool_args, uses_injected_tool_call_id\n\nargs = inject_tool_args(tool, payload, outer_runtime, tool_call_id)\nawait tool.arun(\n    args,\n    config=outer_runtime.config,\n    tool_call_id=tool_call_id if uses_injected_tool_call_id(tool) else None,\n)\n```\n\nA broader alternative would also remove the need for wrappers like ours: a public way to wrap each bridged call, or an option to run bridged calls through the agent's `wrap_tool_call` middleware. That would also close the documented gap where PTC calls skip `interrupt_on` approval hooks. Happy to go either way, and to open the PR if assigned.\n\n### Additional context (optional)\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/UiPath/uipath-langchain-python/pull/1317",
+   "title": "chore(advanced): bump langchain-quickjs to 0.4",
+   "state": "closed",
+   "author": "daniel-joica",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

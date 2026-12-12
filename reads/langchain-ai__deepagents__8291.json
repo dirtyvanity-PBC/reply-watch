@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/langchain-ai/deepagents/issues/8291",
+ "repo": "langchain-ai/deepagents",
+ "number": 8291,
+ "title": "feat(amber): add langchain-amber sandbox partne",
+ "state": "open",
+ "author": "rcdexta",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type:feature",
+   "by": "rcdexta"
+  },
+  {
+   "name": "package:deepagents",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "org:external",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "topic:sandboxes",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "priority:triage",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Submission checklist\n\n- [x] This is a feature request, not a bug report.\n- [x] I searched existing issues and didn't find this feature.\n- [x] I checked the docs and README for existing functionality.\n- [x] This request applies to this repo (deepagents) and not an external package.\n\n### Area (Required)\n\n- [x] deepagents (SDK)\n- [ ] dcode\n- [ ] talon\n- [ ] acp\n- [ ] evals\n- [ ] daytona\n- [ ] modal\n- [ ] quickjs\n- [ ] runloop\n- [ ] vercel\n- [ ] langsmith-sandbox\n- [x] Other / not sure / general\n\n### Feature description\n\nAdd a `langchain-amber` sandbox partner package under `libs/partners/amber` so Deep Agents users can run agent command\n    execution and file operations inside isolated Firecracker microVMs on Amber (https://sandbox.agent.cloud), alongside\n    existing sandbox partners (`daytona`, `modal`, `runloop`, `vercel`, `langsmith-sandbox`).\n\n    Amber provides sub-100 ms microVM creation, pooled sub-10 ms warm command execution, automatic pause/wake between LLM\n    turns so idle waits do not burn compute, and instant snapshot forking for parallel rollouts.\n\n### Proposed solution (optional)\n\n Implement `libs/partners/amber` (`langchain-amber`) wrapping the official `amber-sandbox` PyPI SDK\n    (`amber-sandbox>=0.2.0`) and implementing Deep Agents' `BaseSandbox` and sandbox provider interfaces:\n\n    ```python\n    from langchain_amber import AmberProvider, AmberSandbox\n\n    provider = AmberProvider()\n    sandbox = provider.get_or_create(ttl_seconds=3600)\n    result = sandbox.execute(\"pytest -q\")\n\n  Happy to submit a PR matching the existing libs/partners/* layout, unit test suite, Ruff/ty checks, and CI labeling\n  workflow if maintainers assign this issue.\n\n### Additional context (optional)\n\n```text\n    - Amber Python SDK on PyPI: https://pypi.org/project/amber-sandbox/\n    - Amber documentation: https://sandbox.agent.cloud",
+ "comments": [
+  {
+   "author": "rcdexta",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Update: `langchain-amber` `0.1.0` is now live on PyPI (`pip install langchain-amber`, https://pypi.org/project/langchain-amber/) providing `AmberSandbox` (`BaseSandbox` subclass) as a standalone package, and we filed the official docs listing request in https://github.com/langchain-ai/docs/issues/8656."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

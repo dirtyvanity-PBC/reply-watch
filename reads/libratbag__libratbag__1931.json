@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/libratbag/libratbag/issues/1931",
+ "repo": "libratbag/libratbag",
+ "number": 1931,
+ "title": "Interest in a driver for Attack Shark X6/X3 (Beken BK3633 mice)?",
+ "state": "open",
+ "author": "Billi-Bons-minions",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Billi-Bons-minions"
+  },
+  {
+   "name": "device support",
+   "by": "staticssleever668"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi libratbag team,\n\nI own an Attack Shark X6 (PixArt PAW3395, Beken BK3633 MCU, 2.4 GHz receiver) and I'd like to add libratbag support for it. The Attack Shark X3 uses the same sensor and MCU, so it will likely share the same protocol. There is already a related request on the Piper side: libratbag/piper#991 (Kysona M600 / Attack Shark X3).\n\nBefore I start writing a driver, I wanted to check with you first.\n\n**What I know so far**\n- The vendor only provides Windows software, but the mouse can be configured through a third-party WebHID configurator, so the protocol works over plain HID.\n- Configurable options: DPI stages, polling rate (125–1000 Hz), button mapping, macros, lift-off distance, debounce time, sleep timers, angle snapping, ripple correction, motion sync.\n- Settings are stored in the mouse's onboard memory.\n\n**My plan**\n1. Capture and document the HID protocol (read and write for each setting) in a public repository.\n2. Write a new libratbag driver plus .device files for the X6 (and the X3 if possible), starting with reading the current configuration, then DPI, polling rate and buttons.\n3. Test it on real hardware and submit a pull request.\n\n**Questions**\n- Would you be interested in a driver for these mice?\n- Is anyone already working on Attack Shark or BK3633-based devices?\n- Is there an existing driver I should model mine on, or anything you'd like me to keep in mind (code style, tests, which features to prioritize)?\n\nI'll post the link to the protocol documentation here once it's ready.\n\nThanks for maintaining libratbag!",
+ "comments": [
+  {
+   "author": "staticssleever668",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "Thanks for the enthusiasm, but I'm sorry to say there is no one to review PRs at this time"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}

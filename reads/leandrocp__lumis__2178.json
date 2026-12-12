@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/leandrocp/lumis/issues/2178",
+ "repo": "leandrocp/lumis",
+ "number": 2178,
+ "title": "Java: per-call options (annotations, rainbow brackets, word diff, budget)",
+ "state": "open",
+ "author": "leandrocp",
+ "assoc": "OWNER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "leandrocp"
+  },
+  {
+   "name": "priority:P2",
+   "by": "leandrocp"
+  },
+  {
+   "name": "category:formatters",
+   "by": "leandrocp"
+  },
+  {
+   "name": "java",
+   "by": "leandrocp"
+  }
+ ],
+ "assignees": [],
+ "body": "Rust's `HighlightOptions`, JavaScript's `HighlightOptions` and Elixir's top-level options all take per-call settings: annotations, rainbow brackets, word diff and a budget. Java's `highlight(String)` takes the source only.\n\n## Example\n\n```rust\nlet options = HighlightOptions::new()\n    .rainbow_brackets(true)\n    .word_diff(true)\n    .budget(Budget::new().time_limit(Some(2_000)).match_limit(16_384))\n    .annotations(&annotations);\nlumis::highlight_with_options(source, formatter, options);\n```\n\n```js\nhighlight(source, htmlInline({ language: diff }), { wordDiff: true, budget: { timeLimit: 2000 } });\n```\n\n```elixir\nLumis.highlight!(source, formatter: :html_inline, rainbow_brackets: true, budget: [time_limit: 2_000])\n```\n\nThe defaults already apply to Java, so a Java render is bounded and marks `data-lumis-budget` when it runs out. What Java can't do is change them, highlight a diff's changed words, or annotate ranges.\n\n## Proposal\n\n```java\nlumis.highlight(source, formatter,\n    HighlightOptions.builder()\n        .rainbowBrackets(true)\n        .wordDiff(true)\n        .budget(Budget.builder().timeLimit(Duration.ofSeconds(2)).matchLimit(16_384).build())\n        .annotations(List.of(Annotation.of(0, 5, \"error\")))\n        .build());\n```\n\n- Render through `write_highlight_with_options` in the module, so an annotation outside the source returns an error instead of trapping. See #2173.\n- Annotation data is arbitrary JSON in the other runtimes; in Java take any value the codec can serialize, or a `String`. Decide in the PR, following #2172.\n- Rust's `cancellation` flag doesn't cross the boundary today. Leave it out of this issue and note it as a gap in the docs; a separate issue can add it if a caller needs it.\n\n## Tests\n\n- `fixtures/diff-words.json`: the changed words for each case, through the HTML output.\n- One rainbow-brackets case and one budget case that sets `matchLimit` low and checks the `data-lumis-budget` marker.\n\n`annotation-composition.json` and `decoration-composition.json` pin the TypeScript port of the composition against Rust. Java calls Rust, so they don't need a Java reader.\n\n## Docs\n\nAdd a Java tab to `docs/content/advanced/budget.mdx`, `formatters/annotations.mdx`, `recipes/rainbow-brackets.mdx` and `recipes/highlight-diffs.mdx`.\n\nDepends on #2177.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}
