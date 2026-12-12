@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27611",
+ "repo": "vaadin/flow",
+ "number": 27611,
+ "title": "PiT 25.4: After a production build the dev loop keeps serving the stylesheet that build bundled, and apply says the change is in place",
+ "state": "open",
+ "author": "manolo",
+ "assoc": "MEMBER",
+ "created": "2026-12-02",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "Impact: Low",
+   "by": "mshabarov"
+  },
+  {
+   "name": "development mode",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nNot new in 25.4: 25.3.7 does the same.\n\nIn production mode `TaskProcessStylesheetCss` rewrites the `@StyleSheet` files inside `target/classes/META-INF/resources` in place, with their `@import`s inlined and minified. `styles.css` with `@import url(\"box.css\");` becomes `.box{color: red}` in `target/classes`.\n\nIf that build runs while the dev loop is running, or before the dev loop is started again on the same `target`, the dev loop never brings the source `styles.css` back:\n\n- An edit to `box.css` and `apply` prints `hmr: 1 resource(s) copied, pushed 1 stylesheet(s) in place`, but `/styles.css` still serves the old bundled content, so the edit never shows.\n- `restart`, and even `shutdown` and `start`, serve the same bundled file. Only a new edit to `styles.css` itself copies it back, and the running application keeps serving the old content until it restarts.\n\n### Why it matters\n\nThe dev loop reports success while the page stays as it was, so the developer searches their CSS for a bug that is not there. A production build in the same checkout is common, for example to try the production bundle or to build an image, and nothing points back to it.\n\n### Expected\n\nWhat the dev loop serves always matches the sources. In order of usefulness:\n\n1. `start` and `restart` copy every resource whose content in `target/classes` differs from the source, not only the ones whose source changed since the loop last looked.\n2. The production build writes its processed stylesheets somewhere that is not the development output, or the dev loop recognises a processed file and replaces it.\n3. At least, `status` or `apply` warns that `target/classes` holds a production build.\n\n### Workaround\n\nTouch the source `styles.css`, `apply`, then `restart`. Or `mvn clean`, or `mvn process-resources`, which copies every resource back regardless of time stamps.\n\n### Reproduce\n\nThe project has `@StyleSheet(\"styles.css\")` on the app shell, `styles.css` holding `@import url(\"box.css\");`, and `box.css` holding `.box { color: red; }`. It runs on 8130.\n\n1. `mvn vaadin:install-dev-cli`, then `.vaadin/vaadin-dev start`.\n2. `curl -s localhost:8130/styles.css` prints `@import url(\"box.css\");`.\n3. With the loop still running: `mvn -Pproduction package -DskipTests`. `target/classes/META-INF/resources/styles.css` now holds `.box{color: red}`.\n4. In `src/main/resources/META-INF/resources/box.css` change `red` to `green`, then `.vaadin/vaadin-dev apply`. It prints `hmr: 1 resource(s) copied, pushed 1 stylesheet(s) in place`.\n5. `curl -s localhost:8130/styles.css` prints `.box{color: red}`, the bundled file, so the page stays red.\n6. `.vaadin/vaadin-dev restart`, then the same `curl`: still `.box{color: red}`. `.vaadin/vaadin-dev shutdown`, `.vaadin/vaadin-dev start`: still `.box{color: red}`.\n7. `touch src/main/resources/META-INF/resources/styles.css`, `apply`. The file in `target/classes` is the source again, but `curl` still prints `.box{color: red}` until the application is started again, after which it prints `@import url(\"box.css\");`.\n\nA reproduction prints bundled CSS at step 5. A fix prints `@import url(\"box.css\");` there and the page turns green. Observed on 25.4.0-beta2, and the same steps on 25.3.7 with Spring Boot 4.1.2.\n\nWhen the loop is started for the first time after the production build, with no `target/devloop` yet, `start` does copy the source back. The stale file survives only when the loop has already seen this `target`.\n\n### Getting the project\n\n[`30-devloop-stale-bundled-stylesheet.zip`](https://github.com/vaadin/platform/raw/cd1efe5b8d478bb40d081284033e8eec974698e4/25.4/flow-27611/30-devloop-stale-bundled-stylesheet.zip), 3 KB, sources only. Unzip it and follow the steps above, starting with:\n\n```\nmvn vaadin:install-dev-cli\n```\n\nFound on 25.4.0-beta2.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "**Triage: confirmed bug.** After a production build in the same checkout, the dev loop keeps serving the bundled `@StyleSheet` file from `target/classes`, while `apply` reports that the change is live.\n\n- **Affects:** the dev loop (`vaadin-dev`) when a production build has rewritten a `@StyleSheet` file in `target/classes`, and the loop has already seen this `target` before.\n- **Affected branches:** `25.3`, `25.4` and `main`. Older branches don't have the dev loop.\n- **Regression:** no. It has been there since the dev loop started tracking resources.\n- **Severity:** moderate. The result is silently wrong and the tool reports success. It only happens in development, and no data is lost.\n- **Impact:** low to medium. It needs a production build and the dev loop on the same `target`, which is common when you try out a production bundle locally.\n- **Workaround:** `mvn process-resources` (or `mvn clean`), then `vaadin-dev restart`. It is cheap once you know about it.\n- **Root cause:** the loop treats a classpath copy as current whenever it is newer than its source. The production build writes the copy *after* the source, so the stale bundled copy looks up to date and is never compared with the source.\n- **Next step:** make the loop notice copies in `target/classes` that it did not write itself, and put the source back. Decisions for a maintainer:\n  1. On `start`/`restart`, compare every resource's bytes with its classpath copy and copy back any that differ, even when the copy is newer? (recommended: yes. It costs about one extra read per resource per launch, and the launch already reads every source.)\n  2. While the loop runs, also notice a copy that someone else rewrote, so that `apply` fixes it without a restart? (recommended: yes)\n  3. Leave where the production build writes its processed stylesheets unchanged? (recommended: yes. Moving that output changes production packaging, and options 1 and 2 cover the dev side.)\n\n  One reply from a maintainer mentioning `@totally-not-ai` (e.g. `@totally-not-ai do it`, or `@totally-not-ai 1: yes, 2: yes, 3: yes`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- `TaskProcessStylesheetCss` runs only in production mode. It inlines `@import`s and minifies each referenced `@StyleSheet` file in place under the build output's `META-INF/resources`: [TaskProcessStylesheetCss.java#L61-L99](https://github.com/vaadin/flow/blob/1e15ac4b3f/flow-build-tools/src/main/java/com/vaadin/flow/server/frontend/TaskProcessStylesheetCss.java#L61-L99).\n- The dev loop's `Compile.staleResources()` reads a resource's bytes only when it \"looks changed\". That means one of three things: the copy is older than the source, the resource has no recorded fingerprint, or the source's stamp has moved: [Compile.java#L732-L737](https://github.com/vaadin/flow/blob/1e15ac4b3f/flow-devloop-daemon/src/main/java/com/vaadin/flow/devloop/daemon/Compile.java#L732-L737).\n- `copyIsCurrent` compares modification times only: [Compile.java#L1129-L1138](https://github.com/vaadin/flow/blob/1e15ac4b3f/flow-devloop-daemon/src/main/java/com/vaadin/flow/devloop/daemon/Compile.java#L1129-L1138). The rewritten `styles.css` is newer than its source, so none of the three conditions holds and `copyHasSameBytes` is never asked.\n- On a launch, `seedFromDisk(Snapshot)` seeds fingerprints from the *sources* only, so a restart doesn't notice the foreign copy either. The pre-launch catch-up from #26987 covers Java sources, not resources.\n- Editing `box.css` copies only `box.css`. The push in step 4 bundles from the source roots, so the live page can briefly show the new value. A reload then fetches `/styles.css` from the classpath, where it is still the bundled copy.\n- Step 7 (the copied-back file is still served until the app restarts) looks like a separate cache of the served static file in the running app. A fix for the above should check it too.\n\n</details>\n"
+  },
+  {
+   "author": "manolo",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Related to #26832, fixed in 25.4.0-alpha6 by #26833, which stops serving the `.br`/`.gz` copies in development mode. This one is the plain file: `TaskProcessStylesheetCss` rewrites `target/classes/META-INF/resources/styles.css` itself with its imports inlined, so the plain file is stale too. It reproduces on 25.4.0-beta2, which has #26833, with `curl` sending no `Accept-Encoding`.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:51Z"
+}

@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/tokio-rs/tokio/issues/8873",
+ "repo": "tokio-rs/tokio",
+ "number": 8873,
+ "title": "rt: let a library check whether the time driver is enabled on a `Handle`",
+ "state": "open",
+ "author": "4thlabs",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "A-tokio",
+   "by": "Darksonn"
+  },
+  {
+   "name": "M-runtime",
+   "by": "Darksonn"
+  },
+  {
+   "name": "M-time",
+   "by": "Darksonn"
+  },
+  {
+   "name": "C-feature-request",
+   "by": "Darksonn"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nA library that spawns tasks using `tokio::time` (`sleep`, `sleep_until`, `interval`) on the caller's runtime cannot know beforehand whether that runtime was built with `enable_time`. If it was not, the first timer created in the spawned task panics:\n\n> A Tokio 1.x context was found, but timers are disabled. Call `enable_time` on the runtime builder to enable timers.\n\nThe panic happens inside a task the library spawned, possibly long after the call that started it, and under `panic = \"abort\"` it kills the process. The library has no way to turn this into an error at its own API boundary: `Handle::try_current()` tells it that a runtime exists, but not which drivers that runtime has. As of 1.54.1, neither `Handle` (`runtime_flavor`, `id`, `name`, `metrics`) nor `tokio::time` offers a way to ask, and no timer constructor is fallible.\n\n**Describe the solution you'd like**\n\nA way to ask the handle, for example:\n\n```rust\nimpl Handle {\n    /// Whether this runtime was built with a time driver (`enable_time` or `enable_all`).\n    pub fn has_time(&self) -> bool;\n}\n```\n\n(the name is only a suggestion).\n\n**Describe alternatives you've considered**\n\n- Creating a dummy `Sleep` inside `catch_unwind` to probe: it relies on the panic, does not work under `panic = \"abort\"`, and is a hack.\n- Documenting \"the runtime must enable time\": the failure still shows up as a panic far from its cause.\n- A fallible timer constructor, such as `tokio::time::try_sleep(..) -> Result<Sleep, _>`, would also work, and could cover `interval` and `timeout` too.\n\n**Additional context**\n\nTested with tokio 1.54.1. The same question may apply to the IO driver (`enable_io`). Related: #3172 (the panic message).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/tokio-rs/tokio/pull/8909",
+   "title": "rt: add `Handle::has_time`",
+   "state": "open",
+   "author": "rahuljjacob",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "pacocartones/tokio",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/proof-tokio-util.yml"
+   ]
+  },
+  {
+   "fork": "w41ter/tokio",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "tokio/src/runtime/context.rs",
+    "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+    "tokio/src/task/mod.rs",
+    "tokio/src/task/spawn.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:49Z"
+}

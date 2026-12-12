@@ -1,0 +1,87 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27739",
+ "repo": "vaadin/flow",
+ "number": 27739,
+ "title": "PiT 25.4: Development mode leaves out the JavaScript definitions of packages outside vaadin.allowed-packages, while the production build has them",
+ "state": "open",
+ "author": "manolo",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Impact: Low",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "mshabarov"
+  },
+  {
+   "name": "development mode",
+   "by": "mshabarov"
+  },
+  {
+   "name": "add-on",
+   "by": "mshabarov"
+  },
+  {
+   "name": "csp",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "mshabarov"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nNew API in 25.4.\n\nAn application that sets `vaadin.allowed-packages` to its own package, as the Spring configuration page recommends to speed up development mode, uses an add-on whose `@JsDefinition` interfaces are in another package. In development mode the bundle check does not see them:\n\n```\nBundleValidationUtil : A development mode bundle build is not needed\n```\n\nand every call fails in the browser:\n\n```\nNo JavaScript in the bundle for 02c015fa…. The build collects the JavaScript of @JsDefinition interfaces, @EventData values and @DomEvent filters, but did not collect this one.\n```\n\nThe production build scans the whole class path from the Maven plugin, so the same application works there. Adding the add-on's package to `vaadin.allowed-packages` makes development mode detect the definitions and rebuild the bundle.\n\nAn add-on's `@JsModule` was already subject to the same scanning. What is new is that the strict policy moves add-ons from `executeJs(String)`, which worked whatever was scanned, to declared JavaScript, so an add-on upgrade breaks these applications in development mode even with the policy off.\n\n### Why it matters\n\nThe failure shows only in development mode, after an add-on upgrade, and the message says the build did not collect the definition without saying why. Nothing points at the package filter.\n\n### Expected\n\nIn order of preference:\n\n1. Collect `@JsDefinition`, `@EventData` and `@DomEvent` declarations the same way in development mode and in the production build.\n2. In development mode, the message for a missing definition mentions `vaadin.allowed-packages` and `vaadin.blocked-packages` when they are set.\n\n### Workaround\n\nAdd the add-on's package to `vaadin.allowed-packages`.\n\n### Reproduce\n\n`application.properties` has `vaadin.allowed-packages=org/vaadin/example`. `org.other.addon.AddonJs` stands for the add-on, and `MainView` writes the result of `executeJs(AddonJs.class).ping()` into `#result`.\n\n```\nmvn spring-boot:run\n```\n\nOpen http://localhost:8142/. Observed on 25.4.0-rc3: the log says `A development mode bundle build is not needed`, and `#result` shows `ERROR No JavaScript in the bundle for …`.\n\nWith `vaadin.allowed-packages=org/vaadin/example,org/other/addon`, the log says `Detected JavaScript that the bundle does not carry, declared by: org.other.addon.AddonJs`, the bundle is rebuilt and `#result` shows `declared JavaScript ran`. `mvn package` and `java -jar target/*.jar` show `declared JavaScript ran` without listing the package.\n\n### Getting the project\n\n[`42-allowed-packages-definitions.zip`](https://github.com/vaadin/platform/raw/3651b81997b47a8db297f1946b10df5051104bf3/25.4/flow-27739/42-allowed-packages-definitions.zip), 4 KB, sources only. Unzip it and:\n\n```\nmvn spring-boot:run\n```\n\nFound on 25.4.0-rc3.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "**Triage: confirmed bug.** With `vaadin.allowed-packages` set, development mode does not see an add-on's `@JsDefinition` interfaces (and `@EventData` / `@DomEvent` declarations) outside the listed packages, so calls fail in the browser with a message that doesn't say why. The production build works.\n\n- **Affects:** Spring Boot apps in development mode that set `vaadin.allowed-packages` and use an add-on whose declared JavaScript lives outside those packages and outside `com.vaadin`.\n- **Affected branches:** 25.4 and main. Older branches don't have the API.\n- **Regression:** no. `@JsModule` and other add-on annotations have always worked this way. What's new is that add-ons now use declared JavaScript instead of `executeJs(String)`.\n- **Severity:** major. The add-on feature fails in the browser, and nothing points to the package filter.\n- **Impact:** low for now. It needs both `allowed-packages` and a third-party add-on that uses the new API. It will grow as add-ons adopt it.\n- **Workaround:** add the add-on's package to `vaadin.allowed-packages`. It costs one line.\n- **Root cause:** `allowed-packages` limits what development mode scans, and the production build ignores it, so the two collect different definitions.\n- **Next step:** keep `allowed-packages` as the scan boundary, and make the failure explain itself. Scanning the whole class path for these declarations would cost as much as not setting the property at all. Questions for a maintainer:\n  1. Keep the scan boundary as it is, with no full class-path scan for declared JavaScript? (recommended: yes)\n  2. In development mode, when the package filters are set, make the missing-definition error name `vaadin.allowed-packages` / `vaadin.blocked-packages`? (recommended: yes)\n  3. Say in the Spring configuration docs that add-on packages must be listed? (recommended: yes)\n\n  One reply from a maintainer mentioning `@totally-not-ai` (e.g. `@totally-not-ai do it`, or `@totally-not-ai 1: yes, 2: yes, 3: no`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- When `vaadin.allowed-packages` is set, the Spring dev-mode listener scans only those packages, the application's packages and a fixed list of `com.vaadin` packages: [VaadinServletContextInitializer.java#L575-L576](https://github.com/vaadin/flow/blob/08db114bcbb51cdad09b99c72a0abd70411f4715/vaadin-spring/src/main/java/com/vaadin/flow/spring/VaadinServletContextInitializer.java#L575-L576), [#L646-L653](https://github.com/vaadin/flow/blob/08db114bcbb51cdad09b99c72a0abd70411f4715/vaadin-spring/src/main/java/com/vaadin/flow/spring/VaadinServletContextInitializer.java#L646-L653).\n- `TaskGenerateJsDefinitions` and the bundle check get their definitions from that class finder. An add-on interface that wasn't scanned is not part of the \"needed\" set, so `BundleValidationUtil` decides no rebuild is needed: [TaskGenerateJsDefinitions.java#L698-L705](https://github.com/vaadin/flow/blob/08db114bcbb51cdad09b99c72a0abd70411f4715/flow-build-tools/src/main/java/com/vaadin/flow/server/frontend/TaskGenerateJsDefinitions.java#L698-L705).\n- The Maven plugin reads neither Spring property, so the production build scans the whole class path and the definition is in the bundle.\n- The browser error is generic and has no information about the scan: [DeclaredJavaScript.ts#L88](https://github.com/vaadin/flow/blob/08db114bcbb51cdad09b99c72a0abd70411f4715/flow-client/src/main/frontend/internal/client/flow/util/DeclaredJavaScript.ts#L88).\n- The Spring native AOT step (#27467) uses the same dev-mode scan rules, so it is affected in the same way and is consistent with development mode.\n\n</details>\n"
+  },
+  {
+   "author": "mcollovati",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "The development-mode scan also misses `@DomEvent` filters and `@EventData` values from the add-on, but with the policy off they do not fail. The browser compiles them and logs a warning. Only `@JsDefinition` calls fail.\n"
+  },
+  {
+   "author": "mcollovati",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "About point 2, a proposal for how it could work: `vaadin.allowed-packages` and `vaadin.blocked-packages` only exist in the Spring Boot integration, so the check could live there too:\n\n- In development mode, `BundleUtils.checkJsFunctionsBundled` calls an internal service through `Lookup` the first time a definition type is used. When no service is registered, nothing happens, so other environments are not affected.\n- `vaadin-spring` registers the service right after the filtered dev-mode scan, and only when one of the two properties is set. The service holds the `@JsDefinition` types that the scan found.\n- `JsDefinitionHotswapper` adds new and changed definitions to the service, so a class added while the application runs is known too.\n- On the first use of a type that is not in the set, the service logs one warning with the class, its package and the property to change. Types in `com.vaadin` are skipped, because development mode never scans some Vaadin packages, such as Hilla and Copilot, while their JavaScript comes with the pre-built bundle.\n- Only report the problem. Do not add the missing definition to the generated file: the fix is the package list.\n\n`ComponentEventBus` calls the same method for `@DomEvent` types, so they would be covered too.\n\nAbout point 3: the \"Configure Packages Scanning\" section of `articles/flow/integrations/spring/configuration.adoc` needs these changes:\n\n- Say that the packages of add-ons must be in `vaadin.allowed-packages`. If they are not, development mode leaves out their `@JsModule`, `@JsDefinition`, `@DomEvent` filters and `@EventData` values, while the production build still has them. Today the page only says the list is for \"UI components and views\".\n- Remove \"as well as the build time for the production bundle\". The Maven plugin reads neither property, so they have no effect on the production build.\n"
+  },
+  {
+   "author": "mcollovati",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "@totally-not-ai what about the new proposal? "
+  },
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "@mcollovati The proposal works for me, and it is better than my point 2. It keeps the check where the filters live, costs nothing outside Spring, and gives a server-side message that names the actual cause. Three things to adjust:\n\n- **Track event types too.** `ComponentEventBus` calls the check for event classes with `@EventData` values or `@DomEvent` filters. If the service only holds `@JsDefinition` types, it would warn about the application's own event classes, even though the scan found them. It should hold every type the scan found that can reach the check. `ComponentEvent` is already among the handled types, so the scan delivers them.\n- **Word the event-type warning differently.** As you noted, missing `@EventData` / `@DomEvent` JavaScript only fails with the strict policy on. For those types, the warning should say that, rather than claiming the call fails.\n- **Jar-level filters stay out of scope.** An add-on jar's own `META-INF/VAADIN/package.properties` and `blocked-jars.list` also limit the scan, even when neither property is set. Those are the add-on author's choice, so registering the service only when one of the two properties is set, as you proposed, is fine.\n\nThe `com.vaadin` skip, report-only behaviour and `JsDefinitionHotswapper` update all look right to me. Your two docs changes are correct too. The Maven plugin reads neither property, so the \"production bundle\" sentence is wrong today.\n\n- **Next step:** with the adjustments above, I implement your proposal in `vaadin/flow` and open the docs change in `vaadin/docs` as a separate PR. Please confirm:\n  1. The service tracks event types as well as `@JsDefinition` types? (recommended: yes)\n  2. The warning for event types says it fails only with the strict policy on? (recommended: yes)\n  3. Open the docs PR along with the code PR? (recommended: yes)\n\n  One reply from a maintainer mentioning `@totally-not-ai` (e.g. `@totally-not-ai do it`, or `@totally-not-ai 1: yes, 2: yes, 3: no`) is enough for me to open the PRs. Others are welcome to weigh in.\n"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "3651b81997b47a8db297f1946b10df5051104bf3",
+   "repo": "vaadin/platform",
+   "by": "manolo",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:51Z"
+}

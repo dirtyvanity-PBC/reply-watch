@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/vaadin/web-components/issues/13550",
+ "repo": "vaadin/web-components",
+ "number": 13550,
+ "title": "[nav-layout] Support horizontal orientation",
+ "state": "open",
+ "author": "web-padawan",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "web-padawan"
+  },
+  {
+   "name": "vaadin-nav-layout",
+   "by": "web-padawan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Motivation\n\nPart of #5823\nDepends on https://github.com/vaadin/web-components/issues/13549\nRequested in https://github.com/vaadin/web-components/issues/13502#issuecomment-7188734206\n\nBy default, the planned `vaadin-nav-layout` is expected to be used in the app-layout drawer (vertical).\nDevelopers also need API to implement horizontal navigation rail, which would be opt-in.\n\n### Proposed solution\n\n- Add `orientation` property to `vaadin-nav-layout`. The `vertical` value is the default.\n- `horizontal` renders the `start`, default and `end` slots in a row.\n- The `vaadin-scroller` of the default slot scrolls horizontally.\n- The layout sets `orientation=\"horizontal\"` on the slotted `vaadin-side-nav`\n  - This should be aligned with how `compact` is set.\n- Developers can place the horizontal layout in the `navbar` slot of `vaadin-app-layout`.",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "**Triage: valid enhancement.** Not on the default branch yet. It is blocked until `vaadin-nav-layout` (#13502) and horizontal Side Nav (#13549) exist.\n\n- **Where it fits:** a new `orientation` property on the layout. `vertical` stays the default, so nothing changes for drawer use. `horizontal` switches the three regions to a row and makes the middle scroller scroll sideways.\n- **Main caveat:** horizontal and `compact` overlap. #13549 lists icon-only horizontal Side Nav as out of scope, so the layout needs a defined rule for when both are set.\n- **Dependency:** passing `orientation` to the slotted Side Nav should reuse whatever mechanism the base layout uses for `compact`. That mechanism isn't merged yet; the `proto/rail-nav` prototype only has a `collapsed` flag and doesn't pass it on to Side Nav.\n- **Next step:** short decision, to be acted on once #13502 and #13549 land. Direction: add `orientation` to the layout and pass it to slotted Side Navs the same way as `compact`.\n  1. When `orientation=\"horizontal\"`, is `compact` ignored, both on the layout and on what it passes to Side Nav? (recommended: yes, until icon-only horizontal is designed)\n  2. Is `orientation` passed only to Side Navs slotted directly into the layout, matching `compact`? (recommended: yes)\n  3. Do the `start` and `end` regions keep their natural width, so only the middle region shrinks and scrolls? (recommended: yes)\n\n  Once those land, a maintainer can reply here mentioning `@totally-not-ai` with answers (e.g. `@totally-not-ai 1: yes, 2: yes, 3: yes`) and I'll open a PR. Others are welcome to weigh in.\n\n<details><summary>Notes for the implementation</summary>\n\n- No `nav-layout` package on `main` yet. The prototype is `packages/navigation-layout` on the `proto/rail-nav` branch: `start` part, a `vaadin-scroller` `content` part around the default slot, and an `end` part.\n- `vaadin-scroller` already supports `scroll-direction=\"horizontal\"`, so the middle region can reuse it instead of custom overflow CSS.\n- Reflect `orientation` as an attribute so themes (Lumo/Aura) can style the row layout, for example padding and alignment for the app-layout `navbar` slot.\n- Accessibility: Side Nav keeps its `navigation` landmark. If the layout gets a role later, `aria-orientation` only applies to some roles, so it shouldn't be added to the layout host.\n- Tests: switching orientation at runtime updates slotted Side Navs, Side Navs added later get the current value, and visual tests cover both orientations in the app-layout navbar.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:51Z"
+}

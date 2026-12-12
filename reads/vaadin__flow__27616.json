@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27616",
+ "repo": "vaadin/flow",
+ "number": 27616,
+ "title": "Pick the fix for concurrent Node.js installs to 25.3, 24.10 and 24.4",
+ "state": "open",
+ "author": "manolo",
+ "assoc": "MEMBER",
+ "created": "2026-12-02",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "node/npm/pnpm/bun",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\n#27005 fixed two builds installing Node.js into `~/.vaadin` at the same time, and was released in 25.4.0-beta1. It was not picked to any maintenance branch, and the race is still there on 25.3, 24.10 and 24.4: `install()` locks on an instance field of a new `NodeInstaller`, and every install extracts into the same `tmp` directory and deletes it at the end.\n\n### Why it matters\n\nvaadin/platform's SBOM workflow fails on 24.4 because of it. Under `-T 1C`, `vaadin-prod-bundle-unoptimized` and `vaadin-hybrid-dev-bundle` install Node.js at the same time, and one of them fails ([run](https://github.com/vaadin/platform/actions/runs/46823429369)):\n\n```\nFailed to execute goal com.vaadin:flow-maven-plugin:24.4.23:prepare-frontend (default) on project vaadin-prod-bundle-unoptimized:\nCould not install Node: Could not find the downloaded Node.js binary in /home/runner/.vaadin/node/tmp/node-v22.23.4-linux-x64/bin/node\n```\n\nAny parallel build of an application with more than one Vaadin module, or two builds on one CI agent, can fail the same way on a machine where that Node.js version is not installed yet.\n\n### Expected\n\n#27005 picked to the maintained branches, at least 25.3, 24.10 and 24.4.\n\n### Workaround\n\nBuild without `-T`, or let one build install Node.js before the others start.\n\n### Reproduce\n\nThe project has one test that starts two `NodeInstaller`s for `v22.16.0` at the same time into one directory, three rounds, and a control test that does the same into two separate directories. Each install downloads Node.js.\n\n```\nmvn test\n```\n\nObserved, `Tests run: 2, Failures: 1` on every version:\n\n| Flow | Same directory | Two directories |\n| --- | --- | --- |\n| 25.3.9 (Vaadin 25.3.7), the default | fails, `NoSuchFileException: .../node-v22.16.0/tmp/node-v22.16.0-darwin-arm64/bin/corepack` | passes |\n| 24.10.19 | fails, `Could not find the downloaded Node.js binary in .../node/tmp/node-v22.16.0-darwin-arm64/bin/node` | passes |\n| 24.4.16 to 24.4.23 | fails, `DirectoryNotEmptyException: .../node/tmp` | passes |\n\nWith a single round, the test failed in 2 runs out of 3. The test calls `NodeInstaller` directly, so it does not show the fix on 25.4, which locks in `NodeResolver`.\n\nOther versions: `mvn test -Dflow.artifact=flow-server -Dflow.version=24.10.19`, since before 25 the installer is in `flow-server`.\n\n### Getting the project\n\n[`node-installer-race.zip`](https://github.com/vaadin/platform/raw/77bf91ca4704c349b74d27c65c8c63cb12e26d18/24.4/flow-27616/node-installer-race.zip), 2 KB, sources only. Unzip it and:\n\n```\nmvn test\n```\n\nFound on 24.4.23, and the same on 24.4.16, 24.10.19 and 25.3.9.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "**Triage: confirmed bug.** Parallel builds that install the same Node.js version into `~/.vaadin` at the same time can fail with a missing Node.js binary or a broken `tmp` folder.\n\n- **Affects:** builds where two modules or two builds install the same, not yet installed Node.js version at once (e.g. Maven `-T`, shared CI agents).\n- **Affected branches:** 25.3, 24.10 and 24.4. Fixed on main and 25.4 by #27005, which was never picked to maintenance branches.\n- **Regression:** no, the race is old.\n- **Severity:** build failure. It is intermittent, and a rerun usually passes once Node.js is installed.\n- **Impact:** low to medium. It only happens on machines where that Node.js version is not installed yet, which is common on fresh CI runners.\n- **Workaround:** build without `-T`, or install Node.js in one build step before the parallel build starts.\n- **Root cause:** each install uses its own lock object and all installs share one temporary folder, so one install deletes files another install still needs.\n- **Next step:** backport #27005. It applies to 25.3 with two small conflicts. 24.10 and 24.4 need a hand-adapted port, because the installer code is laid out differently there. 1. OK to backport to 25.3, 24.10 and 24.4? (recommended: yes) A maintainer's reply here mentioning `@totally-not-ai` with the answer (e.g. `@totally-not-ai 1: yes`) is enough for me to open the backport PRs. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- On 24.4, `NodeInstaller.install()` synchronizes on an instance field `lock` ([code](https://github.com/vaadin/flow/blob/24.4/flow-server/src/main/java/com/vaadin/flow/server/frontend/installer/NodeInstaller.java#L200-L201)). Every build creates its own `NodeInstaller`, so the lock never blocks anything, not even within one JVM. Separate JVMs have no shared lock at all.\n- Every install extracts into the same `<install dir>/tmp` folder and deletes it at the end (`deleteTempDirectory`). A second install that is still copying from `tmp` then fails with `Could not find the downloaded Node.js binary`, `NoSuchFileException` or `DirectoryNotEmptyException`, as shown in the report.\n- 24.10 and 25.3 have the same pattern. In 25.3 the installer lives in `flow-build-tools`.\n- #27005 (commit 7ca3d1a) adds a cross-process `LockFile` and takes it in `NodeResolver` around the check-and-install of a version. It is in 25.4.0-beta1 and later.\n- Porting it: on 25.3 `NodeResolver` and `NodeInstallations` exist, and the cherry-pick only conflicts in `NodeTasks` and `NodeResolverTest`. On 24.10 and 24.4 there is no `NodeResolver` (the install path goes through `FrontendTools`), so the lock has to go around the install call there.\n\n</details>\n"
+  },
+  {
+   "author": "manolo",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Added `target/25.3` to #27005, so the bot can try the pick.\n\nA trial cherry pick onto 25.3 applies `LockFile`, `NodeInstallation`, `NodeInstallations` and `NodeResolver` cleanly. The only conflicts are the javadoc of `NodeTasksLockInfo` in `NodeTasks`, and `NodeResolverTest`, whose new tests use helpers that main got in other commits (`resolver(String)`, `GLOBAL_NODE_FOLDER`, `OUTDATED_VERSION`). With the 25.3 version of that test the main code compiles and `LockFileTest`, `NodeInstallationsTest`, `NodeResolverTest` and `NodeTasks*Test` pass.\n\n24.10 and 24.4 need a new port rather than a pick: they have no `NodeResolver` or `NodeInstallations`, everything is in `flow-server`, and Node is installed by `new NodeInstaller(...).install()` in `FrontendTools`. `LockFile` can be reused, but the lock around the install, with the check for an installed version once it is held, has to be written there.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "77bf91ca4704c349b74d27c65c8c63cb12e26d18",
+   "repo": "vaadin/platform",
+   "by": "manolo",
+   "date": "2026-12-02"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:51Z"
+}

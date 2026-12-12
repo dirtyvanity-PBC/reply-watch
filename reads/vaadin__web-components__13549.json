@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/vaadin/web-components/issues/13549",
+ "repo": "vaadin/web-components",
+ "number": 13549,
+ "title": "[side-nav] Add support for horizontal orientation",
+ "state": "open",
+ "author": "web-padawan",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "web-padawan"
+  },
+  {
+   "name": "vaadin-side-nav",
+   "by": "web-padawan"
+  },
+  {
+   "name": "vaadin-nav-layout",
+   "by": "web-padawan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Motivation\n\nPart of #5823\n\nDevelopers need a way to use `vaadin-side-nav` in a top navigation bar (e.g. `navbar` slot of app-layout).\nThis is both a standalone feature and a pre-requisite for implementing horizontal `vaadin-nav-layout`.\n\n### Proposed solution\n\nAdd an `orientation` property to `vaadin-side-nav` similar to `vaadin-tabs`:\n\n- `vertical` is the default value and keeps the current layout.\n- `horizontal` renders the root-level items in a row.\n- In horizontal orientation, root-level items with children open them in a popover.\n  - Depends on  #13505\n  - The popover opens below the parent item, not next to it.\n- The item labels stay visible.\n\n### Out of scope\n\n- Icon-only items in horizontal orientation (`compact` set together with `horizontal`).\n- Arrow key navigation between the items (roving tabindex).\n\n### Open questions\n\n- How does the row handle more items than the available width?\n  - Possible options: scroll, wrap, overflow button\n- Is the `label` slot hidden in horizontal orientation, or is it shown before the items?",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "**Triage: valid enhancement.** Not on the default branch yet. It is blocked by #13505, which adds the child-item popover this feature reuses.\n\n- **Where it fits:** a new `orientation` property on `vaadin-side-nav`, like the one on `vaadin-tabs`. The horizontal mode lays out the root items in a row. Each root item with children opens a popover below it.\n- **Dependency:** side-nav has no popover rendering yet, and #13505 is still open. Build this after #13505 so both modes share one popover path. Nested levels inside the popover can then reuse #13505's recursive popovers.\n- **Caveat:** in a row, the existing `collapsible` toggle and the expand/collapse state of items don't apply. The docs should say what happens when they are set together with `horizontal`.\n- **Next step:** open design. A maintainer or the design team has to settle the questions below, mainly overflow handling. After that, a maintainer's reply mentioning @totally-not-ai with the answers is enough for me to open a PR once #13505 has landed. Others are welcome to weigh in.\n\n<details><summary>Open questions</summary>\n\n1. **More items than fit the width?**\n   - Scroll: same as horizontal `vaadin-tabs`. Cheapest option, but hidden items are easy to miss in a navbar.\n   - Wrap: simple, but the navbar grows taller and the app-layout header height jumps.\n   - Overflow button: like `vaadin-menu-bar`. Moves the items that don't fit into a \"more\" popover. Best UX for a navbar, but the most work, and the overflow popover has to host nested items.\n   - *Recommendation:* scroll in the first version, with the overflow button as a follow-up issue. If the design team wants the overflow button from the start, it fits naturally on top of #13505's popover.\n2. **`label` slot in horizontal orientation?**\n   - The label currently provides the accessible name (`aria-labelledby`) and the `collapsible` toggle.\n   - *Recommendation:* hide it visually but keep it as the accessible name of the navigation landmark. Ignore `collapsible` in horizontal mode.\n3. **Root item that is both a link and a parent?**\n   - #13505 shows the parent link as the first entry in the popover.\n   - *Recommendation:* use the same behaviour here, so clicking a root item always opens the popover.\n\n</details>\n\n<details><summary>Code pointers</summary>\n\n- `packages/side-nav/src/vaadin-side-nav.js`: root list (`role=\"list\"`), label / `collapsible` handling, `aria-labelledby` wiring.\n- `packages/side-nav/src/vaadin-side-nav-item.js`: expand toggle and children slot, where the popover from #13505 will plug in.\n- `packages/tabs/src/vaadin-tabs-mixin.js`: `orientation` property and scroll/overflow handling to model the API on.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:51Z"
+}

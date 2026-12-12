@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/tlaplus/tlaplus/issues/1530",
+ "repo": "tlaplus/tlaplus",
+ "number": 1530,
+ "title": "Eager evaluation of propositions in the liveness checker",
+ "state": "open",
+ "author": "konnov",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "lemmy"
+  },
+  {
+   "name": "Tools",
+   "by": "lemmy"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nConsider the following example:\n\n```tla\n---- MODULE Repro ----\nEXTENDS Integers, Sequences\nVARIABLE x\nInit == x = 0\nNext == (x < 3 /\\ x' = x + 1) \\/ UNCHANGED x\nSpec == Init /\\ [][Next]_x /\\ WF_x(Next)\nProp == <>(IF x > 5 THEN Head(<<>>) = 1 ELSE x = 3)\n====\n```\n\nThe property `Prop` should hold true, since `x` never goes over 3. However, TLC eagerly evaluates the 'true' arm of IF-THEN-ELSE in `Prop` and fails on `Head(<<>>)`.\n\nThis was discovered by FuzzTLA in the project https://github.com/tlaplus/model-checker-hardening. A detailed description of the finding can be found at (warning: written by Claude Opus 5.5): https://github.com/tlaplus/model-checker-hardening/blob/main/findings/TLC/tlc-025.md\n\n## Steps to Reproduce\n\n```sh\n$ cat >Repro.cfg <<EOF\nSPECIFICATION Spec\nPROPERTY Prop\nEOF\n$ java -cp tla2tools.jar tlc2.TLC -workers 1 -deadlock -noGenerateSpecTE -nowarning Repro.tla\nStarting... (2026-11-30 23:06:28)\nError: TLC threw an unexpected exception.\nThis was probably caused by an error in the spec or model.\nSee the User Output or TLC Console for clues to what happened.\nThe exception was a tlc2.tool.EvalException\n: Attempted to apply Head to the empty sequence.\nFinished in 00s at (2026-11-30 23:06:28)\n255\n```\n\n## Expected Behavior\n\nTLC should not report an error\n\n## Actual Behavior\n\nSee above\n\n## Your Environment\n\nTLC: downloaded from https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar on 2026-12-01. \n\nOS: MacOS & Linux Ubuntu 24.04.5 LTS",
+ "comments": [
+  {
+   "author": "lemmy",
+   "assoc": "MEMBER",
+   "date": "2026-12-01",
+   "body": "This is a real crash, and it is an enhancement but no soundness bug. Tableau construction evaluates constant-level operands of `IF`, `/\\`, `\\/`, and `=>` before any state exists, so `Head(<<>>) = 1` throws and TLC exits with no verdict. It does not accept a false property or emit a counterexample.  Evaluating the operand only when a behavior reaches it would let TLC check formulas it now rejects."
+  },
+  {
+   "author": "konnov",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-01",
+   "body": "> This is a real crash, and it is an enhancement but no soundness bug. Tableau construction evaluates constant-level operands of `IF`, `/\\`, `\\/`, and `=>` before any state exists, so `Head(<<>>) = 1` throws and TLC exits with no verdict. It does not accept a false property or emit a counterexample. Evaluating the operand only when a behavior reaches it would let TLC check formulas it now rejects.\n\nAgreed. I think it's a false positive, since it reports a violation when it should not. I think it is problematic though that TLC does not show why the error has happened."
+  },
+  {
+   "author": "lemmy",
+   "assoc": "MEMBER",
+   "date": "2026-12-01",
+   "body": "> I think it is problematic though that TLC does not show why the error has happened\n\nAgreed, and even the TLA+ debugger won't help because it doesn't support debugging the tableau construction."
+  },
+  {
+   "author": "robin11030o",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I looked into this and have a small fix with tests ready, if you would like a PR. The idea: in `Liveness.java`, an `IF`/`/\\`/`\\/`/`=>` subformula that contains no temporal operator is treated as a single state predicate, so TLC only evaluates `Head(<<>>)` on behaviors that actually reach that branch (and still reports the error with the trace when one does). Formulas with temporal operators inside are handled as before. One case it does not cover yet: a constant operand under `<>`/`[]` inside the `IF`.\n\nWould a PR along these lines be welcome, or would you prefer a different approach? (I used AI coding tools to help investigate and write it.)"
+  },
+  {
+   "author": "lemmy",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "@robin11030o Thank you for your interest. Regrettably, I will not be able to dedicate time to this issue or a related PR for the foreseeable future. :-("
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:48Z"
+}
