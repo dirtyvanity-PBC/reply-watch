@@ -1,0 +1,215 @@
+{
+ "url": "https://github.com/vrtmrz/obsidian-livesync/issues/1368",
+ "repo": "vrtmrz/obsidian-livesync",
+ "number": 1368,
+ "title": "[Feature] No way to suppress the \"Older/Newer Self-hosted LiveSync versions detected\" notice",
+ "state": "open",
+ "author": "14790897",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "vrtmrz"
+  },
+  {
+   "name": "awaiting confirmation",
+   "by": "vrtmrz"
+  }
+ ],
+ "assignees": [],
+ "body": "### Abstract\n\nWhen devices joined to the same remote report different Self-hosted LiveSync versions, the plugin shows a \"Older/Newer Self-hosted LiveSync versions detected: …\" notice. There is no setting to suppress it, and it comes back after every Obsidian restart even though the same version combination has already been dismissed.\n\n### Expected behaviour\n\nA way to acknowledge or suppress this notice, so that the recommendation to align versions does not keep interrupting users who are aware of the mismatch (for example while a slow-to-update device — a phone, or a device where the plugin cannot be updated yet — is intentionally left on an older version).\n\nA persistent per-version-combination dismissal would be enough; a setting to turn the notice off entirely would also work.\n\n### Actually happened\n\nThe notice reappears on each start-up for as long as the versions differ.\n\nFrom `main.js` (1.0.47), the feature is registered unconditionally, with no settings gate:\n\n```js\nuseJoinedDevicesFeature(_, ne.context.noticeGroups);\n```\n\nand inside it:\n\n```js\nnoticeGroup = \"joined-device-versions\"\n...\nconst ie = JSON.stringify([ue, _, ne]);\nif (!he.has(ie)) {\n  he.add(ie);\n  ee.setItem(noticeGroup, _, { message: $msg(\"Newer\"/\"Older\" + \" ... versions detected: ${versions}.\", {...}) });\n  pe = !0;\n}\n...\nee.finish(noticeGroup, { durationMs: 15e3 });\n```\n\nThe deduplication set `le` / `he` is created in memory inside `useJoinedDevicesFeature`, so it is discarded when Obsidian restarts. That is why the notice is permanent across sessions rather than a one-off.\n\nThere is no corresponding entry among the plugin settings — `ignoreVersionCheck` is unrelated (it governs chunk/node version compatibility, not this notice).\n\n### Reproducing procedure\n\n1. Join two devices to the same CouchDB remote with different Self-hosted LiveSync versions (e.g. 1.0.47 and 1.0.50).\n2. Start Obsidian on one of them and let replication run.\n3. The \"Older Self-hosted LiveSync versions detected: …\" notice appears, together with the \"Reviewing and aligning … is recommended\" line and a \"Review devices\" button.\n4. Wait for it to auto-dismiss (15 s), then restart Obsidian.\n5. The same notice appears again, for the same version pair.\n\nFrequency: every start-up, for as long as the versions differ.\n\n### LiveSync version\n\n- Self-hosted LiveSync version: 1.0.47 (latest release at the time of writing is 1.0.50)\n\n### Note on debug info / logs\n\nThis report is about the notice's dismissal behaviour rather than a synchronisation fault, so a full report does not seem to add anything here. I am happy to attach `Generate full report for opening the issue with debug info` output if it would help.\n",
+ "comments": [
+  {
+   "author": "vrtmrz",
+   "assoc": "OWNER",
+   "date": "2026-11-18",
+   "body": "Thank you for tracing `useJoinedDevicesFeature` and pointing out why the notice recurs after each restart.\n\nA persistent suppression option from [PR #1357](https://github.com/vrtmrz/obsidian-livesync/pull/1357) (addressed alongside #1349) has just been released in [Self-hosted LiveSync 1.0.51](https://github.com/vrtmrz/obsidian-livesync/releases/tag/1.0.51).\n\nUnder **Joined devices**, each remote device row now provides **Mute version notices** (and **Unmute version notices**):\n\n- Muting is stored per device ID (rather than per version pair) in the local config store for this Vault on the current device, so it persists across Obsidian restarts until unmuted.\n- It suppresses the advisory newer/older plug-in version notices for the muted device while keeping version notifications active for unmuted devices and keeping synchronisation compatibility checks enabled.\n\nWould you mind if I asked you to update to 1.0.51 and let me know whether muting by device covers your workflow?\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ThomasBuchinger/obsidian-livesync",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "docs/adr/2026_12_mcp_content_search_gateway_operation.md",
+    "docs/prds/001-feature-restapi-groundwork.md",
+    "docs/prds/002-feature-restapi-s3-api.md",
+    "docs/prds/003-feature-restapi-mcp-surface.md",
+    "eslint.community.config.mjs",
+    "eslint.config.mjs",
+    "package-lock.json",
+    "package.json",
+    "src/apps/restapi/.gitignore",
+    "src/apps/restapi/applicationIdentity.ts",
+    "src/apps/restapi/applicationIdentity.unit.spec.ts",
+    "src/apps/restapi/deviceAcceptance.ts",
+    "src/apps/restapi/deviceAcceptance.unit.spec.ts",
+    "src/apps/restapi/entrypoint.ts",
+    "src/apps/restapi/firstSynchronisation.ts",
+    "src/apps/restapi/firstSynchronisation.unit.spec.ts",
+    "src/apps/restapi/homePage.ts",
+    "src/apps/restapi/homePage.unit.spec.ts",
+    "src/apps/restapi/localStateReset.ts",
+    "src/apps/restapi/localStateReset.unit.spec.ts",
+    "src/apps/restapi/main.ts",
+    "src/apps/restapi/mainRestApi.unit.spec.ts",
+    "src/apps/restapi/nodeIdentity.ts",
+    "src/apps/restapi/nodeIdentity.unit.spec.ts",
+    "src/apps/restapi/package.json",
+    "src/apps/restapi/pouchdb-internals.d.ts",
+    "src/apps/restapi/remoteProbe.ts",
+    "src/apps/restapi/remoteProbe.unit.spec.ts",
+    "src/apps/restapi/restApiHost.ts",
+    "src/apps/restapi/restApiHost.unit.spec.ts",
+    "src/apps/restapi/restApiOptions.ts",
+    "src/apps/restapi/restApiOptions.unit.spec.ts",
+    "src/apps/restapi/s3/binary.ts",
+    "src/apps/restapi/s3/corePort.ts",
+    "src/apps/restapi/s3/gateway.ts",
+    "src/apps/restapi/s3/gateway.unit.spec.ts",
+    "src/apps/restapi/s3/gatewayPolicy.ts",
+    "src/apps/restapi/s3/gatewayPolicy.unit.spec.ts",
+    "src/apps/restapi/s3/s3Adapter.ts",
+    "src/apps/restapi/s3/signatureVerification.ts",
+    "src/apps/restapi/s3/signatureVerification.unit.spec.ts",
+    "src/apps/restapi/settingsBootstrap.ts",
+    "src/apps/restapi/settingsBootstrap.unit.spec.ts",
+    "src/apps/restapi/startupChecks.ts",
+    "src/apps/restapi/startupChecks.unit.spec.ts",
+    "src/apps/restapi/statusProjection.ts",
+    "src/apps/restapi/statusProjection.unit.spec.ts",
+    "src/apps/restapi/tmp/.livesync/runtime/keyvalue-db.json",
+    "src/apps/restapi/tmp/.livesync/runtime/local-storage.json",
+    "src/apps/restapi/tmp/.livesync/settings.json",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000036.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000037.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000038.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000039.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000040.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000041.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000042.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000043.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000044.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000045.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000046.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000047.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000048.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000049.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000050.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000051.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000052.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000053.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000054.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000055.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000056.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000057.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000058.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000062.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000063.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000064.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000065.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000068.log",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000070.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000071.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000072.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000073.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000074.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000075.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000076.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/000077.ldb",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/CURRENT",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/LOCK",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/LOG",
+    "src/apps/restapi/tmp/headless-vault-a94ce07922b6bdc3-livesync-v2/MANIFEST-000002",
+    "src/apps/restapi/tsconfig.json",
+    "src/apps/restapi/vite.restapi.config.ts"
+   ]
+  },
+  {
+   "fork": "hollow-frenk/obsidian-livesync",
+   "pushed": "2026-12-06",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".github/workflows/sync.yml"
+   ]
+  },
+  {
+   "fork": "steimerbyte/obsidian-livesync",
+   "pushed": "2026-12-06",
+   "commits": 24,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nguyendinhquocx/obsidian-livesync",
+   "pushed": "2026-12-05",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kimjansheden/obsidian-livesync",
+   "pushed": "2026-12-03",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "toebbel/obsidian-livesync",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/notify-frinfra.yml"
+   ]
+  },
+  {
+   "fork": "jmsplank/obsidian-livesync",
+   "pushed": "2026-11-24",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "docker/docker-compose.yml"
+   ]
+  },
+  {
+   "fork": "HyperWinX/obsidian-livesync-fixed",
+   "pushed": "2026-11-23",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/cli-docker.yml",
+    ".github/workflows/finalise-release.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/unit-ci.yml",
+    "README.md",
+    "devs.md",
+    "manifest.json",
+    "utils/ci-pages.unit.spec.ts",
+    "utils/cli-ci.unit.spec.ts",
+    "utils/release-pr-body.mjs",
+    "utils/release-process.unit.spec.ts"
+   ]
+  },
+  {
+   "fork": "whyredfire/obsidian-livesync",
+   "pushed": "2026-11-20",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:04Z"
+}

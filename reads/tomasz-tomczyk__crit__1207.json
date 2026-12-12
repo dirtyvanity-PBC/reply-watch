@@ -1,0 +1,100 @@
+{
+ "url": "https://github.com/tomasz-tomczyk/crit/issues/1207",
+ "repo": "tomasz-tomczyk/crit",
+ "number": 1207,
+ "title": "Shared reviews should respect the languages config",
+ "state": "open",
+ "author": "tomasz-tomczyk",
+ "assoc": "OWNER",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "tomasz-tomczyk"
+  },
+  {
+   "name": "crit-web",
+   "by": "tomasz-tomczyk"
+  }
+ ],
+ "assignees": [],
+ "body": "#1206 added a `languages` config that sets a file's review type and highlighting language (for example `*.qmd` → markdown, `*.conf` → yaml). It only applies to local reviews. A shared review on crit-web still decides markdown vs code from the extension (`isCodeFile()` in `document-renderer.js`) and lets Pierre detect the grammar, so `report.qmd` renders as code there and `app.conf` as nginx.\n\n## Proposal\n\nSend each file's resolved `file_type` and `lang` in the share payload, rather than syncing the config. crit-web then renders from those values.\n\nSyncing the config would mean crit-web re-implementing the pattern matching: Go `MatchPattern` semantics, specificity ordering, case folding, `auto`. That is a third copy that can drift. It would also publish your global rules for unrelated projects in every shared review. A share is a fixed set of files, so the resolved values give the same result.\n\n### crit\n- Add `file_type` and `lang` (both omitempty) to `ShareFile` (`internal/session/session.go`), filled from the session's language rules.\n- `crit share <file>` from the terminal doesn't build a review session, so it needs to load and compile the `languages` config itself, with the same startup error on unknown names.\n- The `proxy_auth` popup relay builds its payload from the same server endpoint, so it should pick up the new fields with no relay-specific change. Check that it does.\n\n### crit-web\n- Migration storing `file_type` and `lang` per shared file; accept both in the reviews API (create and upsert/re-share).\n- `isCodeFile()`: use the stored `file_type` when present, else the extension.\n- Pass the stored `lang` onto the file object. The vendored `crit-pierre-adapter.js` already prefers `file.lang`.\n- Don't trust the payload blindly. Have `sync-pierre.sh` also copy `web/pierre/languages.json`, and drop any `lang` not on that list, falling back to detection.\n\n## Behaviour\n- Older crit clients don't send the fields, so their shares keep today's extension detection. Existing shares are unchanged.\n- A share records what the author's crit resolved when it was shared. Config changes only apply on the next share or re-share.\n- Comments are unaffected; they anchor to line numbers.\n\n## Tests\n- `make e2e-share`: a `TestShareSync*` case sharing a `.qmd` (markdown) and a `.conf` (yaml) under a `languages` config, then checking the stored values and the rendered page on crit-web.\n- crit-web: an API test for accepting and validating the fields, and a renderer test where the stored `file_type` overrides the extension.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "JoshEllinger/crit",
+   "pushed": "2026-12-10",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JesseGuoX/crit-plus",
+   "pushed": "2026-12-09",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "matisnape/crit",
+   "pushed": "2026-12-08",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sho-hata/crit",
+   "pushed": "2026-12-06",
+   "commits": 15,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "abhirup-dev/crit",
+   "pushed": "2026-12-04",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    ".github/workflows/release.yml",
+    "AGENTS.md",
+    "asset-budget.json",
+    "cmd/crit/cli_dispatch.go",
+    "cmd/crit/cli_serve.go",
+    "docs/live-mode.md",
+    "internal/config/live_viewport.go",
+    "internal/config/live_viewport_test.go",
+    "internal/live/live.go",
+    "internal/live/live_test.go",
+    "internal/live/proxy.go",
+    "internal/server/daemon_cli.go",
+    "internal/server/server.go",
+    "internal/server/server_test.go",
+    "test/e2e/tests/agent.livemode.spec.ts",
+    "test/e2e/tests/livemode-helpers.ts",
+    "test/e2e/tests/navigation.livemode.spec.ts",
+    "test/e2e/tests/settings-shortcuts.livemode.spec.ts",
+    "test/e2e/tests/shell.livemode.spec.ts",
+    "web/__tests__/agent-browse-pin.test.js",
+    "web/__tests__/agent-protocol.test.js",
+    "web/__tests__/live-mode.connection-wiring.test.js",
+    "web/__tests__/live-mode.handler.test.js",
+    "web/agent-browse-pin.js",
+    "web/agent-protocol.js",
+    "web/crit-agent.js",
+    "web/live-mode.dispatch.js",
+    "web/live-mode.js",
+    "web/live-mode.panel-render.js",
+    "web/style-live.css"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:00Z"
+}

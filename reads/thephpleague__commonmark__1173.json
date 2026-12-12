@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/thephpleague/commonmark/issues/1173",
+ "repo": "thephpleague/commonmark",
+ "number": 1173,
+ "title": "Footnotes: some config to not auto-insert, and be able to aggregate",
+ "state": "open",
+ "author": "rastapopougros",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "rastapopougros"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nHello, this issue would be to add 2 very linked features: \n\n- add a config to not auto-insert the final footnotes at the end of a rendered text, store it in memory during the PHP hit, and add an helper (class, method, whatever) to be able to retrieve the HTML of this full final DIV, to control the place where we want to insert it (obviously elsewhere on the page, not directly at the end of the text)\n- more complex: add an integrated config/mechanism to be able to aggregate and number correctly the Refs and the Footnotes from *multiple* consecutive parsed text: if in a use case we have multiple MD fields (for ex \"intro\", \"content\", \"conclusion\"), we always want all footnotes aggregated at the end, not at all 3 footnotes blocks at the end of each text.\n\n### Example\n\n**Typical use case**\n\nIn any CMS, we have many *many* times multiple fields for a single coherent editorial content. Simple example: an article with intro, content, conclusion.\n\nIn any template system, it permits you to insert each of those *rendered* fields where you want in your final HTML structure, like {{article.intro}} {{article.content}}, etc. So the footnotes must absolutely follow the same, like {{article.footnotes}}. Controling where we want it, and aggregating all notes from all fields.\n\n**Feature 1**\n\n```php\n// The config\n$config = [\n    'footnote' => [\n        'disable_insertion' => true,\n        'footnotes_unique_id' => 'my-super-footnotes', // only if needed\n    ],\n];\n\n// Add the extension, convert some text, etc\n\n// Then\n$last_footnotes = FootnoteExtension::retrievedLastFootnotes()\n```\n\nPossibly if needed or in addition, giving some \"footnotes_id\" in the config, to retrieve specific footnotes in the storage.\n\n**Feature 2**\n\n```php\n// The config\n$config = [\n    'footnote' => [\n        'enable_footnotes_aggregation' => true,\n    ],\n];\n\n// Convert multiple different texts\n// would store and re-number correctly all notes during multiple calls\n$intro = $converter->convert($intro_md_source); // Notes 1, 2, 3\n$content = $converter->convert($content_md_source); // Notes 4, 5, 6\n$conclusion = $converter->convert($conclusion_md_source); // Notes 7, 8, 9\n\n// Get all the footnotes\n$all_footnotes = FootnoteExtension::retrievedLastFootnotes()\n```\n\n### Did this project help you today? Did it make you happy in any way?\n\nThank you so much for your work! We are using the lib to integrate MD into a PHP CMS and it works well. We're just stuck on that footnotes issue",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mo74m3ed/commonmark",
+   "pushed": "2026-12-02",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/Gemfile.lock"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:58Z"
+}

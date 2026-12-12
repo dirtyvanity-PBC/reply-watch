@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/unitycatalog/unitycatalog/issues/2380",
+ "repo": "unitycatalog/unitycatalog",
+ "number": 2380,
+ "title": "[BUG][CLI] volume write puts the file in a literal %20 directory for a local volume with an encoded location",
+ "state": "open",
+ "author": "shba24",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "shba24"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug\n\n#### Which Unity Catalog component is this regarding?\n- [ ] Server\n- [ ] Client\n- [ ] Spark connector\n- [x] CLI\n- [ ] Other (fill in here)\n\n### Describe the problem\n\n`uc volume write` creates the file in a different directory than the one `uc volume read` and the FileSystem lookup use, when the volume's `storage_location` is a `file:` URI with a percent escape (for example `%20`).\n\n#### Steps to reproduce\n\n1. Start a server and create an external volume with a local, encoded location:\n\n```\nbin/uc volume create --full_name cat.sch.vol --storage_location file:///tmp/uc-cli-volume-test/my%20vol\n```\n\n2. Write a file, then read the volume:\n\n```\nbin/uc volume write --full_name cat.sch.vol\nbin/uc volume read --full_name cat.sch.vol\n```\n\n#### Observed results\n\nThe write creates `/tmp/uc-cli-volume-test/my%20vol/<uuid>.txt` (a directory literally named `my%20vol`). The \"File written to\" output and the returned path report the same directory. `volume read` looks in `/tmp/uc-cli-volume-test/my vol`, so it never sees the file.\n\n#### Expected results\n\nThe file is created under `/tmp/uc-cli-volume-test/my vol/<uuid>.txt`, the same decoded directory that `volume read` and the FileSystem lookup use.\n\n#### Further details\n\nRoot cause: `VolumeCli.writeRandomFileInVolume` (examples/cli/src/main/java/io/unitycatalog/cli/VolumeCli.java:139) builds the file path with `new Path(DeltaKernelUtils.substituteSchemeForS3(volumeLocation), randomFileName)`. This uses the Hadoop `Path(String, String)` constructor, which treats the location as an unescaped string and quotes `%`. The FileSystem a few lines above (line 128) and the read and list base path (line 173) use `volumePath(volumeLocation)`, which uses `new Path(URI)` for non-cloud schemes and decodes `%XX`. The two disagree for an encoded `file:` location. For cloud schemes `volumePath` also uses `Path(String)`, so they agree there.\n\nThe behavior predates the pull request that found it: the write-path construction is unchanged from the merge base.\n\nBug class: code that builds a Hadoop `Path` from a stored local volume location without the shared `volumePath()` helper. A search of `examples/cli/src/main` for `new Path(`, `substituteSchemeForS3`, `volumePath(` and `getStorageLocation()` found one member:\n- T1.1/1: `VolumeCli.writeRandomFileInVolume`, VolumeCli.java:139.\n\nThe other `Path(String)` uses of the stored location (VolumeCli.java:123 and :177) only pass the URI to `getHDFSConfiguration`, which reads only the scheme, so they are not affected.\n\nProposed fix: build the file path from the helper.\n\n```java\nPath filePath = new Path(volumePath(volumeLocation), randomFileName);\n```\n\nTest: add `testWriteVolumeAtEncodedLocalLocation` to the existing `CliVolumeCRUDTest`. It creates an external volume at `file:///tmp/uc-cli-volume-test/my%20vol`, runs `volume write` with the mocked FileSystem, captures the path passed to `create`, and asserts its parent path is `/tmp/uc-cli-volume-test/my vol`. It fails on the current code with `expected: \"/tmp/uc-cli-volume-test/my vol\" but was: \"/tmp/uc-cli-volume-test/my%20vol\"`. The existing `testWriteVolumeAtLiteralLocation` (s3 with a raw space) must keep passing.\n\nFound while fixing review comments on this pull request.\n\nDocumentation:\n- Hadoop `Path(String)`: \"Construct a path from a String. Path strings are URIs, but with unescaped elements and some additional normalization.\" https://hadoop.apache.org/docs/r3.4.2/api/org/apache/hadoop/fs/Path.html\n- Hadoop `Path(URI)`: \"Construct a path from a URI\". Same page.\n\n### Environment information\n\n* Unity Catalog version: main (found on the stacked branch for the literal-paths change)\n* Database (H2, PostgreSQL, MySQL): not database dependent; reproduced on H2\n* Java version: 17\n\n### Willingness to contribute\n\n- [x] Yes. I can contribute a fix for this bug independently.",
+ "comments": [
+  {
+   "author": "jay23606",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "I'd like to take this one. The fix looks like it belongs in `VolumeCli.writeRandomFileInVolume`, where the file path should be built from `volumePath()` instead of the raw location string. I'd cover it with a test at an encoded local location next to the existing literal-location write test. Could you assign it to me?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/unitycatalog/unitycatalog/pull/2103",
+   "title": "[CLI] Read volumes at the literal stored location",
+   "state": "open",
+   "author": "shba24",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "jay23606"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "timothyw553/unitycatalog",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/labeler.yml",
+    ".github/workflows/pr-labeler.yml"
+   ]
+  },
+  {
+   "fork": "maharanay22/unitycatalog",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "StratoSpire/unitycatalog",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/docker-build.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:02Z"
+}

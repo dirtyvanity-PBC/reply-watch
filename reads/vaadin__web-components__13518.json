@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/vaadin/web-components/issues/13518",
+ "repo": "vaadin/web-components",
+ "number": 13518,
+ "title": "[tooltip] Tooltip does not open on first hover after its target moves",
+ "state": "open",
+ "author": "web-padawan",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "web-padawan"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "web-padawan"
+  },
+  {
+   "name": "Impact: Low",
+   "by": "web-padawan"
+  },
+  {
+   "name": "vaadin-tooltip",
+   "by": "web-padawan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nReported in https://github.com/vaadin/flow-components/pull/10847#discussion_r4710526892\n\n`<vaadin-tooltip>` does not open on the first hover after its target moves from under the pointer. The second hover opens it. Flow users see this when a button inside a card moves the card to another column.\n\n- **Cause**: the private `__hoverInside` flag is reset only in `__handleMouseLeave`. A target that moves from under the pointer gets no `mouseleave`, so the flag stays `true`.\n- When the tooltip disconnects, `__targetOrConnectedChanged` calls `_removeTargetListeners`, but `_removeTargetListeners` does not reset the flag.\n- On the next `mouseenter`, [`__onMouseEnter`](https://github.com/vaadin/web-components/blob/6eabae6824b3ab0c32ae6cf9b4a62dd0b3d14ef9/packages/tooltip/src/vaadin-tooltip-mixin.js#L582-L585) exits early because `__hoverInside` is still `true`.\n\nFlow exposed this in https://github.com/vaadin/flow-components/pull/10847: \n\n - `Tooltip.forComponent` now keeps the same `<vaadin-tooltip>` element when the target moves.\n - Previously, Flow created a new element on each move, which dropped the stale flag.\n\n### Expected outcome\n\nExpected the first `mouseenter` on the target after the move to open the tooltip.\n\n### Minimal reproducible example\n\n```html\n<div id=\"col1\">\n  <div id=\"card\">Card <button>Move</button></div>\n</div>\n<div id=\"col2\"></div>\n<vaadin-tooltip text=\"Card tooltip\"></vaadin-tooltip>\n\n<script type=\"module\">\n  import '@vaadin/tooltip';\n\n  const tooltip = document.querySelector('vaadin-tooltip');\n  const card = document.querySelector('#card');\n  tooltip.target = card;\n\n  document.querySelector('button').addEventListener('click', () => {\n    // Flow removes the tooltip element and adds it again when the target moves\n    tooltip.remove();\n    document.querySelector('#col2').append(card);\n    document.body.append(tooltip);\n  });\n</script>\n```\n\n### Steps to reproduce\n\n  1. Hover the card. The tooltip opens.\n  2. Click `Move`. The card moves to the second column.\n  3. Hover the card in the second column. The tooltip does not open.\n  4. Hover outside the card, then hover the card again. The tooltip opens.\n\n### Environment\n\nVaadin version(s): 25.x\n\n### Browsers\n\n_No response_",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "**Triage: confirmed bug.** If a tooltip's target moves out from under the pointer, the next hover does not open the tooltip; only the hover after that does.\n\n- **Affects:** a hovered target that is moved or removed while the `<vaadin-tooltip>` is detached and re-attached. Flow's `Tooltip.forComponent` now does this when a component moves (vaadin/flow-components#10847).\n- **Affected branches:** `main`, 25.3, 25.0 and 24.9. The hover-state handling is the same on all of them.\n- **Regression:** not in web components. The bug was already there and became visible when Flow started reusing the tooltip element.\n- **Severity:** minor. The tooltip misses one hover and no error is shown.\n- **Impact:** low. The target has to move while the pointer is over it, which usually happens when a button inside the target is clicked.\n- **Workaround:** move the pointer off the target and back. In application code, create a new tooltip instead of reusing it.\n- **Root cause:** the tooltip remembers that the pointer is \"inside\" the target and clears this only on `mouseleave`. A moved target never gets `mouseleave`, so the next `mouseenter` is ignored.\n- **Next step:** clear the hover state when the tooltip stops listening to its target. 1. Should the fix also clear the similar focus state? (recommended: yes, if a test shows it can go stale the same way) 2. Should it also cover a target that moves while the tooltip stays attached? (recommended: check this case in the fix and include it if it fails). A maintainer's reply mentioning `@totally-not-ai` (e.g. `@totally-not-ai do it`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- [`__onMouseEnter`](https://github.com/vaadin/web-components/blob/c3c87053cb/packages/tooltip/src/vaadin-tooltip-mixin.js#L582-L585) returns early when `__hoverInside` is `true`.\n- `__hoverInside` is reset only in [`__handleMouseLeave`](https://github.com/vaadin/web-components/blob/c3c87053cb/packages/tooltip/src/vaadin-tooltip-mixin.js#L637-L647), which runs on target or overlay `mouseleave`.\n- When the tooltip is detached, [`__targetOrConnectedChanged`](https://github.com/vaadin/web-components/blob/c3c87053cb/packages/popover/src/vaadin-popover-target-mixin.js#L89-L99) calls [`_removeTargetListeners`](https://github.com/vaadin/web-components/blob/c3c87053cb/packages/tooltip/src/vaadin-tooltip-mixin.js#L486-L494). `disconnectedCallback` closes the overlay. Neither clears `__hoverInside` (or `__focusInside`).\n- The existing \"moving target\" test in `tooltip-target.test.js` dispatches `mouseenter` without hovering first, so it does not cover this.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/vaadin/flow-components/pull/10847",
+   "title": "fix: keep tooltip node when target moves within UI",
+   "state": "closed",
+   "author": "web-padawan",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/vaadin/web-components/pull/13532",
+   "title": "fix(tooltip): reset hover and focus state when removing target listeners",
+   "state": "open",
+   "author": "pcbeingused33",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:02Z"
+}

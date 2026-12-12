@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/twisted/twisted/issues/12959",
+ "repo": "twisted/twisted",
+ "number": 12959,
+ "title": "conch: SSH zlib packets are decompressed with no output limit before authentication",
+ "state": "open",
+ "author": "DicksonWu654",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "glyph"
+  },
+  {
+   "name": "denial-of-service",
+   "by": "glyph"
+  },
+  {
+   "name": "ai-security-report",
+   "by": "glyph"
+  }
+ ],
+ "assignees": [],
+ "body": "Filing this here per SECURITY.md, since it's an unauthenticated memory-exhaustion DoS.\n\n`SSHTransportBase.getPacket` caps the compressed packet length, then calls `self.incomingCompression.decompress(payload)` with no output limit ([transport.py L718-726](https://github.com/twisted/twisted/blob/8ea2370e8d34e71ff6765ab4739419e309230486/src/twisted/conch/ssh/transport.py#L718-L726)). `zlib` is in the default `supportedCompressions`, and it's active right after the first NEWKEYS, so a peer can send compressed packets before authentication.\n\nIn a local loopback between `SSHFactory` and `SSHClientTransport` on 26.10.0 and trunk (8ea2370e), a 65,328-byte encrypted frame decompressed to a 64 MiB `SSH_MSG_DEBUG` field before auth. That's roughly 1,000x, and it reached `receiveDebug`, which logs it by default. A 2 MiB field in a 2,144-byte frame got through the same way. I didn't measure many concurrent sessions.\n\nThe change below bounds zlib output at the existing 1,048,576-byte packet limit and disconnects with `DISCONNECT_COMPRESSION_ERROR` past it. With it, 1,048,576 bytes of output is accepted, 1,048,577 is rejected, a normal debug message still arrives, and the Conch transport tests still pass. The client and server share this parser, so it covers both directions. Happy to turn the loopback repro into a regression test for the PR.\n\n```diff\ndiff --git a/src/twisted/conch/ssh/transport.py b/src/twisted/conch/ssh/transport.py\nindex 0d3d63a..4850075 100644\n--- a/src/twisted/conch/ssh/transport.py\n+++ b/src/twisted/conch/ssh/transport.py\n@@ -717,7 +717,16 @@ class SSHTransportBase(protocol.Protocol):\n         payload = packet[5:-paddingLen]\n         if self.incomingCompression:\n             try:\n-                payload = self.incomingCompression.decompress(payload)\n+                if getattr(self, \"incomingCompressionType\", None) == b\"zlib\":\n+                    payload = self.incomingCompression.decompress(payload, 1048577)\n+                    if len(payload) > 1048576:\n+                        self.sendDisconnect(\n+                            DISCONNECT_COMPRESSION_ERROR,\n+                            b\"decompressed packet too large\",\n+                        )\n+                        return\n+                else:\n+                    payload = self.incomingCompression.decompress(payload)\n             except Exception:\n                 # Tolerate any errors in decompression\n                 self._log.failure(\"Error decompressing payload\")\n```\n",
+ "comments": [
+  {
+   "author": "glyph",
+   "assoc": "MEMBER",
+   "date": "2026-11-25",
+   "body": "Thanks for the bug report and thanks for following the process."
+  },
+  {
+   "author": "glyph",
+   "assoc": "MEMBER",
+   "date": "2026-11-25",
+   "body": "> Happy to turn the loopback repro into a regression test for the PR.\n\nThis would be great, but, is this LLM output? Per our policy, we cannot accept an LLM-generated PR. Personally this reads as human-written to me based on a quick skim but pangram, gptzero, and agentscan all seem to think it's AI. Really hopng it's a false positive."
+  },
+  {
+   "author": "DicksonWu654",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Thanks for asking directly - yes, AI tools helped find this and draft the write-up and the diff. The repro numbers come from an actual loopback run against 26.10.0 and trunk.\n\nSince the policy rules out an LLM-generated PR, I won't open one. Feel free to use the diff above as a starting point, adapt it, or handle it however works best for you. Sorry if that makes it more work on your end!\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:01Z"
+}

@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/tokio-rs/tokio/issues/8788",
+ "repo": "tokio-rs/tokio",
+ "number": 8788,
+ "title": "Batched UDP I/O using sendmmsg and recvmmsg",
+ "state": "open",
+ "author": "darkraider01",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "A-tokio",
+   "by": "Darksonn"
+  },
+  {
+   "name": "M-net",
+   "by": "Darksonn"
+  },
+  {
+   "name": "C-feature-request",
+   "by": "Darksonn"
+  },
+  {
+   "name": "T-performance",
+   "by": "Darksonn"
+  }
+ ],
+ "assignees": [],
+ "body": "I've been experimenting with Linux UDP batching on top of Tokio, mainly to see how much overhead we could avoid by sending and receiving multiple datagrams in a single syscall instead of processing them individually.\n\nI've got a working prototype now, along with some benchmarks comparing regular Tokio UDP, grouped nonblocking I/O, and native batching.\n\n## The idea\n\nRight now, `UdpSocket::send_to()` and `recv_from()` handle one datagram per call. That's perfectly fine for most workloads, but when there's a lot of UDP traffic, we're also doing a lot of individual socket operations.\n\nLinux already provides `sendmmsg()` and `recvmmsg()` for handling multiple datagrams in one call, so I wanted to see if we could expose that through a fairly small API.\n\nSomething along these lines:\n```rust\nasync fn send_many(\n    &self,\n    packets: &[Datagram<'_>],\n) -> io::Result<usize>;\n\nasync fn recv_many(\n    &self,\n    packets: &mut [InboundDatagram<'_>],\n) -> io::Result<usize>;\n``` \n\nDatagram holds the payload and optional destination, while InboundDatagram holds the receive buffer and metadata such as the source address, received length, and truncation status.\n\nBoth methods return the number of datagrams actually processed, since a call isn't guaranteed to handle the entire batch.\n\nI've also implemented try_* and poll_* variants in the prototype, although I'm not sure we'd need to expose all of them initially. I'd prefer keeping the API as small as possible.\n\n## How it works \n\n<img width=\"636\" height=\"752\" alt=\"Batched UDP I_O on Top of Tokio\" src=\"https://github.com/user-attachments/assets/21e9d159-fda4-4244-934f-294174c58880\" />\n\nThe implementation uses the readiness APIs Tokio already provides.\n\n`send_many()` calls `sendmmsg()` through `UdpSocket::async_io()` with writable interest, and `recv_many()` does the same with `recvmmsg()` and readable interest.\n\nThe Linux-specific code handles the message headers, buffers, and socket addresses.\n\nThere's no need for any changes to Tokio's reactor or scheduler, or any additional runtime state.\n\nOne thing I found interesting is that this can be implemented entirely using Tokio's public APIs, so it doesn't necessarily have to live inside Tokio itself.\n## Prototype\n\nHere's the branch I've been working on:\n\nhttps://github.com/darkraider01/tokio/tree/experiment/udp-batching\n\nIt currently has:\n\n- Async, `try_*`, and `poll_*` batching operations\n- IPv4 and IPv6 support\n- Connected and unconnected sockets\n- Partial send handling and receive truncation reporting\n\nIt's still an experiment, so there are a few areas I'd want to clean up depending on where we take the design.\n\n## Benchmarks\nI ran some initial benchmarks on Linux loopback with 10 trials per configuration and 500 ms measurement windows.\nHere are a few of the results:\nWorkload | Regular Tokio | Grouped-32 | Batched-32\n-- | -- | -- | --\n64B, 16×16 | 1.048M pps | 1.102M pps | 1.261M pps\n1472B, 16×16 | 0.963M pps | 1.041M pps | 1.227M pps\n\nFor the 64-byte workload at 16×16 concurrency, CPU time per delivered packet also went from around 7,006 ns with regular Tokio to 5,232 ns with native batching.\nSo far, batching seems to help quite a bit when there's enough traffic to fill the batches. At lower concurrency, there's still some additional setup cost, and the CPU cost per packet isn't always better.\nThese are loopback results from the experimental harness, not performance guarantees across different machines or workloads. The benchmark also has some timing uncertainty around asynchronous worker start and stop.\n\n## A few things I'm unsure about\n\nI came across the earlier discussions in #3000, #2968, and #5417 about custom socket operations and exposing readiness APIs.\n\nSince those APIs are already available, I'm wondering whether adding batching directly to Tokio would actually be the right direction.\n\nWould it make more sense to have something like this in tokio-util, or even as a separate crate?\n\nI'm also curious what people think about keeping the public API limited to just `send_many()` and `recv_many()` initially, rather than exposing the whole set of async, nonblocking, and poll-based methods.\n\nI haven't opened a PR since I wanted to discuss the approach first. The prototype is there mostly to show how it works and give us some actual numbers to look at.\n\nWhat do you think?",
+ "comments": [
+  {
+   "author": "darkraider01",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "Can this be assigned to me? "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "pacocartones/tokio",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/proof-tokio-util.yml"
+   ]
+  },
+  {
+   "fork": "w41ter/tokio",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "tokio/src/runtime/context.rs",
+    "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+    "tokio/src/task/mod.rs",
+    "tokio/src/task/spawn.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:00Z"
+}

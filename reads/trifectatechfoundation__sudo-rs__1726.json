@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/trifectatechfoundation/sudo-rs/issues/1726",
+ "repo": "trifectatechfoundation/sudo-rs",
+ "number": 1726,
+ "title": "Implement `timestamp_type = global`?",
+ "state": "open",
+ "author": "squell",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "squell"
+  },
+  {
+   "name": "C-checker",
+   "by": "squell"
+  },
+  {
+   "name": "C-operatingsystem",
+   "by": "squell"
+  },
+  {
+   "name": "consultation",
+   "by": "squell"
+  }
+ ],
+ "assignees": [],
+ "body": "Lifted from the PR list for https://github.com/trifectatechfoundation/sudo-rs/pull/1721/:\n\nThe rationale provided is:\n> At present each terminal session requires its own sudo invocation with a password to set up a timestamp record. When working across many contexts such as tmux sessions, this adds up to a significant time cost.\n\nThis hasn't been discussed yet in a separate issue, but has been mentioned here https://github.com/trifectatechfoundation/sudo-rs/issues/1115#issuecomment-2864548628.\n",
+ "comments": [
+  {
+   "author": "sjg20",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "Thanks for opening the issue. Just to expand on the rationale a bit...\n\nWith 'global' any process running as the user can use the ticket - I'm not suggesting that is harmless, just that it is very useful and is more secure than the viable alternatives.\n\nThis doesn't affect everyone (since !tty_tickets is not the default with sudo), but for those upgrading to Ubuntu 26.04 (like me) basically the existing workflows stop working and there is no way too keep this behaviour with sudo-rs. There is also this confusing message:\n\n```\n$ sudo ls\n/etc/sudoers.d/tickets:1:10: unknown setting: 'timestamp_type'\nDefaults timestamp_type=global,timestamp_timeout=30\n         ^~~~~~~~~~~~~~\n[sudo: authenticate] Password: \n```\n\nAt least for the tmux case, we can already use 'tmux send-keys' to inject commands into a sudo'd tmux session. To try it, create a tmux sessions (e.g. 'work'), then:\n\n```\n# in the 'work' tmux session\nsudo true\n\n# then from another terminal outside tmux:\nsudo -n true    # refused\ntmux send-keys -t work 'sudo -n id -u > /tmp/out' Enter\ncat /tmp/out   # shows uid, i.e. '0'\n```\n\nSo inside tmux, tty mode separates my tmux panes from each other, but it doesn't stop another process running as me from using the ticket\n\nYes, global is weaker so it should be opt-in.\n\nBut in practice the alternatives are worse. You can use NOPASSWD (i.e. no authentication at all). You can keep a root shell open all the time, just in case you need it. You can go back to the original sudo and lose the security benefits.\n\nGlobal still needs a password and still expires. This is a small code change, supports sudo -k and has a good set of tests.\n\nNote that others have hit this, apart from the issue mentioned:\nhttps://bugs.launchpad.net/ubuntu/+source/rust-sudo-rs/+bug/2143051\nhttps://discourse.ubuntu.com/t/sudo-rs-is-now-default-for-questing-quokka/66497/8\n\nSome thoughts:\n- we could beef up the man page to explain the risks \n- recommend a short timestamp_timeout\n- global relies on /var/run being cleared at boot, like standard Linux and FreeBSD - I'm happy to add the boot_id to the record if you want protection against unusual setups\n\nWould that make it acceptable?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:01Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/twisted/twisted/issues/12941",
+ "repo": "twisted/twisted",
+ "number": 12941,
+ "title": "☂️ Twisted is Generally Susceptible to Denial of Service (DoS) Amplification Attacks",
+ "state": "open",
+ "author": "glyph",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "glyph"
+  }
+ ],
+ "assignees": [],
+ "body": "We have numerous bugs in Twisted where an attacker, usually an unauthenticated, remote attacker, can send traffic that will cause Twisted to:\n\n- allocate memory without bound\n- use superlinear CPU time to parse input\n- write files to disk without bound\n- do blocking I/O that will pause the main loop for long stretches of time\n- go into infinite loops\n- allocate file descriptors.\n\nWith the advent of AI security scanners, these classes of bug are relatively trivial for an attacker to enumerate. By policy, we [do not treat them as security issues](https://docs.twisted.org/en/stable/security.html#denial-of-service-dos-as-security-issues) right now, because fixing them through the regular bug-fixing process is faster, their presence is not really a secret, and Twisted cannot *fundamentally resist* DoS from a motivated attacker.  While we could prevent superlinear resource consumption, unauthenticated attackers can nevertheless *always* consume *linear* resources, and attackers motivated to perform a DoS can usually trivially provision resources that will overwhelm all but the largest hosted service, which is why providers like Cloudflare, Akamai, and Fastly have highly-advanced hardened DoS resistance systems, which Twisted is not going to implement.\n\n*However*, even though there is a ceiling to the availability that we could provide to a system under attack, we are currently *very* far below it.  This is an umbrella issue for tracking the *systemic* fixes. I've created a `denial-of-service` label for adding to individual hardening issues that we should start applying to any issue that falls into the individual-fix category.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:01Z"
+}

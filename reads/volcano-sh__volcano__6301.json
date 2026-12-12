@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/volcano-sh/volcano/issues/6301",
+ "repo": "volcano-sh/volcano",
+ "number": 6301,
+ "title": "Add unit tests for the env job plugin",
+ "state": "open",
+ "author": "Krishnaaa3004",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "Krishnaaa3004"
+  }
+ ],
+ "assignees": [],
+ "body": "### What is the problem you're trying to solve\n\npkg/controllers/job/plugins/env has no unit tests. This plugin adds VK_TASK_INDEX and VC_TASK_INDEX to every container and init container of a job’s pods, and records itself in job.Status.ControlledResources. Other job plugins such as ssh already have tests, but a change to env would currently not be caught by make unit-test.\n\n### Describe the solution you'd like\n\nAdd env_test.go with table-driven tests covering:\n\n- OnPodCreate sets both env vars, with the pod’s task index, on all containers and init containers\n- OnJobAdd adds the plugin-env entry, and calling it twice does not change the result\n- OnJobDelete removes the entry, and does nothing if it isn’t there\n\nTest-only change, no behaviour change. I’m a new contributor and would like to work on this, if that’s okay with the maintainers.\n\n### Additional context\n\nI used an AI assistant to help me explore the codebase and find untested packages. I will write and run the tests myself and make sure I understand every line.\n\n### Documentation Updates\n\n- [ ] This feature requires design or user documentation changes.\n- [ ] If documentation changes are required, I will ensure the relevant documents are updated and published to the Volcano official website (https://volcano.sh) via the [volcano-sh/website](https://github.com/volcano-sh/website) repository.",
+ "comments": [
+  {
+   "author": "Krishnaaa3004",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "PR [volcano-sh/volcano#6346](https://github.com/volcano-sh/volcano/pull/6346) by @arshil42 covers the tests described in this issue, so linking it here. Thanks for picking it up!"
+  },
+  {
+   "author": "sofiaali1521-cloud",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Hi! I noticed that PR #6346 already covers the requested unit tests. I'll look for another available issue to avoid duplicating work. Thanks!"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lomtom/volcano",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/user-guide/how_to_use_vnpu.md",
+    "pkg/scheduler/api/devices/ascend/hami/device_info.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:03Z"
+}

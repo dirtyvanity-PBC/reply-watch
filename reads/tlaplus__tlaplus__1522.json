@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/tlaplus/tlaplus/issues/1522",
+ "repo": "tlaplus/tlaplus",
+ "number": 1522,
+ "title": "DFID reports success when a configured `POSTCONDITION` is false",
+ "state": "open",
+ "author": "sec-3",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "lemmy"
+  },
+  {
+   "name": "Tools",
+   "by": "lemmy"
+  }
+ ],
+ "assignees": [],
+ "body": "[#1475](https://github.com/tlaplus/tlaplus/issues/1475) reports successful completion when no state satisfies the initial predicate. It suggests a postcondition such as `SomeState == TLCGet(\"stats\").distinct > 0` to check for a nonempty search. But a configured false postcondition is not reported by DFID after a successful search. In the one-state model below, `NoDistinctStates` is false because one distinct state was found: BFS reports the failure, while DFID completes the same search and exits successfully. `TLCGet` reads the final state count without affecting transitions or exploration.\n\nOn normal completed-search paths, `DFIDModelChecker.modelCheckImpl()` calls `reportSuccess()` without calling `tool.checkPostCondition()`. The BFS completion path calls `checkPostCondition()` and returns its error before reporting success ([DFID source](https://github.com/tlaplus/tlaplus/blob/d8fb231de4e4b5d02c1b2ed1ac759c086f694021/tlatools/org.lamport.tlatools/src/tlc2/tool/DFIDModelChecker.java#L143-L173), [BFS source](https://github.com/tlaplus/tlaplus/blob/d8fb231de4e4b5d02c1b2ed1ac759c086f694021/tlatools/org.lamport.tlatools/src/tlc2/tool/ModelChecker.java#L290-L298)). The one-state run fully explores its graph; the defect is the skipped postcondition check.\n\n## Steps to Reproduce\n\n1. Save as `DFIDPostcondition.tla`:\n\n   ```tla\n   ---- MODULE DFIDPostcondition ----\n   EXTENDS TLC\n\n   VARIABLE x\n   vars == <<x>>\n\n   Init == x = 0\n   Next == x' = x\n   Spec == Init /\\ [][Next]_vars\n\n   NoDistinctStates == TLCGet(\"stats\").distinct = 0\n\n   ====\n   ```\n\n2. Save as `postcondition.cfg`:\n\n   ```text\n   SPECIFICATION Spec\n   POSTCONDITION NoDistinctStates\n   ```\n\n3. Set `TLA2TOOLS_JAR` to the prebuilt JAR and run both commands from the directory containing the files:\n\n   ```sh\n   java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -workers 1 -nowarning \\\n     -config postcondition.cfg DFIDPostcondition\n\n   java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -workers 1 -nowarning -dfid 3 \\\n     -config postcondition.cfg DFIDPostcondition\n   ```\n\n## Expected Behavior\n\nBoth runs should report that `NoDistinctStates` is false and exit with code 10.\n\n## Actual Behavior\n\n| Mode | Result |\n| --- | --- |\n| BFS | Reports the false postcondition; exits 10. |\n| DFID (`-dfid 3`) | Reports “No error has been found”; exits 0. |\n\nBoth runs finish the same graph, which has one distinct state. The postcondition evaluates to false because `TLCGet(\"stats\").distinct` is 1, not 0.\n\n## Steps Taken to Fix\n\nNo patch has been attempted. I can help prepare a fix.\n\n## Possible Fix\n\nEvaluate configured postconditions before DFID reports success. Add a regression test for a failing postcondition in DFID.",
+ "comments": [
+  {
+   "author": "lemmy",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "Labeling this as an enhancement. A false `POSTCONDITION` has never made DFID exit non-zero. `DFIDModelChecker.modelCheckImpl` calls `reportSuccess()` without `tool.checkPostCondition()`, so the run above prints \"No error has been found\" and exits 0. The same spec under BFS exits 10 (VIOLATION_ASSUMPTION).\n\nPostconditions are evaluated by BFS and by simulation, including when a counterexample is printed. They were never wired into DFID, on the success path or on the error-trace path.\n\nDFID is a separate checker and has not kept up with the others. We should probably retire -dfid rather than keep porting features onto it."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/EricSpencer00/tlaplus/pull/1",
+   "title": "Check the postcondition when DFID completes",
+   "state": "open",
+   "author": "EricSpencer00",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:59Z"
+}

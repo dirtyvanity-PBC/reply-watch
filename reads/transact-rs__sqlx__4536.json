@@ -1,0 +1,47 @@
+{
+ "url": "https://github.com/transact-rs/sqlx/issues/4536",
+ "repo": "transact-rs/sqlx",
+ "number": 4536,
+ "title": "Allow running the tests in the same project from different worktrees on the same database server concurrently",
+ "state": "open",
+ "author": "typetetris",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "typetetris"
+  }
+ ],
+ "assignees": [],
+ "body": "### I have found these related issues/pull requests\n\nRelates to #4050 It might be necessary to check, how to mix this database url feature with an implementation allowing this.\n\n### Description\n\nAt the moment the same tests produce the same test database names and if the same test is run from different worktrees in the same project on the same database server, the database names clash.\n\nI would like to have a way to avoid this.\n\n### Prefered solution\n\nMaybe just allow adding a prefix, an infix or a suffix to the test database names via an environment variable. \n\nThat is just an idea, my preferred solution will be anything, that allows me to run tests in the same project in different worktrees concurrently on the same database server without them interacting with each other.\n\n### Is this a breaking change? Why or why not?\n\nIf the solution using an environment variable would be choosen, it is technically breaking, because people could already be using an an environment variable with the same name. If the name is unlikely to clash with preexisting variable names people are using, it could practically be considered not breaking.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "naughtyGitCat/sqlx",
+   "pushed": "2026-12-07",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "Cargo.toml",
+    "README.md",
+    "sqlx-mysql/src/connection/establish.rs",
+    "sqlx-mysql/src/connection/tls.rs",
+    "sqlx-mysql/src/lib.rs",
+    "sqlx-mysql/src/options/endpoints.rs",
+    "sqlx-mysql/src/options/mod.rs",
+    "sqlx-mysql/src/options/parse.rs",
+    "tests/mysql/endpoints.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:00Z"
+}
