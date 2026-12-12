@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1349",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1349,
+ "title": "Enum type names: a hex or binary string label (x'61') or a 0x or 0b ordinal raises ValueError, but the server accepts it",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-cs#843 -->\n### Describe the bug\n\nIn a type name, the server accepts any string literal as an `Enum` label and any integer literal as an ordinal. The Enum type-name parser of the client reads only a plain quoted label and a decimal ordinal, and raises `ValueError` for these forms that the server accepts:\n\n- a label written as a hexadecimal or binary string literal: `x'61'`, `X'61'`, `b'01100001'`, `B'01100001'` (each is the label `a` on the server);\n- an ordinal written in hexadecimal or binary: `0x5`, `0X5`, `-0x5`, `0b101`.\n\n`1_0`, `+5` and `010` parse correctly (10, 5 and 10, as on the server).\n\nOnly type names that the application writes are affected, because the server always sends plain quoted labels and decimal ordinals: `insert(..., column_type_names=[...])` and `clickhouse_connect.datatypes.registry.get_from_name`. The insert fails before it sends data, and no rows are written. An insert that reads the types with `DESCRIBE TABLE`, and `{name:Type}` query parameters, are not affected: there the server parses the type name.\n\nThe same defect was reported for `clickhouse-cs` in https://github.com/ClickHouse/clickhouse-cs/issues/843. There, a hexadecimal label keeps its literal text; here, the type name is rejected.\n\n### Steps to reproduce\n1. Run the code example below against a local server.\n\n### Expected behaviour\n\nThe client reads the same members as the server:\n\n```sql\nSELECT toTypeName(CAST(5, 'Enum8(x\\'61\\' = 5, \\'b\\' = 6)'));      -- Enum8('a' = 5, 'b' = 6)\nSELECT toTypeName(CAST(5, 'Enum8(b\\'01100001\\' = 5, \\'b\\' = 6)')); -- Enum8('a' = 5, 'b' = 6)\nSELECT toTypeName(CAST(5, 'Enum8(\\'a\\' = 0x5, \\'b\\' = 6)'));       -- Enum8('a' = 5, 'b' = 6)\nSELECT toTypeName(CAST(5, 'Enum8(\\'a\\' = 0b101, \\'b\\' = 6)'));     -- Enum8('a' = 5, 'b' = 6)\n```\n\nSo each insert of `a` succeeds, and the table has five rows `a`.\n\n### Code example\n```python\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"CREATE OR REPLACE TABLE enum_lit (e Enum8('a' = 5, 'b' = 6)) ENGINE Memory\")\n\nfor type_name in [\"Enum8(x'61' = 5, 'b' = 6)\", \"Enum8(b'01100001' = 5, 'b' = 6)\",\n                  \"Enum8('a' = 0x5, 'b' = 6)\", \"Enum8('a' = 0b101, 'b' = 6)\",\n                  \"Enum8('a' = 5, 'b' = 6)\"]:\n    try:\n        client.insert(\"enum_lit\", [[\"a\"]], column_names=[\"e\"], column_type_names=[type_name])\n        print(f\"{type_name}: OK\")\n    except Exception as ex:\n        print(f\"{type_name}: {type(ex).__name__}: {ex}\")\n\nprint(\"stored:\", client.command(\"SELECT arrayStringConcat(groupArray(toString(e)), ',') FROM enum_lit\"))\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n```\nEnum8(x'61' = 5, 'b' = 6): ValueError: invalid literal for int() with base 10: \"x'61'5\"\nEnum8(b'01100001' = 5, 'b' = 6): ValueError: invalid literal for int() with base 10: \"b'01100001'5\"\nEnum8('a' = 0x5, 'b' = 6): ValueError: invalid literal for int() with base 10: '0x5'\nEnum8('a' = 0b101, 'b' = 6): ValueError: invalid literal for int() with base 10: '0b101'\nEnum8('a' = 5, 'b' = 6): OK\nstored: a\n```\n\n### Root cause\n\n`parse_enum` starts a label only at a `'` that is the first character of a member (`clickhouse_connect/driver/parser.py:161`), so the `x` or `b` prefix and the quoted digits go into the ordinal text. It then reads the ordinal with `int()` in base 10 (`:156`), which rejects that text and the `0x` and `0b` prefixes.\n\nThe fix is in this one function. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: 1.14.0 (`main` at 585e203)\n* Python version: 3.12.16\n* Operating system: Linux\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: none · area: Data types & formats (Enum8, Enum16)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-cs#843 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:37Z"
+}

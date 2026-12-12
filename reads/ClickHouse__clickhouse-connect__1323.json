@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1323",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1323,
+ "title": "Rust codec: the NotSupportedError for an AggregateFunction column says to use native_codec=\"python\", which cannot read it either",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "api-diagnostics",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nWith `native_codec=\"rust\"` or `native_codec=\"rust_strict\"`, a query that returns an `AggregateFunction` column raises a `NotSupportedError` that tells the user to use `native_codec=\"python\"`. The Python codec cannot read this type either: with `native_codec=\"python\"` the same query raises `NotSupportedError: AggregateFunction(uniq, UInt64) deserialization not supported`. So the hint sends the user to a second failure.\n\n`query()`, `query_df()`, `query_np()` and `query_row_block_stream()` all show it, for an `AggregateFunction` column and for `Tuple(UInt8, AggregateFunction(...))` and `Array(AggregateFunction(...))` columns. An insert into an `AggregateFunction` column with `native_codec=\"rust_strict\"` has the same problem: its error says `use native_codec=\"python\" or \"rust\"`, and both raise `AggregateFunction(1, uniq, UInt64) serialization  not supported`.\n\nFor a type that only the Python codec reads, the hint is correct. For example, `SimpleAggregateFunction(any, Nullable(SimpleAggregateFunction(any, SimpleAggregateFunction(any, UInt64))))` with core 0.2.4 fails with the same hint on `rust`, and `python` reads it.\n\n`finalizeAggregation(u)` or `uniqMerge(u)` in the query reads the value with both codecs.\n\n### Steps to reproduce\n1. Start a ClickHouse server on `localhost:8123` and install `clickhouse-connect[rust]`.\n2. Run the code example.\n\n### Expected behaviour\n\nThe error does not suggest a codec that cannot read the column. The client has no codec for `AggregateFunction`: it is an `UnsupportedType`, and the Python codec rejects it (second output line). For the `rust_strict` insert, the error does not suggest `python` or `rust`, because both reject the column.\n\n### Code example\n```python\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"CREATE TABLE t_agg (u AggregateFunction(uniq, UInt64)) ENGINE = Memory\")\nclient.command(\"INSERT INTO t_agg SELECT uniqState(toUInt64(1))\")\n\nfor codec in (\"rust\", \"python\"):\n    c = clickhouse_connect.get_client(host=\"localhost\", native_codec=codec)\n    try:\n        c.query(\"SELECT u FROM t_agg\")\n    except Exception as ex:\n        print(f\"{codec}: {type(ex).__name__}: {ex}\")\n\nstrict = clickhouse_connect.get_client(host=\"localhost\", native_codec=\"rust_strict\")\ntry:\n    strict.insert(\"t_agg\", [[b\"\\x01\"]], column_names=[\"u\"])\nexcept Exception as ex:\n    print(f\"rust_strict insert: {type(ex).__name__}: {ex}\")\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\nrust: NotSupportedError: The rust native codec cannot decode this response: Unsupported ClickHouse type 'AggregateFunction(uniq, UInt64)' for column 'u'. Use native_codec=\"python\" to fall back to the Python codec\npython: NotSupportedError: AggregateFunction(uniq, UInt64) deserialization not supported\nrust_strict insert: NotSupportedError: native_codec=\"rust_strict\" cannot insert unsupported column type: unsupported ClickHouse type \"AggregateFunction(1, uniq, UInt64)\" for column \"u\"; use native_codec=\"python\" or \"rust\"\n```\n\n### Root cause\n\n`_unsupported_decode_error` (`clickhouse_connect/driver/rustcodec.py:208`) adds the fallback hint to every unsupported-type error of the Rust decoder, and does not check if the Python codec reads the type. `AggregateFunction` is an `UnsupportedType` (`clickhouse_connect/datatypes/special.py:159`), whose read raises (`clickhouse_connect/datatypes/base.py:472`). The `rust_strict` insert error (`rustcodec.py:565`) adds its hint in the same way.\n\nThe fix changes only the error messages. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203 (1.14.0), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16\n* Operating system: Linux (container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: none · area: API & diagnostics (codec error messages)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on clickhouse-cs#805. Verified against a live server.</sub>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:39Z"
+}

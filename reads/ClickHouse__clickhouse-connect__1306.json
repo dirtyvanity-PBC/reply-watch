@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1306",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1306,
+ "title": "query_df returns float64 and rounds values above 2**53 for Nullable(SimpleAggregateFunction(f, Int64)) columns",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- delete unnecessary items -->\n### Describe the bug\n\nWith the default `use_extended_dtypes=True`, `query_df` and `query_df_stream` return a `Nullable(SimpleAggregateFunction(f, T))` column with an integer `T` as `float64` with `NaN`. `Nullable(T)` and `SimpleAggregateFunction(f, Nullable(T))` get the pandas nullable integer dtype (`Int8` ... `UInt64`). So `Int64` and `UInt64` values above 2\\*\\*53 change with no error: `9007199254740993` becomes `9007199254740992.0`. Both codecs (`native_codec=\"python\"` and `\"rust\"`) do this. `query` returns the exact values.\n\nThe server returns this type for usual expressions on a `SimpleAggregateFunction` column: a `LEFT JOIN` with `join_use_nulls = 1`, `toNullable(v)`, `if(cond, v, NULL)`, and `GROUP BY ... WITH ROLLUP` with `group_by_use_nulls = 1`.\n\nThe dtype also depends on the blocks. A block with no NULL gives `int64`. When an all-NULL block comes after a block with no NULL, the Python codec gives `object` (exact values) and the Rust codec gives `float64` (values change).\n\nOther element types do not get their extended dtype either (one block with a NULL):\n\n| `T` | `Nullable(T)` | `Nullable(SimpleAggregateFunction(anyLast, T))` |\n|---|---|---|\n| `IntervalSecond` | `Int64` | `float64` |\n| `BFloat16` | `Float32` | `float64` (Python codec), `float32` (Rust codec) |\n| `String` | `string` | `str` (Python codec), `string` (Rust codec) |\n\n### Steps to reproduce\n1. Run the code example against a local server.\n\n### Expected behaviour\n\nThe dtype of `Nullable(T)`: here `Int64` with `9007199254740993` and `<NA>`. The docstring of `use_extended_dtypes` (`clickhouse_connect/driver/client.py:794-796`) says that it gives \"extended Pandas dtypes such as IntegerArray\". The server returns `9007199254740993` and `\\N` (`FORMAT TSV`), and `SimpleAggregateFunction(f, T)` has the column bytes of `T`.\n\nTested workaround: cast in SQL, `CAST(r.v, 'Nullable(Int64)')`.\n\n### Code example\n<details><summary>Reproduction program (Python, 20 lines)</summary>\n\n```python\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"DROP TABLE IF EXISTS saf_df\")\nclient.command(\n    \"CREATE TABLE saf_df (k UInt8, v SimpleAggregateFunction(anyLast, Int64)) \"\n    \"ENGINE = AggregatingMergeTree ORDER BY k\"\n)\nclient.command(\"INSERT INTO saf_df VALUES (1, 9007199254740993)\")\nsql = (\n    \"SELECT r.v AS v, CAST(r.v, 'Nullable(Int64)') AS v_cast \"\n    \"FROM (SELECT arrayJoin([1, 2]) AS k) AS l LEFT JOIN saf_df AS r ON l.k = r.k \"\n    \"ORDER BY l.k SETTINGS join_use_nulls = 1\"\n)\nfor codec in (\"python\", \"rust\"):\n    df = clickhouse_connect.get_client(host=\"localhost\", native_codec=codec).query_df(sql)\n    for col in (\"v\", \"v_cast\"):\n        print(codec, col, df[col].dtype, df[col].tolist())\n```\n\n</details>\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\npython v float64 [9007199254740992.0, nan]\npython v_cast Int64 [9007199254740993, <NA>]\nrust v float64 [9007199254740992.0, nan]\nrust v_cast Int64 [9007199254740993, <NA>]\n```\n\n### Root cause\n\nPython codec: `SimpleAggregateFunction` keeps the `Nullable` wrapper and reads the values through its element type, which is not nullable (`clickhouse_connect/datatypes/special.py:137-138`). The base `_read_nullable_column` (`clickhouse_connect/datatypes/base.py:214-218`) makes a list of Python values with `None`, and the base `_finalize_column` (`base.py:238-239`) returns it unchanged. So the `pd.array(column, dtype=self.base_type)` step of `Nullable(T)` (`base.py:441-442`) does not run, and pandas infers `float64` from the list.\n\nRust codec: `_build_converter` removes the alias (`clickhouse_connect/driver/rustnumpy.py:953`) and sends the column to `_make_numeric_buffer_convert(..., nullable_alias=True)` (`rustnumpy.py:1021`), which puts `NaN` into a `float64` array (`rustnumpy.py:196`), also with extended dtypes.\n\n`test_rust_codec_buffer_nullable_alias_results` (`tests/integration_tests/test_rust_codec.py:1946`, from #1059) expects `float64` for `Nullable(SimpleAggregateFunction(anyLast, Int32))` in `query_df`. Its values fit in `float64`, and it does not compare with `Nullable(Int32)`. The fix changes the `query_df` dtype of these columns in both codecs, so a maintainer decides.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated:\n- #1304 (open): the Rust codec gives `float64` for an all-NULL block of this alias, where the Python codec gives `object`. With `Int64`, this also changes `9007199254740993` in the earlier block.\n- #1305 (open): Rust codec `query_np` of this alias; #1284 (open) changes the same `_build_converter`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: 1.14.0 (`main` at `fde2722`), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16 (NumPy 2.5.5, pandas 3.1.2)\n* Operating system: Linux (Debian 12 container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (Nullable(SimpleAggregateFunction))\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on #1305. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:39Z"
+}

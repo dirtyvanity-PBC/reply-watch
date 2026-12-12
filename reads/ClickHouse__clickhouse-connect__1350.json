@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1350",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1350,
+ "title": "JSON insert: with orjson, NaN and Inf are stored as 0 or NULL, or dropped, with no error",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-js#1303 -->\n<!-- delete unnecessary items -->\n### Describe the bug\n\nWhen orjson is installed (`pip install clickhouse-connect[orjson]`, or any environment that has orjson), `client.insert` of a dict with a `nan`, `inf` or `-inf` float into a `JSON` column stores a different value and reports no error:\n\n- a typed `Float64` path (`JSON(x Float64)`) gets `0`;\n- a dynamic path is not stored;\n- an element of an array path gets `NULL`.\n\nA dict query parameter (`{p:JSON(x Float64)}`, with the default `dict_parameter_format=\"json\"`) gives the same values. Plain `Float64`, `Float32`, `Nullable(Float64)` and `Array(Float64)` columns keep the values. Without orjson, the same insert fails with server error 117 (#1346).\n\nThe same defect was reported for `clickhouse-js` in https://github.com/ClickHouse/clickhouse-js/issues/1303.\n\nRoot cause: the JSON writer `orjson.dumps` (`clickhouse_connect/json_impl.py:30`) writes `null` for a non-finite float, and the `JSON` insert (`clickhouse_connect/datatypes/dynamic.py:347`) and the dict parameter (`clickhouse_connect/driver/binding.py:1449`) send that text. The server stores the default of a typed path for `null`, and does not store a dynamic path that is `null`.\n\nWorkaround (tested): give the `JSON` value as a JSON string with the strings `\"nan\"`, `\"inf\"` and `\"-inf\"`. A typed `Float64` path then stores the value. A dynamic path stores a `String`.\n\nThe fix needs a maintainer decision: write a non-finite float as a string that the server reads into a float path, or reject it with an error. The same decision fixes #1346.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated:\n- #1346: the same writer without orjson; one fix covers both.\n- #1347: open PR that writes `null` for every library, so every install gets this defect.\n\n### Steps to reproduce\n1. Install clickhouse-connect with orjson.\n2. Run the program below.\n3. Compare the stored values with the inserted values.\n\n### Expected behaviour\n\nThe stored values are `nan`, `inf` and `-inf`, or the insert fails with an error. The server stores these values when the same rows have them as JSON strings (same table, after the program):\n\n```\n$ printf '%s\\n' '{\"id\":4,\"j\":{\"x\":\"nan\",\"d\":\"nan\",\"arr\":[\"nan\",1.5]}}' '{\"id\":5,\"j\":{\"x\":\"inf\",\"d\":\"inf\",\"arr\":[\"inf\"]}}' \\\n  | curl -s 'http://localhost:8123/?query=INSERT+INTO+nan_json+FORMAT+JSONEachRow' --data-binary @-\n$ curl -s 'http://localhost:8123/' --data-binary \\\n  \"SELECT id, toString(j.x), toString(j.d), toString(j.arr) FROM nan_json WHERE id > 3 ORDER BY id FORMAT TSVRaw\"\n4\tnan\tnan\t['nan',1.5]\n5\tinf\tinf\t['inf']\n```\n\n### Code example\n\n<details><summary>Reproduction program (Python, 17 lines)</summary>\n\n```python\nimport clickhouse_connect\nfrom clickhouse_connect.datatypes import dynamic\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nprint(\"JSON writer:\", dynamic.any_to_json.__name__)\nnan, inf = float(\"nan\"), float(\"inf\")\nclient.command(\"DROP TABLE IF EXISTS nan_json\")\nclient.command(\"CREATE TABLE nan_json (id UInt8, j JSON(x Float64)) ENGINE MergeTree ORDER BY id\")\nclient.insert(\"nan_json\", [\n    [1, {\"x\": nan, \"d\": nan, \"arr\": [nan, 1.5]}],\n    [2, {\"x\": inf, \"d\": inf, \"arr\": [inf]}],\n    [3, {\"x\": -inf, \"d\": -inf, \"arr\": [-inf]}],\n])\nfor row in client.query(\"SELECT id, toString(j.x), toString(j.d), toString(j.arr), toJSONString(j) FROM nan_json ORDER BY id\").result_rows:\n    print(row)\nr = client.query(\"SELECT toString(j.x), toString(j.d) FROM (SELECT {p:JSON(x Float64)} AS j)\", parameters={\"p\": {\"x\": nan, \"d\": inf}})\nprint(\"parameter:\", r.result_rows)\n```\n\n</details>\n\n### clickhouse-connect and/or ClickHouse server logs\n\nNo error. Output (the same with `CLICKHOUSE_CONNECT_NATIVE_CODEC=rust`):\n\n```\nJSON writer: _orjson_to_json\n(1, '0', '', '[NULL,1.5]', '{\"arr\":[null,1.5],\"x\":0}')\n(2, '0', '', '[NULL]', '{\"arr\":[null],\"x\":0}')\n(3, '0', '', '[NULL]', '{\"arr\":[null],\"x\":0}')\nparameter: [('0', '')]\n```\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203, orjson 3.13.0\n* Python version: 3.12.16\n* Operating system: Linux (Debian 12, container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (JSON, Float64 NaN and Inf)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-js#1303 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:37Z"
+}

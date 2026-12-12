@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1305",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1305,
+ "title": "Rust codec query_np returns wrong values for NULL in Nullable(SimpleAggregateFunction(f, T)) columns",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- delete unnecessary items -->\n### Describe the bug\n\nWith `native_codec=\"rust\"`, `query_np` and `query_np_stream` return wrong values for SQL NULL in `Nullable(SimpleAggregateFunction(f, T))` columns, where `T` is an integer, `Bool` or `Interval` type. There is no error: integer types show only a NumPy `RuntimeWarning: invalid value encountered in cast`, `Bool` shows nothing.\n\n- When the first block has no NULL, each NULL in a later block becomes `-2147483648` (`Int32`), `0` (`UInt8`), `-9223372036854775808` (`IntervalSecond`) or `False` (`Bool`).\n- When the first block has a NULL, the column is `float64` with `NaN`, so `Int64` and `UInt64` values above 2^53 change (`9007199254740993` becomes `9007199254740992.0`).\n\nNested aliases such as `Nullable(SimpleAggregateFunction(f, SimpleAggregateFunction(g, Int32)))` and `SimpleAggregateFunction(f, SimpleAggregateFunction(g, Nullable(SimpleAggregateFunction(h, Int32))))` have the same problem, also with `interface=\"tcp\"`, which uses the Rust codec by default. `Nullable(Int32)` and `SimpleAggregateFunction(f, Nullable(Int32))` are correct, and `query` returns the correct values.\n\nFor the same aliases, `query_np` also gives other types than the Python codec, with equal values:\n\n| Column type | Python codec | Rust codec |\n|---|---|---|\n| `SimpleAggregateFunction(f, Nullable(SimpleAggregateFunction(g, T)))`, `T` = `Int32`, `UInt8`, `Float64`, `Bool`, `IntervalSecond` | NumPy scalar cells (`np.int32(13)`) | Python `int`, `float`, `bool` cells (`Bool`: also `query_df`) |\n| `SimpleAggregateFunction(f, SimpleAggregateFunction(g, IntervalSecond))` | `int64` counts | `timedelta64[s]` (also `query_df`) |\n| `Nullable(SimpleAggregateFunction(f, Bool))`, NULL in the first block | 2-D `object` array | structured array `[('v', 'O')]` |\n\n### Steps to reproduce\n1. Run the code example against a local server.\n\n### Expected behaviour\n\nThe result of the Python codec: an `object` column with `None` for NULL and the exact values. `docs/rust-codec.mdx` says \"The Rust codec targets cell for cell parity with the Python codec\", and does not list these columns as known differences. The server returns `13`, `14`, `\\N`, `\\N` (`FORMAT TSV`).\n\n### Code example\n```python\nimport clickhouse_connect\n\nT = \"Nullable(SimpleAggregateFunction(anyLast, {}))\"\nSQL = (\"SELECT CAST(if(number < 2, toNullable({}), NULL), '{}') AS v \"\n       \"FROM numbers(4) SETTINGS max_block_size = 2\")\nBIG = (\"SELECT CAST(arrayJoin([toNullable(toInt64(9007199254740993)), NULL]), \"\n       \"'Nullable(SimpleAggregateFunction(anyLast, Int64))') AS v\")\nfor codec in (\"python\", \"rust\"):\n    client = clickhouse_connect.get_client(host=\"localhost\", native_codec=codec)\n    for base, value in ((\"Int32\", \"toInt32(number) + 13\"), (\"UInt8\", \"toUInt8(number + 13)\"), (\"Bool\", \"number = 0\")):\n        result = client.query_np(SQL.format(value, T.format(base)))\n        print(codec, base, result.dtype, result.ravel().tolist())\n    result = client.query_np(BIG)\n    print(codec, \"Int64\", result.dtype, result.ravel().tolist())\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\n.../clickhouse_connect/driver/npquery.py:75: RuntimeWarning: invalid value encountered in cast\n  yield options.np.array(block, first_type).transpose()\npython Int32 object [np.int32(13), np.int32(14), None, None]\npython UInt8 object [np.uint8(13), np.uint8(14), None, None]\npython Bool object [np.True_, np.False_, None, None]\npython Int64 object [np.int64(9007199254740993), None]\nrust Int32 int32 [13, 14, -2147483648, -2147483648]\nrust UInt8 uint8 [13, 14, 0, 0]\nrust Bool bool [True, False, False, False]\nrust Int64 float64 [9007199254740992.0, nan]\n```\n\n### Root cause\n\n`_build_converter` (`clickhouse_connect/driver/rustnumpy.py:953`) removes the outer `SimpleAggregateFunction` and its nullability, so the column goes to `_make_numeric_buffer_convert(..., nullable_alias=True)` (`rustnumpy.py:1021`; `:986` for `Interval`). For a block with NULLs it returns `float64` with `NaN` (`:196`), or an `object` array for `Bool` (`:194`); for a block with no NULL, the declared dtype. `NumpyResult` takes the dtype of the first block (`rustcodec.py:476`) and casts the later blocks to it (`npquery.py:75`, `:86`). The first two table rows come from `_make_object_convert` (`rustnumpy.py:1034`) and `_make_interval_alias_convert` (`rustnumpy.py:1019`).\n\nTwo tests from #1059 expect `float64` with `NaN`: `test_nullable_simple_aggregate_keeps_arrow_numeric_semantics` (`tests/unit_tests/test_driver/test_rustnumpy_buffers.py:135`) and `test_rust_codec_buffer_nullable_alias_results` (`tests/integration_tests/test_rust_codec.py:1926`). They do not compare with the Python codec, and have no NULL after a block with no NULL. A maintainer decides if the result follows the Python codec, as the docs say, or stays `float64` with `NaN` in every block.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated:\n- #1284 (open) changes the pandas path of `_build_converter` for nested aliases; it does not change `query_np`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: 1.14.0 (`main` at `fde2722`), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16 (NumPy 2.5.5, pandas 3.1.2)\n* Operating system: Linux (Debian 12 container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (Nullable(SimpleAggregateFunction))\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on #1284. Verified against a live server.</sub>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:40Z"
+}

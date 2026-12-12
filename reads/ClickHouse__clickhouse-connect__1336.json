@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1336",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1336,
+ "title": "QBit: a QBit(T, N, stride) column is read as QBit(T, N), and the values are wrong with no error",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "native-format",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- delete unnecessary items -->\n### Describe the bug\n\nWith the Python codec (`native_codec=\"python\"`, the default), `query()` returns wrong vector values, with no error, for a `QBit(T, N, stride)` column with `stride < N`. The column type shows as `QBit(T, N)`. The value of a row also depends on the other rows of the block: row 0 has other values when the query returns only that row.\n\nAll element types (`BFloat16`, `Float32`, `Float64`) show the defect, with and without NumPy. `Nullable(QBit(...))`, `Array(QBit(...))`, `Tuple(QBit(...), ...)`, a `QBit` value in a `Dynamic` column, and `query_df()` show it too.\n\nNot affected: inserts (the client sends a `QBit(T, N)` block and the server converts it), and `stride = N` (the server sends it as `QBit(T, N)`). The Rust codec (`native_codec=\"rust\"`) raises `NotSupportedError: ... Unsupported ClickHouse type 'QBit(Float32, 16, 8)'`. A workaround is `CAST(v AS QBit(Float32, 16))` in the query (tested).\n\n### Steps to reproduce\n1. Start a ClickHouse server on `localhost:8123`.\n2. Run the code example.\n\n### Expected behaviour\n\nThe values that the server stores (the same table):\n\n```\n$ curl -s localhost:8123 --data-binary 'SELECT id, v FROM qbit_stride ORDER BY id FORMAT TSV'\n0\t[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]\n1\t[101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116]\n2\t[201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216]\n```\n\n`query()` returns these vectors, and the column type `QBit(Float32, 16, 8)`. The [QBit docs](https://clickhouse.com/docs/reference/data-types/qbit) define the optional `stride`: \"The `dimension` dimensions are split into `dimension / stride` contiguous groups, and each group's bit planes are stored in separate streams.\" The [Native format docs](https://clickhouse.com/docs/resources/develop-contribute/native-protocol/format) give its layout: \"group-major `FixedString` bit-plane streams, `element_size * (N / stride)` of them\".\n\n### Code example\n```python\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"CREATE TABLE qbit_stride (id UInt32, v QBit(Float32, 16, 8)) ENGINE = MergeTree ORDER BY id\")\nclient.command(\"INSERT INTO qbit_stride SELECT number, arrayMap(i -> toFloat32(number * 100 + i), range(1, 17)) FROM numbers(3)\")\n\nresult = client.query(\"SELECT id, v FROM qbit_stride ORDER BY id\")\nprint(result.column_types[1].name)\nfor row in result.result_rows:\n    print(row[0], row[1][:4])\nprint(client.query(\"SELECT id, v FROM qbit_stride WHERE id = 0\").result_rows[0][1][:4])\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\nQBit(Float32, 16)\n0 [1.0596636011201774e-22, 2.649078223443749e-23, 1.0596636011201774e-22, 1.6557748638482114e-24]\n1 [1.5917200911374054e+29, -5.165746658887006e-41, -3.8692572051666416e-34, -5.452732584380728e-41]\n2 [-6.649150797926864e-24, -1.662237212383782e-24, -6.649150797926864e-24, -2.6597410985274404e-23]\n[1.5917200911374054e+29, -5.165746658887006e-41, -3.8692572051666416e-34, -5.452732584380728e-41]\n```\n\n### Root cause\n\n`QBit.__init__` reads only the element type and the dimension, and ignores the stride (`clickhouse_connect/datatypes/vector.py:58-66`). It reads each column as one `Tuple` of `element_size` `FixedString(ceil(N / 8))` bit planes over all `N` dimensions (`vector.py:68-75`). For `stride < N`, the server sends `element_size * (N / stride)` `FixedString(stride / 8)` planes, group after group (in the example: the 32 planes of dimensions 1-8, then the 32 planes of dimensions 9-16). Both layouts have the same number of bytes, so the read does not fail, but each plane gets bytes of other planes and of other rows.\n\nThe fix is in `QBit` only: read the stride and map the bit planes of each group. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n### Related\n\n- #1321 (open): the type registry ignores extra arguments of invalid type names. A check of the argument count from `_type_args` (`vector.py:50` allows 2) would make this read fail, not correct.\n- The core SQL harness has this as the known client bug group `qbit-stride` (`tests/clickhouse-test-runner/allowlist.txt:10678`, 3 tests).\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` 585e203 (1.14.0), clickhouse-connect-core 0.2.4, NumPy 2.5.5\n* Python version: 3.12.16\n* Operating system: Linux x86_64\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (QBit) · native: format\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on ClickHouse/clickhouse-js#1295. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:38Z"
+}

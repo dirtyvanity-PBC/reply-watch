@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1358",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1358,
+ "title": "Type registry: whitespace other than a space raises an error in Enum, DateTime and Map type names that the server accepts (multi-line Enum8(...), DateTime64(3,\\t'UTC'))",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "native-format",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-cpp#666 -->\n### Describe the bug\n\nThe type registry reads only a space as whitespace in some parts of a type name. A tab, line feed, carriage return, form feed or vertical tab at the same place raises an error, but the server reads these characters as whitespace. Such names come from an `Enum` written on several lines, or from a file with CRLF line endings. The same defect was reported for `clickhouse-cpp` in https://github.com/ClickHouse/clickhouse-cpp/issues/666.\n\nFailing places (a space there works):\n\n- before an `Enum8`, `Enum16` or `Enum` label, also when nested: `ValueError`;\n- before or after the time zone of `DateTime` and `DateTime64`: `ProgrammingError`;\n- before a `Nullable(...)` or `LowCardinality(...)` element of `Array` or `Map`: `InternalError`;\n- with `native_codec=\"rust_strict\"`, inside `Map(...)` and after the `,` of `SimpleAggregateFunction(...)`: `NotSupportedError` (`native_codec=\"rust\"` falls back to the Python codec).\n\nAffected: type names that the application gives, in `insert(column_type_names=...)` (sync and async clients), `get_from_name` and `typed_variant`. Not affected: type names that the server sends, `Tuple` and `Variant` elements, `Decimal` arguments, and the `=` of an `Enum` member.\n\n### Steps to reproduce\n1. Create a table with the columns `Enum8('a' = 1, 'b' = 2)` and `DateTime64(3, 'UTC')`.\n2. Insert a row with `column_type_names` that have a line feed or a tab in these types.\n\n### Expected behaviour\n\nThe client reads each name as the server does (`SELECT toTypeName(defaultValueOfTypeName('<name>'))`):\n\n```text\n\"Enum8(\\n    'a' = 1,\\n    'b' = 2\\n)\"   -> Enum8('a' = 1, 'b' = 2)\n\"Enum8('a' = 1,\\r\\n'b' = 2)\"           -> Enum8('a' = 1, 'b' = 2)\n\"DateTime64(3,\\t'UTC')\"                -> DateTime64(3, 'UTC')\n\"Map(String,\\nLowCardinality(String))\" -> Map(String, LowCardinality(String))\n```\n\nThe ClickHouse syntax reference says: \"Space symbols include the space, tab, line feed, CR, and form feed\" (https://clickhouse.com/docs/reference/syntax#spaces). The server also accepts a vertical tab.\n\nWorkaround: write the type name on one line, with spaces only.\n\n### Code example\n```python\nimport datetime as dt\n\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"CREATE TABLE t (e Enum8('a' = 1, 'b' = 2), d DateTime64(3, 'UTC')) ENGINE = MergeTree ORDER BY tuple()\")\nrow = [\"b\", dt.datetime(2024, 1, 2, tzinfo=dt.timezone.utc)]\nenum_type = \"\"\"Enum8(\n    'a' = 1,\n    'b' = 2\n)\"\"\"\nclient.insert(\"t\", [row], column_names=[\"e\", \"d\"], column_type_names=[enum_type, \"DateTime64(3, 'UTC')\"])\n# ValueError: invalid literal for int() with base 10: \"\\n'a'1\"\nclient.insert(\"t\", [row], column_names=[\"e\", \"d\"], column_type_names=[\"Enum8('a' = 1, 'b' = 2)\", \"DateTime64(3,\\t'UTC')\"])\n# ProgrammingError: Column timezone 'UTC is not recognized; install the tzdata package ...\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```text\n\"Enum8(\\n    'a' = 1,\\n    'b' = 2\\n)\"             -> ValueError: invalid literal for int() with base 10: \"\\n'a'1\"\n\"Enum8('a' = 1,\\r\\n'b' = 2)\"                     -> ValueError: invalid literal for int() with base 10: \"\\r\\n'b'2\"\n\"Enum8( 'a' = 1, 'b' = 2)\"                       -> 1 row\n\"DateTime64(3, 'UTC'\\n)\"                         -> ProgrammingError: Column timezone UTC' is not recognized; ...\n\"Map(String,\\tLowCardinality(String))\"           -> InternalError: Unrecognized ClickHouse type base: LowCardinality name: \\tLowCardinality(String)\n\"Map(String, LowCardinality(String))\"            -> 1 row\nrust_strict, \"Map(String,\\tInt8)\"                -> NotSupportedError: native_codec=\"rust_strict\" cannot insert unsupported column type: unsupported ClickHouse type \"Map(String, \\tInt8)\" for column \"m\"; use native_codec=\"python\" or \"rust\"\n```\n\nRoot cause:\n- `parse_enum` (`clickhouse_connect/driver/parser.py:154`) skips only `\" \"` between members, so other whitespace before a label goes into the member number.\n- `parse_callable` (`clickhouse_connect/driver/parser.py:53-59`) skips only `\" \"` at depth 0, so other whitespace stays in the argument: the time zone is cut by position (`clickhouse_connect/datatypes/temporal.py:292`, `:347`), `parse_name` does not find a `Nullable` or `LowCardinality` wrapper (`clickhouse_connect/datatypes/registry.py:64-69`), and the `Map` name keeps the character (`clickhouse_connect/datatypes/container.py:301`), which the Rust codec rejects.\n\nThe fix is in these two functions. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated: #1352 (PR #1357) fixes whitespace before `,` and `)` in `parse_columns` and `parse_name`; it does not change `parse_enum` or `parse_callable`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: 1.14.0 (`main` at 585e203); clickhouse-connect-core 0.2.4 for `native_codec=\"rust_strict\"`\n* Python version: 3.12.16\n* Operating system: Linux\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* `CREATE TABLE` statements for tables involved: in the code example\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: none · area: Data types & formats (Enum, DateTime, Map and wrapper type names with whitespace other than a space) · native: format\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-cpp#666 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:37Z"
+}

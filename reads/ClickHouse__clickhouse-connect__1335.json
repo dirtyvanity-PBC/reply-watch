@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1335",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1335,
+ "title": "Dynamic: QBit value in the shared variant is returned as its binary encoding with the Python codec",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "native-format",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-js#1295 -->\n<!-- delete unnecessary items -->\n### Describe the bug\n\nWith the Python codec (`native_codec=\"python\"`, the default), a `QBit` value that the server sends in the shared variant of a `Dynamic` column comes back as its binary type encoding followed by its value bytes, with no error. The result is `bytes`, or a `str` when those bytes are valid UTF-8 (row 3 below). An `Array(QBit(...))` value and a `QBit(T, N, stride)` value in the shared variant also come back as `bytes`.\n\nThe server uses the shared variant, for example, when it reads a MergeTree `Dynamic` column from more than one part, or when the column has reached `max_types`. `query()`, `query_df()` and the async client show the defect. A `QBit` value in a regular variant is correct, and so is the Rust codec (`native_codec=\"rust\"`). `toString(d)` in the query is also a workaround (tested). `Time`, `Time64` and `BFloat16` values in the shared variant are correct.\n\nThe same defect was reported for `clickhouse-js` in https://github.com/ClickHouse/clickhouse-js/issues/1295.\n\n### Steps to reproduce\n1. Start a ClickHouse server on `localhost:8123`.\n2. Run the code example. Each `INSERT` makes one part, so the server sends all three rows in the shared variant.\n3. Compare the first output line (Python codec) with the second (Rust codec).\n\n### Expected behaviour\n\nThe values that the server returns (`curl`, the same table):\n\n```\nSELECT k, d, isDynamicElementInSharedData(d) AS shared FROM qbit_dyn ORDER BY k FORMAT JSONEachRow\n{\"k\":1,\"d\":[1,2,3,4],\"shared\":true}\n{\"k\":2,\"d\":[0.5,0,0,0],\"shared\":true}\n{\"k\":3,\"d\":[0],\"shared\":true}\n```\n\n`query()` returns `[(1, [1.0, 2.0, 3.0, 4.0]), (2, [0.5, 0.0, 0.0, 0.0]), (3, [0.0])]`, as the Rust codec does. The [binary encoding specification](https://clickhouse.com/docs/reference/data-types/data-types-binary-encoding) gives `0x36<element_type_encoding><var_uint_dimension>` for `QBit(T, N)`. The value after it has the format of `Array(T)` (`36 0d 04` `04 00 00 80 3f …` for row 1).\n\n### Code example\n```python\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"CREATE TABLE qbit_dyn (k UInt8, d Dynamic) ENGINE = MergeTree ORDER BY k\")\nclient.command(\"INSERT INTO qbit_dyn SELECT 1, CAST([1, 2, 3, 4] AS QBit(Float32, 4))\")\nclient.command(\"INSERT INTO qbit_dyn SELECT 2, CAST([0.5, 0, 0, 0] AS QBit(Float64, 4))\")\nclient.command(\"INSERT INTO qbit_dyn SELECT 3, CAST([0] AS QBit(Float32, 1))\")\nprint(client.query(\"SELECT k, d FROM qbit_dyn ORDER BY k\").result_rows)\n\nrust = clickhouse_connect.get_client(host=\"localhost\", native_codec=\"rust\")\nprint(rust.query(\"SELECT k, d FROM qbit_dyn ORDER BY k\").result_rows)\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\n[(1, b'6\\r\\x04\\x04\\x00\\x00\\x80?\\x00\\x00\\x00@\\x00\\x00@@\\x00\\x00\\x80@'), (2, b'6\\x0e\\x04\\x04\\x00\\x00\\x00\\x00\\x00\\x00\\xe0?\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00'), (3, '6\\r\\x01\\x01\\x00\\x00\\x00\\x00')]\n[(1, [1.0, 2.0, 3.0, 4.0]), (2, [0.5, 0.0, 0.0, 0.0]), (3, [0.0])]\n```\n\n### Root cause\n\n`_read_encoded_type` has no handler for the binary type index `0x36`, `QBit(T, N)` (`clickhouse_connect/datatypes/binary_value.py:192`, the error at `:262`), and `0x36` is not in `_BINARY_DECODER_DISCRIMINATORS` (`clickhouse_connect/datatypes/dynamic.py:409`). So `decode_shared_variant_value` does not use the binary decoder, and its last fallback returns the whole value, type encoding included, decoded as UTF-8 (`dynamic.py:565`), or as raw bytes when that decode fails. For `Array(QBit(...))`, the decoder fails on the nested `0x36`, and the fallback returns the raw bytes.\n\nThe fix for `QBit(T, N)` is one more type index in the binary decoder. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n### Related\n\n- #1314 (open): the same fallback for `SimpleAggregateFunction` (index `0x2E`).\n- Open PR #1311 adds handlers for Enum, Decimal, FixedString, Interval and geo types to the same decoder, but not for `0x36`: on its head (d5a5c6d) the output is the same.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203 (1.14.0), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16\n* Operating system: Linux (container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n* `CREATE TABLE` statements for tables involved: in the code example\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (QBit in Dynamic) · native: format\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-js#1295 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:38Z"
+}

@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1329",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1329,
+ "title": "HTTP query: output_format_native_encode_types_in_binary_format=1 fails every query with a misleading error; TCP refuses it",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "api-diagnostics",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "native-format",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nOver HTTP, the client sends `output_format_native_encode_types_in_binary_format = 1` with a client-managed `FORMAT Native` query, and then cannot read the result. Every query fails, also `SELECT 1`. The error does not name the setting, and some errors are wrong:\n\n- Python codec (default): `InternalError: Unrecognized ClickHouse type base` (also logged at ERROR level), or, for most types, `StreamFailureError: unrecognized data found in stream` with an empty data part.\n- Rust codec: `NotSupportedError` with the hint `Use native_codec=\"python\"` (the Python codec fails too), or `StreamFailureError: Stream ended unexpectedly (connection closed by server)`. The server did not close the connection.\n\nAffected: `query`, `query_np`, `query_df`, the block and row stream methods, and the async client, with the setting in `settings=`, `get_client(settings=...)`, `set_client_setting()`, or a SQL `SETTINGS` clause. Not affected: `command`, `query_arrow` and `raw_query`.\n\nThe native TCP interface on `main` refuses the same setting before it sends the query: `ProgrammingError: output_format_native_encode_types_in_binary_format accepts only \"0\"`.\n\nTwo other settings that change the Native output, `output_format_native_write_json_as_string` and `output_format_native_use_flattened_dynamic_and_json_serialization`, work with the Rust codec. With the Python codec, a `JSON` column fails with `DataError: Unrecognized json structure version: 1` (or `3`).\n\n### Steps to reproduce\n1. Start a ClickHouse server on `localhost:8123` and install `clickhouse-connect[rust]`.\n2. Run the code example.\n\n### Expected behaviour\n\nThe same as on the TCP interface: a `ProgrammingError` that names the setting, before the query is sent. Or the client reads the result.\n\nThe server output is correct for the setting (\"Write data types in binary format instead of type names in Native output format\", `system.settings`): for `SELECT 1::UInt8`, the type field is the byte `01`, not the name `UInt8`.\n\n### Code example\n```python\nimport clickhouse_connect\n\nbinary_types = {\"output_format_native_encode_types_in_binary_format\": 1}\nfor codec in (\"python\", \"rust\"):\n    client = clickhouse_connect.get_client(host=\"localhost\", native_codec=codec)\n    print(codec, \"no setting:\", client.query(\"SELECT 1::Int32\").result_rows)\n    for sql in (\"SELECT 1::UInt8\", \"SELECT 1::Int32\"):\n        try:\n            client.query(sql, settings=binary_types)\n        except Exception as ex:\n            print(codec, sql, \"->\", type(ex).__name__, repr(str(ex)))\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\nUnrecognized ClickHouse type base:  name: \npython no setting: [(1,)]\npython SELECT 1::UInt8 -> InternalError 'Unrecognized ClickHouse type base: \\x01 name: \\x01'\npython SELECT 1::Int32 -> StreamFailureError 'unrecognized data found in stream: ``'\nrust no setting: [(1,)]\nrust SELECT 1::UInt8 -> NotSupportedError 'The rust native codec cannot decode this response: Unsupported ClickHouse type \\'\\x01\\' for column \\'CAST(\\'1\\', \\'UInt8\\')\\'. Use native_codec=\"python\" to fall back to the Python codec'\nrust SELECT 1::Int32 -> StreamFailureError 'Stream ended unexpectedly (connection closed by server)'\n```\n\n### Root cause\n\n`Client._validate_settings` (`clickhouse_connect/driver/client.py:278`) sends the setting on HTTP; only the TCP interface checks it (`clickhouse_connect/driver/_backend/tcp_sync.py:614`, and per query in ch-tcp-proto). Both codecs then read each column type as a text name: the Python codec at `clickhouse_connect/driver/transform.py:98`, the Rust binding with the text-header decoder of ch-core-rs (`rust/ch-core-py/src/decoder.rs:344`).\n\nThe fix needs a maintainer decision: refuse the setting on HTTP for the client-managed Native methods, as the TCP interface does, or read binary type headers with the Rust codec (ch-core-rs has `decode_*_binary_types` and `StreamDecoder::new_binary_types`, which the binding does not call). Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated: #1323 (the same misleading fallback hint, for `AggregateFunction`).\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203 (1.14.0), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16\n* Operating system: Linux (container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: none · area: API & diagnostics (unsupported Native settings) · native: format\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on ClickHouse/ch-core-rs#43. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:38Z"
+}

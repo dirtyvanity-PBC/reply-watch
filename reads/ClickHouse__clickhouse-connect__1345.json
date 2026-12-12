@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1345",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1345,
+ "title": "Query parameters: a {name:SimpleAggregateFunction(f, DateTime64(P))} placeholder drops the fractional seconds of a datetime",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-cs#835 -->\n### Describe the bug\n\nWhen a server-side placeholder declares `SimpleAggregateFunction(f, T)`, the client does not apply the type-aware binding that it applies to `{p:T}`:\n\n- A `datetime` bound to `{p:SimpleAggregateFunction(f, DateTime64(P))}` loses its fractional seconds, with no error. This also occurs for `DateTime64(P, 'tz')` and `Array(DateTime64(P))`. An `INSERT ... VALUES` stores `10:20:30.000` for `10:20:30.123456`, and a `WHERE` comparison matches the wrong row.\n- A `dict` bound to `{p:SimpleAggregateFunction(any, Tuple(a UInt8, b String))}` is sent as JSON, and the server rejects it (code 27). `{p:Tuple(a UInt8, b String)}` accepts the same `dict`.\n\nThe SQLAlchemy dialect with `server_side_params=True` writes this placeholder itself for a `SimpleAggregateFunction` column. So an `insert(t).values(ts=v)` into a `SimpleAggregateFunction(max, DateTime64(3))` column also stores `10:20:30.000`.\n\nOther values bind correctly: `UInt64`, `Date`, `String`, `LowCardinality(String)`, `Nullable(Int32)`, `Array(UInt8)`, `Tuple(Array(UInt8), Array(UInt64))`, `DateTime('Asia/Tokyo')`.\n\nThe same defect was reported for `clickhouse-cs` in https://github.com/ClickHouse/clickhouse-cs/issues/835. There, the client raises an error for every value. Here, only the type-aware conversions fail.\n\n### Steps to reproduce\n1. Create a table with a `SimpleAggregateFunction(max, DateTime64(3))` column.\n2. Insert a `datetime` with microseconds through `{ts:SimpleAggregateFunction(max, DateTime64(3))}`.\n3. Read the column, and filter on it with the same placeholder.\n\n### Expected behaviour\n\nThe value is formatted as for `{ts:DateTime64(3)}`. The [ClickHouse docs](https://clickhouse.com/docs/reference/data-types/simpleaggregatefunction) say: \"Values of the `SimpleAggregateFunction(func, Type)` have the same `Type`\". `docs/driver-api.mdx` says that a `{value:DateTime64(precision)}` placeholder \"preserves sub-second precision automatically\". The server accepts the fractional text for this placeholder:\n\n```\n$ curl 'http://localhost:8123/?param_p=2024-01-15%2010:20:30.123456' --data-binary 'SELECT toString({p:SimpleAggregateFunction(max, DateTime64(3))})'\n2024-01-15 10:20:30.123\n```\n\n### Code example\n```python\nfrom datetime import datetime\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nclient.command(\"CREATE TABLE saf (k UInt8, ts SimpleAggregateFunction(max, DateTime64(3))) \"\n               \"ENGINE = AggregatingMergeTree ORDER BY k\")\nv = datetime(2024, 1, 15, 10, 20, 30, 123456)\nclient.command(\"INSERT INTO saf VALUES (1, {ts:SimpleAggregateFunction(max, DateTime64(3))})\", parameters={\"ts\": v})\nclient.command(\"INSERT INTO saf VALUES (2, {ts:DateTime64(3)})\", parameters={\"ts\": v})  # contrast\nprint(client.query(\"SELECT k, toString(ts) FROM saf ORDER BY k\").result_rows)\nprint(client.query(\"SELECT k FROM saf WHERE ts = {ts:SimpleAggregateFunction(max, DateTime64(3))}\",\n                   parameters={\"ts\": v}).result_rows)\nprint(client.query(\"SELECT {p:Tuple(a UInt8, b String)}\", parameters={\"p\": {\"a\": 1, \"b\": \"x\"}}).result_rows)  # contrast\nclient.query(\"SELECT {p:SimpleAggregateFunction(any, Tuple(a UInt8, b String))}\", parameters={\"p\": {\"a\": 1, \"b\": \"x\"}})\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\n[(1, '2024-01-15 10:20:30.000'), (2, '2024-01-15 10:20:30.123')]\n[(1,)]\n[({'a': 1, 'b': 'x'},)]\nclickhouse_connect.driver.exceptions.DatabaseError: Received ClickHouse exception, code: 27, server response: Code: 27. DB::Exception: Cannot parse input: expected '(' before: '{\"a\":1,\"b\":\"x\"}': value {\"a\":1,\"b\":\"x\"} cannot be parsed as SimpleAggregateFunction(any, Tuple(a UInt8, b String)) for query parameter 'p'. (CANNOT_PARSE_INPUT_ASSERTION_FAILED)\n```\n\nThe `WHERE` with `{ts:DateTime64(3)}` returns `[(2,)]`.\n\n**Root cause:** `_unwrap_outer` (`clickhouse_connect/driver/binding.py:1009`) removes only `LowCardinality` and `Nullable`. So `_normalize_named_tuples` (`binding.py:1034`) and `_promote_datetime64` (`binding.py:1104`), which `bind_query` calls with the placeholder type (`binding.py:1254`, `:1258`), see the base name `SimpleAggregateFunction` and return the value unchanged. `format_bind_value` then formats the `datetime` with whole seconds (`binding.py:1430`).\n\n**Workaround:** write the inner type in the placeholder (`{ts:DateTime64(3)}`), or pass `DT64Param(v)`, or use the parameter-name suffix `_64`. All three store `10:20:30.123`.\n\nThe fix is to make `_unwrap_outer` also unwrap `SimpleAggregateFunction` to its type argument.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203 (1.14.0)\n* Python version: 3.12.16\n* Operating system: Linux (Docker)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (SimpleAggregateFunction, DateTime64)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-cs#835 against the other client repos. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:37Z"
+}

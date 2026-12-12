@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1326",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1326,
+ "title": "Rust codec: insert into Nullable(Tuple(..., JSON, ...)) with str JSON values fails when a tuple row is None",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "native-format",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nWith `native_codec=\"rust\"` or `\"rust_strict\"`, an insert into a `Nullable(Tuple(...))` column with a `JSON` element fails when the JSON values are `str` and a tuple row is `None`. The Python codec (C extension on and off) inserts the same rows. The same rows with `dict` JSON values work with all codecs.\n\n- A `str` row first: the client raises `DataError: column \"c\" row 1 element \"x\" is dict, expected str ...`. Row 1 is `None`: the caller gave no dict.\n- A `None` row first: the client sends the `str` as a JSON string literal, and the server rejects the insert with Code 117.\n\nNothing is stored in either case. The failure is the same with sync `insert`, async `insert` and `insert_df`, for `JSON(a Int64)`, for an unnamed tuple, for dict rows of a named tuple, and when the column is in `Array(...)`, in `Map(String, ...)`, or in a nested `Tuple`. A plain `Nullable(JSON)` column is not affected.\n\nWorkaround: give `dict` JSON values, or use `native_codec=\"python\"`.\n\n### Steps to reproduce\n1. Start a ClickHouse 26.11 server on `localhost:8123`.\n2. Run the code example.\n\n### Expected behaviour\n\nBoth inserts store the rows, as with the Python codec. The docs say that `JSON` values can be inserted as Python dictionaries or JSON object strings (`docs/additional-options.mdx`), and this case is not in the known differences of the Rust codec (`docs/rust-codec.mdx`). Python codec result of each insert, `SELECT id, c FROM t ORDER BY id FORMAT JSONCompactEachRow`:\n\n```\n[0, {\"x\":{\"a\":13},\"y\":1}]\n[1, null]\n```\n\n### Code example\n```python\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\", native_codec=\"rust\",\n                                       settings={\"allow_experimental_nullable_tuple_type\": 1})\nclient.command(\"CREATE TABLE t (id UInt32, c Nullable(Tuple(x JSON, y Int32))) ENGINE = Memory\")\nfor label, rows in ((\"str row first\", [[0, ('{\"a\":13}', 1)], [1, None]]),\n                    (\"None row first\", [[0, None], [1, ('{\"a\":13}', 1)]])):\n    try:\n        client.insert(\"t\", rows, column_names=[\"id\", \"c\"])\n        print(f\"{label}: OK\")\n    except Exception as ex:\n        print(f\"{label}: {type(ex).__name__}: {ex}\")\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\nOutput with `native_codec=\"rust\"` (the same with `\"rust_strict\"`):\n\n```\nstr row first: DataError: column \"c\" row 1 element \"x\" is dict, expected str because the first value marked this column as pre-serialized JSON strings\nNone row first: DatabaseError: Received ClickHouse exception, code: 117, server response: Code: 117. DB::Exception: Cannot insert data into JSON column: Cannot read JSON object from JSON element: \"{\\\"a\\\":13}\": While executing WaitForAsyncInsert. (INCORRECT_DATA) (for url http://localhost:8123)\n```\n\nWith `native_codec=\"python\"`, both lines are `OK`.\n\n### Root cause\n\nFor a `None` row, `TupleBuilder::push_row` pushes a placeholder into each element column (`rust/ch-core-py/src/insert/containers.rs:545`), and the placeholder of `JSON` is an empty dict (`rust/ch-core-py/src/insert/variant.rs:423`). The non-nullable JSON element column then selects str or object mode from row 0, which can be a placeholder, and validates the placeholders as user values (`rust/ch-core-py/src/insert/json.rs:90`, `json.rs:111`). The Python codec gives the null map to the element, so its JSON writer selects the mode from the first visible row and writes `null` for hidden rows (`clickhouse_connect/datatypes/dynamic.py:679`).\n\nThe fix is in the binding's JSON element column of a `Nullable(Tuple)`. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203 (1.14.0), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16\n* Operating system: Linux (container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: `allow_experimental_nullable_tuple_type = 1` (sent by the client)\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: none · area: Data types & formats (JSON, Nullable(Tuple)) · native: format\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on ch-core-rs#44. Verified against a live server.</sub>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:38Z"
+}

@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1320",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1320,
+ "title": "Python codec: a Decimal128/Decimal256 value with more digits than the column precision is read rounded, with no error",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "native-format",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- delete unnecessary items -->\n### Describe the bug\n\nWith the Python codec (`native_codec=\"python\"`, the default), a query that returns a `Decimal(P, S)` value with P > 18 and more than P digits gives a rounded `decimal.Decimal`, with no error. The server returns the exact value. For example, the `Decimal(22, 2)` value `299999999999999999999.97` is read as `300000000000000000000.0`.\n\nThe server makes such values with ordinary arithmetic: a `Decimal * Int` result keeps the type of the Decimal argument, and the overflow check is not implemented for Decimal128 and Decimal256 ([Decimal docs](https://clickhouse.com/docs/reference/data-types/decimal), \"Overflow Checks\"). A Python-codec insert can store one too (#1319).\n\n`query()`, `query_np()`, `query_df()` and the async client show the defect, also for `Nullable(...)` and `Array(...)`. Decimal32 and Decimal64 (P ≤ 18), and scale 0, are not affected. The Rust codec (`native_codec=\"rust\"`) returns the exact values, except when it routes the query to the Python codec (for example, with `query_formats`).\n\n### Steps to reproduce\n1. Start a ClickHouse server on `localhost:8123`.\n2. Run the code example.\n\n### Expected behaviour\n\nThe client returns the value that the server holds, as `toString(v)` and the Rust codec return it. The Decimal docs say: \"Real value ranges that can be stored in memory are a bit larger than specified above, which are checked only on conversion from a string.\"\n\n### Code example\n```python\nfrom decimal import Decimal\n\nimport clickhouse_connect\n\nclient = clickhouse_connect.get_client(host=\"localhost\")\nfor expr in (\n    \"materialize(CAST('1234567890.1234567891' AS Decimal(20, 10))) * 123\",\n    \"materialize(CAST('99999999999999999999.99' AS Decimal(22, 2))) * 3\",\n    \"materialize(toDecimal128('999999999999999999999999999999999999.99', 2)) + toDecimal128('1.02', 2)\",\n    \"materialize(CAST('9999999999999999.99' AS Decimal(18, 2))) * 3\",  # contrast: Decimal64\n):\n    v, typ, server = client.query(f\"SELECT {expr} AS v, toTypeName(v), toString(v)\").result_rows[0]\n    print(typ, \"server:\", server, \"client:\", v, \"equal:\", v == Decimal(server))\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n\n```\nDecimal(20, 10) server: 151851850485.1851850593 client: 151851850485.18518506 equal: False\nDecimal(22, 2) server: 299999999999999999999.97 client: 300000000000000000000.0 equal: False\nDecimal(38, 2) server: 1000000000000000000000000000000000001.01 client: 1000000000000000000000000000000000001.0 equal: False\nDecimal(18, 2) server: 29999999999999999.97 client: 29999999999999999.97 equal: True\n```\n\n### Root cause\n\n`BigDecimal._read_column_binary` (`clickhouse_connect/datatypes/numeric.py:492-495`) calls `scaleb(-scale)` in a decimal context with `prec = self.prec`, the precision of the column type, so `scaleb` rounds each value that has more than P digits. `Decimal._read_column_binary` (`numeric.py:450-456`, P ≤ 18) uses the default context (28 digits), which holds every Int64 value.\n\nThe fix is the context precision in this one method. Polyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\nRelated:\n- The core-SQL harness pins this defect as the group `decimal-wider-than-precision` (`tests/clickhouse-test-runner/allowlist.txt`, \"Issue: not filed yet\").\n- #1210 (open) changes `Decimal._read_column_binary` only; this method stays as it is.\n\n### Configuration\n#### Environment\n* clickhouse-connect version: `main` at 585e203 (1.14.0), clickhouse-connect-core 0.2.4\n* Python version: 3.12.16\n* Operating system: Linux (container)\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (Decimal128, Decimal256) · native: format\n\n---\n<sub>Found by automated analysis (Polyglot AI) while working on #1319. Verified against a live server.</sub>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:39Z"
+}
