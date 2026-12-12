@@ -469,7 +469,7 @@ def gemini_repos(path=CSV):
     if pathlib.Path(path).exists():
         with open(path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
-                if (row.get("notes") or "").lstrip(" \"'").lower().startswith("pm:gemini"):
+                if (row.get("notes") or "").lstrip(" \"'").lower().startswith(("pm:gemini", "pm:openai")):  # every peer PM's repos
                     repos.add((row.get("repo") or "").lower())
     return repos
 
@@ -479,7 +479,7 @@ def plan(item, ledger_rows, gemini):
     done = {r["action"] for r in ledger_rows}
     owner = [r for r in ledger_rows if r["action"] == "owner"]
     if item["repo"].lower() in gemini:
-        return [("skip", "Clara's repo (pm:gemini)")]
+        return [("skip", "a peer PM's repo (pm:gemini or pm:openai)")]
     if "skip" in done:
         return [("skip", ledger_rows[-1].get("note") or "skipped in ledger")]
     steps, f = [], set(item["flags"])

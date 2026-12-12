@@ -103,6 +103,16 @@ class Flags(unittest.TestCase):
 
 
 class Collect(unittest.TestCase):
+    def test_every_peer_pms_repos_are_left_to_them(self):  # forge 246: pm:openai repos were swept as Marlow's
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "c.csv"
+            path.write_text("date,repo,issue_url,branch,status,notes\nd,O/Ai,u,,building,pm:openai P1\n"
+                            "d,g/em,u,,opened,pm:gemini\nd,m/ar,u,,opened,plain\n", encoding="utf-8")
+            repos = ms.gemini_repos(path)
+        self.assertEqual(repos, {"o/ai", "g/em"})
+        self.assertEqual(ms.plan({"repo": "o/ai", "flags": ["red"]}, [], repos)[0][0], "skip")
+
     def test_pages_and_sorts(self):
         pages = [
             {"data": {"rateLimit": {"cost": 1}, "search": {"pageInfo": {"hasNextPage": True, "endCursor": "a"},
