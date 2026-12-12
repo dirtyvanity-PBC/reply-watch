@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/apache/arrow/issues/56038",
+ "repo": "apache/arrow",
+ "number": 56038,
+ "title": "[Dev][Developer Tools] Automatically label new issues as needing triage",
+ "state": "open",
+ "author": "thisisnic",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Type: enhancement",
+   "by": "thisisnic"
+  },
+  {
+   "name": "Component: Developer Tools",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the enhancement requested\n\nSplit out from the discussion on #55991.\n\nContributors sometimes implement changes for issues no maintainer has assessed. @Reranko05 suggested automatically labelling newly opened issues as needing triage, with maintainers and collaborators then accepting, rejecting or deferring them, and contributors encouraged to work on accepted issues.\n\nWhat we have today:\n\n- `Status: confirmed`: bugs confirmed as reproducible in a 2026 sweep\n- `Status: needs champion`: enhancements confirmed as wanted but with no owner.\n- Nothing marks an issue as not yet triaged.\n\nTo decide:\n\n- Which labels? Options raised so far are a simple `Status: unconfirmed` / `Status: confirmed` pair, or a finer-grained set (`needs-triage`, `triage:accepted`, `triage:needs-discussion`, `triage:needs-info`).\n- Confirmed/unconfirmed fits bugs well, but do enhancement requests need different labels?\n- Should the automatic label apply to all new issues, or only those opened by people who aren't maintainers or collaborators?\n\n### Component(s)\n\nDeveloper Tools\n",
+ "comments": [
+  {
+   "author": "Reranko05",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "@thisisnic Thanks for opening this issue!\n\nAfter some thought, I think two labels should be sufficient. Introducing additional labels like `needs-discussion` might add unnecessary complexity, as maintainers can directly ping other maintainers when further discussion is needed rather than relying on them to notice the label.\n\nThe issue can remain unconfirmed until the discussion is complete, and once there is agreement, we can switch it to confirmed.\n\nAlternatively, we could use `Status: pending` and `Status: accepted`, which are simple and fit both bugs and enhancement requests."
+  },
+  {
+   "author": "thisisnic",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "I like the pending/accepted split, that works!"
+  },
+  {
+   "author": "Reranko05",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Great! The next thing to figure out is how to communicate this to contributors.\n\nPerhaps we could add an automated comment on newly opened issues asking contributors to wait until the issue is marked as accepted by a maintainer before they start working on it and investing their time, as the proposed changes might otherwise not be accepted."
+  },
+  {
+   "author": "thisisnic",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "How about we update the project docs, and maybe auto-close any PRs which are made for issues which don't have the \"accepted\" label?\n\nWe could retrospectively apply the label to existing tickets; I'm happy to help with that work."
+  },
+  {
+   "author": "Reranko05",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Yeah, that sounds fair enough!\n\nI suggested the automated comment because many contributors open issues and submit PRs for them without reading the documentation. We could limit these comments to issues opened by non-committers/collaborators to reduce noise, but either approach is fine with me.\n\nI'd be happy to work on this as well if needed!"
+  },
+  {
+   "author": "thisisnic",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "That makes sense but I guess my concern is that adding the comment to the issues could be a bit noisy. I think that as long as we have a good description for the unconfirmed ones, and the closing PR thing, then that should be enough. \n\nAnd if you're interested in working on this issue, then that'd be great, thanks!"
+  },
+  {
+   "author": "Reranko05",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "@thisisnic Since triaging is done by maintainers and collaborators, would it be reasonable to expect them to manually remove `Status: pending` when adding `Status: accepted`?\n\nThis would keep things simpler, as we could automatically add the pending label through the existing `issue_bot.yml` with just a one-line change, while having a separate workflow that runs once a day to close PRs associated with pending issues."
+  }
+ ],
+ "comment_count": 7,
+ "prs": [
+  {
+   "url": "https://github.com/apache/arrow/pull/55991",
+   "title": "GH-55884: [CI] Vouch system for first-time PR contributors",
+   "state": "open",
+   "author": "rok",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:43Z"
+}

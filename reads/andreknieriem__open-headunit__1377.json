@@ -1,0 +1,182 @@
+{
+ "url": "https://github.com/andreknieriem/open-headunit/issues/1377",
+ "repo": "andreknieriem/open-headunit",
+ "number": 1377,
+ "title": "[Feature]: Take over & disable Headunit Hotspot to Use Wifi Direct instead",
+ "state": "open",
+ "author": "AsterionXeity",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AsterionXeity"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem or Use Case\n\nMy headunit Audiovolt DV-040Q headunit automatically enables an hotspot when booting the issue is that it occasionally struggles to connect compares to WiFi Direct\n\n\n### Proposed Solution\n\nHave this feature be disabled through shizuku or root\n\n### Target Device / Setup (optional)\n\n8-core 4+64GB · AV-D040Q",
+ "comments": [
+  {
+   "author": "AsterionXeity",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "[OHU_Log_20261201_183011_723.txt](https://github.com/user-attachments/files/35748712/OHU_Log_20261201_183011_723.txt)\n[OHU_Log_20261201_183249_384.txt](https://github.com/user-attachments/files/35748711/OHU_Log_20261201_183249_384.txt)"
+  },
+  {
+   "author": "andreknieriem",
+   "assoc": "OWNER",
+   "date": "2026-12-04",
+   "body": "Thanks for the logs! Looking through both `OHU_Log_*.txt` files, two things stand out on your Audiovolt DV-040Q (Android 9 / API 28):\n\n1. **`WRITE_SETTINGS` permission is not granted yet** (`canWriteSettings=false`):\n   `HotspotManager: Cannot enable the hotspot without the \"Modify system settings\" permission (WRITE_SETTINGS).`\n   Open Headunit already tries to disable the system hotspot automatically when starting WiFi Direct (`HotspotManager.setHotspotEnabled(false)`), but without **Modify system settings**, Android blocks it from toggling the hotspot.\n2. In the attached logs, the Native AA transport was also set to **Headunit Hotspot** rather than **WiFi Direct**.\n\nCould you please try:\n1. Go to **Settings → Permissions** and grant **Modify system settings** (`WRITE_SETTINGS`).\n2. Under **Settings → Wireless Connection**, set the transport back to **WiFi Direct**.\n3. Reboot the head unit and see if Open Headunit now turns off the auto-started hotspot cleanly.\n\nIf your ROM still blocks disabling the hotspot even with `WRITE_SETTINGS` granted, please attach a fresh log from that attempt — in that case adding a Shizuku/Root fallback in `HotspotManager.setHotspotEnabled(false)` would be very straightforward."
+  },
+  {
+   "author": "AsterionXeity",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "I'll try it tomorrow and if it doesn't work I'll send a log"
+  },
+  {
+   "author": "AsterionXeity",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "It kind of works but then also doesn't sometimes \n\n[OHU_Log_20261208_153845_285.txt](https://github.com/user-attachments/files/36042915/OHU_Log_20261208_153845_285.txt)"
+  },
+  {
+   "author": "andreknieriem",
+   "assoc": "OWNER",
+   "date": "2026-12-08",
+   "body": "Thanks for the log, @AsterionXeity!\n\nThis capture (`15:35`–`15:38`) only covers an already-connected Wi-Fi Direct session, so the earlier startup/hotspot failure had already rotated out of the log buffer.\n\nNext time the Hotspot → Wi-Fi Direct handoff fails to connect, could you export the log **right after it fails** (ideally on **`4.2.0-beta2`**) and attach it here? That way we'll see the exact `WifiDirectManager` / hotspot lines from the failed attempt.\n"
+  },
+  {
+   "author": "AsterionXeity",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "It instantly used hotspot when I started the car just now \n\n[OHU_Log_20261209_181612_311.txt](https://github.com/user-attachments/files/36112506/OHU_Log_20261209_181612_311.txt)"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [
+  "AsterionXeity"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "OpticalChalk100/open-headunit",
+   "pushed": "2026-12-11",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    ".github/workflows/auto-sync-build-deliver.yml",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/AapService.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/main/MainActivity.kt"
+   ]
+  },
+  {
+   "fork": "OXIDIZ/open-headunit",
+   "pushed": "2026-12-11",
+   "commits": 22,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nyferin/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sanchit-tech-186/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 18,
+   "mentions": [],
+   "files": [
+    "app/src/main/assets/fonts/kohinoor_devanagari_semibold.ttf",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/NightOverlayState.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/location/DistanceTracker.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/location/LocationHolder.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/main/HomeFragment.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/utils/Settings.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/HomeClusterView.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/StandbyClusterOverlay.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/StandbyController.kt",
+    "app/src/main/res/drawable/ic_android_auto_logo.png",
+    "app/src/main/res/layout/fragment_home.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values/strings_cluster.xml",
+    "app/src/main/res/values/strings_standby.xml"
+   ]
+  },
+  {
+   "fork": "lpsandaruwan/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "billydogy01-alt/open-headunit",
+   "pushed": "2026-12-08",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".graphifyignore",
+    "app/src/main/java/com/andrerinas/openheadunit/App.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/utils/T8Profile.kt",
+    "app/src/test/java/com/andrerinas/openheadunit/utils/T8ProfileTest.kt"
+   ]
+  },
+  {
+   "fork": "fcshlom/open-headunit-aiways",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Sesam17/open-headunit",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "LibreHU/LibreHU-open-headunit-app",
+   "pushed": "2026-12-05",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "v4veso/open-headunit",
+   "pushed": "2026-12-05",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    "app/build.gradle.kts",
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/Elm327DataSource.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/InternalCameraController.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/ObdOverlay.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/UsbCameraController.kt",
+    "app/src/main/res/drawable/ic_obd_webcam.xml"
+   ]
+  },
+  {
+   "fork": "ovarthy-bot/open-headunit",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "gradle/wrapper/gradle-wrapper.properties"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:43Z"
+}

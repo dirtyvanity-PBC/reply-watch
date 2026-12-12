@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/apache/arrow-rs/issues/12603",
+ "repo": "apache/arrow-rs",
+ "number": 12603,
+ "title": "Enforce the per-key invocation limit when writing encrypted Parquet files",
+ "state": "open",
+ "author": "mbutrovich",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mbutrovich"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a problem or challenge?\n\nThe Parquet encryption spec limits each key to 2^32 module encryptions, following NIST SP 800-38D ([Encryption.md](https://github.com/apache/parquet-format/blob/53b8bd8576827080d4382fa457003f45b41cda6e/Encryption.md?plain=1#L138-L142)). It asks writers to [keep a local invocation counter for each encryption key](https://github.com/apache/parquet-format/blob/53b8bd8576827080d4382fa457003f45b41cda6e/Encryption.md?plain=1#L148-L151) and to return an error once the counter exceeds 2^32.\n\nThe `parquet` writer has no counter per key. `FileEncryptor` creates a new `RingGcmBlockEncryptor` for every encrypted object ([`get_footer_encryptor` and `get_column_encryptor`](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/encryption/encrypt.rs#L348-L367)). Callers ask for one per column chunk's pages ([page_encryption.rs](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/column/page_encryption.rs#L37)), per column metadata and page index object, and per footer ([writer.rs](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/file/metadata/writer.rs#L550-L555), [L670](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/file/metadata/writer.rs#L670), [L759-L766](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/file/metadata/writer.rs#L759-L766)). Each encryptor starts its own `CounterNonce` at a random 96-bit value and errors only when that sequence wraps all 2^96 values ([ciphers.rs](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/encryption/ciphers.rs#L99-L130)).\n\nNonces are unique within one encryptor, but encryptors that share a key draw independent random starts. Nothing counts encryptions across them. With uniform encryption, the footer key encrypts every page header, page, and metadata object in the file, so a large file can exceed 2^32 encryptions under one key without an error.\n\n## Describe the solution you'd like\n\nKeep one invocation counter per key in `FileEncryptor`, shared by every block encryptor created for that key. Each encryption increments it, and an encryption past 2^32 returns a `ParquetError` instead of producing ciphertext.\n\n## Describe alternatives you've considered\n\nEach key could share one `CounterNonce` across its encryptors instead of a separate count. That makes nonces unique per key within a file, not only per encryptor, and the counter can enforce the limit. It needs the encryptors to share mutable state, such as an atomic counter, because [column writers can run in parallel](https://github.com/apache/arrow-rs/blob/957bfbb2bea04fe45c3b4da243fca5a3a75c74bf/parquet/src/arrow/arrow_writer/mod.rs#L927).\n\n## Additional context\n\nThe limit applies to every module encrypted with a key, including AES-CTR page encryptions under `AES_GCM_CTR_V1`, which apache/arrow-rs#12539 adds as a second encryptor per column key.\n\n## Willingness to contribute\n\nI cannot contribute to this feature at this time\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:45Z"
+}

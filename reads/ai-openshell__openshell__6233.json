@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/ai-openshell/openshell/issues/6233",
+ "repo": "ai-openshell/openshell",
+ "number": 6233,
+ "title": "feat(fips): system-OpenSSL backend selection for the supervisor",
+ "state": "open",
+ "author": "Ygnas",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "state:accepted",
+   "by": "FrostGod"
+  }
+ ],
+ "assignees": [],
+ "body": "Part of the FIPS 140-3 umbrella (#6224).\n\n## Context\n\nThe supervisor performs its cryptographic operations through `openshell-crypto`, but the workspace root declares that dependency with `features = [\"aws-lc\"]`, so every workspace member — the supervisor included — inherits the AWS-LC backend unconditionally. Around it, the supervisor's tree selects further crypto outside any validated module:\n\n- `openshell-supervisor-process` builds `russh` with default features, selecting russh's own crypto backend independently of `openshell-crypto`;\n- the workspace-wide `opentelemetry-otlp` feature pulls `tonic/tls-aws-lc` into every consumer, and the workspace-wide `axum` `ws` feature pulls tokio-tungstenite/tungstenite and their SHA-1 into crates that use WebSocket only in tests;\n- the spiffe `jwt-verify-*` features enable `jsonwebtoken/aws_lc_rs` in crates that never verify tokens;\n- first-party call sites hash with direct RustCrypto `sha1`/`sha2` dependencies (policy identity, endpoint status, route labels, evidence digests, the WebSocket accept-key, debug token fingerprints).\n\n## Problem\n\nThere is no way to build the supervisor against the system OpenSSL. Enabling `openshell-crypto/openssl` is additive: it makes the OpenSSL implementations available but removes none of the paths above from the production graph, because the workspace forcing and the dependency-owned selections remain. The binary also installs no crypto context at startup, so process-default providers (rustls's lazy AWS-LC default, jsonwebtoken's configured provider) win before any explicit selection happens.\n\n## Proposed approach\n\nThe supervisor delta on top of the shared backend-neutral groundwork (the consumer-selection pattern already prototyped for the gateway):\n\n- make the workspace `openshell-crypto` dependency backend-neutral (`default-features = false`), with each executable selecting its backend explicitly;\n- give the supervisor `crypto-aws-lc` (default) and `crypto-openssl` selectors that fan out into `openshell-crypto`, `russh` (via supervisor-process, built `default-features = false` with non-crypto defaults such as compression preserved) and `aws-sigv4` (via supervisor-network), with compile-time guards rejecting both-backend and no-backend executable builds;\n- scope the workspace features that leak crypto into the supervisor graph: `axum/ws` to the crates that serve WebSocket in production, the spiffe `jwt-verify-*` features to the crates that actually verify (server, spire), and `opentelemetry-otlp` to the provider-agnostic TLS feature;\n- route the first-party hash call sites through the `openshell-crypto` facade (SHA-1 and SHA-256), propagating errors where a failure is security-relevant (accept-key validation) and failing closed where the hash is process-critical;\n- install the selected context, JWT provider and rustls process default at the very start of `main()`, once per process, failing closed on a conflicting provider instead of falling back.\n\nDefault behavior and the default dependency graph stay unchanged; the OpenSSL lane is selected explicitly at build time.\n\n## Current state\n\nImplemented and validated as part of the supervisor FIPS proof of feasibility: with `--no-default-features --features defaults-without-telemetry,crypto-openssl`, the supervisor's production graph (normal+build edges, linux target) contains none of aws-lc-rs, ring, sha1, sha2, sha3, hmac, md-5, aes, aes-gcm, cbc, ctr, curve25519-dalek, ecdsa, ed25519-dalek, p256, p384 or rsa. Both lanes pass the supervisor, supervisor-network, supervisor-process and crypto suites; startup installation and foreign-provider conflict are covered by integration tests running in isolated processes. Integration into this repository remains to be done.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lilong555/openshell",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/validation/substrate/Dockerfile",
+    ".github/validation/substrate/validate.py",
+    ".github/validation/substrate/verify_results.py",
+    ".github/validation/substrate/workload.py",
+    ".github/workflows/substrate-qualification.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:41Z"
+}

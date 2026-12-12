@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/apache/arrow/issues/56020",
+ "repo": "apache/arrow",
+ "number": 56020,
+ "title": "[C++] add FILE_SHARE_DELETE to file sharing flags used on Windows in cpp/src/arrow/util/io_util.cc",
+ "state": "open",
+ "author": "gregory-shklover",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Type: enhancement",
+   "by": "gregory-shklover"
+  },
+  {
+   "name": "Component: C++",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the enhancement requested\n\nIn cpp/src/arrow/util/io_util.cc FileOpenReadable()/FileOpenWritable() specify FILE_SHARE_READ + FILE_SHARE_WRITE sharing flags when opening file handles on Windows.\n\nAdding FILE_SHARE_DELETE would allow the application to pre-open the same file with DELETE requested access and FILE_FLAG_DELETE_ON_CLOSE to make sure the file is deleted by the OS when the application terminates.\n\n\n\n### Component(s)\n\nC++",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/apache/arrow/pull/56057",
+   "title": "GH-56020: [C++] Add FILE_SHARE_DELETE to Windows file sharing flags",
+   "state": "open",
+   "author": "gitedmond",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "dc9120cc6d320ccacdf3b2ec4e2f9535c43893a8",
+   "repo": "gitedmond/arrow",
+   "by": "gitedmond",
+   "date": "2026-12-11"
+  },
+  {
+   "sha": "511bad3093ef3bec7c6bed72d7549dbe2b6c34bd",
+   "repo": "gitedmond/arrow",
+   "by": "gitedmond",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:44Z"
+}

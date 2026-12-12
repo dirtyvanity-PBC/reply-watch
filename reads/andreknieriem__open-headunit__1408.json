@@ -1,0 +1,100 @@
+{
+ "url": "https://github.com/andreknieriem/open-headunit/issues/1408",
+ "repo": "andreknieriem/open-headunit",
+ "number": 1408,
+ "title": "[Bug]: Self Mode on tablet: Android Auto 18.1 crashes on connect (SecurityException: SYSTEM_AUTOMOTIVE_PROJECTION role not held, \"Failed to register vehicle with CDM\")",
+ "state": "open",
+ "author": "kolfers",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "o-jcardenass"
+  }
+ ],
+ "assignees": [],
+ "body": "### Open Headunit Version\n\n4.1.0 (127), Play Store\n\n### Connection Mode\n\nSelf Mode\n\n### Head Unit / Tablet & Android Version\n\nOPPO Pad SE (OPD2420), MediaTek mt6789, ColorOS 16 / Android 16 (API 36)\n\n### Phone & Android Auto Version\n\nNo phone (Self Mode on the tablet). Android Auto 18.1.664444-release\n\n### What happened?\n\nSelf Mode never connects. Open Headunit reaches the Headunit Server on 127.0.0.1:5277 and sends the version request, but Android Auto never answers: first the connection hangs (peer_silent), and after a force-stop it closes within ~0.5 s (handshake_failed).\n\nA full adb logcat shows the cause is on Android Auto's side: as soon as the head unit connects, Android Auto's CarService tries to register the vehicle with the Companion Device Manager using the SYSTEM_AUTOMOTIVE_PROJECTION profile. Android rejects this because Android Auto does not hold that role on this tablet, the car service crashes, and the head unit server crashes with it. This happens before Open Headunit sends anything, so the GAL version setting makes no difference.\n\nThe role cannot be assigned without root:\n\n    adb shell cmd role add-role-holder android.app.role.SYSTEM_AUTOMOTIVE_PROJECTION com.google.android.projection.gearhead\n    -> Error: java.lang.RuntimeException: Failed\n    -> RoleControllerServiceImpl: Package does not qualify for the role, package: com.google.android.projection.gearhead, role: android.app.role.SYSTEM_AUTOMOTIVE_PROJECTION, user: 0\n\nSo on devices where the OEM has not configured an automotive projection role holder (likely many tablets), Self Mode via the Headunit Server cannot work with Android Auto 18.1. I don't know which AA version introduced the CDM registration. It may be worth a note in the README/wiki, or a check in Self Mode that reports it, e.g. when `cmd role get-role-holders` comes back empty.\n\nAlready ruled out: battery optimisation (Android Auto set to unrestricted, background activity allowed), repeated force-stops and server restarts, reboots. No USB devices attached.\n\n### Steps to Reproduce\n\n1. Tablet without an automotive projection role holder (here: OPPO Pad SE, ColorOS 16).\n2. Install Android Auto 18.1 from the Play Store, enable developer settings, choose \"Start headunit server\".\n3. In Open Headunit, start Self Mode.\n4. Android Auto's :car process crashes with the SecurityException below; Open Headunit reports handshake_failed / peer_silent.\n\n### Logs / Screenshots\n\nAndroid Auto side (adb logcat, trimmed to the relevant lines):\n\nI GH.DHUService: Head unit connected\nI CDM_CompanionDeviceManagerService: associate() request=AssociationRequest { singleDevice = false, deviceFilters = [], deviceProfile = android.app.role.SYSTEM_AUTOMOTIVE_PROJECTION, displayName = Android Auto, ... }\nE CDM_CompanionDeviceManagerService: java.lang.SecurityException: Application must hold android.permission.REQUEST_COMPANION_PROFILE_AUTOMOTIVE_PROJECTION to associate with a device with android.app.role.SYSTEM_AUTOMOTIVE_PROJECTION profile.\nE GH.CarConnSessMgr: Failed to register vehicle with CDM\n\nE AndroidRuntime: FATAL EXCEPTION: CarService\nE AndroidRuntime: Process: com.google.android.projection.gearhead:car\nE AndroidRuntime: java.lang.IllegalStateException: Failed to register vehicle with CDM\nE AndroidRuntime: Caused by: java.lang.SecurityException: Application must hold android.permission.REQUEST_COMPANION_PROFILE_AUTOMOTIVE_PROJECTION to associate with a device with android.app.role.SYSTEM_AUTOMOTIVE_PROJECTION profile.\nE AndroidRuntime:   at android.companion.CompanionDeviceManager.associate(CompanionDeviceManager.java:500)\nE AndroidRuntime:   at com.android.server.companion.utils.PermissionsUtils.enforcePermissionForRequestingProfile(PermissionsUtils.java:129)\n\nE AndroidRuntime: FATAL EXCEPTION: Thread-2\nE AndroidRuntime: Process: com.google.android.projection.gearhead:projection\nE AndroidRuntime: java.lang.RuntimeException: Failed to start connection\nE AndroidRuntime:   at com.google.android.projection.gearhead.companion.DeveloperHeadUnitNetworkService.a(SourceFile:188)\nE AndroidRuntime: Caused by: android.os.DeadObjectException\n\nOpen Headunit side:\nI fy1.invokeSuspend | SelfMode: AA 17.4+ detected. Connecting directly to Headunit Server on 127.0.0.1:5277...\nI d5.j | Handshake: GAL request=6.1\nW d5.j | Handshake: No VERSION_RESPONSE within the handshake budget (attempt 1), ret=-1\nI z42.y | AapService: session state failed (handshake_failed)\n\n[OHU_Log_20261207_174530_086 (1).txt](https://github.com/user-attachments/files/35993459/OHU_Log_20261207_174530_086.1.txt)\n\n### Checklist\n\n- [ ] I tested on the latest release or beta\n- [x] I attached an exported Open Headunit log (`OHU_Log_*.txt`)",
+ "comments": [
+  {
+   "author": "o-jcardenass",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "Thanks for the detailed report. We hit the same failure on an Android 14 head unit (Android Auto 17.2): nothing held SYSTEM_AUTOMOTIVE_PROJECTION, and add-role-holder failed with the same \"does not qualify\" error.\n\nThis isn't specific to tablets or head units. The role is system-only, so Android Auto has to be a system app to qualify. Open Headunit can't grant it.\n\nPossible ways around it:\n1. Install Android Auto as a system app (root), then assign the role. Untested by us.\n2. Write the role holder and companion association into system state (root): roles.xml plus companion_device_manager.xml, then reboot. This worked for us.\n3. A ColorOS 16 image with Android Auto preinstalled from the first boot could also work. Untested, and the firmware may also need to name it as the role's default holder.\n\nWe'll also see whether Open Headunit can show a message for this case."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "OpticalChalk100/open-headunit",
+   "pushed": "2026-12-11",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "OXIDIZ/open-headunit",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nyferin/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sanchit-tech-186/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 18,
+   "mentions": [],
+   "files": [
+    "app/src/main/assets/fonts/kohinoor_devanagari_semibold.ttf",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/NightOverlayState.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/location/DistanceTracker.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/location/LocationHolder.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/main/HomeFragment.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/utils/Settings.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/HomeClusterView.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/StandbyClusterOverlay.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/StandbyController.kt",
+    "app/src/main/res/drawable/ic_android_auto_logo.png",
+    "app/src/main/res/layout/fragment_home.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values/strings_cluster.xml",
+    "app/src/main/res/values/strings_standby.xml"
+   ]
+  },
+  {
+   "fork": "lpsandaruwan/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "billydogy01-alt/open-headunit",
+   "pushed": "2026-12-08",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".graphifyignore",
+    "app/src/main/java/com/andrerinas/openheadunit/App.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/utils/T8Profile.kt",
+    "app/src/test/java/com/andrerinas/openheadunit/utils/T8ProfileTest.kt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:43Z"
+}

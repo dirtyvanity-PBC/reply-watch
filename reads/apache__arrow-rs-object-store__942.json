@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/apache/arrow-rs-object-store/issues/942",
+ "repo": "apache/arrow-rs-object-store",
+ "number": 942,
+ "title": "Implement MultipartStore for LocalFileSystem",
+ "state": "open",
+ "author": "waynr",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "waynr"
+  }
+ ],
+ "assignees": [],
+ "body": "I've recently started working on an old project for which `object_store` wasn't a viable option due to the lack of `MultipartStore`. After refactoring that old project to use the new abstractions here, the only thing missing for me is being able to swap in a `LocalFileSystem` for the `AmazonS3` implementation for certain edge case uses.\n\nI see that an impl of this trait was added for `InMemory` so I was wondering if the maintainers of this project would be open to me submitting a patch for `LocalFileSystem`. I would really appreciate it!\n",
+ "comments": [
+  {
+   "author": "waynr",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Doing my best to catch up on discussions in various open and closed issues/PRs, I came across [this comment](https://github.com/apache/arrow-rs/pull/5500#discussion_r1522796372):\n\n> A part index would run into issues for LocalFilesystem as we would need to know the offset to write the chunk to. If we permit out of order writes, e.g. writing the final partial chunk first, this chunk size would need to be provided at creation time of Upload. Aside from being an unfortunate API, this which would create non-trivial behaviour differences between stores that respect this config and those that ignore it.\n\nIs this suggesting that the hypothetical implementation of multipart writes for `LocalFilesystem` would be writing all parts to the same file? If so, that kind of goes against my intuition of how it would need to be written.\n\nMy assumption is that each part in the multipart write would be written to a directory with a filename specific to the `MultipartId` + part index.\n\nThe ultimate implementation could go one of two ways:\n\n## Combine into single object on completion\n\nAt the end of a write on `MultipartStore.complete_part` the implementation could \"cat\" all the files together into a single file. The downside of this is that it would be somewhat expensive for a large number of large files -- in terms of filesystem thrash and additional buffering roundtrips to sort everything out.\n\n## Introduce new index file for internal use within the crate, eg \"MultipartIndex\"\n\nOn the other hand, the multiple file parts could be left separate on the filesystem; instead of combining them into a single file, `MultipartStore.complete_part` could write an index file that can be used by subsequent `ObjectStore` that interact with existing objects handle them appropriately.\n\nFor example, the future returned by the `ObjectStore.get_opt` implementation for `MultipartStore` would a [GetResultPayload::Stream](https://docs.rs/object_store/latest/object_store/enum.GetResultPayload.html#variant.Stream) -- an opaque stream of bytes concatenated together from files read in order as they are polled.\n\nThe downside of this is the additional complexity the implementation would introduce to the `ObjectStore` implementation for `FileSystem` (ie, introduce the new multipart index file type, detecting that at runtime to figure out which implementation of `GetResultPayload` to construct, and similar complexity around deleting objects). It would also result in some amount of additional inode consumption on the filesystem."
+  },
+  {
+   "author": "waynr",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Anyway, if the maintainers are open to this and provide input as to how it should work I'd be happy to come up with a bit more detailed design proposal."
+  },
+  {
+   "author": "tustvold",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "The whole design of Local filesystem is to preserve interoperability with other applications, i.e. use the filesystem in a standard way. If it weren't for this it could literally just store files in a single directory alongside a SQLite database. This would make a lot of things a lot simpler (and likely faster), however, wouldn't be in keeping with the design. \n\nAs such combining the parts at the end is probably the only sensible way to support this use-case. On certain filesystems you could use something like reflinks but this all starts to leave the territory of something simple and easy to maintain.\n\nMy 2 cents is, if you're using MultipartStore you actually want an object store implementation, so why not actually use one 😅\n\nEdit: I believe rustfs can be run on a single node, and will likely significantly outperform LocalFilesystem"
+  },
+  {
+   "author": "waynr",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Thanks for the thoughtful and quick response! \n\n> My 2 cents is, if you're using MultipartStore you actually want an object store implementation, so why not actually use one \n\nThere are two parts to my answer... \n\nFirst, the reason I want to use `MultipartStore` (as opposed to, say, `ObjectStore.put_multipart_opts`) in the first place is that the application I am writing is a [container registry](https://github.com/opencontainers/distribution-spec/blob/main/spec.md), which must support chunked uploads of OCI image layers. The chunks come in individually via separate HTTP requests. Because of this, I need to be able to keep track of multipart upload state between requests. It doesn't make sense when using an S3 backend to either store the intermediate parts locally for later combined upload nor to first push them to the object store then later download them from the object store and combine them into a new object to push up to the object store.\n\nSecond, the reason I want to support both local filesystem and S3 object stores as backends is so that I can offer simplified self-hosted deployment options that don't rely on either paying for S3 API access or fiddling with config on an open source S3-compatible API. For my application, I'm not worried about the performance differences between the Local `ObjectStore` implementation and something like rustfs (or [garage](https://git.deuxfleurs.fr/Deuxfleurs/garage), which is what I'm currently using for local development).\n\n> As such combining the parts at the end is probably the only sensible way to support this use-case.\n\nDoes that mean you're willing to accept a contribution if I were to implement one? I guess my other option would be just to implement my own bespoke local filesystem implementation that implements the `ObjectStore` trait..."
+  },
+  {
+   "author": "tustvold",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "> Does that mean you're willing to accept a contribution if I were to implement one? I guess my other option would be just to implement my own bespoke local filesystem implementation that implements the ObjectStore trait...\n\nI actually don't have a good sense of how complex this would actually be, but presuming its relatively straightforward, I can probably find time to review it.\n\nEdit: It looks like std::io::copy has a special case for File -> File copies that uses copy_file_range internally, which will do the reflink magic on filesystems that support it 🎉 \n\n"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "spiraldb/arrow-rs-object-store",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:45Z"
+}

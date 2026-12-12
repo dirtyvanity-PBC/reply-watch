@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/apache/arrow-rs/issues/12623",
+ "repo": "apache/arrow-rs",
+ "number": 12623,
+ "title": "Should unionarrays compare by logical nulls?",
+ "state": "open",
+ "author": "Jefffrey",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Jefffrey"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem or challenge?\n\nCurrently union array equality checks by type id; given a union array has no null bitmap of its own, it relies on representing nulls in its children. given the test case below, it currently fails as they compare as distinct:\n\n```rust\n#[test]\nfn test123() {\n    let union_fields = UnionFields::from_fields(vec![\n        Field::new(\"field1\", DataType::Int32, true),\n        Field::new(\"field2\", DataType::Int32, true),\n    ]);\n\n    let empty_child = new_empty_array(&DataType::Int32);\n    let one_null_child: ArrayRef =\n        Arc::new(Int32Array::new(vec![1].into(), Some(vec![false].into())));\n\n    let union1 = UnionArray::try_new(\n        union_fields.clone(),\n        vec![0].into(),\n        Some(vec![0].into()),\n        vec![Arc::clone(&one_null_child), Arc::clone(&empty_child)],\n    )\n    .unwrap();\n\n    let union2 = UnionArray::try_new(\n        union_fields,\n        vec![1].into(),\n        Some(vec![0].into()),\n        vec![empty_child, one_null_child],\n    )\n    .unwrap();\n\n    assert_eq!(union1.logical_nulls(), union2.logical_nulls());\n    assert_eq!(&union1 as &dyn Array, &union2); // FAILS\n}\n```\n\n- same union fields\n- each union is length 1, where element is null\n- but they have null in different children\n\n### Describe the solution you'd like\n\nshould we compare union arrays by logical nullability, or is it correct to compare strictly based on type id? for reference, recent change to row format:\n\n- https://github.com/apache/arrow-rs/pull/11771\n\nmade a point of comparing nulls logically (i.e. ignores type id), and explicitly states that regular equality does this differently:\n\nhttps://github.com/apache/arrow-rs/blob/7096d20ca2d951b9ee10635aedecf90d2fc77767/arrow-row/src/lib.rs#L144-L146\n\nwe should determine if the current array equality behaviour is expected, in which case we should clearly document this somewhere, otherwise consider if we want to fix this behaviour to compare by logical nulls\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\nshould consider what C++ implementation does too, as i dont think this is well documented in the format? (or double check this latter point)\n\n### Willingness to contribute\n\nNone",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:45Z"
+}

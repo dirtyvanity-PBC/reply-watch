@@ -1,0 +1,94 @@
+{
+ "url": "https://github.com/andreknieriem/open-headunit/issues/1422",
+ "repo": "andreknieriem/open-headunit",
+ "number": 1422,
+ "title": "[Feature] Configurable startup audio mute delay",
+ "state": "open",
+ "author": "AmosZamba",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AmosZamba"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem or Use Case\n\nHello,\n\nFirst of all, thank you very much for this amazing app and your continued work!\n\nWhen Open Headunit starts, my phone sometimes starts playing music or navigation instructions before the Bluetooth audio connection to my car is fully established.\n\nAs a result, the sound initially comes from the phone's speaker and then switches to the car's speakers.\n\n### Proposed Solution\n\nI would like to suggest an optional Startup Audio Mute Delay setting.\n\n- Configurable delay from 0 to 60 seconds.\n- Temporarily mute media and navigation audio after Open Headunit starts.\n- Automatically restore the previous volume after the configured delay.\n- If technically possible, optionally restore audio as soon as the car's Bluetooth audio connection is established.\n- Disabled by default.\n\nThis would allow Android Auto to start immediately without unwanted audio playback through the phone's speaker.\n\nThank you for considering this suggestion, and keep up the great work! 😊\n\n### Target Device / Setup (optional)\n\nGoogle Pixel 10 Pro, Android 17, Self Mode, Bluetooth audio connection to car.",
+ "comments": [
+  {
+   "author": "AmosZamba",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "I would like to clarify one important detail about my setup.\n\nOpen Headunit runs on a separate Android tablet, while my phone connects directly to the car's audio system via Bluetooth.\n\nTherefore, temporarily muting the tablet itself would not solve the problem.\n\nWould it be technically possible for Open Headunit to remotely control the connected phone's media volume, temporarily mute its audio, or prevent audio playback until the car's Bluetooth audio connection is established?\n\nAlternatively, a configurable startup audio mute delay on the connected phone could also solve this problem.\n\nI'm not sure what is technically possible through the Android Auto protocol, so I would be very interested in your opinion and any alternative solutions.\n\nThe goal is to allow Android Auto to start immediately without unwanted audio coming from the phone's speaker.\n\nThank you again for your great work! 😊"
+  },
+  {
+   "author": "andreknieriem",
+   "assoc": "OWNER",
+   "date": "2026-12-10",
+   "body": "Thanks for the clear explanation of your setup, @AmosZamba!\n\nWith Open Headunit running on a separate tablet and your phone routing audio directly to the car over Bluetooth, the Android Auto protocol (AAP) unfortunately does **not** provide a way for the head unit to remotely mute or control the phone's speaker/Bluetooth volume — audio routing and playback volume on the phone are controlled entirely by Android and Android Auto on the phone itself.\n\nA few practical workarounds that work well for this exact setup:\n1. **Disable automatic music start:** In **Android Auto settings on your phone**, turn off **\"Start music automatically\"** (and in Open Headunit under **Settings → Audio**, keep **\"Auto-resume playback on reconnect\"** off). That prevents music from blasting through the phone speaker before car Bluetooth finishes connecting.\n2. **Phone-side automation (most reliable for navigation prompts too):** Using **Tasker / MacroDroid / Modes & Routines** on your Pixel 10 Pro, mute media volume while Android Auto is starting and restore it automatically as soon as your car's Bluetooth connects.\n3. **Wait for car Bluetooth before connecting:** On the tablet side, delaying connection until Bluetooth is up would also delay the screen, which goes against your goal of having Android Auto appear right away.\n\nSo a phone-side automation or disabling auto-play in Android Auto is the cleanest solution here.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "OpticalChalk100/open-headunit",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "OXIDIZ/open-headunit",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nyferin/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sanchit-tech-186/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 18,
+   "mentions": [],
+   "files": [
+    "app/src/main/assets/fonts/kohinoor_devanagari_semibold.ttf",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/AapProjectionActivity.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/aap/NightOverlayState.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/location/DistanceTracker.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/location/LocationHolder.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/main/HomeFragment.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/utils/Settings.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/HomeClusterView.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/StandbyClusterOverlay.kt",
+    "app/src/main/java/com/andrerinas/openheadunit/view/StandbyController.kt",
+    "app/src/main/res/drawable/ic_android_auto_logo.png",
+    "app/src/main/res/layout/fragment_home.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values/strings_cluster.xml",
+    "app/src/main/res/values/strings_standby.xml"
+   ]
+  },
+  {
+   "fork": "lpsandaruwan/open-headunit",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:42Z"
+}
