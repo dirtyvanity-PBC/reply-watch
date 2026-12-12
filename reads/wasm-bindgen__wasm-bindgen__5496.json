@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/wasm-bindgen/wasm-bindgen/issues/5496",
+ "repo": "wasm-bindgen/wasm-bindgen",
+ "number": 5496,
+ "title": "wasm-bindgen-test: support minicov 0.3.9 (LLVM 23) and lift the `minicov = \"=0.3.8\"` pin",
+ "state": "open",
+ "author": "konard",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "wasm-bindgen-test",
+   "by": "wasm-bindgen-bot[bot]"
+  },
+  {
+   "name": "dependencies",
+   "by": "wasm-bindgen-bot[bot]"
+  },
+  {
+   "name": "enhancement",
+   "by": "wasm-bindgen-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "`wasm-bindgen-test` 0.3.78 to 0.3.80 (the latest on crates.io) depend on `minicov = \"=0.3.8\"`, while minicov 0.3.9 is released.\n\nThe pin came from #5283 (\"Fix nightly coverage CI failure\", merged 2026-08-17): minicov 0.3.9 uses the LLVM 23 profiler runtime, and coverage with it came out empty or with mismatched function data. Dependabot's bump to `=0.3.9` (#5288) was closed without merging.\n\nSince stable Rust moved to LLVM 23, projects that use `unstable-test-coverage` have to hold their coverage toolchain at Rust 1.98.x (LLVM 22) to stay on minicov 0.3.8, and dependency checkers report both minicov and the toolchain as outdated.\n\nCould `wasm-bindgen-test` follow minicov 0.3.9 and LLVM 23 for current stable Rust? A version split by LLVM version, or a feature that selects the minicov version, would also work.\n\nDownstream tracking: link-foundation/link-cli#219.\n",
+ "comments": [
+  {
+   "author": "wasm-bindgen-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "The pin was added in #5283 because minicov 0.3.9 (LLVM 23 profiler runtime) produced empty or mismatched coverage. Before this can be a PR, someone needs to find out whether the 0.3.9 breakage is in minicov, in the coverage handling in `crates/test`, or in how the runner collects the data. Then a maintainer needs to choose between a plain bump to 0.3.9, a feature that selects the minicov version, or a split by LLVM version. A plain bump would break coverage on Rust 1.98.x (LLVM 22)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/link-foundation/link-cli/pull/217",
+   "title": "Serve links networks as S3-compatible object storage",
+   "state": "closed",
+   "author": "konard",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/link-foundation/link-cli/pull/221",
+   "title": "WebAssembly coverage upgrade to minicov 0.3.9 is blocked upstream",
+   "state": "closed",
+   "author": "konard",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/link-foundation/link-cli/pull/222",
+   "title": "Restore the dependency audit and refresh outdated dependencies",
+   "state": "closed",
+   "author": "konard",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "24d6c82a7fff1c9c9e256f7d0b71d519feb5808d",
+   "repo": "earth-metabolome-initiative/aps-ui-components",
+   "by": "LucaCappelletti94",
+   "date": "2026-12-05"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:54Z"
+}

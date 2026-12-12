@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/volcano-sh/volcano/issues/6432",
+ "repo": "volcano-sh/volcano",
+ "number": 6432,
+ "title": "reclaim action cannot perceive DRA ResourceClaim-only resource requirements during preemptor selection",
+ "state": "open",
+ "author": "huangcuiyang",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "JesseStutler"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\n### What happened\n\n当 Pending 任务仅通过 DRA `ResourceClaim` 申请 GPU（即 Pod 的 `resources` 中**没有普通资源请求**，仅有 `claims`，且 `PodGroup.minResources` 为空）时，`reclaim` action 无法正确选择该任务作为 preemptor，直接报 `No preemptor task in job <ns/name>`，从而**不会驱逐**其他队列中超额的 victim 任务。\n\n日志片段：\n\n```\nreclaim.go:141 Considering reclaim for 2 tasks...\nreclaim.go:141 Considering reclaim for 1 tasks...\nreclaim.go:136 No preemptor task in job <hcy-test-2/train-fe58kllq>\n```\n\n日志中**没有** `Considering Task <...> on Node <...>`、`PrePredicate failed` 或 `Queue cannot reclaim`，说明任务通过了 PrePredicate，但 `reclaimForTask` 的 `predicateNodes` 为空。\n\n### What did you expect to happen\n\n对于 DRA-only 的任务，`reclaim` 应能将 `ResourceClaimDRAResreq` 中声明的 GPU 需求纳入 preemptor/victim 的资源计算，识别出\"该任务因 DRA device 不足而 Pending\"，并通过模拟\"驱逐 victim → 释放 claim → 重新分配 claim\"的过程，驱动跨队列的资源回收。\n\n### How can we reproduce it (as minimally and precisely as possible)\n\n环境：\n\n- Volcano v1.16.1（亦在 v1.15.2 上复现）\n- 启用 DRA 与 `capacity` 插件，`capacity.DynamicResourceAllocationEnable: \"true\"`\n- 队列配置：\n  - `queue-nyabew4h`：rtx4090 `deserved: 2` / `allocated: 5`，`reclaimable: true`\n  - `queue-rjz80wcb`：rtx4090 `deserved: 5` / `allocated: 2`，存在 Pending 任务\n- 两个队列的节点组均为 `hcy`，`gang.enablePreemptable: true`\n\n步骤：\n\n1. 在 `queue-nyabew4h` 中运行占用 `rtx4090-sz23` 上 2 张 GPU 的任务（如 `train-85ppb4mj` 3 卡、`train-qojipdo7` 1 卡）。\n2. 在 `queue-rjz80wcb` 中提交一个**仅通过 DRA ResourceClaim** 申请 `rtx4090-1gpu` 的任务（`ResourceClaimTemplate`，无普通资源请求，`PodGroup.minResources: {}`）。\n3. 观察到 `reclaim.go:136 No preemptor task in job ...`，且 `queue-nyabew4h` 中超额任务**未被驱逐**。\n\n### Anything else we need to know\n\n#### 1. 任务资源形态\n\nPod 的 `resources` 仅包含：\n\n```json\n{\"claims\":[{\"name\":\"aidp-devices\"}]}\n```\n\n`PodGroup.minResources` 为 `{}`，`rtx4090-1gpu` 通过 `ResourceClaimTemplate` 声明，状态为 `pending`。\n\n#### 2. 源码证据（v1.16.1）\n\n- `pkg/scheduler/actions/reclaim/reclaim.go` 中**没有任何** `ResourceClaim` / `ResourceClaimDRAResreq` 引用；\n- 仍使用 `task.InitResreq`、`n.FutureIdle()`、`PredicateForPreemptAction` 进行 preemptor/victim 计算；\n- v1.16.1 的 DRA 增强集中于 `SchedulerCache`（`ResourceClaimDRAResreq` 构建）、`allocate` 的 DynamicResources pre-predicate / claim 分配、以及 queue DRA 记账（`session_dra_queue_status`），**未进入 `reclaim`**；\n- `gangreclaim` 同样基于 `SumInitResreq`，亦不感知 DRA claim。\n\n#### 3. 根因分析\n\n- `reclaim` 在 preemptor 选择阶段，依赖 `task.InitResreq` 计算任务资源需求。对于 DRA-only 任务，该路径下不存在 `rtx4090` 资源维度，因此在普通资源视角下该任务\"无资源需求\"。\n- `PredicateForPreemptAction` 中的 DRA Filter 在已满的 `rtx4090-sz23` 上无法完成 claim 分配，节点被排除；`reclaim` 没有实现\"先驱逐 victim、再重试 claim 分配\"的模拟，因此 `predicateNodes` 为空，preemptor 循环直接跳过该任务。\n- 结果：`reclaim` 既不认为该任务\"需要资源\"，也无法在节点层面找到可驱逐的 victim。\n\n#### 4. 与 PR #6263 的关系\n\nPR #6263（backport 至 v1.15.4）将 DRA-only Pod 纳入 gang readiness 与 eviction simulation，使 DRA-only 任务在模拟中不再被视为 resource-free。但该修复**未触及 `reclaim` 动作中 preemptor 选择与 predicate 模拟的核心逻辑**，因此不解决本 Issue 描述的场景。\n\n#### 5. 影响\n\n- 使用 DRA 声明 GPU 的多租户训练平台中，基于 `deserved` 的跨队列回收在 DRA-only 任务上**完全失效**；\n- 队列配额虽已通过 `capacity` 插件对 DRA 记账，但回收路径无法据其触发驱逐，公平性保障出现缺口；\n- 当前唯一可靠的即时手段是人工删除超额任务，平台侧需额外实现回收控制器兜底。\n\n#### 6. 建议修复方向\n\n1. `reclaim` 与 `gangreclaim` 在 preemptor/victim 计算中读取 `task.ResourceClaimDRAResreq`，将 DRA device 维度纳入资源需求与供给的评估；\n2. 在 `PredicateForPreemptAction` / 驱逐模拟中，实现\"驱逐 victim → 释放 claim → 重试 claim 分配\"的完整模拟，而非仅做静态 DRA Filter；\n3. 为 DRA-only preemptor 增加 e2e/集成测试，覆盖 `reclaim` 与 `gangreclaim` 两条路径；\n4. 若短期内不做完整支持，建议在文档中明确 `reclaim` 对 DRA-only 任务的限制，避免用户误判。\n\n\n### Steps to reproduce the issue\n\n环境：\n\n- Volcano v1.16.1（亦在 v1.15.2 上复现）\n- 启用 DRA 与 `capacity` 插件，`capacity.DynamicResourceAllocationEnable: \"true\"`\n- 队列配置：\n  - `queue-nyabew4h`：rtx4090 `deserved: 2` / `allocated: 5`，`reclaimable: true`\n  - `queue-rjz80wcb`：rtx4090 `deserved: 5` / `allocated: 2`，存在 Pending 任务\n- 两个队列的节点组均为 `hcy`，`gang.enablePreemptable: true`\n\n步骤：\n\n1. 在 `queue-nyabew4h` 中运行占用 `rtx4090-sz23` 上 2 张 GPU 的任务（如 `train-85ppb4mj` 3 卡、`train-qojipdo7` 1 卡）。\n2. 在 `queue-rjz80wcb` 中提交一个**仅通过 DRA ResourceClaim** 申请 `rtx4090-1gpu` 的任务（`ResourceClaimTemplate`，无普通资源请求，`PodGroup.minResources: {}`）。\n3. 观察到 `reclaim.go:136 No preemptor task in job ...`，且 `queue-nyabew4h` 中超额任务**未被驱逐**。\n\n### Evidence\n\n-\n\n### Describe the results you received and expected\n\n-\n\n### What version of Volcano are you using?\n\nv1.16.1\n\n### Any other relevant information\n\n-",
+ "comments": [
+  {
+   "author": "matchseller",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "The current version does not support DRA preemption and reclamation; you may want to take a look at this PR: #6118 "
+  },
+  {
+   "author": "JesseStutler",
+   "assoc": "MEMBER",
+   "date": "2026-11-30",
+   "body": "Currently we don't support DRA preemption, and kube-scheduler's DRAPreemption doesn't support yet, this PR has been tracking on this: #6118, but we might need to 2 versions to support it: https://github.com/volcano-sh/volcano/pull/6118#issuecomment-7274351207"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lomtom/volcano",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/user-guide/how_to_use_vnpu.md",
+    "pkg/scheduler/api/devices/ascend/hami/device_info.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:53Z"
+}

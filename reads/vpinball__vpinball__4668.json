@@ -1,0 +1,110 @@
+{
+ "url": "https://github.com/vpinball/vpinball/issues/4668",
+ "repo": "vpinball/vpinball",
+ "number": 4668,
+ "title": "Ability to remove loading/splash screens",
+ "state": "open",
+ "author": "BRoadifer",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "BRoadifer"
+  }
+ ],
+ "assignees": [],
+ "body": "Hey Guys,\n\nI've actually seen this come up a couple times, but couldn't figure it out.  \n\nIs there a cli command or anything that will disable the loading/splash screen when a game is loading? People that use other frontends really don't want the new VP loading displays.\n",
+ "comments": [
+  {
+   "author": "superhac",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Just change this in your VPinballX.ini\n\n```\n; Compress Textures: Compress textures to GPU formats to reduce memory use (slow on first load, cached afterwards) [Default: 1]\nCompressTextures = 0\n```"
+  },
+  {
+   "author": "droscoe",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "> Just change this in your VPinballX.ini\n> \n> ```\n> ; Compress Textures: Compress textures to GPU formats to reduce memory use (slow on first load, cached afterwards) [Default: 1]\n> CompressTextures = 0\n> ```\n\nThis does not seem related to the OP's issue"
+  },
+  {
+   "author": "superhac",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "> \n> This does not seem related to the OP's issue\n\nPlease clarify this.  Also set the option above and let me know your observation of what happens to the logo. \n"
+  },
+  {
+   "author": "droscoe",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "> > This does not seem related to the OP's issue\n> \n> Please clarify this. Also set the option above and let me know your observation of what happens to the logo.\n\nOn all of my installations I have CompressTextures = 0 and I still see the splash screen.  Why would the display of the splash screen  be tied to a performance tweak of VPX?  If they are tied in some way, they shouldn't be, and that has not been my experience"
+  },
+  {
+   "author": "superhac",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Looks like @toxieainc changed this behavior [in this commit](https://github.com/vpinball/vpinball/commit/8b89974e24ab1665216f4f5f58e225f560d18069) two weeks ago.  What version are you running?  \n\n> Why would the display of the splash screen be tied to a performance tweak of VPX? \n\nCheck the code... If remember correctly didn't you work on VPX before? Like altsound or something? \n\n> If they are tied in some way, they shouldn't be, and that has not been my experience\n\nDepends on where the hook was put in.  \n\n\n"
+  },
+  {
+   "author": "droscoe",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "> Looks like [@toxieainc](https://github.com/toxieainc) changed this behavior [in this commit](https://github.com/vpinball/vpinball/commit/8b89974e24ab1665216f4f5f58e225f560d18069) two weeks ago. What version are you running?\n> \n> > Why would the display of the splash screen be tied to a performance tweak of VPX?\n> \n> Check the code... If remember correctly didn't you work on VPX before? Like altsound or something?\n> \n> > If they are tied in some way, they shouldn't be, and that has not been my experience\n> \n> Depends on where the hook was put in.\n\nYes, I've worked on the altsound code.  Talk about hooks not being where they should be.... altsound hook is tied to a logging call.  I'm running rev 7205"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SPD13/vpinball-steam-frame",
+   "pushed": "2026-12-11",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "superhac/vpinball",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "rothbauerw/vpinball-unified-physics",
+   "pushed": "2026-12-11",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "5es3f/vpinball",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "plugins/b2s/B2SRenderer.cpp",
+    "plugins/b2s/B2SRenderer.h",
+    "plugins/b2s/B2SResFile.h",
+    "plugins/b2s/B2SServer.cpp",
+    "plugins/b2s/B2SServer.h",
+    "plugins/b2s/README.md",
+    "plugins/b2s/b2s-res-background.patch"
+   ]
+  },
+  {
+   "fork": "skitzellez/VPinball-GameVault",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:53Z"
+}

@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/web-token/jwt-framework/issues/842",
+ "repo": "web-token/jwt-framework",
+ "number": 842,
+ "title": "feat(signature): SLH-DSA signatures (draft-ietf-cose-sphincs-plus)",
+ "state": "open",
+ "author": "Spomky",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Spomky"
+  },
+  {
+   "name": "Compliance",
+   "by": "Spomky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nThe ANSSI advisory of 2026-12-01 ([link](https://cyber.gouv.fr/actualites/avis-de-lanssi-sur-avancees-permises-par-lia-et-leur-impact-sur-la-cryptographie/)) recommends favoring standards whose security relies on **diverse** hard problems. ML-DSA, ML-KEM and FN-DSA all rest on structured lattices. SLH-DSA (FIPS 205) is hash based and is the natural diversification for long-lived keys (trust anchors, OpenID Federation entity statements, offline roots).\n\n## Proposal\n\nImplement the JOSE algorithms of [draft-ietf-cose-sphincs-plus](https://datatracker.ietf.org/doc/draft-ietf-cose-sphincs-plus/) (SLH-DSA for JOSE and COSE, -11, submitted to the IESG), which builds on the AKP key type already in the library (RFC 9964): `SLH-DSA-SHA2-128s` and `SLH-DSA-SHAKE-128s`.\n\nNotes:\n\n- The draft registers only these two parameter sets, at NIST category 1, pure mode only (no HashSLH-DSA). This is below the \"highest parameter set\" ANSSI recommendation; document it and add higher categories if they get registered\n- Signatures are large and signing is slow: intended for long-lived keys, not for every access token\n- OpenSSL 3.5 provides SLH-DSA; same `isSupported()` gating as ML-DSA\n- Experimental until registration\n\nRoadmap: 5.1 (June 2027 wave), experimental.\n\n## Related\n\n- web-auth/cose-lib#248 (COSE side)\n",
+ "comments": [
+  {
+   "author": "paragonie-security",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "FYSA: We're landing SLH-DSA support in https://github.com/paragonie/pqcrypto_compat soon."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:54Z"
+}

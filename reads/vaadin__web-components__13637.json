@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/vaadin/web-components/issues/13637",
+ "repo": "vaadin/web-components",
+ "number": 13637,
+ "title": "Slot in grid for sticky header-row elements",
+ "state": "open",
+ "author": "rolfsmeds",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "rolfsmeds"
+  },
+  {
+   "name": "vaadin-grid",
+   "by": "rolfsmeds"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe your motivation\n\nThe [Grid column visibility toggle](https://github.com/vaadin/flow-components/issues/1603) will be implemented as a standalone component rather than a fixed feature of the Grid itself. While this has the benefit of giving developers freedom to place it anywhere in the UI, there is still a need for the option to render a dropdown button for it in the Grid itself (as was possible in the Vaadin 8 Grid).\n\n### Describe the solution you'd like\n\nA new slot in Grid for placing rendering elements in the top-right corner. The slotted element will stay \"sticky\" positioned in the Grid's top-right corner, unaffected by the current vertical or horizontal scroll position.\n\nAs the slotted element will be rendered on top of the topmost header row, and we don't want the rightmost header cell's contents to be obscured by it, the rightmost header cell needs to allocate an appropriate amount of space (plus a small margin) for the slotted element when the slot is in use.\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "**Triage: valid enhancement.** Grid has no slot for a corner element yet. Its only slots today are `empty-state` and `tooltip`.\n\n- **Where it fits:** a new named slot in the grid's shadow DOM, placed outside the scrolling table and anchored to the top-end corner. Header cells are rendered from the column tree, so the space reservation has to go onto the last cell of the first visible header row, not into the slot itself.\n- **Main risk:** keeping the reserved space correct when header rows are hidden, columns are frozen to the end, resized or reordered, the vertical scrollbar takes space, and in RTL. Column auto-width should also take the reserved space into account.\n- **Scope:** this adds public web component API. The Flow side, e.g. a `Grid` method to set the corner component, is a separate follow-up in flow-components.\n- **Next step:** add a `header-end` slot (name open) that sits sticky in the top-end corner over the header. The last cell of the first visible header row gets end padding equal to the slotted element's width plus a small gap. Before a PR, a maintainer should settle:\n  1. Slot name? (recommended: `header-end`, since it follows the logical start/end naming used elsewhere and flips in RTL)\n  2. With no visible header row, should the element still show, overlaying the first body row? (recommended: no, hide it)\n  3. Where does it go in the Tab order? (recommended: before the grid table, so keyboard users reach it before the cells)\n\n  One reply from a maintainer on this issue that mentions `@totally-not-ai` with the answers (e.g. `@totally-not-ai 1: header-end, 2: hide, 3: before`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Code locations</summary>\n\n- Shadow DOM template and existing slots: [`vaadin-grid.js`](https://github.com/vaadin/web-components/blob/62362a48c8/packages/grid/src/vaadin-grid.js#L354-L393)\n- Header rows/cells, including the `first-header-row` and `last-column-cell` classes: [`vaadin-grid-header-footer-rendering-mixin.js`](https://github.com/vaadin/web-components/blob/62362a48c8/packages/grid/src/vaadin-grid-header-footer-rendering-mixin.js#L83-L140)\n- Sticky `#header` and frozen-to-end cell styles: [`vaadin-grid-base-styles.js`](https://github.com/vaadin/web-components/blob/62362a48c8/packages/grid/src/styles/vaadin-grid-base-styles.js)\n\n</details>\n\n<details><summary>Edge cases a PR must cover</summary>\n\n- A header row hidden because none of its cells have content. The \"first visible\" row can change at runtime.\n- A column group spanning the end. The last cell in the top row is then the group cell.\n- Frozen-to-end columns and the column resize handle on the last cell.\n- Horizontal scrolling. The element must not move, and it must not cover the vertical scrollbar.\n- Changing the slotted element's size, e.g. after a label change. This needs a ResizeObserver.\n- Auto-width of the last column, so the header text doesn't get truncated.\n- Keyboard navigation. Arrow keys inside the header must not trap focus in the slotted element.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:52Z"
+}

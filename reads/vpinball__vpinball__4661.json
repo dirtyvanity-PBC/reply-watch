@@ -1,0 +1,116 @@
+{
+ "url": "https://github.com/vpinball/vpinball/issues/4661",
+ "repo": "vpinball/vpinball",
+ "number": 4661,
+ "title": "FR : 10.8 to 10.9 Update option to set Folders prior to install",
+ "state": "open",
+ "author": "Ltek",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Ltek"
+  }
+ ],
+ "assignees": [],
+ "body": "Would be great to have a 'set your folders' option in the settings (UI and INI) and ability to Config the INI 'before install of 10.9' to set it to know where to install its app files/settings, and where the user is placing the tables/settings/etc\n\nI just read the changelog and readme and dont see a way to do this. \n\nI run Windows and prefer not to use the windows system defaults for file/settings locations - maintenance & back-up of a single folder is far nicer/better IMO.\n\ngoal:\n\n- Executables in C:\\vPinball\n- Settings in C:\\vPinball\n- New per-table folder organization under C:\\vPinball\\Tables\n- Existing PinUP System installation retained & migrated\n- Existing external components retained in their current locations\n \nexample...\n\n```\nC:\\vPinball\\\n│\n├── VPinballX.exe\n├── Plugins\\\n├── Scripts\\\n│\n├── Settings\\\n│   └── 10.9\\\n│       └── VPinballX.ini\n│\n├── Tables\\\n│   │\n│   ├── Addams Family (Bally 1992)\\\n│   │   ├── Addams Family.vpx\n│   │   ├── Addams Family.ini\n│   │   ├── Addams Family (Bally 1992).directb2s\n│   │   ├── pupvideos\\\n│   │   │   └── ...\n│   │   ├── pinmame\\\n│   │   │   ├── roms\\\n│   │   │   └── nvram\\\n│   │   ├── music\\\n│   │   └── medias\\\n│   │\n│   └── Medieval Madness (Williams 1997)\\\n│       ├── Medieval Madness.vpx\n│       ├── pupvideos\\\n│       │   └── ...\n│       └── ...\n│\n└── PinUPSystem\\\n    └── PUPVideos\\  (existing legacy packs, if retained)\n```",
+ "comments": [
+  {
+   "author": "jsm174",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "You can launch vpx with a CLI argument that specifies a different preferences path. \n\nThe default preferences path is based on best practices and cross platform standards:\n\nPlease see: https://wiki.libsdl.org/SDL3/SDL_GetPrefPath\n\n"
+  },
+  {
+   "author": "Ltek",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "> You can launch vpx with a CLI argument that specifies a different preferences path.\nThe FR is about both the install itself and the ask to avoid the need to use a 'legacy' CLI every time just to launch \n\n> The default preferences path is based on best practices and cross platform standards:\n\n'best' is an opinion ;-)   In the case of a dedicated pinball system (and in even non-dedicated systems) its far from 'best' to scatter files and settings all over the storage drive. Not a single benefit to doing that, only downsides. \n\nfor example... \\Users\\<username>\\AppData\\Roaming\\  was literally created for roaming profiles in a business environment for users that changed PCs and needed the windows domain to make available those files for any PC in the domain. (I worked at MSFT when we added it). All AppData folders were never designed for a single non-business user and absolutely not for a 'dedicated purpose' system. I designed a lot of OEM systems over about 15 years in the business (commercial kiosks, medical equipment, etc) and not once did we use AppData except when the system was connected to a windows domain... and even then, not most of the time."
+  },
+  {
+   "author": "jsm174",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "I respectfully disagree, it's not an opinion."
+  },
+  {
+   "author": "jsm174",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Anyway, everything in your desired layout is supported by 10.9 as it is today. \n\nExtract VPX to `C:\\vPinball`, create `C:\\vPinball\\Settings\\10.9`, and put this in `C:\\vPinball\\Settings\\10.9\\VPinballX.ini`:\n\n```ini\n[Plugin.PUP]\nPUPFolder = C:\\vPinball\\PinUPSystem\n```\n\nThen make a shortcut (or set your frontend's launch line) to:\n\n```\nC:\\vPinball\\VPinballX.exe -PrefPath C:\\vPinball\\Settings\\10.9\n```\n\nIf your need to change other default paths:\n\n```ini\n[Plugin.PinMAME]\nPinMAMEPath = <folder containing roms, nvram, cfg>\n\n[Plugin.Serum]\nSerumPath = <folder with one subfolder per ROM>\n\n[Plugin.VNI]\nVniPath = <folder with one subfolder per ROM>\n\n[Plugin.AltSound]\nFolder = <the 'altsound' folder, one subfolder per ROM>\n\n[Plugin.DOF]\nEnable = 1\nDOFPath = <folder containing directoutputconfig>\n```"
+  },
+  {
+   "author": "Ltek",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "are the global VPinballX.ini settings & parameters documented anywhere?\n\nI cant find any info in the README or github doc (https://github.com/vpinball/vpinball/blob/master/docs/FileLayout.md)\n\nWhen using my layout example (in post #1) do I need to set in the INI these paths in this way...\n\nMain Application = C:\\vPinball    (default is from C:\\Program Files\\... )\nSettings = C:\\vPinball  (default is C:\\Users\\xxx\\AppData\\Roaming\\... )\nTables = C:\\vPinball  (default is  C:\\Users\\xxx\\Documents\\... )\n\nor will the system automatically know to use the sub-folders under C:\\vPinball if VPX is under C:\\vPinball and VPinballX.ini is under C:\\vPinball\\Settings\\10.9?\n"
+  },
+  {
+   "author": "jsm174",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "If you let it make a new ini from scratch, they are all documented in the ini.  \n\nIf you enjoy looking at code:\n\nhttps://github.com/vpinball/vpinball/blob/master/src/core/Settings_properties.inl"
+  },
+  {
+   "author": "Ltek",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "thank you. looks like I need this...\n\n```\n[Frontend]\nTableFolders = C:\\vPinball\\Tables\n\n[RecentDir]\nLoadDir = C:\\vPinball\\Tables\n```"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SPD13/vpinball-steam-frame",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "superhac/vpinball",
+   "pushed": "2026-12-11",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "rothbauerw/vpinball-unified-physics",
+   "pushed": "2026-12-11",
+   "commits": 48,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "5es3f/vpinball",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "plugins/b2s/B2SRenderer.cpp",
+    "plugins/b2s/B2SRenderer.h",
+    "plugins/b2s/B2SResFile.h",
+    "plugins/b2s/B2SServer.cpp",
+    "plugins/b2s/B2SServer.h",
+    "plugins/b2s/README.md",
+    "plugins/b2s/b2s-res-background.patch"
+   ]
+  },
+  {
+   "fork": "skitzellez/VPinball-GameVault",
+   "pushed": "2026-12-09",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:54Z"
+}

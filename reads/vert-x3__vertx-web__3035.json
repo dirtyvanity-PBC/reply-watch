@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/vert-x3/vertx-web/issues/3035",
+ "repo": "vert-x3/vertx-web",
+ "number": 3035,
+ "title": "HttpClient: aggregating a response body copies every chunk twice (safe copy + growing aggregate)",
+ "state": "open",
+ "author": "franz1981",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "franz1981"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nAggregating a client response body copies each body ~3× its size (5.2.3, same in 4.5.x):\n\n1. Every chunk is copied to an unpooled heap buffer: [`Http1ClientConnection#L1004`](https://github.com/eclipse-vertx/vert.x/blob/e9df54ae446b920df126139f0128957b9ed9b2c7/vertx-core/src/main/java/io/vertx/core/http/impl/http1/Http1ClientConnection.java#L1004) → [`VertxHandler.safeBuffer`](https://github.com/eclipse-vertx/vert.x/blob/e9df54ae446b920df126139f0128957b9ed9b2c7/vertx-core/src/main/java/io/vertx/core/net/impl/VertxHandler.java#L65-L82)\n2. The copies are appended to a `Buffer.buffer()` that grows while appending: [`HttpEventHandler`](https://github.com/eclipse-vertx/vert.x/blob/e9df54ae446b920df126139f0128957b9ed9b2c7/vertx-core/src/main/java/io/vertx/core/http/impl/HttpEventHandler.java#L54-L60) (`body()`), [`BodyCodecImpl`](https://github.com/vert-x3/vertx-web/blob/9985d78837ee01ca0918c124ba132b0252a3e8d8/vertx-web-common/src/main/java/io/vertx/ext/web/codec/impl/BodyCodecImpl.java#L87-L107) (`WebClient`)\n\nReproducer: [sharkbench](https://github.com/sharkbench/sharkbench) `vertx-4-temurin-11` (8.6 KB / 3.3 KB JSON bodies). Per request: 14.0 KB `byte[]` from (2), 5.9 KB from (1).\n\n![Allocation flame graph](https://raw.githubusercontent.com/franz1981/sharkbench/1098a9e5931a7a91323a8a66400a739a2a49294a/vertx-6599/vertx-alloc-body-copies.png)\n\n![CPU flame graph](https://raw.githubusercontent.com/franz1981/sharkbench/1098a9e5931a7a91323a8a66400a739a2a49294a/vertx-6599/vertx-cpu-body-copies.png)\n\nsee https://github.com/eclipse-vertx/vert.x/issues/6599\n\n### Contribution\n\n_No response_",
+ "comments": [
+  {
+   "author": "vietj",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "@franz1981 see https://github.com/vert-x3/vertx-web/pull/3037 that implements body codec using the new content decoder internal API"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/vert-x3/vertx-web/pull/3037",
+   "title": "Decode web client response bodies with the content decoder API",
+   "state": "open",
+   "author": "vietj",
+   "merged": false
+  },
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "1988568da5fe74e21ff6aa7ac0f0f43c329efcbf",
+   "repo": "vert-x3/vertx-web",
+   "by": "vietj",
+   "date": "2026-12-03"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:52Z"
+}
