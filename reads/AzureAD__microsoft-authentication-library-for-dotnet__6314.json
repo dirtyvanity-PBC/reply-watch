@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/6314",
+ "repo": "AzureAD/microsoft-authentication-library-for-dotnet",
+ "number": 6314,
+ "title": "[Feature Request] Require PKCE in confidential-client authorization-code API overloads",
+ "state": "open",
+ "author": "neha-bhargava",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "Feature Request",
+   "by": "neha-bhargava"
+  },
+  {
+   "name": "confidential-client",
+   "by": "neha-bhargava"
+  }
+ ],
+ "assignees": [],
+ "body": "### MSAL client type\r\n\r\nConfidential\r\n\r\n### Problem statement\r\n\r\nMSAL.NET's confidential-client authorization-code APIs allow callers to generate an authorization URL without a PKCE challenge and redeem an authorization code without a verifier. Today, applications must explicitly connect `WithPkce(out codeVerifier)` on URL generation with `WithPkceCodeVerifier(codeVerifier)` on redemption.\r\n\r\nMake PKCE part of the standard API contract rather than an optional builder configuration.\r\n\r\nRelated: #6198 tracks the broader mandatory-PKCE direction and identifies MSAL 5 as a breaking-change target. This issue scopes the replacement overloads, soft deprecation, and acceptance criteria; release sequencing should be coordinated with #6198.\r\n\r\n### Proposed solution\r\n\r\nSoft-deprecate the existing entry points with warning-only `[Obsolete]` attributes and actionable migration guidance:\r\n\r\n```csharp\r\nGetAuthorizationRequestUrl(IEnumerable<string> scopes)\r\nAcquireTokenByAuthorizationCode(IEnumerable<string> scopes, string authorizationCode)\r\n```\r\n\r\nIntroduce replacement overloads, retaining the existing fluent-builder experience:\r\n\r\n```csharp\r\nGetAuthorizationRequestUrlParameterBuilder GetAuthorizationRequestUrl(\r\n    IEnumerable<string> scopes,\r\n    out string pkceCodeVerifier);\r\n\r\nAcquireTokenByAuthorizationCodeParameterBuilder AcquireTokenByAuthorizationCode(\r\n    IEnumerable<string> scopes,\r\n    string authorizationCode,\r\n    string pkceCodeVerifier);\r\n```\r\n\r\n- The authorization URL overload generates a cryptographically random verifier and always includes its matching `code_challenge` and `code_challenge_method=S256`. No `WithPkce()` call or PKCE enablement setting is required.\r\n- The redemption overload requires a valid verifier and automatically sends it as `code_verifier`. Missing or malformed values fail locally; there is no silent fallback to a no-PKCE request.\r\n- Ensure subsequent builder configuration cannot bypass required PKCE or silently invalidate the verifier returned by the new URL overload.\r\n- Apply the public contract consistently to `IConfidentialClientApplication` and `ConfidentialClientApplication`, update public API tracking, and document the new overloads.\r\n- Preserve the old overloads' behavior during soft deprecation; do not remove them as part of this issue.\r\n\r\n### Developer experience\r\n\r\nIllustrative usage of the proposed overloads:\r\n\r\n```csharp\r\n// Initiate sign-in.\r\nvar authorizationUri = await app\r\n    .GetAuthorizationRequestUrl(scopes, out string pkceCodeVerifier)\r\n    .ExecuteAsync();\r\n\r\n// The application or middleware securely persists the verifier for this\r\n// sign-in transaction and redirects the browser.\r\n\r\n// On callback, validate browser correlation and restore the verifier.\r\nvar result = await app\r\n    .AcquireTokenByAuthorizationCode(scopes, authorizationCode, restoredVerifier)\r\n    .ExecuteAsync();\r\n```\r\n\r\nThe application or middleware remains responsible for protecting and correlating the verifier across the redirect, including concurrent sign-ins and multi-instance hosting. This is a migration to required PKCE parameters, not automatic verifier recovery for unchanged applications. MSAL must continue to support externally generated verifiers, such as those supplied by web middleware.\r\n\r\n### Acceptance criteria\r\n\r\n- The new URL API produces a matching S256 challenge without partner PKCE opt-in or special configuration.\r\n- The new redemption API sends the supplied verifier without an optional builder call.\r\n- Tests verify the challenge/verifier relationship and the actual token-request body, not merely successful token acquisition.\r\n- Tests cover missing/malformed verifier rejection, attempts to bypass PKCE through builder configuration, and isolation of separate sign-in requests.\r\n- The existing permissive overloads are soft-deprecated with clear replacement guidance, while preserving compatibility for existing binaries.\r\n- XML documentation and an end-to-end migration example explain secure verifier persistence and callback correlation.\r\n- Downstream compatibility is assessed before shipping: warning-only obsolescence can break warnings-as-errors builds, including callers that already supply PKCE through the old builders.\r\n\r\n### Scope and non-goals\r\n\r\nScope is limited to confidential-client authorization URL generation and authorization-code redemption in MSAL.NET.\r\n\r\nNo changes are planned to public-client interactive flows, client credentials, OBO, ROPC, credential types, or other MSAL libraries. No new transaction-context abstraction, web middleware, or verifier-storage subsystem is proposed.\r\n\r\nThe standard ASP.NET Core / Microsoft.Identity.Web authorization-code integration already handles the PKCE verifier round trip. Identity.Web implementation changes are out of scope here; compatibility of its existing MSAL calls must still be checked, and any required migration coordinated separately.\r\n\r\n### Alternatives\r\n\r\nKeeping PKCE behind optional builder methods does not meet the required-default goal. A new transaction-object API would be a larger redesign than the mandatory-parameter overloads proposed here.\r\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hossnrabbit/msal-id-jag-benchmarks",
+   "pushed": "2026-12-12",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/workflows/id-jag-cache-benchmarks-manual.yml",
+    "tests/Microsoft.Identity.Test.Performance/AccessTokenCacheItemBenchmarks.cs",
+    "tests/Microsoft.Identity.Test.Performance/AccessTokenCacheItemBenchmarks.md",
+    "tests/Microsoft.Identity.Test.Performance/Microsoft.Identity.Test.Performance.csproj",
+    "tests/Microsoft.Identity.Test.Performance/Program.cs",
+    "tests/Microsoft.Identity.Test.Performance/TokenCacheLookupStorageBenchmarks.cs",
+    "tests/Microsoft.Identity.Test.Performance/TokenCacheSnapshotBenchmarks.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:07Z"
+}

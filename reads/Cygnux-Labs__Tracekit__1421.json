@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/Cygnux-Labs/Tracekit/issues/1421",
+ "repo": "Cygnux-Labs/Tracekit",
+ "number": 1421,
+ "title": "report --content and view --content create a new signer store at a mistyped --data-dir",
+ "state": "closed",
+ "author": "LoopGlitch26",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "LoopGlitch26"
+  }
+ ],
+ "assignees": [],
+ "body": "**What happens.** `tracekit report --data-dir DIR` refuses a folder with no store: \"tracekit report: no signer data dir at DIR\", exit 1, nothing written. With `--content` added, the same mistyped path gets a brand-new signer store instead: `keys/` (a fresh log key and the rest), `log.vkey`, `store/`, `policies/`, `approvals/`, `witnessed.json`. The report then prints an empty summary with export and trust commands for that new store, and exits 0. Seen on main (c31bfd3b):\n\n```\n$ tracekit report --data-dir /tmp/scratch/no-such-store --content\n...\n  tracekit export --v2 --data-dir /tmp/scratch/no-such-store --run <run id> -o run.tkb\n$ ls /tmp/scratch/no-such-store\napprovals  keys  log.vkey  policies  store  witnessed.json\n```\n\nThe cause: `--content` opens the store through `view.store_content_source` (`tracekit/report.py:1546`), which starts a `SignerService` over the folder, and that creates a store where there is none. The \"no signer data dir\" check in `build` only runs after that. `tracekit view --content --data-dir DIR` takes the same path (`tracekit/view.py:2396`).\n\nA reader should never create a store. A typo then looks like a real but empty signer, with its own key, and the person may hand that trust file to someone.\n\n**What to do.** Check the folder before anything opens a signer over it. Both readers refuse with the same message plain `report` gives, and nothing is written. The smallest place is likely `store_content_source` itself (or one check its two callers share), so the next reader that uses it gets the check too. #1414 changes `store_content_source` (it opens it read-only for content), so build on main after #1414 merges.\n\n**Done when**\n- `tracekit report --content --data-dir <missing>` and `tracekit view --content --data-dir <missing>` exit 1 with \"no signer data dir at …\", and the folder still doesn't exist afterwards;\n- a folder that exists but holds no store (an empty folder) is refused as plain `report` refuses it (\"has no log.vkey yet: start the signer once\") and stays empty;\n- a real store still reads with `--content` exactly as before;\n- tests cover the three cases for both commands.\n\n---\n\n**Show it running (needed before merge).** Run your change yourself, and add to the pull request:\n- a screenshot or short recording of what a person sees (`tracekit view`, the agent app's window), or the command's terminal output in a code block;\n- the exact commands you ran.\n\nUse a scratch folder and demo data, not your real projects, and check that nothing private shows (paths, usernames, keys). A change nobody sees directly (tests, an internal refactor, a speed-up) shows its test or benchmark output instead. We run it again ourselves before merging.\n",
+ "comments": [
+  {
+   "author": "mrigankad",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I'd like to claim this one. Plan:\n\n- **One shared check, in `store_content_source` itself** (`tracekit/view.py`), before `svc.SignerService(...)` is built:\n  - A missing `data_dir` gives \"no signer data dir at DIR\".\n  - A folder without `log.vkey` gives \"has no log.vkey yet: start the signer once\".\n  - Both use the same wording plain `report` uses, prefixed with `purpose` (`tracekit report` / `tracekit view`).\n  - Because `None` already means \"no content source\" to the callers, the check raises a small error the two callers turn into exit 1. Otherwise the report would carry on and print an empty summary.\n  - Putting the check inside the function means any future reader that uses it is covered too, and the existing \"no signer data dir\" check in `build` stays as it is.\n- **Nothing is written:** the check runs before any `SignerService`, `mkdtemp` or socket, so the folder is never created and an empty folder stays empty.\n- **Ordering:** I'll build on `main` after #1414 merges, as the issue asks, since #1414 changes this same function to content-only mode.\n- **Tests** in `tests/test_report.py` and `tests/test_view.py`, for both `report --content` and `view --content`:\n  - a missing dir gives exit 1 with the message, and `os.path.exists` is still False afterwards;\n  - an empty dir gives exit 1 with the log.vkey message, and the dir is still empty (`os.listdir == []`);\n  - a `tracekit demo --keep` store still reads with `--content` exactly as before.\n- The PR will include the exact commands and their terminal output from a scratch folder.\n"
+  },
+  {
+   "author": "LoopGlitch26",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "Thanks, @mrigankad. It's yours, and the plan works as written. One addition to the tests: a store whose own signer is running (`tracekit view --dev` holds the lock) still reads with `--content`, since it has a `log.vkey` and takes the path that doesn't open a signer. #1414 is in its last round, so main should have it soon.\n"
+  },
+  {
+   "author": "mrigankad",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Thanks! I'll add that case: a store whose own signer is running (`tracekit view --dev` holding the lock) still reads with `--content` through the running signer, and the check doesn't stand in its way, since the store has a `log.vkey`. I'll start as soon as #1414 is on main."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/Cygnux-Labs/Tracekit/pull/1453",
+   "title": "Refuse --content on a data dir that holds no signer store",
+   "state": "closed",
+   "author": "mrigankad",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/Cygnux-Labs/Tracekit/pull/1445",
+   "title": "report/view --content: read and sign nothing on a store with an edited record (#1392, #1441)",
+   "state": "closed",
+   "author": "Riyanshverma",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "4fee072d5d2d00819713e10426a2021dbb3fccf2",
+   "repo": "Cygnux-Labs/Tracekit",
+   "by": "LoopGlitch26",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:09Z"
+}

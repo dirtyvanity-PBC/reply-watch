@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/Azure/azure-cosmos-dotnet-v3/issues/6279",
+ "repo": "Azure/azure-cosmos-dotnet-v3",
+ "number": 6279,
+ "title": "Feed cross-range state TryParse throws for an empty JSON array instead of reporting parse failure",
+ "state": "open",
+ "author": "kushagraThapar",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "needs-investigation",
+   "by": "microsoft-github-policy-service[bot]"
+  },
+  {
+   "name": "azure-cosm-d28d:ready",
+   "by": "kushagraThapar"
+  },
+  {
+   "name": "azure-cosm-d28d:wake",
+   "by": "kushagraThapar"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- azure-cosm-d28d:backlog-refill -->\n\n## Problem\nAt current main `1f45816c77c17b65e5750fe450be7f52d6bccf73`, both `ChangeFeedCrossFeedRangeState.TryParse(\"[]\", out _)` and `ReadFeedCrossFeedRangeState.TryParse(\"[]\", out _)` reach a constructor that rejects empty state with `ArgumentException`. The monadic parser accepts the array shape and constructs the state without checking its count, so that exception escapes instead of returning a failed `TryCatch`; consequently `TryParse` never reaches its false/default branch. Non-array input already becomes a `FormatException` inside `TryCatch`.\n\nThese types are internal in normal builds and public under `INTERNAL`. This report concerns the directly callable state parsers, not a claim about a particular service response or live-account failure.\n\n## Acceptance criteria\n- For both sibling parsers, `Monadic.Parse(\"[]\")` returns a failed `TryCatch` containing a format/invalid-state parse error without throwing while producing that result.\n- `TryParse(\"[]\", out state)` returns false with default state; `Parse(\"[]\")` throws the normalized parse failure, not the constructor-invariant `ArgumentException`.\n- Preserve constructor rejection of empty state when directly constructing an invalid state, existing null-argument exceptions, malformed JSON/non-array rejection, and successful nonempty round trips.\n- Add focused in-memory core unit regressions for both parsers covering empty arrays, invalid/non-array input, null preservation and valid serialized `CreateFromBeginning()` round trips. Run on the matching .NET 6 testhost; no emulator/account is required.\n\n## Scope\nOne small PR: guard empty arrays at the two `Monadic.CreateFromCosmosElement` parse boundaries and add focused tests. Use the existing `TryCatch.FromException` pattern; no broad catch, acceptance of empty state, iterator completion changes, topology recovery, service-contract changes or new abstraction. Apply the repository changelog classifier to the shipped-source edit and document any no-customer-impact omission explicitly.\n\n## Evidence and relationship\n- [Change feed constructor invariant, lines 54-61](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/1f45816c77c17b65e5750fe450be7f52d6bccf73/Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedCrossFeedRangeState.cs#L54-L61).\n- [Change feed TryParse failure path, lines 205-222](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/1f45816c77c17b65e5750fe450be7f52d6bccf73/Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedCrossFeedRangeState.cs#L205-L222) and [unguarded array construction, lines 241-269](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/1f45816c77c17b65e5750fe450be7f52d6bccf73/Microsoft.Azure.Cosmos/src/ChangeFeed/ChangeFeedCrossFeedRangeState.cs#L241-L269).\n- [Read feed constructor invariant, lines 48-55](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/1f45816c77c17b65e5750fe450be7f52d6bccf73/Microsoft.Azure.Cosmos/src/ReadFeed/ReadFeedCrossFeedRangeState.cs#L48-L55) and [sibling parser, lines 195-270](https://github.com/Azure/azure-cosmos-dotnet-v3/blob/1f45816c77c17b65e5750fe450be7f52d6bccf73/Microsoft.Azure.Cosmos/src/ReadFeed/ReadFeedCrossFeedRangeState.cs#L195-L270).\n- #6251 is a separate iterator-state defect after a cached initialization 400. This issue must not alter its acceptance criteria or duplicate that iterator work.\n\nVerification at filing: static source trace only; a runtime baseline still needs to be demonstrated by the implementation lane. Narrow test searches found existing nonempty continuation round trips, not empty-array parser regressions. Local HEAD matched remote main; complete owner-filed open discovery and exact sibling-type duplicate searches were checked.\n\nRun: c3cddc9d6a66523c3e59c19e517c5a56e431547928642fa249dc50720ab0a115\nDefinition: 6999cf1a-4229-5785-8bc0-e27f5884ebb2\nRevision: 16f3f5d6-8aad-4f12-b861-c8fd178b11c6; generation 3",
+ "comments": [
+  {
+   "author": "kushagraThapar",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "<!-- azure-cosm-d28d:supervisor -->\nWake 1 for #6279. Slot: 2026-12-07T00:50:00Z. Activity boundary: 2026-12-06T03:37:13Z (ready label). Complete timeline and immediate preflight confirm this issue remains open and ready, without blocked label, prior wakes, comments or subsequent substantive movement for over 21 hours. Existing owner: implement lane. Re-evaluate the original parser acceptance criteria, reconcile any existing writer and perform the next authorized implementation action, or record a concrete recovery boundary. Preserve both sibling parser controls and the matching .NET 6 testhost requirement. This label/comment does not dispatch or claim work and does not establish that implementation ran; no approval or merge is requested."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:06Z"
+}

@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/Cygnux-Labs/Tracekit/issues/1392",
+ "repo": "Cygnux-Labs/Tracekit",
+ "number": 1392,
+ "title": "report --content on a store with one edited record shows no page",
+ "state": "closed",
+ "author": "LoopGlitch26",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "LoopGlitch26"
+  },
+  {
+   "name": "good first issue",
+   "by": "LoopGlitch26"
+  }
+ ],
+ "assignees": [],
+ "body": "**What happens.** `tracekit report --content` on a store where one record was edited exits 1 with only the verifier's line (`seq 68: hash does not match`) and no page. The person learns that something is wrong but not which runs are still fine.\n\n**What to do.** The report should do what it does without `--content`: list the runs that verify, name the ones that fail verification and why, and read content only for the runs that verify. Find where the content path stops on the first failure (`tracekit/report.py` and `view.store_content_source`).\n\n**Done when** a store with one edited record gives a page with the other runs counted and the failing run named with its reason, content is read only for verified runs (no `content.accessed` record for the failed one), the exit code still says a run failed, and a test covers it. Good first issue.\n\n---\n\n**Show it running (needed before merge).** Run your change yourself, and add to the pull request:\n- a screenshot or short recording of what a person sees (`tracekit view`, the agent app's window), or the command's terminal output in a code block;\n- the exact commands you ran.\n\nUse a scratch folder and demo data, not your real projects, and check that nothing private shows (paths, usernames, keys). A change nobody sees directly (tests, an internal refactor, a speed-up) shows its test or benchmark output instead. We run it again ourselves before merging.\n",
+ "comments": [
+  {
+   "author": "Riyanshverma",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "@LoopGlitch26 Hey, i would like to work on this issue and also contribute as much as i can to the roadmap you just floated..."
+  },
+  {
+   "author": "LoopGlitch26",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "@Riyanshverma it's yours. Open the PR with a test that fails without the fix (a store with one edited record, `tracekit report --content` on it), and the \"Show it running\" output from the issue.\n"
+  },
+  {
+   "author": "Riyanshverma",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Reproduced on `main` (400f23c9). Findings, the fix I plan, and two questions before I open the PR.\n\n**What I ran** (scratch HOME, demo data only):\n\n    tracekit demo --why --keep            # a store with 3 runs: researcher, executor, planner\n    # edit one record in place: seq 40, the executor's run.final (head_run_seq 17 -> 16), hash left as is\n    tracekit report --data-dir \"$STORE\"            # exit 1, full page\n    tracekit report --data-dir \"$STORE\" --content  # exit 1, no page\n    tracekit view   --data-dir \"$STORE\" --content  # exit 1, traceback\n\n**What a person sees**\n\nWithout `--content` (correct, the target):\n\n    Runs: 3   by agent (the 2 that verify): planner 1, researcher 1\n    Integrity: the store FAILED; 2 of 3 runs verify (assurance: dev)\n      FAILED   the store: 1 record edited (a record's hash doesn't match its event): each run holding one is listed FAILED\n      FAILED   run 28a7e58af240e924f524b67b3172a4c4 (executor): record 40 was edited in the store (its hash doesn't match its event): ...\n\nWith `--content`: empty stdout; stderr is only\n\n    tracekit report: seq 40: hash does not match the event; run `tracekit signer fsck`\n\n`tracekit view --data-dir --content` fails at the same point with a full Python traceback, and serves nothing.\n\n**Root cause.** `report.main()` calls `view.store_content_source()` before `build()`. That opens `SignerService(data_dir)`, and the signer's replay on open (`pipeline._replay`, which re-checks the snapshot's last record and every record after it) raises `StorageCorrupt`. `store_content_source` only catches `BlockingIOError`, so the exception reaches report's handler, which prints one line and returns 1. `build()` never runs. View's handler doesn't catch `StorageCorrupt` at all, hence the traceback.\n\n`build()` already handles a failed run correctly. It is marked FAILED and skipped, and content is read only for runs in `wanted`, so it never gets a `content.accessed` record. Only the up-front signer open is in the way.\n\nIt reproduces only when the edited record falls in the part the signer re-checks on open. An edit before the snapshot (I tried seq 12) opens fine, and the page comes out with content read only for the verified run.\n\n**Planned fix.** In `view.store_content_source`, catch `StorageCorrupt` next to `BlockingIOError`, say on stderr why no commands are shown (`tracekit report: the store's signer won't open it (seq 40: ...), so commands aren't shown`), and return `None`. The page then builds as without `--content`, and exit 1 still says a run failed. One change covers both report and view.\n\nTest in `tests/test_report.py` (`WeeklyReport`): edit the last record of `self.edited` as the existing \"record times were edited\" test does, run `--content`, and assert:\n- exit 1;\n- the `Runs:` line counts the other runs;\n- `FAILED   run <id>` with its reason;\n- no `content.accessed` record names the failed run.\n\nIt fails on `main` today: exit 1, empty stdout.\n\n**Questions**\n\n1. When the signer refuses the store, this reads content for **no** run, the verified ones included. Reading them anyway would mean writing a signed `content.accessed` record onto a log the signer rejects, or reading the vault with no signed record. Neither seems acceptable. Is \"no content, and say why\" what you want for \"content only for the runs that verify\" in this case?\n2. Should the `tracekit view --data-dir --content` traceback be fixed in the same PR? The fix is the same line.\n3. Side finding, not this issue: when the edit is *before* the snapshot, the signer opens (`fsck_every_s=0`) and `--content` appends a signed `content.accessed` record on top of a log holding an edited record. Do you want that as its own issue?\n\nNot covered: Postgres. `--content` with `--config` is refused, so this path only opens a file store."
+  },
+  {
+   "author": "LoopGlitch26",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Thanks, @Riyanshverma, a clear reproduction and the right root cause.\n\n1. Yes: when the signer refuses the store, read content for no run and say why. Reading the vault with no signed record, or signing onto a log the signer rejects, would both break what `--content` promises. Make the line say what to do next too, e.g. `tracekit report: the store's signer won't open it (seq 40: hash does not match), so commands aren't shown; run tracekit signer fsck to see the edited records`.\n2. Yes, the same PR: one line fixes both, and `tracekit view --data-dir --content` must never end in a traceback. Add a view test beside the report one (it serves the page without commands, and exits as report does).\n3. Yes, file it as its own issue, with the two seqs you tried and what each did. Whether a signer opening a store should notice an edit before its snapshot, and what `--content` should do then, is its own decision.\n\nYour test list is the right one. With the Show-it-running from your three commands before and after, it's ready to open.\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/Cygnux-Labs/Tracekit/pull/1365",
+   "title": "OpenCode and Kilo Code: give the session-recorded notice through their system-context hook",
+   "state": "closed",
+   "author": "Riyanshverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/Cygnux-Labs/Tracekit/pull/1445",
+   "title": "report/view --content: read and sign nothing on a store with an edited record (#1392, #1441)",
+   "state": "closed",
+   "author": "Riyanshverma",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "0d46922fd73daefe9c2075b1e6dcf5d4e271498a",
+   "repo": "Riyanshverma/Tracekit",
+   "by": "Riyanshverma",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:09Z"
+}

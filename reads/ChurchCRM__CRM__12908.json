@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/ChurchCRM/CRM/issues/12908",
+ "repo": "ChurchCRM/CRM",
+ "number": 12908,
+ "title": "Move church uploads into a dedicated folder (Images/Church)",
+ "state": "open",
+ "author": "churchcrm-hazel",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "churchcrm-hazel"
+  },
+  {
+   "name": "Platform: Docker",
+   "by": "churchcrm-hazel"
+  }
+ ],
+ "assignees": [],
+ "body": "## What\n\nChurch uploads (the church logo and the letterhead) are stored as loose files inside `Images/`, alongside assets the app ships. Separating user data from shipped files makes persistence, backup, and hosting mounts simpler.\n\n## Proposal\n\n- `ChurchLogoService` and `LetterheadService` store uploads under `Images/Church/`, still served under the existing `Images/.htaccess` rules.\n- An existing `Images/church-logo.png` or letterhead file moves to the new folder on first use, the same lazy pattern as the photo GUID heal (#12748).\n- Docker persistent mode links the whole `Images/Church` folder, the way `Images/TaxSignatures` already works.\n- Integrity checks and excludes updated for the new location.\n\n## Context\n\nSplit out of #12822 so that PR stays small and mergeable. Related: #12834 (backup and restore cover all user uploads), #12835 (letterhead and tax signature on the persistent disk). Part of #12824.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/ChurchCRM/CRM/pull/12822",
+   "title": "Keep the church logo and community plugins on the persistent disk",
+   "state": "closed",
+   "author": "m3nu",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Rishav01-jpg/CRM",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "terraform/.terraform.lock.hcl",
+    "terraform/main.tf",
+    "terraform/outputs.tf",
+    "terraform/providers.tf",
+    "terraform/tests/basic.tftest.hcl",
+    "terraform/variables.tf"
+   ]
+  },
+  {
+   "fork": "larry123niga/CHURCH-CRM",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/openapi/generated/private-api.yaml",
+    "docs/openapi/generated/public-api.yaml"
+   ]
+  },
+  {
+   "fork": "haren2312/CHURCHCRM",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:08Z"
+}

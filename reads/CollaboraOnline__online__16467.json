@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/CollaboraOnline/online/issues/16467",
+ "repo": "CollaboraOnline/online",
+ "number": 16467,
+ "title": "Feature Request: Make the AI Assistant response timeout configurable",
+ "state": "open",
+ "author": "carlosgonzalogarcia-sketch",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "carlosgonzalogarcia-sketch"
+  },
+  {
+   "name": "26.04",
+   "by": "carlosgonzalogarcia-sketch"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nI am using Collabora Online Development Edition (CODE) with a locally hosted Ollama instance as the AI provider.\n\nLocal LLMs can take considerably longer to generate a response than cloud-based AI services, particularly when running on hardware with limited resources or processing large context windows.\n\nCurrently, Collabora appears to enforce a hardcoded timeout of approximately 300 seconds (5 minutes) for AI Assistant requests. If Ollama takes longer than this to generate a response, Collabora terminates the connection, even though the model is still processing the request and could eventually return a perfectly valid response.\n\nThis makes using local LLMs with slower hardware unnecessarily difficult.\n\n### Describe the solution you'd like\n\nI would like to request a configurable response timeout for the regular AI Assistant (text-based chat and document interaction).\n\nCollabora already provides a timeout configuration for its AI image-generation functionality. However, this setting appears to apply only to image-generation requests and does not affect regular AI Assistant requests.\n\nIt would be very useful to have an equivalent, independent timeout setting for the AI Assistant.\n\nIdeally, this setting should:\n\n- Allow administrators to configure the maximum response waiting time in seconds.\n- Be configurable through `coolwsd.xml`, or another appropriate server-side configuration mechanism.\n- Apply to regular AI Assistant requests, including text generation and document-related AI operations.\n- Be independent of the existing image-generation timeout setting.\n- Allow sufficiently long timeouts for locally hosted LLMs, such as Ollama, running on modest hardware.\n\nFor example, being able to configure a timeout of 600, 900 or even 1800 seconds would make Collabora considerably more usable with local AI models.\n\n### Describe alternatives you've considered\n\nI have investigated the Collabora server-side implementation and the AI Assistant request-handling code.\n\nIncreasing the timeout associated with the image-generation functionality does not appear to change the timeout applied to regular AI Assistant requests.\n\nAt present, I have not found an exposed configuration option to increase the latter timeout.\n\n### Additional context\n\nThis feature would be particularly beneficial for self-hosted and privacy-conscious environments, where administrators prefer running local AI models rather than relying on external cloud-based providers.\n\nOllama supports OpenAI-compatible API endpoints, which Collabora already supports, so allowing longer configurable response times would improve compatibility with a wider range of local models and hardware configurations.\n\nThank you for considering this enhancement.",
+ "comments": [
+  {
+   "author": "jazevedo-coll",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "CC: @Rash419 "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:09Z"
+}
