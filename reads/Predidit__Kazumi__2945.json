@@ -1,0 +1,85 @@
+{
+ "url": "https://github.com/Predidit/Kazumi/issues/2945",
+ "repo": "Predidit/Kazumi",
+ "number": 2945,
+ "title": "[feat]: 希望在超分辨率设置中新增 ArtCNN 与 FSR 1.0 着色器选项",
+ "state": "open",
+ "author": "huangming774",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "huangming774"
+  }
+ ],
+ "assignees": [],
+ "body": "### 提出原因\n\n目前 Kazumi 内置的超分辨率选项（性能档 / 质量档）均基于 Anime4K 。虽然在大多数 1080p 片源下表现不错，但在实际使用中存在两个明显痛点：\n1. 高算力设备上限不足：在桌面端（Windows / macOS / Linux）或高性能平板/手机上，Anime4K 容易出现一定的“油画涂抹感”或线条过锐问题，无法充分发挥独立显卡或旗舰芯片的画质潜力。\n2. 低算力设备兼容性与能耗压力：在部分老旧核显、轻薄本或注重续航的移动端设备上，运行 Anime4K 仍存在一定 GPU 负载和发热；同时部分用户更偏好不改变原画线条笔触的轻量锐化方案。\n 建议新增的超分档位\n\n### 你的想法\n\n\n由于 Kazumi 底层基于 `media_kit` (`libmpv`)，支持直接加载标准的 mpv GLSL 着色器，建议在超分辨率选项中补充以下两类单文件着色器（配置简单，无需复杂的多着色器串联）：\n\n1. ArtCNN（高画质档 / 独显推荐）\n   - 推荐着色器：`ArtCNN_C4F16.glsl`（兼顾性能与画质）或 `ArtCNN_C4F32.glsl`（最高画质）\n   - 上游仓库：https://github.com/Artoriuz/ArtCNN\n   - 优势：目前实时动漫超分公认的画质第一梯队。相比 Anime4K，几乎没有油画涂抹感与振铃伪影，能忠实还原原画线条质感与暗部渐变，适合桌面端独显及旗舰移动设备。\n\n2. FSR 1.0（极速省电档 / 低性能设备推荐）\n   - 推荐着色器：`FSR.glsl`（AMD FidelityFX Super Resolution 1.0 移植版）\n   - 上游参考：mpv 社区常用 `FSR.glsl`（基于 EASU + RCAS 算法）\n   - 优势：传统空间锐化放大算法，算力开销极低、几乎不发热，且不会像神经网络模型那样涂抹画面纹理，非常适合老旧核显、低功耗设备或追求高续航的场景。\n\n预期交互形式（供参考）\n将现有的「关闭 / 性能 / 质量」扩展为：\n  `关闭`/ `FSR 1.0 (极速)` / `Anime4K 性能` / `Anime4K 质量` / `ArtCNN (高画质)\n\n补充说明\n`ArtCNN` 与 `FSR 1.0` 均为单 `.glsl` 文件即可独立工作，与现有的 `libmpv` 渲染管线天然兼容，无需修改底层解码逻辑。\n\n### 可供参考的内容\n\n### 参考实现与交互设计\n目前主流基于 `mpv` / `libmpv` 的动漫及跨平台播放器均已原生或通过预设集成了 `ArtCNN`、`FSR 1.0` 及自定义着色器管理，交互设计非常成熟，可供参考：\n\n1. **MPV-Lazy / mpv.net / IINA 等桌面端配置预设**\n   - **参考项目**：[hooke007/mpv_lazy](https://github.com/hooke007/mpv_lazy)（中文社区最主流的 mpv 配置包）\n   - **实现方式**：在播放器右键菜单或快捷键切换中，将不同算力梯度的超分方案按用途分组排列，例如：\n     - `ArtCNN_C4F32` / `C4F16`（标注：高画质/独显推荐）\n     - `Anime4K` 系列（标注：线条增强/低码率片源）\n     - `FSR.glsl`（标注：低功耗/核显锐化）\n   - **优势**：用户无需理解底层 `.glsl` 原理，直接根据设备性能按名称选择即可。\n\n2. **Animetail / Aniyomi（移动端同生态追番应用，同样基于 mpv 内核）**\n   - **参考项目**：[Animetail](https://github.com/Dark25/Animetail)（基于 Aniyomi 的分支，底层同样使用 `libmpv` 渲染）\n   - **实现方式**：在「播放器设置 -> 着色器 / Anime4K 预设」中，除了提供固定的画质档位外，还支持**自定义着色器预设（Custom Shader Presets）**——允许用户手动输入或导入 `.glsl` 链，并自定义预设名称。\n   - **优势**：既保留了小白用户一键切换的便利性，又让进阶用户可以自由挂载 `ArtCNN`、`FSR` 或 `CuNNy` 等新模型，无需作者每次为新着色器单独发版。\n\n### 提交前确认\n\n- [x] 我已经查看了 [Issues 列表](https://github.com/Predidit/Kazumi/issues) ，没有发现重复问题。\n- [x] 我知道一个新功能需要进行讨论并考虑是否添加，并不是一定会被接受。\n- [x] 我正在使用最新版本的 Kazumi 应用，功能还没有添加。",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Octahedron-BB/BiKazumi",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "yezhiqi067-oss/Kazumi",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "fxb6666/Kazumi",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "moqing-study/kazumi-mcp-fork",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-android-mcp.yaml",
+    "android/app/build.gradle",
+    "android/app/src/main/AndroidManifest.xml",
+    "android/app/src/main/kotlin/com/example/kazumi/MainActivity.kt",
+    "lib/app_widget.dart",
+    "lib/main.dart",
+    "lib/pages/index_module.dart",
+    "lib/pages/init_page.dart",
+    "lib/pages/video/video_page.dart",
+    "lib/services/download/download_manager.dart",
+    "lib/services/mcp/kazumi_mcp_server.dart",
+    "lib/services/plugin/plugin_cookie_manager.dart"
+   ]
+  },
+  {
+   "fork": "wzp21142/Kazumi-for-pico-space-pro",
+   "pushed": "2026-12-10",
+   "commits": 15,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "azusachino/Kazumi",
+   "pushed": "2026-12-09",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:27Z"
+}

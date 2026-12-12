@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/PostHog/posthog-js/issues/6115",
+ "repo": "PostHog/posthog-js",
+ "number": 6115,
+ "title": "Replay: let a cross-origin iframe limit which parent origins get its recording",
+ "state": "open",
+ "author": "ioannisj",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ioannisj"
+  },
+  {
+   "name": "feature/replay",
+   "by": "ioannisj"
+  },
+  {
+   "name": "web",
+   "by": "ioannisj"
+  }
+ ],
+ "assignees": [],
+ "body": "Follow-up to #6102, from review.\n\nA page recorded with `recordCrossOriginIframes` posts every rrweb event to `window.parent` with `'*'` as the target origin (`wrappedEmit` in `packages/rrweb/rrweb/src/record/index.ts`). That's on main today: any page that frames it and listens for `message` gets the stream.\n\n#6102 adds a pull on top of that. The child answers a `rrweb-full-snapshot-request` from any ancestor window, whatever its origin, with a fresh full snapshot. So script in the embedding page that starts after the iframe has loaded (a third-party tag, an XSS payload) can read the iframe's current DOM about once a second without reloading it. Before, a late listener only saw later mutations, and reloading the iframe to get a snapshot loses state like a one-time token in the URL or a half-filled form. The iframe's own masking still applies.\n\nProposal: a recorder option on the child, something like `allowedParentOrigins: string[]`, that:\n- replaces `'*'` as the `targetOrigin` of the relay\n- makes the child ignore snapshot requests whose `event.origin` isn't listed\n\nThe default stays `'*'`, so nothing changes for existing setups. It's new public API (an rrweb record option, and probably a `session_recording` config in posthog-js), so it needs agreeing first. One thing to work out is nested chains: the request can come from the top frame rather than the direct parent, so the list has to cover every ancestor that asks.\n",
+ "comments": [
+  {
+   "author": "posthog[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "PostHog self-driving picked up this issue. Status: Research is done.\n\nSomebody may already be working on it, so ask before you start a fix.\n\nReport (team access only): https://us.posthog.com/project/2/inbox/reports/01a25874-ad7f-7d71-8655-6170dd9c4028?link_source=github_comment\n\n<!-- posthog:signal-report:01a25874-ad7f-7d71-8655-6170dd9c4028 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "posthog[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:26Z"
+}

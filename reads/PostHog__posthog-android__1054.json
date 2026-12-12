@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/PostHog/posthog-android/issues/1054",
+ "repo": "PostHog/posthog-android",
+ "number": 1054,
+ "title": "Server SDK drops queued events when the JVM exits without close()",
+ "state": "open",
+ "author": "turnipdabeets",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "turnipdabeets"
+  },
+  {
+   "name": "feature/product-analytics",
+   "by": "turnipdabeets"
+  },
+  {
+   "name": "server",
+   "by": "turnipdabeets"
+  },
+  {
+   "name": "java",
+   "by": "turnipdabeets"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\nThe server SDK (`posthog-server`) drops events still queued when the JVM exits on its own without `close()`, for example a CLI, a batch job or an agent tool run that captures a few events and returns from `main`.\n\n## Spec reference\n`PostHog/sdk-specs`: `openspec/specs/flush/spec.md`, requirement **Server SDKs flush queued events when the process exits on its own** (added in PostHog/sdk-specs#309).\n\n## Current behavior\nThere is no exit hook. The queue runs on executors built with `PostHogThreadFactory`, which marks every thread as a daemon, so the JVM does not wait for them:\n\n```kotlin\n// posthog/src/main/java/com/posthog/internal/PostHogThreadFactory.kt\nreturn Thread(runnable).apply {\n    isDaemon = true\n    name = threadName\n}\n```\n\n`posthog-server/.../PostHogConfig.kt` wires `PostHogMemoryQueue(config, api, endpoint, executor)` onto that executor. Anything still queued when `main` returns is lost unless the app calls `close()` or `flush()` itself.\n\nThe archived `posthog-java` SDK left this as a TODO (`// TODO handle interrupts? (via addShutdownHook)`).\n\n## Expected behavior\nOne possible implementation is a JVM shutdown hook (`Runtime.getRuntime().addShutdownHook`) that flushes every live client against one shared deadline, following the spec:\n- bounded by one deadline across queues (posthog-node uses 5s, posthog-python 1s);\n- in-flight sends abandoned or cancelled at the deadline;\n- never throws and never blocks exit past the deadline;\n- removed on explicit `close()`, and never keeps a client from being garbage collected.\n\nExplicit `close()` stays the guaranteed path.\n\n## Acceptance criteria\n- [ ] Events queued before a natural JVM exit are sent without `close()`\n- [ ] A dead endpoint does not hold exit past the deadline\n- [ ] `close()` removes the hook\n- [ ] Tests cover the above\n\n## Related\n- posthog-node: PostHog/posthog-js#6125\n- posthog-python: `atexit` in `posthog/client.py`\n- Raised by @marandaneto in https://github.com/PostHog/sdk-specs/pull/309#discussion_r4869312075\n- Sibling: Plain Ruby, PostHog/posthog-ruby#435\n",
+ "comments": [
+  {
+   "author": "posthog[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "PostHog self-driving picked up this issue. Status: Research is done.\n\nSomebody may already be working on it, so ask before you start a fix.\n\nReport (team access only): https://us.posthog.com/project/2/inbox/reports/01a260de-2b82-7fcc-ae71-0cde6e148e6e?link_source=github_comment\n\n<!-- posthog:signal-report:01a260de-2b82-7fcc-ae71-0cde6e148e6e -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "posthog[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:26Z"
+}

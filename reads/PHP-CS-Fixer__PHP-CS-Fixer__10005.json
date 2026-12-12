@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues/10005",
+ "repo": "PHP-CS-Fixer/PHP-CS-Fixer",
+ "number": 10005,
+ "title": "Feature request: Allow single-line named functions and methods in `braces_position`",
+ "state": "open",
+ "author": "spaceone",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "status/to verify",
+   "by": "spaceone"
+  },
+  {
+   "name": "kind/feature request",
+   "by": "spaceone"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature request\n\n### Problem\n\nThe `braces_position` fixer currently expands single-line named functions and methods into multiple lines, even when their bodies contain only a single statement.\n\nIn projects that intentionally use compact single-line methods for simple getters, setters, constructors and wrapper methods, this results in unnecessary formatting changes and significantly increases the number of lines of code.\n\n### Current behavior\n\nGiven the following configuration:\n\n```php\n'braces_position' => [\n    'classes_opening_brace' => 'next_line_unless_newline_at_signature_end',\n    'functions_opening_brace' => 'next_line_unless_newline_at_signature_end',\n    'control_structures_opening_brace' => 'same_line',\n],\n```\n\nThe following code:\n\n```php\nclass Example\n{\n    public function getData() { return $this->data; }\n    public function setData($data) { $this->data = $data; }\n    public function hasData() { return isset($this->data); }\n}\n```\n\nIs rewritten to:\n\n```php\nclass Example\n{\n    public function getData()\n    {\n        return $this->data;\n    }\n    public function setData($data)\n    {\n        $this->data = $data;\n    }\n    public function hasData()\n    {\n        return isset($this->data);\n    }\n}\n```\n\n### Proposed solution\n\nIntroduce an additional configuration option for `braces_position`, similar to the existing `allow_single_line_anonymous_functions` option:\n\n```php\n'braces_position' => [\n    'allow_single_line_named_functions' => true,\n],\n```\n\nWhen enabled, existing single-line named functions and methods containing a single statement should retain their single-line layout.\n\nAll other brace positioning options should continue to apply normally to classes, multi-line functions, methods, control structures and anonymous functions.\n\nOther fixers should also remain fully applicable to the contents of single-line functions and methods.\n\nFor example, with `concat_space` enabled:\n\n```php\npublic function getName() { return $this->firstName.' '.$this->lastName; }\n```\n\nShould become:\n\n```php\npublic function getName() { return $this->firstName . ' ' . $this->lastName; }\n```\n\nRather than being expanded into a multi-line method.\n\n### Expected behavior\n\n- Preserve existing single-line functions and methods containing a single statement.\n- Continue normalizing brace positions for multi-line functions and methods.\n- Continue applying all other enabled fixers.\n- Do not automatically collapse existing multi-line functions or methods into single lines.\n- Preserve the current behavior by default for backward compatibility.\n\n### Motivation\n\nDisabling `braces_position` entirely is currently a possible workaround, but this also disables brace positioning for all other constructs.\n\nThis is particularly undesirable in large existing codebases where single-line methods are an intentional coding convention, while consistent brace positioning is still desired everywhere else.\n\nThe proposed option would provide more flexibility without changing the existing default behavior.\n\n### Link to Discussion where feature request was formed\n\n_No response_\n\n### Contribution Checks\n\n- [ ] I have verified if this feature request was already discussed\n- [x] I am familiar with [\"Feature or bug?\"](https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/blob/master/feature-or-bug.rst)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/wechall-net/gwf3/pull/203",
+   "title": "ci(github): add PHP CS format rules",
+   "state": "closed",
+   "author": "spaceone",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "live627/PHP-CS-Fixer",
+   "pushed": "2026-12-11",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "src/Tokenizer/Tokens.php",
+    "src/Tokenizer/Transformer/ClassConstantTransformer.php",
+    "src/Tokenizer/Transformer/ImportTransformer.php"
+   ]
+  },
+  {
+   "fork": "squinky86/PHP-CS-Fixer",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/Console/ConfigurationResolver.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:25Z"
+}

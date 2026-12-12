@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/PostHog/posthog-android/issues/1035",
+ "repo": "PostHog/posthog-android",
+ "number": 1035,
+ "title": "Feature request: deep links - carry utm params from Deep Link Opened to subsequent events",
+ "state": "open",
+ "author": "posthog[bot]",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "slshults"
+  },
+  {
+   "name": "feature/product-analytics",
+   "by": "slshults"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem Statement\n\nApps that open from campaign links (custom scheme links or app links tagged with `utm_source`, `utm_medium` and `utm_campaign`) get the `utm_*` values as properties on `Deep Link Opened` when `captureDeepLinks` is on. The values stop there: events captured after the open carry no campaign values, so later events can't be attributed to the campaign, and the person gets no `$initial_utm_*` properties unless the `Deep Link Opened` event itself updates the person profile.\n\n### Solution Brainstorm\n\nThe request is for the Android SDK to carry the campaign values from a deep link onto the events that follow the open, similar to how campaign params reach events and `$initial_utm_*` person properties on web.\n\n### Workaround today\n\nThe app reads the query parameters from the intent, calls `register` with the `utm_*` values, and calls `unregister` later. Registered properties persist across launches, so each app also has to decide when to clear them.\n\n### Additional context\n\nFrom: https://us.posthog.com/project/2/support/tickets/85803 (US Cloud)\n\nRelated: https://github.com/PostHog/posthog-ios/issues/1157 (iOS counterpart, which also asks for the query parameters on `Deep Link Opened`), PostHog/posthog#43305 (mobile app attribution in Marketing Analytics)\n",
+ "comments": [
+  {
+   "author": "posthog[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "PostHog self-driving picked up this issue. Status: Research is done.\n\nSomebody may already be working on it, so ask before you start a fix.\n\nReport (team access only): https://us.posthog.com/project/2/inbox/reports/01a24341-4dc4-77a8-86d9-7c38b4070342?link_source=github_comment\n\n<!-- posthog:signal-report:01a24341-4dc4-77a8-86d9-7c38b4070342 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "posthog[bot]"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "romtsn/posthog-android",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:26Z"
+}

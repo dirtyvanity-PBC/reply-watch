@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/PostHog/posthog-js/issues/6114",
+ "repo": "PostHog/posthog-js",
+ "number": 6114,
+ "title": "Replay: bound the snapshot requests a parent checkout sends to cross-origin iframes",
+ "state": "open",
+ "author": "ioannisj",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ioannisj"
+  },
+  {
+   "name": "feature/replay",
+   "by": "ioannisj"
+  },
+  {
+   "name": "web",
+   "by": "ioannisj"
+  }
+ ],
+ "assignees": [],
+ "body": "Follow-up to #6102, from review.\n\nWith #6102, every full snapshot of the parent asks every relaying cross-origin iframe for a fresh snapshot in one pass (`IframeManager.requestCrossOriginFullSnapshots` in `packages/rrweb/rrweb/src/record/iframe-manager.ts`). Each child limits itself (one answer per second, and the floor grows to 10x its last snapshot's duration), but nothing bounds the total across children.\n\nOn a page with many recording iframes (a dashboard of embedded widgets, say), one parent checkout means:\n- one DOM serialization per child at about the same time. Same-site iframes share the parent's main thread, so that cost lands on the page\n- N full snapshots coming back to the parent together, each going through transform and compression\n\nNested frames make it a tree, since a child's answer is a full snapshot and asks its own cross-origin children too.\n\nA smaller one in the same area: `requestNestedCrossOriginFullSnapshots` scans every relaying iframe on each same-origin attach. Indexing the relaying iframes by owner document would make that a lookup.\n\nPossible fix: queue the requests under a per-recorder budget (a cap on requests in flight) and stagger big batches. I'm not sure how common pages with lots of recording iframes are, so it's probably worth checking that before picking a budget.\n",
+ "comments": [
+  {
+   "author": "posthog[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "PostHog self-driving picked up this issue. Status: Research is done.\n\nSomebody may already be working on it, so ask before you start a fix.\n\nReport (team access only): https://us.posthog.com/project/2/inbox/reports/01a25874-ad7f-7d71-8655-6170dd9c4028?link_source=github_comment\n\n<!-- posthog:signal-report:01a25874-ad7f-7d71-8655-6170dd9c4028 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "posthog[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:26Z"
+}

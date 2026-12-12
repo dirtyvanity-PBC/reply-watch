@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/ParabolInc/parabol/issues/14510",
+ "repo": "ParabolInc/parabol",
+ "number": 14510,
+ "title": "Paginate User.availableTemplates",
+ "state": "open",
+ "author": "mattkrick",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mattkrick"
+  }
+ ],
+ "assignees": [],
+ "body": "`User.availableTemplates` takes `first` and `after`, but the Activity Library, the retro template picker and the standup template drawer each request `first: 2000` and load every template the viewer can see at once. The resolver scores and sorts that whole list on every call and logs an error past 1,000 templates. These lists should load a page at a time with `usePaginationFragment`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DataPromptTest/parabol",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/alternative-licenses/commercial-self-hosted/LICENSE",
+    "docs/images/20160207_Action_Snapshot.gif",
+    "docs/images/20160813_Action_Snapshot.gif",
+    "docs/images/20161121_Action_Snapshot.gif",
+    "docs/images/20180116_Action_Snapshot.gif",
+    "docs/images/20180718_Action_Snapshot.gif",
+    "docs/images/d1.gif",
+    "docs/images/d2.gif"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:25Z"
+}
