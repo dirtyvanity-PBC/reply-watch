@@ -1,0 +1,121 @@
+{
+ "url": "https://github.com/Gathin23/cleanyourtv/issues/4858",
+ "repo": "Gathin23/cleanyourtv",
+ "number": 4858,
+ "title": "Launcher: build-and-install updates a launcher that is already Home with a plain am start -n, leaving a second MainActivity task",
+ "state": "open",
+ "author": "werwolfby",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Gathin23"
+  },
+  {
+   "name": "scripts",
+   "by": "Gathin23"
+  }
+ ],
+ "assignees": [],
+ "body": "### Which part\n\nInstall script (build-and-install)\n\n### TV model and Android version\n\nTCL 98QM851G, Android TV 14, firmware V8-T653T02-LF1V321\n\n### What happened, and what you expected\n\nI updated the launcher on a TV where it was already Home. `launcher/build-and-install.sh` then picks `STOCK_LAUNCHER=none` itself (\"Home already belongs to this launcher; nothing will be disabled.\") and leaves `KEEP_STOCK_HOME=0`, as it should. But the start check branches on `STOCK_LAUNCHER`, not `KEEP_STOCK_HOME`:\n\n```sh\nif [ \"$STOCK_LAUNCHER\" = none ]; then\n  START_CMD=\"am start -W -n $APP_ID/${APP_CLASS_PREFIX}MainActivity\"\n```\n\nSo an ordinary update starts `MainActivity` with only its component and no `-a MAIN -c HOME`. That intent does not match the Home task, and Android starts a second `MainActivity` in a new **standard** task beside the Home one. After the install my TV had two MainActivity instances in the launcher's process: the Home task and a stray `type=standard` task, which was the resumed activity right after the install. It stayed until I removed it with `am stack remove`.\n\nThe stray copy is easy to miss, and it keeps a second full Home in memory on a 1 GB TV.\n\nWhat I expected: the plain `-n` start is only meant for a `STOCK_LAUNCHER=none` passed in, which keeps the stock launcher as Home (stock_home_redirect, #1274). That is the case `KEEP_STOCK_HOME` from #4070 already marks for the Home check. An update of a launcher that is already Home should start with MAIN+HOME like any other install. A likely fix is `if [ \"$KEEP_STOCK_HOME\" = 1 ]` there, and `if ($keepStockHome)` for the same branch in `build-and-install.ps1`, which tests `$StockLauncher -eq 'none'` too. I haven't opened a PR, as this is Home-path logic in the install scripts.\n\n### Steps to reproduce\n\n1. Have the launcher installed and set as Home.\n2. Run `launcher/build-and-install.sh` again without `STOCK_LAUNCHER` (an update). It prints \"Home already belongs to this launcher; nothing will be disabled.\"\n3. `dumpsys activity activities | grep -E \"Task\\{.*com.gathin|Hist .*com.gathin\"` shows two tasks with `MainActivity`: one `type=home` and one `type=standard`.\n\n### Output or screenshot\n\n```shell\n12-07 13:46:07.762 I wm_create_activity: [0,14235746,15834,com.gathin.tvhome/.MainActivity,NULL,NULL,NULL,276824064]\n\n  * Task{1c841dc #15834 type=standard A=10009:com.gathin.tvhome U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}\n    * Hist  #0: ActivityRecord{d93862 u0 com.gathin.tvhome/.MainActivity t15834}\n  topResumedActivity=ActivityRecord{d93862 u0 com.gathin.tvhome/.MainActivity t15834}\n\n# am stack remove 15834\n12-07 13:53:29.695 I wm_destroy_activity: [0,14235746,15834,com.gathin.tvhome/.MainActivity,finish-imm:remove-task]\n```\n",
+ "comments": [
+  {
+   "author": "Gathin23",
+   "assoc": "OWNER",
+   "date": "2026-12-08",
+   "body": "@werwolfby thank you, that's a clear trace and you're right. The plain `-n` start is only meant for a `STOCK_LAUNCHER=none` you pass in, which keeps the stock launcher as Home. Updating a launcher that already owns Home should start it with MAIN and HOME like any other install, so it lands in the Home task instead of opening a second one. The fix is the one you name: branch on `KEEP_STOCK_HOME` in `build-and-install.sh` and on `$keepStockHome` in `build-and-install.ps1`. Since it's the Home path of the install scripts, we'll make the change ourselves, with a test next to the existing handover cases, and credit you. Until then, `am stack remove` as you did clears the stray copy.\n\n<!-- triage-1208 -->\n"
+  },
+  {
+   "author": "gorayawala-beep",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "if [ \"$STOCK_LAUNCHER\" = none ]; then\n  START_CMD=\"am start -W -n $APP_ID/${APP_CLASS_PREFIX}MainActivity\""
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "changhus/cleanyourtv",
+   "pushed": "2026-12-12",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-tv01-apk.yml",
+    "launcher/app/src/main/res/drawable/banner_airplay.xml",
+    "launcher/app/src/main/res/drawable/ic_airplay.xml",
+    "profiles/tv01-tcl-g09/config.json",
+    "tcl_restore_20261205.ps1"
+   ]
+  },
+  {
+   "fork": "ARTTT31/cleanyourtv",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "shahrialamin7/cleanyourtv",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-launcher.yml"
+   ]
+  },
+  {
+   "fork": "Pragmox-89/Up4TvDroid",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "UP4TVDROID.md"
+   ]
+  },
+  {
+   "fork": "santoshgs/FreshAir-TV",
+   "pushed": "2026-12-11",
+   "commits": 32,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kailasdragon/cleanyourtv",
+   "pushed": "2026-12-10",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/addons.yml",
+    ".github/workflows/ci.yml",
+    "fix_usb_popup.sh",
+    "launcher/app/src/main/AndroidManifest.xml",
+    "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/StereoVuMeterView.java",
+    "my_debloat.txt",
+    "themes/my-appletv/config.json",
+    "themes/my-appletv/wallpaper.png",
+    "tools/disable.sh",
+    "tools/restore.sh"
+   ]
+  },
+  {
+   "fork": "deboiph/cleanyourtv",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/android.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:46Z"
+}

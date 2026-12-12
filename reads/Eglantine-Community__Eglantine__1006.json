@@ -1,0 +1,87 @@
+{
+ "url": "https://github.com/Eglantine-Community/Eglantine/issues/1006",
+ "repo": "Eglantine-Community/Eglantine",
+ "number": 1006,
+ "title": "[Crash] Devil May Cry 5 ,Cutscenes are black on Windows/macOS: H.264 SPS/PPS from Configure are never passed to FFmpeg (extradata handling is Android-only)",
+ "state": "open",
+ "author": "treesan",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "windows",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "NVIDIA",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Crash",
+   "by": "treesan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before submitting\n\n- [x] I searched existing issues and found no duplicate\n- [x] I'm using the latest build\n- [x] My game is legally dumped from my own console\n\n### Emulator build\n\ndaily-20261209\n\n### Regression\n\n- [ ] This is a regression (it worked in an older build)\n\n### Last known working build\n\n_No response_\n\n### Game\n\nOther / not listed\n\n### Graphics card\n\nNVIDIA RTX 50 series\n\n### Operating system\n\nWindows 11\n\n### Steps to reproduce\n\n### Describe the bug\nCutscenes render as a black screen while the game itself runs normally at 60 FPS.\nNo user-side setting works around it: `nvdec_emulation` = 2 (GPU), 1 (CPU) and 0 (Off)\nall produce the same black video.\n\n### Steps to reproduce\n1. Build: Eglantine daily-20261209 (also applies to current `nx2` branch HEAD).\n2. Add and launch the Switch 2 build of Devil May Cry 5\n   (base title `010013C00E930000`, standalone update NUP `0400CA902660C000`).\n3. Wait for the first cutscene. Game logic keeps running at 60 FPS but the video stays black.\n\n### Expected behavior\nCutscenes play normally.\n\n### Logs / evidence\n`eden_log.txt` after `Booting game: 0400CA902660C000 | Devil May Cry 5`:\n\n    nx2 video: avcodec_send_packet error -1094995529\n    non-existing SPS 0 referenced\n    non-existing PPS 0 referenced\n    no frame!\n\nIn `nx2_gsv.h`, `Configure()` receives the H.264 parameter set in the name buffer and\nonly logs it:\n\n    nx2:vdecsvc configure: no codec name in 00 00 00 01 67 4d 40 28 ...\n\n(the `00 00 00 01 67 4d 40 28 ...` payload is an Annex-B SPS/PPS pair).\n\n### Root cause\nThe video stream has no in-band SPS/PPS, so FFmpeg needs them as `extradata`:\n\n- `src/core/hle/service/nx2_gsv.h` — `Configure()` detects the parameter set but\n  discards it; it only records an empty codec string, width and height.\n- `src/video_core/host1x/nx2_video_decoder.cpp` — the decoder calls\n  `OpenContext()` without extradata, so `AVCodecContext.extradata` stays null.\n- `src/video_core/host1x/ffmpeg.cpp` — `ExtractH264ParameterSetExtradata()` and\n  the injection into `OpenContext()` are both wrapped in `#if defined(__ANDROID__)`,\n  and `m_needs_h264_extradata` is only set when the codec is `h264_mediacodec`.\n  Windows/macOS/Linux builds compile this code out entirely, so every H.264 packet\n  is sent to FFmpeg with no parameter sets and fails with AVERROR_INVALIDDATA.\n\nThe `IsH264Stream()` avcC detection added in 97351edbfc only makes the emulator\nrecognize the stream as H.264; it does not feed SPS/PPS to the decoder.\n\n### Suggested fix\nCapture the SPS/PPS from the `Configure()` buffer, build avcC or Annex-B extradata,\nand pass it to `OpenContext()` on every platform (or prepend the parameter sets to\nthe first submitted packet). Making the existing `ExtractH264ParameterSetExtradata`\npath non-Android-specific should be enough.\n\n### Environment\n- Eglantine daily-20261209, Windows x86_64 (also reproduced by code inspection on\n  macOS arm64 build; both ship from the same tag and share the same source).\n- GPU: RTX 5060 Ti, driver 621.47.\n- Related: #362 (H.264 packet framing detection).\n\n\n### Log / crash dump\n\n[ 127.526185] HW.GPU <Error> video_core\\host1x\\nx2_video_decoder.cpp:147:Send: nx2 video: avcodec_send_packet error -1094995529\n[ 131.884193] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=320\n[ 132.808596] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #3600 token=0x8f867e38 slot=1329808896 image=3\n[ 132.828652] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #3600 fence (1, 21595) now 21595, waited 20017 us\n[ 132.828728] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31261 us (max 145838, 28 over 100 ms), blocked on the GPU fence 14056 us (max 88604), composite 10 us, vblank pacing 1 us, 405 ran a frame ahead, 0 held by the release backstop\n[ 132.832015] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 132.832061] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:1252:Nx2AgePreflushBlocks: Nx2Perf preflush_aging: 2 blocks marked, 0 dropped; 0 drops and 0 stalled reads of dropped blocks since start\n[ 141.890696] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=321\n[ 151.609763] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #4200 token=0x8f867e38 slot=1329808896 image=3\n[ 151.612933] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #4200 fence (1, 25196) now 25196, waited 0 us\n[ 151.612984] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31387 us (max 160349, 23 over 100 ms), blocked on the GPU fence 13966 us (max 87700), composite 10 us, vblank pacing 1 us, 420 ran a frame ahead, 0 held by the release backstop\n[ 151.635349] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 151.915621] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=320\n[ 161.953083] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=322\n[ 170.359913] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #4800 token=0x8f867e38 slot=1329808896 image=3\n[ 170.360674] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #4800 fence (1, 28808) now 28808, waited 713 us\n[ 170.360722] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31301 us (max 160575, 15 over 100 ms), blocked on the GPU fence 12706 us (max 87358), composite 10 us, vblank pacing 1 us, 438 ran a frame ahead, 0 held by the release backstop\n[ 170.361229] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 171.977541] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=321\n[ 181.977834] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=320\n[ 189.083548] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #5400 token=0x8f867e38 slot=1329808896 image=3\n[ 189.084384] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #5400 fence (1, 32414) now 32414, waited 775 us\n[ 189.084435] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31257 us (max 160669, 20 over 100 ms), blocked on the GPU fence 13060 us (max 87426), composite 10 us, vblank pacing 1 us, 455 ran a frame ahead, 0 held by the release backstop\n[ 189.084861] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 192.015498] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=321\n[ 202.071901] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=321\n[ 207.860070] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #6000 token=0x8f867e38 slot=1329808896 image=3\n[ 207.860661] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #6000 fence (1, 36020) now 36020, waited 541 us\n[ 207.860711] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31345 us (max 158402, 22 over 100 ms), blocked on the GPU fence 13242 us (max 87884), composite 9 us, vblank pacing 1 us, 447 ran a frame ahead, 0 held by the release backstop\n[ 207.861075] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 212.134332] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=322\n[ 222.165733] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=321\n[ 226.493529] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #6600 token=0x8f867e38 slot=1329808896 image=3\n[ 226.547808] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #6600 fence (1, 39620) now 39620, waited 50218 us\n[ 226.547863] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31107 us (max 156562, 25 over 100 ms), blocked on the GPU fence 13848 us (max 88385), composite 9 us, vblank pacing 1 us, 420 ran a frame ahead, 0 held by the release backstop\n[ 226.635277] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 232.173004] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=321\n[ 242.249089] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=322\n[ 245.287513] Service <Info> core/hle/service/nx2_gsv.h:1891:PresentClientBuffer: nx2:vi2 229 present #7200 token=0x8f867e38 slot=1329808896 image=3\n[ 245.297718] Service <Info> core/hle/service/nx2_gsv.h:2444:WaitForFrame: nx2:vi2 present #7200 fence (1, 43227) now 43227, waited 6718 us\n[ 245.297774] Service <Info> core/hle/service/nx2_gsv.h:2030:PresentClientBuffer: nx2:vi2 last 600 presents: frame 31375 us (max 160198, 25 over 100 ms), blocked on the GPU fence 13634 us (max 88548), composite 10 us, vblank pacing 1 us, 406 ran a frame ahead, 0 held by the release backstop\n[ 245.301909] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:169:TickFrame: Buffer cache: 156 buffers 194 MiB; largest (63111168, 5191761920), (24182784, 8433041408), (12582912, 364183552), (12582912, 330629120), (9895936, 232587264), (8519680, 5092147200)\n[ 245.301954] HW.GPU <Info> video_core/buffer_cache/buffer_cache.h:1252:Nx2AgePreflushBlocks: Nx2Perf preflush_aging: 2 blocks marked, 0 dropped; 0 drops and 0 stalled reads of dropped blocks since start\n[ 252.259360] HW.GPU <Info> video_core\\renderer_vulkan\\vk_rasterizer.cpp:1062:operator(): Skipped draws in the last 10 s: stage-rejected=320\n[ 262.298460] HW.GPU <Info> video_core\\renderer_v",
+ "comments": [
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thanks for the detailed report and log. I could reproduce the cause from the code paths.\n\n### What was wrong\n\nDevil May Cry 5 puts the H.264 SPS/PPS in the nx2 video `Configure` buffer instead of a codec name, and its submitted frames contain no in-band parameter sets. `INx2VideoSession::Configure()` only parsed that buffer as a codec string and discarded the parameter sets. `Nx2VideoDecoder` then called `DecoderContext::OpenContext()` without extradata, so FFmpeg opened the H.264 decoder with no SPS/PPS and rejected the first packet with `AVERROR_INVALIDDATA` (`-1094995529`), producing black video.\n\nThe existing `ExtractH264ParameterSetExtradata()` helper and its use in `DecodeApi` were also wrapped in `#if defined(__ANDROID__)`, so only the Android MediaCodec path had any extradata handling.\n\n### Fix\n\nBranch: `fix/dmc5-video-extradata`\nCommit: `25c2ba62ad696c3c7c2e155e53af611bf04b038c`\n\n- `Configure()` now extracts Annex-B SPS/PPS from the buffer (no hardcoded parameter sets) and keeps them on the video session.\n- `Nx2VideoDecoder` accepts that extradata and passes it to `DecoderContext::OpenContext()` on every platform.\n- Only H.264 decoders receive the extradata, so VP8/VP9/AV1 streams are unchanged.\n- The extraction helper is no longer Android-only; the MediaCodec path keeps its existing behavior.\n- Added a unit test that strips SPS/PPS from the first packet and decodes the stream using only the Configure extradata.\n\nBuild: `ninja -C build -j6 yuzu eden-cli tests` succeeded.\nTests: `bin/tests \"[nx2_video]\"` and `bin/tests \"[h264]\"` both pass (209 and 1070 assertions).\n\n### How to test with the Version Manager\n\n1. Open **Help > Version Manager** (or **Open Version Manager...** from Emulation > Configure > General > Updates).\n2. Click **Add Branch**, enter `fix/dmc5-video-extradata`, and click **Add**.\n3. Select commit `25c2ba62ad` on the right-hand side and click **Build**.\n4. Launch the built version and open a DMC5 cutscene.\n\nPlease retest the first cutscene and attach the relevant `eden_log.txt` lines. A working build should decode frames instead of logging `non-existing SPS 0 referenced` / `avcodec_send_packet error -1094995529`. The new log line `configure: H.264 parameter sets (N bytes)` should also appear once during setup.\n\nDisclosure: this comment was drafted with AI assistance (GPT-6.1 Terra) on the maintainer's behalf.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "omarcosdecastro/Switch2Mobile",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jsemon/Eglantine",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "orenzz2000-prog/Rentzz-emulator",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    ".gitignore",
+    "AUTOMATION.md",
+    "CHANGELOG.md",
+    "COMO_GERAR_EXE_NO_GITHUB.txt",
+    "CONFS.md",
+    "FAQ.md",
+    "FEED.md",
+    "IMAGES.md",
+    "LEGACY.md",
+    "LICENSE",
+    "Optimizer.sln",
+    "README.md",
+    "RNZ-LEIA-ME.txt",
+    "SECURITY.md",
+    "banner.png",
+    "download-button.png",
+    "feed.json",
+    "flags.png",
+    "version.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:44Z"
+}

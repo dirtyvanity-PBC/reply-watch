@@ -1,0 +1,141 @@
+{
+ "url": "https://github.com/Hyperfoil/Hyperfoil/issues/1019",
+ "repo": "Hyperfoil/Hyperfoil",
+ "number": 1019,
+ "title": "TCP: \"No available port to bind to\" when two members start on the same host at the same time",
+ "state": "open",
+ "author": "diegolovison",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "diegolovison"
+  }
+ ],
+ "assignees": [],
+ "body": "**MoreAgentsThanUsersTest**\n\n```\n[ERROR] Failures: \n[ERROR]   MoreAgentsThanUsersTest.test:70 \nExpecting empty but was: [\"a2: Failed to deploy agent: Agent process terminated prematurely. Hint: type 'log a2' to see agent output.\"]\n```\n\nIt's a real race in JGroups, not a test bug.\n\n---\n\n**What happened**\n- a1 and a2 start on the same host at the same moment. Both bind `10.1.0.237`, port range 7800–7810.\n- a2 failed with `BindException: No available port to bind to in range [7800 .. 7810]`, even though only a1 was running. Nothing else held those ports: the build is sequential, and this was the first clustered test in test-suite.\n\n**Why**\nJGroups `Util.createServerSocket` sets `SO_REUSEADDR` and creates one `ServerSocket`. `Util.bind` then retries the next port on that **same** socket. The JDK's `ServerSocket.bind()` does `impl.bind()` and then `impl.listen()`. So:\n1. a2 `bind(7800)` works.\n2. a1 `bind(7800)` also works. Linux allows this with `SO_REUSEADDR` while nobody is listening yet.\n3. a1 `listen()` works.\n4. a2 `listen()` fails with \"Address already in use\".\n5. a2's socket stays half-bound. Every retry on 7801..7810 throws \"Already bound\", so JGroups reports \"no available port\".\n\nI reproduced the exact error message in isolation with the real JGroups jar (the script is `/tmp/bindrace/BindRace.java`):\n```\na2 bind(47800) OK\na1 bind(47800) OK\na1 listen OK\na2 listen FAILED: java.net.BindException: Address already in use\na2 Util.bind(47801..47810): BindException: No available port to bind to in range [47801 .. 47810]\n```\nThe same code is in JGroups 5.5.8, so upgrading won't fix it. This isn't only a test problem: any user who starts several agents on one host at the same time over SSH can hit it. In k8s, each pod has its own IP, so it doesn't happen there.\n\n**Options**\n1. **Recommended: retry the agent's clustered Vert.x start on `BindException`** in `Hyperfoil.java`, a few attempts. On the retry, a1 is already listening, so 7800 fails cleanly and a2 gets 7801. It's small and doesn't change the port behaviour users see.\n2. Make agents use port 0 (the OS picks a free one). This avoids the race entirely, but it breaks users whose firewalls only open 7800–7810.\n3. Report the bug to JGroups (fix: a new socket for each port attempt). Worth doing in addition to 1.\n\nOne caveat for option 1: I don't see a reliable way to force this interleaving in a test, because JGroups does bind and listen inside one call.\n\n---\n\n```java\nimport java.lang.reflect.Method;\nimport java.net.*;\n\npublic class BindRace {\n   public static void main(String[] a) throws Exception {\n      InetAddress addr = InetAddress.getLoopbackAddress();\n      int p = 47800;\n      Method getImpl = ServerSocket.class.getDeclaredMethod(\"getImpl\");\n      getImpl.setAccessible(true);\n      Class<?> si = Class.forName(\"java.net.SocketImpl\");\n      Method bind = si.getDeclaredMethod(\"bind\", InetAddress.class, int.class);\n      Method listen = si.getDeclaredMethod(\"listen\", int.class);\n      bind.setAccessible(true); listen.setAccessible(true);\n\n      ServerSocket a1 = new ServerSocket(); a1.setReuseAddress(true);\n      ServerSocket a2 = new ServerSocket(); a2.setReuseAddress(true);\n      Object i1 = getImpl.invoke(a1), i2 = getImpl.invoke(a2);\n      // Interleaving: both agents bind() before either listen()s\n      bind.invoke(i2, addr, p); System.out.println(\"a2 bind(\" + p + \") OK\");\n      bind.invoke(i1, addr, p); System.out.println(\"a1 bind(\" + p + \") OK  <- allowed with SO_REUSEADDR, nobody listening yet\");\n      listen.invoke(i1, 50);    System.out.println(\"a1 listen OK\");\n      try { listen.invoke(i2, 50); } catch (Exception e) { System.out.println(\"a2 listen FAILED: \" + e.getCause()); }\n      // Now JGroups Util.bind loop continues with the same socket on the next ports\n      try {\n         org.jgroups.util.Util.bind(a2, addr, p + 1, p + 10);\n      } catch (Exception e) { System.out.println(\"a2 Util.bind(\" + (p+1) + \"..\" + (p+10) + \"): \" + e); }\n   }\n}\n```\n```\njava --add-opens java.base/java.net=ALL-UNNAMED \\\n  -cp ~/.m2/repository/org/jgroups/jgroups/5.5.7.Final/jgroups-5.5.7.Final.jar \\\n  /tmp/bindrace/BindRace.java\n```",
+ "comments": [
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "@jabolina what's your opinion?"
+  },
+  {
+   "author": "jabolina",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hey, Diego, I created [1] to handle it in JGroups. We also observe this behaviour in the Infinispan test suite in some random failures.\n\nIf this is a test-only issue making the suite unreliable, I'd suggest checking whether you can use port 0. Production configuration files should remain the same, and only the tests override the value to zero.\n\n[1]: https://redhat.atlassian.net/browse/JGRP-3059"
+  },
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "`you can use port 0` but then it will be hard to configure firewall ( if a company use it during the test )"
+  },
+  {
+   "author": "jabolina",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Right, using port 0 only for Hyperfoil's test suite. I see it was first noticed in a test failure. Production configuration should remain the same."
+  },
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "Tried the port 0 for the test suite but I have `bind_port cannot be set to 0, as no dynamic discovery protocol...`\n\n---\nIt's a startup check in JGroups, in `BasicTCP.init()` (`org/jgroups/protocols/BasicTCP.java:164`). TCP inherits it from there:\n\n```java\nif (bind_port <= 0) {\n    Discovery discovery_prot = stack.findProtocol(Discovery.class);\n    if (discovery_prot != null && !discovery_prot.isDynamic())\n        throw new IllegalArgumentException(\"bind_port cannot be set to \" + bind_port +\n            \", as no dynamic discovery protocol (e.g. MPING or TCPGOSSIP) has been detected.\");\n}\n```\n\n**Why it exists**\n- **TCPPING** finds members from a fixed list of `host[port]` entries (`initial_hosts`). So it reports `isDynamic() = false`.\n- With `bind_port=0`, the OS picks a random port. No static list could contain that port, so other members could never find this node.\n- **Dynamic discovery** works without a fixed list. MPING uses multicast and TCPGOSSIP uses a gossip router. Nodes announce their real address, so a random port is fine there.\n\n**In Hyperfoil's case**\nThe check is stricter than it needs to be. Agents only dial the controller (`initial_hosts=127.0.0.1[7800]`), and the controller learns each agent's address from its join messages. Nobody needs to know the agent's port in advance. But JGroups can't know that, so it refuses at init. It doesn't matter whether the node is a controller or an agent.\n\nSo port 0 would need a dynamic discovery protocol in the agent stack.\n\n---\n\n@jabolina should we have the \"dynamic discovery protocol\" implemented on Hyperfoil?"
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Are you running all channels inside the same process? Then you can use `LOCAL_PING`. If not, you could add multiple discovery protocols to your configuration (also at startup, dynamically), e.g. `MPING`.\nIf you know the IP of the hosts, you could use `TCPPING.initial_hosts_file`."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I tried to run `BindRace`, and the second bind failed. I used JDKs 21 and 25, same behavior.\nI don't understand what's wrong here: when you have `bind` and `listen` interspersed, the second `bind` (as in the test case) or `listen` should fail -> throw an exception and pick the next port."
+  },
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "@belaban what Operating System are you using?"
+  },
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "On Linux, `SO_REUSEADDR` allows two sockets to `bind()` the same addr:port as long as neither is listening yet. So both binds succeed, and only the second `listen()` fails."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I use MacOS. Even if the second `listen()` failed, wouldn't it cause the next port to be tried? I'll try this on Linux now..."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I use the following program to test socket creation:\n```\npublic class bla3 {\n    protected final SocketFactory sf=new DefaultSocketFactory();\n    protected final InetAddress   local=InetAddress.getLocalHost();\n    protected static final int COUNT=100, START=7800, END=START+COUNT;\n\n    public bla3() throws UnknownHostException {\n    }\n\n    protected void start() throws Exception {\n        Creator[] creators=new Creator[COUNT];\n        final CountDownLatch latch=new CountDownLatch(1);\n        for(int i=0; i < creators.length; i++) {\n            creators[i]=new Creator(latch);\n            creators[i].start();\n        }\n        latch.countDown();\n        SortedSet<Integer> ports=new ConcurrentSkipListSet<>();\n        for(Creator creator: creators) {\n            creator.join();\n            boolean rc=ports.add(creator.port());\n            if(!rc)\n                System.err.printf(\"failed adding port %d to ports\\n\", creator.port());\n        }\n        System.out.printf(\"\\n** ports:\\n%s\\n\", ports);\n        for(int i=START; i < END; i++) {\n            if(ports.isEmpty())\n                break;\n            int p=ports.first();\n            ports.remove(p);\n            if( p != i)\n                throw new IllegalStateException(String.format(\"mismatch: expected=%d, actual=%d\", p, i));\n        }\n    }\n\n    protected class Creator extends Thread {\n        protected ServerSocket srv;\n        protected final CountDownLatch latch;\n\n        protected Creator(CountDownLatch latch) {\n            this.latch=latch;\n        }\n\n        protected int port() {\n            return srv.getLocalPort();\n        }\n\n        @Override\n        public void run() {\n            try {\n                latch.await();\n                srv=Util.createServerSocket(sf, \"srv\", local, START, END, 0);\n                System.out.printf(\"[%s] srv-socket: %s\\n\", Thread.currentThread(), srv);\n                Util.sleep(5000);\n            }\n            catch(Exception e) {\n                throw new RuntimeException(e);\n            }\n            finally {\n                Util.close(srv);\n            }\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        new bla3().start();\n    }\n}\n```"
+  },
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Your test can't reproduce it, even on Linux. All threads are in **one JVM**, and `Util.createServerSocket()` is `static synchronized`, so the bind+listen calls never overlap. Our agents are **separate processes**."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Yes, of course, I'll take another look..."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'm wondering what the difference is between a thread and a process: if I removed the synchronization from `createServerSocket()`, the test still never fails.."
+  },
+  {
+   "author": "diegolovison",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "A thread and a process race the same way. The difference you see is the OS. On macOS the second `bind()` fails, so the retry works. On Linux both `bind()` calls succeed if nobody is listening yet. Then the second `listen()` fails, and the socket stays bound, so every next port throws `Already bound`.\n\nThe window is also very small, so a latch-based test rarely hits it on Linux. `BindRace` forces the order, so it fails every time on Linux."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "OK, I'm changing the code to move the loop from `bind()` to `createServerSocket()`. The latter calls the former and increments the port when `bind()` fails. This should work: a new server socket is created and the port is incremented regardless of whether `bind` or `listen` fails"
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I pushed the code in branch `JGRP-3059`, will test it on Linux this afternoon. Perhaps a better test is to span a number of processes all at the same time, and they try to bind/listen to a given port."
+  },
+  {
+   "author": "belaban",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I pushed this to `master`. @diegolovison : can you try with a snapshot? I tried the `bla3` test attached above on Linux, with synchronization removed, and it worked, but I guess this is not 100% the same as spawning of processes."
+  }
+ ],
+ "comment_count": 18,
+ "prs": [],
+ "claims": [
+  "belaban",
+  "belaban"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:46Z"
+}

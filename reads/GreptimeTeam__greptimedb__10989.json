@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/GreptimeTeam/greptimedb/issues/10989",
+ "repo": "GreptimeTeam/greptimedb",
+ "number": 10989,
+ "title": "Invalid decimal or native JSON type extensions in gRPC writes panic instead of returning an error",
+ "state": "open",
+ "author": "killme2008",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "killme2008"
+  }
+ ],
+ "assignees": [],
+ "body": "### What type of bug is this?\n\nCrash\n\n### What subsystems are affected?\n\nDatanode\n\n### Minimal reproduce step\n\nFound by reading the code at e0c4f53c9d; not reproduced against a running server.\n\n1. `CREATE TABLE t (ts TIMESTAMP TIME INDEX, d DECIMAL(10, 2));`\n2. Send a gRPC `RowInsertRequest` for `t` whose `d` column has `datatype: Decimal128` and `DecimalTypeExtension { precision: 0, scale: 0 }` (or `precision: 39`, or `scale` > `precision`).\n\nA column declared as JSON with `JsonNativeType` extension whose inner datatype is not one `JsonNativeType::from` handles (e.g. `TimestampMillisecond`) hits the same class of failure.\n\n### What did you expect to see?\n\nThe write fails with an `InvalidArguments` error.\n\n### What did you see instead?\n\nA panic. `ColumnDataTypeWrapper::try_new` only validates the datatype enum; the conversion to `ConcreteDataType` (`impl From<ColumnDataTypeWrapper> for ConcreteDataType`, `src/api/src/helper.rs`) is infallible and calls:\n\n- `ConcreteDataType::decimal128_datatype(d.precision as u8, d.scale as i8)` → `Decimal128Type::new`, which `assert!`s precision in `[1, 38]` and scale in `[0, precision]` (`src/datatypes/src/types/decimal_type.rs`);\n- `JsonNativeType::from(&ConcreteDataType)`, which ends in `_ => unreachable!()` (`src/datatypes/src/types/json_type.rs`).\n\nOn the datanode, mito2 `WriteRequest::check_schema` runs this conversion for every request column that matches a region column (`RowColumn::has_type_of` → `api::helper::is_column_type_value_eq`). It normally runs in the request task, but when the region's schema version changed it runs inside the region worker loop (`worker/handle_write.rs`, `maybe_fill_missing_columns`).\n\nSuggested fix: reject invalid extensions in `ColumnDataTypeWrapper::try_new` (e.g. via `Decimal128Type::try_new` and a fallible JSON native type check), so every caller gets an error instead of a panic.\n\n### What operating system did you use?\n\nN/A (code reading)\n\n### What version of GreptimeDB did you use?\n\nmain @ e0c4f53c9d\n\n### Relevant log output and stack trace\n\nN/A\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/GreptimeTeam/greptimedb/pull/11028",
+   "title": "fix(api): reject unsupported native JSON column types",
+   "state": "open",
+   "author": "Aumnertic",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/GreptimeTeam/greptimedb/pull/10951",
+   "title": "fix: return an error for invalid decimal types in gRPC column types",
+   "state": "open",
+   "author": "dayan02dev",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "boringcache/greptimedb",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".boringcache.toml",
+    ".github/greptimedb-cache-pilot/Dockerfile",
+    ".github/greptimedb-cache-pilot/README.md",
+    ".github/greptimedb-cache-pilot/docker-release.sh",
+    ".github/greptimedb-cache-pilot/upstream-release.sh",
+    ".github/workflows/cache-pilot-clippy.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:46Z"
+}

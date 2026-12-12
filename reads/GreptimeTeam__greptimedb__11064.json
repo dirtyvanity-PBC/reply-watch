@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/GreptimeTeam/greptimedb/issues/11064",
+ "repo": "GreptimeTeam/greptimedb",
+ "number": 11064,
+ "title": "Long UNION ALL chains still overflow the stack and abort the server",
+ "state": "open",
+ "author": "killme2008",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "killme2008"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened\n\nA long `SELECT 1 AS a UNION ALL SELECT 1 AS a UNION ALL ...` chain still aborts the whole server with a stack overflow after #10386. On `greptime/greptimedb:v1.4.0-nightly-20261123` (built from 8787551), a 477-branch chain kills the process with `thread 'global-worker' has overflowed its stack` ([trace in #10537](https://github.com/GreptimeTeam/greptimedb/pull/10537#issuecomment-7226043825)). Any user who can run a query can trigger it.\n\nThe first frame to overflow is the clone of the statement's query in `TryFrom<&Statement> for DfStatement`, recursing once per branch through `<SetExpr as Clone>::clone`. Removing that clone (#10537) only moves the threshold, to about 1775 branches in a release build; these paths still recurse per branch:\n\n- the Substrait encode in `PlanRewriter::new`\n- DataFusion's `insert_to_plan` clone\n- sqlparser's `SetExpr` `Clone` / `Display` / `Drop` / `span()`\n\n### Proposal\n\nReject over-deep set-expression chains with a clear error, right after parsing, instead of making each recursive path cheaper. One limit bounds all the paths above. Running planning on a larger stack is an alternative, but it still has a ceiling.\n\nFollow-up to #9356 and #10386.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/GreptimeTeam/greptimedb/pull/10537",
+   "title": "fix: move SQL statements into the planner instead of cloning them",
+   "state": "closed",
+   "author": "dayan02dev",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/GreptimeTeam/greptimedb/pull/11139",
+   "title": "fix(sql): reject over-deep set-expr chains before they overflow the stack",
+   "state": "open",
+   "author": "Devanshgoel-123",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "1e9c91a7bd054154ec63fa967c5a8f8297fe60b1",
+   "repo": "Devanshgoel-123/greptimedb",
+   "by": "Devanshgoel-123",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "boringcache/greptimedb",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".boringcache.toml",
+    ".github/greptimedb-cache-pilot/Dockerfile",
+    ".github/greptimedb-cache-pilot/README.md",
+    ".github/greptimedb-cache-pilot/docker-release.sh",
+    ".github/greptimedb-cache-pilot/upstream-release.sh",
+    ".github/workflows/cache-pilot-clippy.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:46Z"
+}

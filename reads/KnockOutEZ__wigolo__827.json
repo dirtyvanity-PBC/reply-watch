@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/KnockOutEZ/wigolo/issues/827",
+ "repo": "KnockOutEZ/wigolo",
+ "number": 827,
+ "title": "fix(fetch): a product page whose details the extractor misses is still marked full content",
+ "state": "open",
+ "author": "KnockOutEZ",
+ "assoc": "OWNER",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "KnockOutEZ"
+  },
+  {
+   "name": "area:fetch",
+   "by": "KnockOutEZ"
+  }
+ ],
+ "assignees": [],
+ "body": "A product page whose body the extractor misses can still come back as a short summary marked full content.\n\nWhat happens: after #825, a product page with a Product JSON-LD block returns the summary plus the page body when a body extractor finds more text than the summary. When neither body extractor reaches the product text (for example, specs and details in a section the extractor skips), the result is the summary or a thin body, and `content_completeness` still says `full`.\n\nSeen on the `shop-ikea-billy` case in `fetch-apps-shops`: still `wrongAsSuccess` after #825. Through the browser path the output grew from 413 to 7,380 characters, but the expected strings sit in the product-details section, which is not extracted. Over plain HTTP it stays at 969 characters on both builds.\n\nWhat should happen: either the product-details text is extracted, or a result that lacks the page's main product text is not labelled `full`.\n\nReproduce: `npm run referee -- --set fetch-apps-shops --build dist` and read the `shop-ikea-billy` row; or fetch the page with the CLI and compare the output with the expected strings in the set file.\n\nRelated: #824 (fixed by #825), #781.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rbelem/wigolo",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "neuravibe-mmo/wigolo",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:48Z"
+}

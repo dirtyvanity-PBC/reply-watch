@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/KnockOutEZ/wigolo/issues/912",
+ "repo": "KnockOutEZ/wigolo",
+ "number": 912,
+ "title": "search: searches come back empty when DuckDuckGo rests and the other engines refuse",
+ "state": "open",
+ "author": "KnockOutEZ",
+ "assoc": "OWNER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "KnockOutEZ"
+  },
+  {
+   "name": "area:search",
+   "by": "KnockOutEZ"
+  }
+ ],
+ "assignees": [],
+ "body": "**Problem**\n\nIn the #910 measurement on a developer machine (two interleaved runs), once DuckDuckGo was resting, most searches returned no results at all, because the other engines were refusing at the same time. On-topic fell to 7 of 20 and 6 of 20, and `search` exited 1. Which engines refused, and why, was not recorded.\n\n**Change**\n\nMeasure first: record which engines refuse during a DuckDuckGo rest from a residential address and why. Then choose a fix, for example a clearer `engine_warnings` reason that tells the caller to retry later, or another fallback.\n\n**Done when**\n\n- The refusing engines and their reasons are measured over 20 error-message queries with DuckDuckGo rested.\n- A measured change, with on-topic over the same 20 queries before and after, or a written decision that no change is right, with the numbers.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/KnockOutEZ/wigolo/pull/910",
+   "title": "search: keep the ten-minute DuckDuckGo rest after measuring shorter ones",
+   "state": "closed",
+   "author": "KnockOutEZ",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rbelem/wigolo",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "neuravibe-mmo/wigolo",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:48Z"
+}

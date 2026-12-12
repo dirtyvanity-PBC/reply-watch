@@ -1,0 +1,181 @@
+{
+ "url": "https://github.com/Eglantine-Community/Eglantine/issues/997",
+ "repo": "Eglantine-Community/Eglantine",
+ "number": 997,
+ "title": "[Crash] Mario Kart World crashes after ~40 seconds with VK_ERROR_DEVICE_LOST",
+ "state": "open",
+ "author": "scju",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "windows",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "NVIDIA",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Crash",
+   "by": "scju"
+  },
+  {
+   "name": "Mario Kart",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before submitting\n\n- [x] I searched existing issues and found no duplicate\n- [x] I'm using the latest build\n- [x] My game is legally dumped from my own console\n\n### Emulator build\n\na329ba2950-daily-20261204\n\n### Regression\n\n- [ ] This is a regression (it worked in an older build)\n\n### Last known working build\n\n_No response_\n\n### Game\n\nMario Kart World\n\n### Graphics card\n\nNVIDIA RTX 40 series\n\n### Operating system\n\nWindows 10\n\n### Steps to reproduce\n\n1. Start Mario Kart World (version 1.9.0).\n2. Wait for approximately 40 seconds.\n3. The emulator crashes and closes unexpectedly.\n\n**Description**\nWhen launching Mario Kart World, the emulator crashes and closes unexpectedly within less than one minute.\nThe game successfully launches, but Eglantine terminates after approximately 40 seconds of gameplay.\nThe log shows a Vulkan device loss error (VK_ERROR_DEVICE_LOST), followed by an uncaught Vulkan exception.\n\n**Expected Behavior**\nMario Kart World should continue running without crashing.\n\n**Actual Behavior**\nThe emulator terminates shortly after launching the game.\n\n**The following errors appear at the end of the log:**\nRender.Vulkan <Critical>\nWaiting for GPU tick 1557 failed: VK_ERROR_DEVICE_LOST\n\nRender.Vulkan <Critical>\nWaiting for GPU tick 1576 failed: VK_ERROR_DEVICE_LOST\n\nDebug <Critical>\nUncaught exception Vulkan::vk::Exception:\nVK_ERROR_DEVICE_LOST\n\n**System Configuration**\nEmulator: Eglantine Nightly (a329ba2950-daily-20261204)\nGame: Mario Kart World v1.9.0\nCPU: AMD Ryzen 7 9800X3D\nGPU: NVIDIA GeForce RTX 4070\nGPU Driver: 616.86.0.0\nRAM: 32 GB\n\nOS: Windows 10 22H2 (Build 19045.6216)\nGraphics API: Vulkan 1.4.351\n\n**Graphics Settings**\nGPU Accuracy: Low\nResolution: 2X\nDocked Mode\nAsynchronous GPU Emulation: Enabled\nDynamic FPS: Enabled\nFrame Generation: Disabled\n\n\n### Log / crash dump\n\n[eden_log.txt](https://github.com/user-attachments/files/35897859/eden_log.txt)",
+ "comments": [
+  {
+   "author": "Augus1217",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Also happens on **Intel Arc iGPU (Meteor Lake-P)** on Linux, daily-20261204, with the same log signature.\n\n```\nRender.Vulkan <Critical> vk_master_semaphore.cpp:63: Waiting for GPU tick 1465 failed: VK_ERROR_DEVICE_LOST\nDebug <Critical> exception_boundary.cpp:50: Uncaught exception Vulkan::vk::Exception: VK_ERROR_DEVICE_LOST\n```\nSIGABRT (terminate → abort), coredump present.\n\n**Setup**\n\n- Eglantine nightly `daily-20261204` (eglantine-linux-x86_64-pgo.AppImage)\n- Game: Mario Kart World (0400C3F00006E000), v1.0.0, loaded from a NUP container\n- GPU: Intel Arc Graphics MTL (integrated, Vulkan via Mesa ANV)\n- Mesa: 26.3.1 (kisak PPA)\n- OS: Ubuntu 26.04, kernel 7.0.0-44\n- 16 GB RAM, guest memory layout 12 GiB\n\n**Symptoms**\n\n- Deterministic: aborts every run after ~30 s of game time on the title screen (X11 SDL window; headless `offscreen` also aborts at ~20–24 s emulation time)\n- Kernel log right at the abort timestamp:\n\n```\ni915 0000:00:02.0: [drm] eglantine[869559] context reset due to GPU hang\n```\n\nso this is a real GPU context hang, not just the Vulkan exception.\n\n- Not memory pressure: MemAvailable never dropped below ~2 GB (no OOM), swap used but the kill never came from the kernel\n\n**Things I tried that still crash**\n\n| Test | Result |\n|---|---|\n| `EDEN_NX2_NO_MESH=1` | abort |\n| `EDEN_NX2_SPLIT=0` + `EDEN_NX2_FENCE_WAIT=host` | abort (×2) |\n| `EDEN_NX2_DEFER_ACQUIRE=1` | abort |\n| Mesa 26.2.4 (older, loaded locally via `VK_ICD_FILENAMES`) | abort |\n\nSince 26.3.1 and 26.2.4 both hang, this does not look like a Mesa regression — the command stream being submitted hangs the i915 driver.\n\nHappy to test a build or specific `EDEN_NX2_*` knobs, or to attach more logs (CLI logs get truncated at ~192 KiB so I can grab them with a tail-follow if useful)."
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-05",
+   "body": "Both reports are on `daily-20261204` and both die inside a GPU tick wait, so I am treating this as one regression in that build rather than two vendor bugs. I checked the range from `daily-20261203` to 12-04: the commit that changes fence and submit behaviour is `1d8f44afea`, which removes the split-aware `InnerFence::Wait` that #992 added, replaces `flush_pending` with `deferred_flush_tick`, rewrites how `FlushDeferred` wakes the split, and moves the MKW preset to VSync Mailbox; the `-fno-exceptions` merge in the same build also touches `vk_scheduler`, but only to turn submit failures into returned status and log lines. The single ask for both of you is the same A/B on the same scene and settings: `daily-20261203` (before that commit) against `daily-20261204` or 12-05, with `EDEN_NX2_NO_MESH`, `EDEN_NX2_SPLIT` and `EDEN_NX2_FENCE_WAIT` all unset, and say which of the two already aborted for you.\n"
+  },
+  {
+   "author": "Augus1217",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "A/B result on Intel Arc iGPU (Meteor Lake-P): **every build aborts** — on this hardware it is not the `daily-20261203 → 12-04` regression.\n\nAll runs below: same scene (title screen), same settings, all `EDEN_NX2_*` unset, X11 SDL window, MKW v1.0.0 from a NUP container:\n\n| Build | Result |\n|---|---|\n| `daily-20261201` | SIGABRT |\n| `daily-20261203` | SIGABRT |\n| `daily-20261204` | SIGABRT |\n| `daily-20261205` | SIGABRT |\n| `v0.1.0-rc1` (headless `offscreen`) | SIGABRT at ~20–24 s emulation time |\n\nEvery abort has the same signature: `i915 … context reset due to GPU hang` in the kernel log → `Waiting for GPU tick … failed: VK_ERROR_DEVICE_LOST` → uncaught `Vulkan::vk::Exception` → abort. 100 % reproduction rate on this machine.\n\nMachine: Intel Arc Graphics MTL (integrated), Vulkan via Mesa ANV, Mesa 26.3.1 (kisak) and 26.2.4 both hang, Ubuntu 26.04, kernel 7.0.0-44, 16 GB RAM, guest memory layout 12 GiB, no OOM (MemAvailable never below ~2 GB).\n\nSo on Intel Arc this looks like a long-standing, vendor-specific hang rather than the `1d8f44afea` regression you identified from the NVIDIA reports — the two are probably independent. Happy to test anything: a revert of `1d8f44afea`, older `EDEN_NX2_*` prototypes, or a bisect build; each run reproduces in ~30 s of game time, so iteration is fast on my side."
+  },
+  {
+   "author": "SSubZero",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "If it helps, I'm having a similar issue with MKW (1.8.0) and Mario Tennis Fever. Not long after starting them they reliably crash and the VK_ERROR_DEVICE_LOST is shown in the log. Nvidia 3060Ti, Windows 11, updated Nvidia driver. I checked the last few nightlies, and the ones after 97308263f6-daily-20261201 seem to be affected. This one doesn't seem to do it."
+  },
+  {
+   "author": "Augus1217",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Update on the Intel side: the hang on my Meteor Lake-P iGPU traces to the same conditional-barrier issue tracked in #448 / PR #919.\n\nTested `test/meteor-fix-exp` (`a51746d238`) here: no longer hangs (179 s clean run, 0 `VK_ERROR_DEVICE_LOST`, no i915 GPU hang in kernel log), but shows severe ground/texture glitches. Details and numbers in my comment on #448: https://github.com/Eglantine-Community/Eglantine/issues/448#issuecomment-7449168956"
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-06",
+   "body": "These are two different defects, and the Intel runs should not be read against `1d8f44afea` at all. On Arc MTL every build aborts the same way — rc1, 12-01, 12-03, 12-04, 12-05, about 30 s, `i915 … context reset` then the tick wait — which is the pre-existing ANV conditional-barrier hang tracked in #448, and `test/meteor-fix-exp` (`a51746d238`) is the first tree that gets past it, so that half stays in #448. The NVIDIA half starts at 12-02: `SSubZero`'s 3060 Ti on MKW 1.8.0 and Mario Tennis Fever, plus the original 4070 SUPER report, all sit after `daily-20261201`, which points at the 12-02 window and not at the 12-04 fence/submit rewrite. One ask for that half: one run on `daily-20261201` and one on `daily-20261203`, same title and route and settings, with the Help → About line from each, and say which of the two already lost the device.\n"
+  },
+  {
+   "author": "scju",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Thanks for looking into this. I've carried out additional tests with Mario Kart World on the daily builds from December 1 to December 4, using the same in-game route and test settings where possible.\n\nHere are the results:\n\ndaily-20261201 | 97308263f6 | No crash observed\n\ndaily-20261202 | 5ee1d0c886 | Intermittent: one run crashed with VK_ERROR_DEVICE_LOST, while another run with the same build and settings ran for approximately 6 minutes and 43 seconds without crashing\n\ndaily-20261203 | aeccd2ee0f | Intermittent: one run crashed with VK_ERROR_DEVICE_LOST after approximately 102 seconds, while another run with the same build and settings ran for approximately 6 minutes and 26 seconds without crashing\n\ndaily-20261204 | a329ba2950 | Intermittent: one run crashed after approximately 49 seconds, but several subsequent runs with different settings completed successfully, lasting around 5–8 minutes\n\nThe successful runs were stopped manually rather than ending due to a crash. Performance remained around 60 FPS.\n\nMy current observation is that the issue is intermittent and does not appear to be consistently tied to a particular build or setting. Even with the same build and settings, the game may either run normally for several minutes or crash with VK_ERROR_DEVICE_LOST. So far, I haven't found a reliable way to reproduce the crash.\n\nSome logs also contain System memory low warnings, but these warnings appear in successful runs as well, so I'm not sure whether they are related.\n\n[eden_log - 12.03 - new test 2.txt](https://github.com/user-attachments/files/35933862/eden_log.-.12.03.-.new.test.2.txt)\n[eden_log - 12.03 - new test 3.txt](https://github.com/user-attachments/files/35933860/eden_log.-.12.03.-.new.test.3.txt)\n[eden_log - 12.03 - new test 1.txt](https://github.com/user-attachments/files/35933861/eden_log.-.12.03.-.new.test.1.txt)\n\n[eden_log - 12.04-NVDEC-CPU .txt](https://github.com/user-attachments/files/35933868/eden_log.-.12.04-NVDEC-CPU.txt)\n[eden_log - 12.04-NVDEC-GPU .txt](https://github.com/user-attachments/files/35933869/eden_log.-.12.04-NVDEC-GPU.txt)\n\n[eden_log - 12.02](https://github.com/user-attachments/files/35933879/eden_log.-.12.02.-.0915.txt)\n[eden_log -12.02- new test 2.txt](https://github.com/user-attachments/files/35933878/eden_log.-12.02-.new.test.2.txt)\n[eden_log -12.02- new test.txt](https://github.com/user-attachments/files/35933876/eden_log.-12.02-.new.test.txt)\n[eden_log - 12.01 - new test.txt](https://github.com/user-attachments/files/35933877/eden_log.-.12.01.-.new.test.txt)"
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-06",
+   "body": "Recorded as you wrote it: the NVIDIA loss is intermittent from 12-02, not build-locked — 12-01 clean, then 12-02/03/04 each crashing on some runs and running 5–8 minutes clean on others — so a clean rerun on a crashing build is not a counter-example, and the 12-04 fence/submit rework `1d8f44afea` cannot be the cause because 12-02 already crashes. That shape (49 s and 102 s on some runs, several minutes on others, same build and settings) is a race or a state-dependent stall, not a fixed frame threshold. The Intel Arc half stays in #448: Augus1217 aborts on every build back to rc1, which is the ANV conditional-barrier hang, and `test/meteor-fix-exp` is the first tree that gets past it, so nothing from it should be read against your runs. You are also right that the System-memory-low warning is not the discriminator, since it appears in the clean runs too.\n\nOne ask: for one crash and one clean run on the same build, what differed in the run itself — same in-game route and same time into the session, and was the clean run the one that started with a warm shader cache right after the crash?\n"
+  },
+  {
+   "author": "scju",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Thanks for the follow-up. To clarify how the runs were conducted:\n\n**Attract / demo mode**: All of my tests were done by leaving the game idle at the title screen so the built-in demo/attract mode runs automatically, which means the exact tracks, characters, and scene transitions varied between runs.\n\n**Cold shader cache test on daily-20261204**: I just cleared the shader cache for Mario Kart World on daily-20261204 (a329ba2) and left it idle in demo mode from a completely cold cache. It ran cleanly for ~11 minutes (well past the 6-minute mark) without hitting VK_ERROR_DEVICE_LOST (log attached).\n\nSince a cold-cache run on daily-20261204 can also pass the 6-minute mark without crashing, the intermittent device loss does not seem to depend on having a warm shader cache - it appears more likely tied to specific tracks/effects rolled during the demo loop or an intermittent timing race.\n\n[eden_log - 12.04 - cold-cache-clean.txt](https://github.com/user-attachments/files/35954397/eden_log.-.12.04.-.cold-cache-clean.txt)"
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "Cold cache rules warmth out: `daily-20261204` ran ~11.9 minutes (712 s in the log) from a cleared shader cache with zero `DEVICE_LOST`, so cache warmth is not the trigger and neither is a fixed frame threshold. What is left is scene content and timing — the demo loop rolls a different track and effect per run, and the same build both crashes at 49–102 s and runs clean for minutes.\n\nOne ask: on the next run that does lose the device, note the track and the effect on screen at that moment plus roughly how long in, so the clean and crashing runs can be compared on content instead of build.\n"
+  },
+  {
+   "author": "Augus1217",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Completing the requested A/B on this machine for completeness (Intel side — noting your split, so this is not evidence for/against the NVIDIA 12-02 window):\n\n**Setup (both runs identical)**\n- Intel Arc Graphics MTL (Meteor Lake-P iGPU), Mesa ANV 26.3.1, Ubuntu 26.04\n- MKW v1.0.0, idle boot with no input (title / world-map attract), X11 window\n- All `EDEN_NX2_*` / `EDEN_CONDITIONAL_BARRIERS` unset\n\n| Build (Help → About line) | Result |\n|---|---|\n| `Eglantine Nightly \\| daily-20261201-97308263f6-daily-20261201 (Vulkan)` | Lost device at **33.24 s** emulation time |\n| `Eglantine Nightly \\| daily-20261203-aeccd2ee0f-daily-20261203 (Vulkan)` | Lost device at **33.67 s** emulation time |\n\nSo on Intel Arc **both already lost the device**, at essentially the same point (~33 s):\n\n```\n12-01: Waiting for GPU tick 1982 failed: VK_ERROR_DEVICE_LOST   (emu 33.237 s)\n12-03: Waiting for GPU tick 1535 failed: VK_ERROR_DEVICE_LOST   (emu 33.673 s)\nboth:  i915 0000:00:02.0: [drm] eden-cli[...] context reset due to GPU hang\nboth:  exit 134 (SIGABRT), 182 s / 169 s wall including the tick-wait stall\n```\n\n**On screen at the loss:** the Mario Kart World world-map attract screen (logo bottom-left, map overview; screenshots taken at 25 s / 55 s host time show FPS dropping 15 → 0 with the map frame frozen). No track or race had loaded, no HUD, no special effect was being rolled — the loss happens during the idle title/map presentation, which fits it being the separate ANV conditional-barrier hang from #448 rather than scene content."
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "Both 12-01 and 12-03 losing the device at ~33 s emulation on the idle world-map attract, with `i915 … context reset due to GPU hang`, puts this outside the 12-01 → 12-02 window. That step is now pinned to the NVIDIA reports only (12-01 clean, 12-02 first bad on three NVIDIA machines), so this is the pre-existing ANV conditional-barrier hang tracked in #448, and it belongs with that thread rather than as a control on the NVIDIA range. The identical timing on both builds is what rules the window out, not the lack of a clean run. Nothing further needed from you on this thread.\n"
+  }
+ ],
+ "comment_count": 12,
+ "prs": [
+  {
+   "url": "https://github.com/zortos293/Lichii/pull/3155",
+   "title": "Show the booted game version across the launcher",
+   "state": "closed",
+   "author": "zortos293",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "omarcosdecastro/Switch2Mobile",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jsemon/Eglantine",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "orenzz2000-prog/Rentzz-emulator",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    ".gitignore",
+    "AUTOMATION.md",
+    "CHANGELOG.md",
+    "COMO_GERAR_EXE_NO_GITHUB.txt",
+    "CONFS.md",
+    "FAQ.md",
+    "FEED.md",
+    "IMAGES.md",
+    "LEGACY.md",
+    "LICENSE",
+    "Optimizer.sln",
+    "README.md",
+    "RNZ-LEIA-ME.txt",
+    "SECURITY.md",
+    "banner.png",
+    "download-button.png",
+    "feed.json",
+    "flags.png",
+    "version.txt"
+   ]
+  },
+  {
+   "fork": "guangjun-super/Eglantine",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/android/app/src/main/res/values/arrays.xml"
+   ]
+  },
+  {
+   "fork": "Sifr-r/Eglantine",
+   "pushed": "2026-12-07",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:45Z"
+}

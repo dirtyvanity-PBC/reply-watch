@@ -1,0 +1,137 @@
+{
+ "url": "https://github.com/Eglantine-Community/Eglantine/issues/1000",
+ "repo": "Eglantine-Community/Eglantine",
+ "number": 1000,
+ "title": "[Crash] [macOS / MoltenVK] Ocarina of Time fails to launch — VK_ERROR_OUT_OF_DATE_KHR during initial swapchain creation",
+ "state": "open",
+ "author": "Atomix9001",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "MacOS",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Crash",
+   "by": "Atomix9001"
+  },
+  {
+   "name": "regression",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "needs-bisect",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before submitting\n\n- [x] I searched existing issues and found no duplicate\n- [x] I'm using the latest build\n- [x] My game is legally dumped from my own console\n\n### Emulator build\n\n19db032\n\n### Regression\n\n- [x] This is a regression (it worked in an older build)\n\n### Last known working build\n\n5ee1d0c\n\n### Game\n\nOther / not listed\n\n### Graphics card\n\nOther\n\n### Operating system\n\nmacOS\n\n### Steps to reproduce\n\nSteps to reproduce\n\nLaunch Eglantine daily build 19db032 on an Apple Silicon Mac.\n\nConfigure Ocarina of Time using the settings listed above.\n\nKeep the Vulkan driver pipeline cache disabled.\n\nLaunch Ocarina of Time.\n\nObserve the Vulkan initialization failure before the title screen appears.\n\nExpected behavior\n\nThe emulator should initialize the Vulkan presentation swapchain successfully and reach the game's title screen, as observed on the December 2 build.\n\nActual behavior\n\nThe emulator fails to create the initial Vulkan swapchain at 3840 × 2160, returning VK_ERROR_OUT_OF_DATE_KHR.\n\nGPU initialization subsequently fails, followed by system initialization failure (Error 5).\n\n### Log / crash dump\n\n[eden_log.txt](https://github.com/user-attachments/files/35954748/eden_log.txt)",
+ "comments": [
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "Confirmed, and the commit is `6a8a068792` (\"video and frontends: report decoder and Vulkan failures through status APIs\", 12-03), which first shipped in `daily-20261204` — not 12-02. It moved swapchain construction into `vk_swapchain_legacy.cpp` and made any initial `TryCreate` failure fatal (`LOG_ERROR` + `vk::Check`); before it the constructor returned silently when `capabilities.maxImageExtent` was 0, and `TryCreate` now returns `VK_ERROR_OUT_OF_DATE_KHR` for exactly that case (surface not sized yet) as well as for a genuine MoltenVK out-of-date. That fits your last-good `5ee1d0c` (12-02) / first-bad pair, and the pipeline cache setting is incidental — this is not #960.\n\nOne ask: on `daily-20261206`, does it boot with a smaller window (or a non-4K display / 1920x1080 fullscreen)? That separates a 4K MoltenVK surface-capabilities limit from the fatal-on-failure change, since only the latter turns a retryable failure into a launch abort.\n"
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "We pushed a candidate build for this: branch `fix/rc-swapchain` (`cc86b0ef27`). It retries initial swapchain creation once when `VK_ERROR_OUT_OF_DATE_KHR` is returned, re-queries surface capabilities, and logs zero surface extents separately from a driver-returned out-of-date result.\n\nBuild it with **Help → Version Manager → Add Branch**, paste `fix/rc-swapchain`, then **Build** (or `eglantine --tester-build --source branch:fix/rc-swapchain`).\n\nPlease test on the same 4K/MoltenVK setup, ideally with the Vulkan driver pipeline cache re-enabled, and attach the log with any swapchain/retry lines. This is a bounded mitigation, not a proven fix.\n\nDisclosure: this comment was drafted with AI assistance (GPT-6.1 Terra) on the maintainer's behalf."
+  },
+  {
+   "author": "Atomix9001",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Retested on the unmodified daily-20261206 (`19db032`) with the emulator window reduced to approximately half its original size.\n\nStartup still fails with `VK_ERROR_OUT_OF_DATE_KHR`. Interestingly, despite reducing the window dimensions, the log still reports initial swapchain creation at 3840x2160.\n\nConfiguration:\n- Emulated GPU\n- Docked, 1x resolution\n- FIFO VSync\n- Vulkan driver pipeline cache disabled\n- Max Resolution built-in patch disabled\n- Recommended settings declined\n\nThis confirms that reducing the window size alone does not resolve the failure, although it does not conclusively rule out a 4K-specific surface-capabilities issue.\n\nAttached: [Test_A_Dec06_Half_Window.txt](https://github.com/user-attachments/files/36046427/Test_A_Dec06_Half_Window.txt)\n\nI will proceed with testing `fix/rc-swapchain` (`cc86b0ef27`) and report the results separately."
+  },
+  {
+   "author": "Atomix9001",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "## Candidate build validation — December 8, 2026\n\nAttempted to build `fix/rc-swapchain` (`cc86b0ef27`) through Help → Version Manager → Add Branch → Build.\n\n**Environment**\n- MacBook Pro M2 Pro (12-core CPU, 19-core GPU)\n- 32 GB unified memory\n- macOS Tahoe 26.7.3 (Darwin ARM64)\n- Homebrew and Xcode installed\n\n### Initial attempt\n\nNo CI build was available, so the Version Manager attempted local compilation. It downloaded:\n\n- `cmake-4.4.5-linux-x86_64.tar.gz`\n- `ninja-linux.zip` (1.13.2)\n\nPreparation failed with `Missing tools: glslangValidator`.\n\n### Dependency installation\n\nInstalled native build tools using:\n\n```bash\nbrew install cmake ninja glslang\n```\n\nVerified all three are functional Mach-O ARM64 executables:\n\n- CMake 4.5.1\n- Ninja 1.13.2\n- glslangValidator 16.7.0\n\nRelaunched Eglantine through Terminal with `/opt/homebrew/bin` explicitly included in PATH.\n\n### Second attempt\n\nPreparation and source checkout succeeded. The correct candidate commit was verified:\n\n`cc86b0ef2798db4faae192974167129454b459af`\n\nHowever, the Version Manager continued invoking its downloaded Linux CMake executable:\n\n```text\n~/.local/share/eglantine-tester/tools/cmake-4.4.5/cmake-4.4.5-linux-x86_64/bin/cmake\n```\n\nThis occurred despite specifying `-DEGLANTINE_RELEASE_PLATFORM=macos-arm64`.\n\nThe build terminated with:\n\n```text\nCould not start: Child process set up failed: execve: Exec format error\nCould not start cmake.\n```\n\nUsing `file`, I confirmed that both downloaded CMake and Ninja executables are Linux ELF x86-64 binaries referencing `/lib64/ld-linux-x86-64.so.2, rather than native macOS ARM64 executables.\n\nThe Version Manager selects incompatible Linux build tools despite native equivalents being available in PATH.\n\nThe swapchain candidate remains untested. This defect may also block validation of fix/pipeline-cache-fallback (#960), which I have not attempted to build yet.\n\nIs there a supported way to force native build-tool selection, or could macOS ARM64 CI builds be provided for both candidate branches?\n\nPlease let me know if you would prefer a separate issue for the Version Manager defect.\n\nI can resume runtime validation once this blocker is resolved. Thank you for providing both candidate fixes."
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Thanks — so the retry does not cover the real case: the surface reports a 3840x2160 maximum extent and creation still returns `VK_ERROR_OUT_OF_DATE_KHR`, which means this needs deferred swapchain creation rather than a second attempt. I will stop asking for branch runs on macOS until the tooling works.\n\nThe macOS ARM64 Version Manager fetching Linux `cmake`/`ninja` (`exec format error`) is a separate defect. Please file it separately, mention the architecture and the app version, and link it here.\n\nOnce branch builds work on macOS, `fix/rc-swapchain` is ready to retest, but it is not a fix for your 4K case yet.\n\nDisclosure: this comment was drafted with AI assistance (GPT-6.1 Terra) on the maintainer's behalf.\n"
+  },
+  {
+   "author": "PastaLaPate",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "The macOS ARM64 Version Manager bug is fixed on branch `fix/version-manager-macos-tools` (`ae5c8064`).\n\nRoot cause: `TesterBuild::CurrentPlatform()` returned Linux for every non-Windows host, so the Version Manager and `--tester-build` unpacked the Linux CMake/Ninja ELF binaries and ran them directly. macOS had no recipe entries, and the tool cache was shared across platforms, so a stale Linux download could be reused.\n\nThe fix maps macOS to `macos-arm64`, uses system `cmake`/`ninja` when present and only downloads the missing ones (pinned Darwin/ARM64 CMake 4.4.5 and Ninja 1.13.2), keys cache folders by artifact, and logs `Platform macOS (macos-arm64): cmake … , ninja …`.\n\nIt needs a build containing the fix before the Version Manager can test other branches; once it reaches a daily (or if you build from source), please retry building `fix/rc-swapchain` and send the log line plus whether the branch build completes.\n\nDisclosure: this comment was drafted with AI assistance (GPT-6.1 Terra) on the maintainer's behalf.\n"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "omarcosdecastro/Switch2Mobile",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jsemon/Eglantine",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "orenzz2000-prog/Rentzz-emulator",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    ".gitignore",
+    "AUTOMATION.md",
+    "CHANGELOG.md",
+    "COMO_GERAR_EXE_NO_GITHUB.txt",
+    "CONFS.md",
+    "FAQ.md",
+    "FEED.md",
+    "IMAGES.md",
+    "LEGACY.md",
+    "LICENSE",
+    "Optimizer.sln",
+    "README.md",
+    "RNZ-LEIA-ME.txt",
+    "SECURITY.md",
+    "banner.png",
+    "download-button.png",
+    "feed.json",
+    "flags.png",
+    "version.txt"
+   ]
+  },
+  {
+   "fork": "guangjun-super/Eglantine",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/android/app/src/main/res/values/arrays.xml"
+   ]
+  },
+  {
+   "fork": "Sifr-r/Eglantine",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:44Z"
+}

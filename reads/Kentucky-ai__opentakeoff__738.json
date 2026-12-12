@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/Kentucky-ai/opentakeoff/issues/738",
+ "repo": "Kentucky-ai/opentakeoff",
+ "number": 738,
+ "title": "Symbol Sweep: exact copies of a double-outline symbol are held as questions instead of counted",
+ "state": "open",
+ "author": "knmurphy",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "knmurphy"
+  }
+ ],
+ "assignees": [],
+ "body": "### Where did it happen?\nRunning from source, at function level: `computeCanvasSweep` (`frontend/src/lib/canvasSweep.ts`), the function the canvas Symbol tool's worker calls. I haven't reproduced it in the app UI yet.\n\n### App version and operating system\n`main` @ 15e917f, macOS, Node 24\n\n### What happened, and what did you expect?\nOn a synthetic sheet with five identical copies of a symbol drawn as two nested rounded outlines (shaped like a grab bar), the sweep counts **0 of the 4 non-seed copies** when the long sides are drawn as several equal collinear strokes. Each copy scores 100% of the seed's linework but is held as a `density` question. I expected all 4 to be counted.\n\n| Long sides drawn as | `computeCanvasSweep` | `matchSymbol`, rigid | `matchSymbol`, default affine options |\n|---|---|---|---|\n| one stroke | 4/4 | 4/4 | 4/4 |\n| 12 px pieces | 4/4 | 4/4 | 4/4 |\n| 18, 24, 30 px pieces | **0/4** (`density`) | 4/4 | **0/4** (`density`) |\n| 40 px pieces | 4/4 | 4/4 | 4/4 |\n\nThe rigid matcher counts every copy, so the demotion seems to come from the affine refinement step. I haven't traced which part of it.\n\n### Steps to reproduce\nFrom `frontend/`, save this as `repro.mjs` and run `node repro.mjs`:\n\n```js\nimport { computeCanvasSweep } from \"./src/lib/canvasSweep.ts\";\nconst chop = (o, x0, y0, x1, y1, c) => { const L = Math.hypot(x1 - x0, y1 - y0), n = c ? Math.ceil(L / c) : 1;\n  for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; o.push(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b); } };\nconst arc = (o, cx, cy, r, s) => { for (let i = 0; i < 8; i++) { const a = Math.PI * i / 8, b = Math.PI * (i + 1) / 8;\n  o.push(cx - r * Math.cos(a), cy + s * r * Math.sin(a), cx - r * Math.cos(b), cy + s * r * Math.sin(b)); } };\nconst stadium = (o, cx, w, L, c) => { const r = w / 2, y0 = 200 - L / 2 + r, y1 = 200 + L / 2 - r;\n  for (const x of [cx - r, cx + r]) chop(o, x, y0, x, y1, c); arc(o, cx, y0, r, -1); arc(o, cx, y1, r, 1); };\nfor (const c of [0, 12, 24, 40]) {\n  const segs = [];\n  for (const x of [100, 400, 600, 800, 1000]) { stadium(segs, x, 16, 140, c); stadium(segs, x, 8, 132, c); }\n  const r = computeCanvasSweep({ segs, rect: [[86, 124], [114, 276]], spans: [] });\n  console.log(`pieces=${c || \"whole\"} counted=${r.matches.length}/4`, r.questions.map((q) => `${q.hold}@${q.score}`));\n}\n```\n\nOutput:\n```\npieces=whole counted=4/4 []\npieces=12 counted=4/4 []\npieces=24 counted=0/4 [ 'density@1', 'density@1', 'density@1', 'density@1' ]\npieces=40 counted=4/4 []\n```\n\n### Notes\nFound while looking into #679. This is a separate problem: real copies are left out of the count, rather than one counted twice. A single outline, or plain rectangles split into the same pieces, count 4 of 4.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Kentucky-ai/opentakeoff/pull/763",
+   "title": "fix(symbolsweep): a widened-only reading no longer blocks the centre (#738)",
+   "state": "open",
+   "author": "asqi-carter",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "PolRSN/opentakeoff",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".dockerignore",
+    ".gitattributes",
+    "Dockerfile",
+    "deploy/lxc/deploy_opentakeoff_lxc.sh",
+    "docker-compose.yml",
+    "docker.env.example"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:47Z"
+}
