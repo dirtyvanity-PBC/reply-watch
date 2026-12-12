@@ -209,6 +209,9 @@ HUMAN_AUTHOR = re.compile(
     r"\ba (?:human|person) (?:must|needs? to|has to|should|is required to)\b[^.]{0,40}?\b(?:read|review|understand)"
     rf"\w*\b[^.]{{0,60}}?\b{_EVERY_LINE}"
     rf"|\byou (?:must|need to|have to|should) (?:personally )?(?:(?:read|review),? (?:and )?)?understand\b[^.]{{0,40}}?\b{_EVERY_LINE}"
+    # "You are responsible for the change: review and understand every line" and the PR template box "I have reviewed and
+    # understand every line of this change" (JFryy/qq CONTRIBUTING.md, 12-12): the imperative and the checkbox forms.
+    rf"|(?:^|[:\-] |\bi have |\bi've )(?:read|review)(?:ed)?,? and understand\b[^.]{{0,20}}?\b{_EVERY_LINE}"
     r"|\byou (?:remain|are|stay) (?:the |its )?(?:sole |human )?author\b(?![^.;]{0,60}?\bor (?:have|hold)\b)"
     r"|\b(?:the )?(?:human |submitting )?(?:contributor|submitter) (?:remains|is) the (?:sole )?author\b"
     # "A person must read and approve each comment, review reply, and push before it is sent" (vllm-project/aibrix
@@ -295,6 +298,8 @@ AI_BAN_CONDITIONAL = re.compile(
     # "Contributions made entirely by AI are not welcome and will be rejected." (slskd CONTRIBUTING, 12-12)
     r"|\b(?:(?:made|written|generated|authored|created|produced) )?(?:entirely|fully|wholly|completely|purely) (?:(?:made|written|generated|authored|created|produced) )?by (?:an? )?(?:ai|llms?)\b[^.]{0,40}?\b(?:not (?:be )?(?:welcome|accepted|allowed|merged)|rejected|closed)\b"
     r"|\b(?:ai|llm)[- ](?:only|generated) (?:contributions?|prs?|pull requests?)\b[^.]{0,30}?\b(?:not (?:be )?(?:welcome|accepted|allowed)|rejected|closed)\b"
+    # "Never create a PR." (JFryy/qq AGENTS.md, 12-12): an agent file that forbids agents from opening pull requests.
+    r"|^(?:never|do not|don't) (?:create|open|submit|file|make) (?:a |any )?(?:prs?|pull requests?)\W*$"
     r"|"
     r"\byou (?:may|must|can|are) ?not (?:allowed to )?use (?:any )?(?:ai|llms?|generative ai|ai tools?|ai assistance)\b[^.]{0,60}?\b(?:unless|except|for contribut)", re.I)
 
