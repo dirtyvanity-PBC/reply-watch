@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/AimesSoft/NipaPlay-Reload/issues/1173",
+ "repo": "AimesSoft/NipaPlay-Reload",
+ "number": 1173,
+ "title": "[Bug] wayland下无法调出上下文菜单",
+ "state": "open",
+ "author": "YmlkuGier",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "FurudeRika123"
+  },
+  {
+   "name": "help wanted",
+   "by": "FurudeRika123"
+  }
+ ],
+ "assignees": [],
+ "body": "### 提交前确认\n\n- [x] 我已经搜索过现有 Issues，确认这不是重复问题\n- [x] 我已经阅读过故障排查文档，并尝试过其中适用的方案\n- [x] 如果条件允许，我已经在较新版本上再次确认过这个问题\n\n### 平台\n\nLinux\n\n### 系统版本\n\nArch Linux 7.3.6-zen1-1-zen\n\n### NipaPlay 版本\n\nnipaplay-reload-bin 1.11.12-1\n\n### 安装来源\n\nAUR\n\n### 相关功能模块\n\n媒体库\n\n### 播放内核（如适用）\n\n不适用 / 不确定\n\n### 问题描述\n\nwayland下右键媒体缩略图无法调出上下文菜单\n\n### 复现步骤\n\n1. 打开应用\n2. 切换到本地媒体库模块\n3. 点击进去番剧详情页面\n4. 随意右键一个剧集缩略图, 无法调出上下文菜单\n\n### 预期行为\n\n右键应该调出上下文菜单\n\n### 日志或文本报错\n\n```shell\nnull\n```\n\n### 补充信息\n\n_No response_",
+ "comments": [
+  {
+   "author": "FurudeRika123",
+   "assoc": "MEMBER",
+   "date": "2026-12-05",
+   "body": "Thanks for the detailed report and repro steps.\n\nI looked into the episode detail page. The episode thumbnails in the immersive episode rail (`lib/themes/nipaplay/widgets/immersive_episode_rail.dart`, `_EpisodeTile`) only attach `GestureDetector.onTap`. There is no `onSecondaryTap` / `onSecondaryTapUp` / context-menu handler wired to those tiles at all, and `anime_detail_page.dart` has no secondary-button path either. So this is not Wayland-specific at the widget level — right-clicking an episode thumbnail currently has nothing bound to open a menu on any desktop platform.\n\nThe only places that do use `onSecondaryTap` today are the player overlay (`video_player_ui.dart`) and the generic overlay context-menu controller (`lib/widgets/context_menu/src/context_menu_controller.dart`).\n\nTwo things would help us confirm scope:\n\n1. Does right-click show a context menu on a different desktop (X11 / Windows / macOS) for the same episode thumbnail? If it does, this is a platform gesture issue; if it does not, the handler is simply missing.\n2. Which desktop environment / compositor are you on (KDE Plasma, GNOME, Hyprland, etc.)? `onSecondaryTap` under Wayland also depends on the embedder's pointer-button translation, so knowing the compositor helps.\n\nIf you can also share what actions you expect in that context menu (e.g. mark as watched, open folder, copy path), that is useful input for the fix."
+  },
+  {
+   "author": "YmlkuGier",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "感谢你的回复\n\n经测试，在wayland和x11环境下，均无法打开上下文菜单\n\n我使用的合成器是niri\n\n右键菜单中预期的操作：打开目标所在文件夹，标记为已看过"
+  },
+  {
+   "author": "FurudeRika123",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "Thanks for testing both backends — that settles the ambiguity.\n\n**Root cause confirmed:** the episode thumbnail is `_ImmersiveEpisodeCard` in `lib/themes/nipaplay/widgets/immersive_episode_rail.dart`. It wraps the tile in a `GestureDetector` with `onTap` only (around line 254); there is no `onSecondaryTap` / `onSecondaryTapUp` handler and no context-menu controller attached to it. So the tile has nothing bound to open a menu with on any desktop backend — the X11 result matches that exactly, and niri being Wayland-only doesn't change the conclusion.\n\nFor reference, `onSecondaryTap` is currently wired in only three places in the whole repo: `video_player_ui.dart`, `context_menu_controller.dart`, and `desktop_transient_overlay.dart`. None of them is the episode rail or the library grid.\n\n**Your version is current:** `nipaplay-reload-bin 1.11.12-1` corresponds to `v1.11.12` (2026-11-20), the latest stable release, and nothing published after it touches this code path — so there is no newer build worth retesting on.\n\n**Scope of a fix:** the menu itself can reuse the existing overlay controller (`lib/widgets/context_menu/src/context_menu_controller.dart`). What's actually missing is the secondary-button wiring on the episode tile, plus the two actions you named — *open containing folder* and *mark as watched*. Neither is reachable from the tile today: it only receives `episodeLabel`, `title`, `thumbnailPath`, `progress`, `durationLabel` and `onTap`, so both actions need the episode's resolved local path / watch state plumbed through as new callbacks. That makes this a small feature rather than a platform gesture fix.\n\nKeeping this open as the tracking item for it. Thanks for the compositor and expected-action details — that is exactly the input needed."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "3389991360/NipaPlay-Reload",
+   "pushed": "2026-12-05",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-fork.yml",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x2.glsl",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x4.glsl",
+    "assets/shaders/anime4k/Anime4K_Clamp_Highlights.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_Soft_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_Denoise_CNN_x2_M.glsl",
+    "lib/utils/anime4k_shader_manager.dart"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:32Z"
+}

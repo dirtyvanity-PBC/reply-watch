@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/777genius/agent-notifications/issues/701",
+ "repo": "777genius/agent-notifications",
+ "number": 701,
+ "title": "[Bug]: Windows click-to-focus brings up the desktop (Program Manager) when Windows Terminal hosts the session by default-terminal handoff",
+ "state": "open",
+ "author": "fzn0x",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "windows",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Plugin version\n\n1.51.2. `captureFocusContext` is unchanged on v1.51.5 and main.\n\n### Operating system\n\nWindows\n\n### OS version\n\nWindows 11 Pro 22621\n\n### Terminal\n\nWindows Terminal, set as the default terminal application, running the Claude Code CLI in `cmd.exe`\n\n### Terminal multiplexer (if any)\n\nNone\n\n### Notification type affected\n\nEvery hook notification (Stop, Notification): click-to-focus\n\n### What happened?\n\nThe toasts arrive, but clicking one brings up the desktop instead of the terminal the session runs in. The debug log names Explorer's desktop window as the target:\n\n```\nWindows toast click-to-focus target: {HWND:<n> PID:<explorer.exe> Title:Program Manager Folder:<cwd folder> WarpURL:}\n```\n\nThe session's process chain is `hook → cmd.exe → claude.exe → cmd.exe → explorer.exe`. With Windows Terminal as the default terminal, a console app started from Explorer (Run, a shortcut) is created by explorer.exe and then handed over to Windows Terminal. Windows Terminal hosts the window but is never an ancestor of the session's processes.\n\n`captureFocusContext` (`internal/winfocus/winfocus_windows.go`) walks up the parents and takes the first ancestor that owns a top-level window. That ancestor is explorer.exe, which owns `Program Manager` (class `Progman`), the desktop. The folder-title match never runs, because the walk already returned a window.\n\nSessions in VS Code's integrated terminal focus correctly, because VS Code is an ancestor there.\n\nExpected: the click focuses the Windows Terminal window that hosts the session, or at least never the desktop.\n\nPossible fixes:\n- Skip Explorer's shell windows as targets (`Progman`, `WorkerW`, or any window of explorer.exe), so the walk falls through to the folder and title match.\n- Start from the hook's console: `GetConsoleWindow`, then `GetAncestor(..., GA_ROOTOWNER)`. Recent Windows Terminal versions make their pseudoconsole window owned by the terminal's window, so this may lead to it (not verified here).\n- Match the terminal window's title. Claude Code sets the tab title to the session's name.\n\n### Steps to reproduce\n\n1. Set Windows Terminal as the default terminal application (Windows 11 default).\n2. Start `cmd.exe` from the Run dialog or a shortcut, so Explorer creates it and Windows Terminal hosts it.\n3. Run `claude`, let a turn finish so the Stop hook sends a toast.\n4. Click the toast: the desktop comes forward. The debug log shows the target `Title:Program Manager`.\n\n### Error logs / output\n\n```\nWindows toast click-to-focus target: {HWND:<n> PID:<explorer.exe pid> Title:Program Manager Folder:<cwd folder> WarpURL:}\nDesktop notification sent via Windows click-to-focus: title=...\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:31Z"
+}

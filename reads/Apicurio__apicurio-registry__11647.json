@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/Apicurio/apicurio-registry/issues/11647",
+ "repo": "Apicurio/apicurio-registry",
+ "number": 11647,
+ "title": "GitOps: dry-run validation doesn't validate the full multi-repository candidate",
+ "state": "open",
+ "author": "jsenko",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "jsenko"
+  },
+  {
+   "name": "area/storage",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area/storage/gitops",
+   "by": "jsenko"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nFrom an architectural review of GitOps storage (external analysis, synthesized with maintainer discussion -- see #10140 for the broader production-readiness epic).\n\n## Problem\n\nNormal loading combines all configured repositories into one candidate dataset before publishing it. The dry-run validation path (`POST /admin/gitops/validate`) instead loads only the selected checkout, in isolation, into an emptied inactive database -- it does not substitute that checkout into the full multi-repository candidate.\n\nSo for anyone running GitOps with more than one configured repository, a successful dry-run does not prove that the combined deployment is valid. A change that passes validation on its own repository could still fail, or produce different results, once combined with the others -- and the dry-run gives no signal of that. This directly undermines the main value proposition of the dry-run endpoint: letting CI gate a merge on \"this change is safe to deploy.\"\n\nA related, distinct gap: compatibility checks compare versions declared in the candidate dataset against each other, not against the previously served (currently active) state. Snapshot validity, cross-repository validity, and safe-transition-from-production are three different promises that the current implementation doesn't clearly separate or fully deliver.\n\n## Proposed fix\n\n1. Decide and document precisely what the dry-run endpoint promises: snapshot validity (what's being checked today, more or less), cross-repository validity (combining with the other configured repositories), and/or safe transition from the currently-served state (baseline comparison). These may be delivered incrementally, but each should be an explicit, separately-testable scope.\n2. If cross-repository validity is in scope, extend the dry-run path to substitute the selected checkout into the full candidate (all configured repositories) rather than validating it alone.\n3. If baseline comparison is in scope, give the dry-run response an explicit reference to what it compared against (e.g. the currently active dataset) so operators can tell what safety the pass/fail result represents.\n4. Add test cases that currently pass validation in isolation but would fail once combined with another configured repository, to lock in the fix.\n\n## Related\n\n- #10140 (GitOps production-readiness epic)\n- Validation task: `app/src/main/java/io/apicurio/registry/storage/impl/gitops/GitOpsValidationTaskManager.java`",
+ "comments": [
+  {
+   "author": "kranthi33068-stack",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'd like to work on the cross-repository part (point 2). Plan: in executeValidation, build the candidate the way GitManager.poll() does — the selected repo's files from the checkout, every other configured repo at its currently served commit — and pass that to dryRunValidate, so the existing checkArtifactConflict catches conflicts. A dry-run fails clearly if another repo hasn't loaded yet. Test: with GitopsMultiRepoTestProfile, validating repo-b with git/conflict-b should fail (it passes today). Baseline comparison (point 3) would stay out of scope. Does that match what you want?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "kranthi33068-stack"
+ ],
+ "commits": [
+  {
+   "sha": "a8b23225611fb502a90566a0392b555100035931",
+   "repo": "kranthi33068-stack/apicurio-registry07",
+   "by": "kranthi33068-stack",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:32Z"
+}

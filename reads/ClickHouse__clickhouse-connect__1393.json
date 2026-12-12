@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ClickHouse/clickhouse-connect/issues/1393",
+ "repo": "ClickHouse/clickhouse-connect",
+ "number": 1393,
+ "title": "Rust codec query_df and query_np: nested SimpleAggregateFunction columns lose DateTime64(9) nanoseconds, round Int64 and return BFloat16 as bytes",
+ "state": "open",
+ "author": "polyglotAI-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "polyglotAI-bot"
+  },
+  {
+   "name": "data-types",
+   "by": "polyglotAI-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- polyglot-cross-client v1 source=ClickHouse/clickhouse-java#3612 -->\n### Describe the bug\n\nWith `native_codec=\"rust\"` or `\"rust_strict\"`, `query_df` and `query_np` change the values of a `SimpleAggregateFunction(f, SimpleAggregateFunction(g, T))` column, with no error. A `-SimpleState` aggregate over a `SimpleAggregateFunction` column gives this type. The same defect was reported for clickhouse-java in https://github.com/ClickHouse/clickhouse-java/issues/3612.\n\n- `DateTime64(9)`: the nanoseconds are dropped (`datetime64[us]`).\n- `Nullable(Int64)`: the column is `float64`, so `9007199254740993` becomes `9007199254740992.0`.\n- `BFloat16`: each value is its 2 encoded bytes, for example `b'\\xc0?'` for `1.5`.\n- `Nullable(String)` with extended dtypes: NULL is `nan` in an object column.\n\nFor `Date`, `Date32`, `DateTime`, `DateTime64`, `Time` and `Time64`, the values are equal, but `query_np` gives `object` columns and `query_df` other units. On `main`, `query_column_block_stream` returns a `list` where the Python codec returns a `tuple` (`String`, `FixedString`, `Date`, `DateTime`, `UUID`, `IPv4`).\n\nThe Python codec is correct for all of these. One-level `SimpleAggregateFunction(f, T)` columns are correct with both codecs, and so are `query`, `insert` and `insert_df` of the nested columns (also `String` bytes that are not UTF-8).\n\nThis occurs in the release 1.14.0 with `clickhouse-connect-core` 0.2.4. On `main`, the Rust NumPy and pandas path needs a core with `LEAF_MATERIALIZER_API_VERSION` 1 (not on PyPI), so with core 0.2.4 these calls use the Python codec. `main` still has the cause: with `_ch_core.LEAF_MATERIALIZER_API_VERSION = 1` set before the query (scalar columns do not use the leaf materializer), `main` gives the same results.\n\n### Steps to reproduce\n1. `pip install \"clickhouse-connect[rust]==1.14.0\" pandas`\n2. Run the code example against a local server. The first two lines of the output are the server's values (`FORMAT TSV`).\n\n### Expected behaviour\n\nThe Python codec result. `docs/rust-codec.mdx` says that the Rust codec \"targets cell for cell parity with the Python codec\". Its known differences say that \"repeated wrappers can also differ\" in NumPy dtypes, but not that values change. `test_bfloat16_nested_alias_keeps_binary_output` (`tests/unit_tests/test_driver/test_rustnumpy_buffers.py`) asserts the bytes for nested `BFloat16` in `query_np`, so a maintainer can decide whether that part is intended.\n\n**Root cause:** `_build_converter` ([`rustnumpy.py:803`](https://github.com/ClickHouse/clickhouse-connect/blob/9d3cec1012b2a553aa06146ab24e29e256752ffd/clickhouse_connect/driver/rustnumpy.py#L803)) unwraps only one `SimpleAggregateFunction` level, so the type checks after it see `SimpleAggregateFunction(g, T)` and select the object or alias converter. `_python_codec_tuple_container` ([`rustcodec.py:245-246`](https://github.com/ClickHouse/clickhouse-connect/blob/9d3cec1012b2a553aa06146ab24e29e256752ffd/clickhouse_connect/driver/rustcodec.py#L245-L246)) also unwraps one level. In 1.14.0 the first line is `rustnumpy.py:953`.\n\nPolyglot AI can open a fix PR if a maintainer assigns this issue to `@polyglotAI-bot`.\n\n**Related:** #1305 (open) is the same converter with `Nullable` outside or between the levels. #1391 (open PR) changes the nullable alias converters for #1304.\n\n### Code example\n```python\nimport clickhouse_connect\n\nT = \"SimpleAggregateFunction(anyLast, SimpleAggregateFunction(anyLast, {}))\"\ncols = {\"t\": \"DateTime64(9, 'UTC')\", \"i\": \"Nullable(Int64)\", \"b\": \"BFloat16\", \"s\": \"Nullable(String)\"}\nsetup = clickhouse_connect.get_client(host=\"localhost\")\nsetup.command(\"DROP TABLE IF EXISTS saf_nested\")\nsetup.command(\"CREATE TABLE saf_nested (k Int32, \" + \", \".join(f\"{c} {T.format(t)}\" for c, t in cols.items()) + \") ENGINE = MergeTree ORDER BY k\")\nsetup.command(\"INSERT INTO saf_nested VALUES (1, '2024-01-02 03:04:05.000000001', 9007199254740993, 1.5, 'q'), \"\n              \"(2, '2024-01-02 03:04:05.123456789', NULL, -2, NULL)\")\nprint(setup.raw_query(\"SELECT t, i, b, s FROM saf_nested ORDER BY k FORMAT TSV\").decode(), end=\"\")\n\nfor codec in (\"python\", \"rust\"):\n    client = clickhouse_connect.get_client(host=\"localhost\", native_codec=codec)\n    df = client.query_df(\"SELECT t, i, b, s FROM saf_nested ORDER BY k\")\n    for c in df.columns:\n        print(codec, c, df[c].dtype, df[c].tolist())\n```\n\n### clickhouse-connect and/or ClickHouse server logs\n```\n2024-01-02 03:04:05.000000001\t9007199254740993\t1.5\tq\n2024-01-02 03:04:05.123456789\t\\N\t-2\t\\N\npython t datetime64[ns] [Timestamp('2024-01-02 03:04:05.000000001'), Timestamp('2024-01-02 03:04:05.123456789')]\npython i Int64 [9007199254740993, <NA>]\npython b float32 [1.5, -2.0]\npython s string ['q', <NA>]\nrust t datetime64[us] [Timestamp('2024-01-02 03:04:05'), Timestamp('2024-01-02 03:04:05.123456')]\nrust i float64 [9007199254740992.0, nan]\nrust b object [b'\\xc0?', b'\\x00\\xc0']\nrust s str ['q', nan]\n```\n\n### Configuration\n#### Environment\n* clickhouse-connect version: 1.14.0 with `clickhouse-connect-core` 0.2.4; also `main` at 9d3cec1 (see above)\n* Python version: 3.12.16 (pandas 3.1.2, NumPy 2.5.5)\n* Operating system: Linux\n\n#### ClickHouse server\n* ClickHouse Server version: 26.11.7.10\n* ClickHouse Server non-default settings, if any: none\n* `CREATE TABLE` statements for tables involved: in the code example\n* Sample data for these tables: in the code example\n\n<!-- polyglot-issue-classes v1 -->\n**Classification:** impact: Data integrity · area: Data types & formats (nested SimpleAggregateFunction, Rust codec NumPy and pandas output)\n\n---\n<sub>Found by automated analysis (Polyglot AI) while checking clickhouse-java#3612 against the other client repos. Verified against a live server.</sub>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:35Z"
+}

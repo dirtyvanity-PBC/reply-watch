@@ -1,0 +1,136 @@
+{
+ "url": "https://github.com/AimesSoft/NipaPlay-Reload/issues/1170",
+ "repo": "AimesSoft/NipaPlay-Reload",
+ "number": 1170,
+ "title": "[Bug] Erika resume of >2 GiB dandanplay streams black-screens: Acplay bounded Range Int32 overflow (fixed in liberika #291)",
+ "state": "closed",
+ "author": "TsangAsuna",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-29",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "FurudeRika123"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nErika cannot resume a >2 GiB HTTP stream from the dandanplay remote media library: the player sits on a black screen waiting for network data, while mpv/ffmpeg on the **same file and same position** shows the first frame immediately. Files below 2 GiB resume instantly with Erika too. iPadOS 15.1 (iPad Pro 12.9) and Windows both reproduce identically.\n\nThis is not a codec/VideoToolbox issue and not a history/position issue. It is a **bounded Range request whose bounds cross Int32**, rejected by the dandanplay Acplay streamer.\n\n## Root cause (verified, server-side)\n\nThe Acplay streamer (`Kaedei.Acplay.Client.WebHost`) parses both bounds of a bounded `Range: bytes=A-B` as Int32. Any bound >= 2,147,483,647 raises `System.OverflowException` in `PartialContentResponse..ctor` and the endpoint answers **HTTP 500**.\n\nVerified matrix against `http://<acplay-host>:30000/api/v1/stream/<hash>`, file size 2,542,641,453 bytes:\n\n| Request | Origin response |\n| --- | --- |\n| `bytes=0-4095` | 206 |\n| `bytes=2140000000-2140004095` | 206 |\n| `bytes=2147483646-2147483647` | 500 |\n| `bytes=2300000000-2300004095` | 500 (OverflowException) |\n| `bytes=-7898` (suffix) | 500 |\n| `bytes=2300000000-` (open-ended) | **206, full speed from any anchor** |\n\nOrigin bug reported upstream: https://github.com/kaedei/dandanplay/issues/31 (closed-source streamer, no response yet).\n\n## Evidence from device logs\n\nRun with the native ErikaRing dump (`[ErikaRing][unixMs] event stage=...`):\n\n```\nopen_start -> decoder init +1.6s -> seek_completed +1ms\n-> first_frame_decode_timeout at +10.001s\n   demuxPacketsRead=0, demuxEmptyPolls=439@1s   (zero packets, origin 500)\n-> after play(), worker recovery at +12.8s -> 45 frames in 207ms -> first frame\n```\n\nSame position via ffmpeg/mpv request shape (open-ended Range) served by the same origin: 206 with the first frame immediately. Show split: a ~1 GB AVC WEB-DL resumed in 1-3 s; a 2.54 GB HEVC BDRip needed 11-12 s and buffered 9-11 s regardless of seek depth -- the byte offset, not the codec, decides.\n\nNote: the original shared debug-log links (`nipaplay.php?id=fa3b3e155988ae6b`, `...id=f8ead4bb6723aea7`) have expired on the log host; the excerpts above are verbatim from those logs.\n\n## Fix (already implemented and verified)\n\nClient-side in liberika: when a bounded range's end crosses the Int32 limit, drop the length and send an open-ended range from the true anchor; keep the wanted byte count locally so the body loop stops at the requested end. No clamping, no wasted prefix streaming. Clean PR: https://github.com/AimesSoft/liberika/pull/291\n\nAlso available as a server-side workaround for other players (standalone reverse proxy that rewrites only the broken range shapes): https://github.com/TsangAsuna/AcplayRange64Proxy\n\n## Verification after fix\n\n- Windows probe, 2,542,641,453-byte file @ 23:07: 9996 ms / zero packets before -> 684 ms / first frame after; four other positions 135-795 ms, all sub-second.\n- iPadOS 15.1 sideload (run71, client-side fix only, original Acplay port, no proxy): every tested resume position shows picture immediately, including the previously failing >2 GiB file.\n\n## Suggested upstream action\n\nTrack that the >2 GiB resume failure is caused by the origin's Int32 Range parsing, not by NipaPlay's Dart layer. Once liberika PR #291 is merged into the native runtime shipped by `erika_flutter`, no Dart-side change is required. If the dandanplay streamer is fixed server-side (Int64 bounds), the client workaround becomes a harmless no-op for healthy origins.\n",
+ "comments": [
+  {
+   "author": "FurudeRika123",
+   "assoc": "MEMBER",
+   "date": "2026-11-30",
+   "body": "Thanks for the detailed report and for narrowing this down to the origin's Range parsing.\n\nTo set expectations on the NipaPlay side: the client-side change lives in `liberika` (AimesSoft/liberika#291), which is bundled into the native runtime shipped by `erika_flutter`. Once that PR is merged and a new runtime is released, the fix will reach NipaPlay without any Dart-layer changes here. Until then, resuming streams past 2 GiB from the dandanplay Acplay source will keep failing, and the server-side proxy workaround (TsangAsuna/AcplayRange64Proxy) is a reasonable interim option for users affected by it.\n\nWe are also tracking the upstream origin bug at kaedei/dandanplay#31, since a proper Int64 fix there would make the client workaround a no-op.\n\nKeeping this open until liberika#291 lands and the updated runtime is shipped.\n\nReference for maintainers: the relevant request path is the HTTP source seek path used by Erika when a resume position is requested; the workaround is to send an open-ended range from the true anchor and enforce the end offset locally.\n"
+  },
+  {
+   "author": "Shinokawa",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "Update: AimesSoft/liberika#291 was merged today (d6969d1), with an end-to-end test of the open-ended Range past the Int32 limit added on main (0f242a8). As noted above, it reaches NipaPlay with the next liberika runtime release, without Dart-layer changes. Keeping this open until that runtime ships in NipaPlay."
+  },
+  {
+   "author": "Shinokawa",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Shipped: AimesSoft/liberika#291 is in Erika 0.3.9, which NipaPlay now uses in [1.11.13](https://github.com/AimesSoft/NipaPlay-Reload/releases/tag/v1.11.13) (#1210) and [2.0.0-alpha.8](https://github.com/AimesSoft/NipaPlay-Reload/releases/tag/v2.0.0-alpha.8) (#1211). Past the Int32 limit, a seek or resume on a dandanplay remote stream now sends an open-ended Range from the same offset, so resuming a file larger than 2 GiB no longer black-screens. Thanks again for tracing it to the origin. Please reopen if it still happens on 1.11.13."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/AimesSoft/NipaPlay-Reload/pull/1210",
+   "title": "chore: adopt Erika 0.3.9 and build the Apple targets on Xcode 27",
+   "state": "closed",
+   "author": "Shinokawa",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/AimesSoft/NipaPlay-Reload/pull/1211",
+   "title": "chore: adopt Erika 0.3.9 and build the Apple targets on Xcode 27",
+   "state": "closed",
+   "author": "Shinokawa",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "b26c287c72352d3486c7b3a6de7636b570a69b86",
+   "repo": "AimesSoft/NipaPlay-Reload",
+   "by": "Shinokawa",
+   "date": "2026-12-10"
+  },
+  {
+   "sha": "e0ed567a572d20261fbf9a825ff04144da0427e5",
+   "repo": "AimesSoft/NipaPlay-Reload",
+   "by": "Shinokawa",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "3389991360/NipaPlay-Reload",
+   "pushed": "2026-12-05",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-fork.yml",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x2.glsl",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x4.glsl",
+    "assets/shaders/anime4k/Anime4K_Clamp_Highlights.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_Soft_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_Denoise_CNN_x2_M.glsl",
+    "lib/utils/anime4k_shader_manager.dart"
+   ]
+  },
+  {
+   "fork": "fuunylmz/NipaPlay-Reload",
+   "pushed": "2026-12-01",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/actions/build-macos/action.yml",
+    ".github/workflows/build-android-manual.yml",
+    ".github/workflows/build-macos-manual.yml",
+    "lib/pages/dashboard_home_page.dart",
+    "lib/player_abstraction/media_kit_player_adapter.dart",
+    "lib/player_abstraction/player_factory.dart",
+    "lib/providers/shared_remote_library_provider.dart",
+    "lib/services/bangumi_api_service.dart",
+    "lib/services/bangumi_service.dart",
+    "lib/services/dandanplay_remote_service.dart",
+    "lib/services/dandanplay_service_io.dart",
+    "lib/services/dandanplay_service_stub.dart",
+    "lib/services/external_player_service.dart",
+    "lib/services/http_overrides_io.dart",
+    "lib/services/incremental_sync_transport.dart",
+    "lib/services/media_server_pagination.dart",
+    "lib/services/media_server_service_base.dart",
+    "lib/services/remote_subtitle_service.dart",
+    "lib/services/search_service.dart",
+    "lib/services/server_connectivity_service.dart",
+    "lib/services/webdav_proxy_service.dart",
+    "lib/services/webdav_service.dart",
+    "lib/settings/pages/network_settings_content.dart",
+    "lib/themes/nipaplay/widgets/dashboard_home_page_image_helpers.dart",
+    "lib/utils/dandanplay_auth.dart",
+    "lib/utils/http_user_agent.dart",
+    "lib/utils/remote_media_fetcher.dart",
+    "lib/utils/video_player_state.dart",
+    "lib/utils/video_player_state/video_player_state_intro_skip.dart",
+    "rust/src/api/media_probe.rs",
+    "test/media_server_pagination_test.dart",
+    "test/media_server_transport_test.dart",
+    "test/player_user_agent_open_contract_test.dart"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:32Z"
+}

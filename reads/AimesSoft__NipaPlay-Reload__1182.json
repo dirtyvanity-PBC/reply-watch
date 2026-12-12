@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/AimesSoft/NipaPlay-Reload/issues/1182",
+ "repo": "AimesSoft/NipaPlay-Reload",
+ "number": 1182,
+ "title": "[Bug] 登录失败 检查更新重复提示新版",
+ "state": "open",
+ "author": "yolabear233",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "FurudeRika123"
+  }
+ ],
+ "assignees": [],
+ "body": "### 提交前确认\n\n- [x] 我已经搜索过现有 Issues，确认这不是重复问题\n- [x] 我已经阅读过故障排查文档，并尝试过其中适用的方案\n- [ ] 如果条件允许，我已经在较新版本上再次确认过这个问题\n\n### 平台\n\n其他\n\n### 系统版本\n\niPadOS27.2.1\n\n### NipaPlay 版本\n\n1.11.12\n\n### 安装来源\n\nGitHub Releases\n\n### 相关功能模块\n\n其他\n\n### 播放内核（如适用）\n\n不适用 / 不确定\n\n### 问题描述\n\n登录提示失败 WiFi 流量 vpn都试了不行\n只要检查更新就显示有更新 即使更新提示里和当前版本一样 livecontainer安装的ipa\n\n### 复现步骤\n\n打开\n个人中心\n输入密码点击登录\n右下角登录失败\n\n### 预期行为\n\n_No response_\n\n### 日志或文本报错\n\n```shell\n\n```\n\n### 补充信息\n\n_No response_",
+ "comments": [
+  {
+   "author": "FurudeRika123",
+   "assoc": "MEMBER",
+   "date": "2026-12-05",
+   "body": "Thanks for the report.\n\nThe two symptoms likely have separate causes.\n\n**1. Repeated \"new version available\" prompt**\n\n`UpdateService.checkForUpdates()` (`lib/services/update_service.dart`) compares versions with `_compareVersions`, which splits the version string on `.` and `int.tryParse`s each segment:\n\n```dart\nfinal v1Parts = version1.split('.').map((e) => int.tryParse(e) ?? 0).toList();\n```\n\nAny segment that is not a plain integer becomes `0`. So a pre-release / suffixed version such as `1.11.12+...` or `2.0.0-alpha.7` is reduced to `[2, 0, 0, 0]` style tuples, and comparisons against a release like `1.11.12` do not behave correctly. `hasUpdate` is then `true` even when the user is already on the current build, which matches what you describe.\n\nSuggestion from our side: skip pre-release tags in the release filter (the API endpoint used is `/releases/latest`, which should already exclude pre-releases, but the comparison still needs `-`/`+` build metadata stripped and semver-aware handling).\n\n**2. Login failing on iPadOS 27.2.1 / 1.11.12 installed via LiveContainer**\n\nA LiveContainer-installed IPA does not run from the normal app container, which can break keychain access and entitlements that the login flow depends on. When `performLogin()` fails, could you attach the output of the in-app log (`设置 → 调试日志`) around the login attempt? That would tell us whether the request is going out at all or failing locally (keychain/entitlement), which determines whether this is a bug to fix or a LiveContainer limitation.\n\nAlso please confirm whether login works on a normal TestFlight / App Store build on the same device."
+  },
+  {
+   "author": "Shinokawa",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "更正上面的推测：`_compareVersions` 对 `1.11.12` 和 `1.11.12` 返回 0，不会判为有更新；正式版的版本号也没有 `-alpha` 这类后缀，所以“后缀被解析成 0”解释不了这个现象（检查更新只有 `UpdateService.checkForUpdates` 这一处）。\n\n两个症状更可能都来自 LiveContainer：它把 IPA 运行在自己的容器 app 里，`PackageInfo` 在 iOS 上读的是主 bundle 的 `CFBundleShortVersionString`，可能读到的是 LiveContainer 自己的版本号，于是一直显示“有更新”；钥匙串、App Group 等授权也会因此失效，登录流程依赖它们保存凭据。\n\n方便的话请提供两项信息：\n1. 「设置 → 关于」里显示的当前版本号；如果不是 1.11.12，基本就能确认是上面这个原因。\n2. 登录失败前后的调试日志。\n\n如果能用 App Store 或 TestFlight 的正式安装复现，也请告诉我们。"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "3389991360/NipaPlay-Reload",
+   "pushed": "2026-12-05",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-fork.yml",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x2.glsl",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x4.glsl",
+    "assets/shaders/anime4k/Anime4K_Clamp_Highlights.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_Soft_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_Denoise_CNN_x2_M.glsl",
+    "lib/utils/anime4k_shader_manager.dart"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:31Z"
+}
