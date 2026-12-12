@@ -1,0 +1,199 @@
+{
+ "url": "https://github.com/SuperTux/supertux/issues/3914",
+ "repo": "SuperTux/supertux",
+ "number": 3914,
+ "title": "[Crash]: Controller selected in multiplayer",
+ "state": "open",
+ "author": "Zaydiscool777",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "type:crash",
+   "by": "Zaydiscool777"
+  }
+ ],
+ "assignees": [],
+ "body": "### SuperTux Version\n\nv0.7.0_STEAM\n\n### System Information\n\nWindows x64\n\n### Steps To Reproduce Crash\n\nNote: not entirely reproducible; it only happens a few of the times the option is selected.\n\nIt happens when a controller is selected in the menu .*>Options>Extra>Multiplayer Settings>Manage Players (with Auto-manage players on)>Manage Players>Player 2 (added for controller).\n\n### Debugging Information (Stacktrace)\n\n```shell\nstrlen\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\n<no symbol available>\nBaseThreadInitThunk\nRtlUserThreadStart\n```\n\n### Additional Information\n\nThis issue might be similar to #3737, except that I have gone further in the menu before it crashed.\n\nIt seems that my stacktrace might not be so helpful for you guys. All I can guess is that strlen is not called with a string sort of char pointer.\n\n### Guidelines For Reporting Issues\n\n- [x] I have read <https://github.com/SuperTux/supertux/blob/master/CONTRIBUTING.md#bug-reports>.\n- [ ] I have verified this isn't an issue that's already been reported.\n- [x] I have verified this isn't a [discussion](https://github.com/SuperTux/supertux/discussions), or an issue about unintended behavior or a feature request, but rather an actual crash ─ that is, the game closed unexpectedly.\n- [x] I have verified this issue is **not** about wrong translations (use Transifex for those), or anything unsupported (e.g. third-party add-ons).\n- [x] In this report, I have only included details about **one** (1) crash.\n- [x] If I make a mistake while submitting this report, I agree to use the \"Edit\" feature to correct it, instead of closing this issue and opening a new one.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "uncertainluei/supertux-milestone1",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sunkythegamer21/supertux",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/supertux-apk.yml"
+   ]
+  },
+  {
+   "fork": "Raster96/supertux",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "data/levels/world1/pl.po",
+    "data/levels/world2/pl.po",
+    "data/locale/pl.po"
+   ]
+  },
+  {
+   "fork": "8SecondRocket/supertux8sr",
+   "pushed": "2026-12-08",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "webrogue-runtime/supertux",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitmodules",
+    "CMakeLists.txt",
+    "external/simplesquirrel",
+    "src/audio/openal_sound_source.cpp",
+    "src/audio/openal_sound_source.hpp",
+    "src/audio/sound_manager.cpp",
+    "src/audio/sound_manager.hpp",
+    "src/audio/stream_sound_source.cpp",
+    "src/audio/stream_sound_source.hpp",
+    "src/editor/editor.cpp",
+    "src/interface/control_scrollbar.cpp",
+    "src/supertux/error_handler.cpp",
+    "src/supertux/main.cpp",
+    "src/util/file_system.cpp"
+   ]
+  },
+  {
+   "fork": "Arcticascetic/supermathtux",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "EphemeraLtale/supertux",
+   "pushed": "2026-12-04",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    "README.md",
+    "data/levels/lantern-run/01-lamplighter.stl",
+    "data/levels/lantern-run/02-switchback.stl",
+    "data/levels/lantern-run/03-last-light.stl",
+    "data/levels/lantern-run/info",
+    "data/levels/lantern-run/zh_CN.po",
+    "tools/lantern-run/Lantern-Run-zh-CN.txt",
+    "tools/lantern-run/package_lantern_run.py",
+    "tools/lantern-run/preview.png"
+   ]
+  },
+  {
+   "fork": "LeoGoettlinger/supertux-pro",
+   "pushed": "2026-12-04",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".ci_scripts/package.sh",
+    ".github/workflows/build-packages.yml",
+    "CMakeLists.txt",
+    "NEWS.md",
+    "README.md",
+    "mk/cmake/SuperTux/BuildCPack.cmake",
+    "mk/cmake/SuperTux/BuildInstall.cmake",
+    "mk/flatpak/gen_flatpaks.sh",
+    "mk/flatpak/org.supertux.template.yml.in",
+    "src/control/controller.cpp",
+    "src/control/controller.hpp",
+    "src/control/game_controller_manager.cpp",
+    "src/control/input_manager.cpp",
+    "src/control/keyboard_config.cpp",
+    "src/network/cloudflare_tunnel.cpp",
+    "src/network/cloudflare_tunnel.hpp",
+    "src/network/network_manager.cpp",
+    "src/network/network_manager.hpp",
+    "src/network/room_code.cpp",
+    "src/network/room_code.hpp",
+    "src/object/player.cpp",
+    "src/object/player.hpp",
+    "src/supertux/game_session.cpp",
+    "src/supertux/gameconfig.cpp",
+    "src/supertux/gameconfig.hpp",
+    "src/supertux/main.cpp",
+    "src/supertux/main.hpp",
+    "src/supertux/menu/game_menu.cpp",
+    "src/supertux/menu/game_menu.hpp",
+    "src/supertux/menu/joystick_menu.cpp",
+    "src/supertux/menu/keyboard_menu.cpp",
+    "src/supertux/menu/main_menu.cpp",
+    "src/supertux/menu/menu_storage.cpp",
+    "src/supertux/menu/menu_storage.hpp",
+    "src/supertux/menu/multiplayer_menu.cpp",
+    "src/supertux/menu/multiplayer_menu.hpp",
+    "src/supertux/menu/multiplayer_players_menu.cpp",
+    "src/supertux/menu/p2p_menu.cpp",
+    "src/supertux/menu/p2p_menu.hpp",
+    "src/supertux/menu/worldmap_menu.cpp",
+    "src/supertux/player_status_hud.cpp",
+    "src/supertux/screen_manager.cpp",
+    "src/supertux/screen_manager.hpp",
+    "src/supertux/sector.cpp",
+    "src/worldmap/worldmap.cpp",
+    "tests/unit/CMakeLists.txt",
+    "tests/unit/cloudflare_tunnel_test.cpp",
+    "tests/unit/room_code_test.cpp"
+   ]
+  },
+  {
+   "fork": "JoelSaleem/supertux",
+   "pushed": "2026-12-03",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "mk/android/settings.gradle",
+    "src/control/mobile_controller.cpp",
+    "src/supertux/gameconfig.cpp",
+    "src/supertux/gameconfig.hpp",
+    "src/supertux/menu/options_menu.cpp",
+    "src/supertux/menu/options_menu.hpp",
+    "src/video/sdl/sdl_screen_renderer.cpp",
+    "src/video/sdl/sdl_screen_renderer.hpp"
+   ]
+  },
+  {
+   "fork": "thedarknator/supertux",
+   "pushed": "2026-11-28",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kauanbielkk-droid/supertux",
+   "pushed": "2026-11-15",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/android.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:47Z"
+}

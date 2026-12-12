@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/Xilinx/mlir-aie/issues/4037",
+ "repo": "Xilinx/mlir-aie",
+ "number": 4037,
+ "title": "Vectorize softmax masking",
+ "state": "open",
+ "author": "andrej",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-09",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "andrej"
+  }
+ ],
+ "assignees": [],
+ "body": "### What are you trying to do?\n\nCausal masking for softmax is currently scalar:\n\nhttps://github.com/Xilinx/mlir-aie/blob/cbfc9921dab673d58409a542c08d14c30042b683/aie_kernels/activation/softmax_aie2p.h#L513-L529\n\n### Proposed solution\n\nVectorized instructions may perform better. It is unclear how big the impact of this would be on real workloads.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "pinocle/mlir-aie",
+   "pushed": "2026-11-26",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "aie_kernels/aie_arch.h",
+    "aie_kernels/conv/conv2dk3.cc",
+    "aie_kernels/eltwise/add.cc",
+    "aie_kernels/eltwise/mul.cc",
+    "aie_kernels/eltwise/relu.cc",
+    "aie_kernels/eltwise/relu_aie1.h",
+    "aie_kernels/linalg/mm.cc",
+    "aie_kernels/linalg/mm_aie2.h",
+    "aie_kernels/reduce/reduce_add.cc",
+    "aie_kernels/reduce/reduce_max.cc",
+    "aie_kernels/reduce/reduce_min.cc",
+    "lib/Targets/AIETargetXAIEV2.cpp",
+    "test/Targets/AIEGenerateXAIE/aie1_linux_locks.mlir",
+    "test/Targets/AIEGenerateXAIE/test_lock_init.mlir",
+    "tools/aiecc/IRTransforms.h"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:48Z"
+}

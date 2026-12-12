@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/ZeusLN/zeus/issues/5597",
+ "repo": "ZeusLN/zeus",
+ "number": 5597,
+ "title": "NWC: push payment_received when a make_invoice invoice is paid",
+ "state": "open",
+ "author": "ajaysehwal",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-04",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Enhancement",
+   "by": "ajaysehwal"
+  },
+  {
+   "name": "Nostr Wallet Connect (NWC)",
+   "by": "kaloudis"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe your enhancement idea\n\n## Problem\n\nZeus advertises the NIP-47 `payment_received` notification and publishes it (#4347), but not when the invoice is paid. For an invoice created with `make_invoice`, the notification is only sent once something else notices that it settled:\n\n- the user opens the connection's activity screen or the invoice from it,\n- the client calls `lookup_invoice`, or\n- a reconcile of pending `make_invoice` activities runs for another reason.\n\nNothing in `NostrWalletConnectStore` watches invoice settlement while the NWC service runs. `subscribeInvoice` is only used by `views/Receive.tsx`. So a client that relies on notifications instead of polling `lookup_invoice` hears nothing until the wallet owner happens to open the app screen. This is the incoming half of #4287 and is still open after #4347.\n\nObserved in a device test of #4347: an invoice paid with no lookup and no screen open sent no notification for about 60 seconds. One `lookup_invoice` call then produced exactly one `payment_received`.\n\n## Proposed approach\n\nA cheap first step: the AppState `active` handler already calls `reconcileAllPendingPayInvoiceActivities`. Reconciling pending `make_invoice` activities there too would notify for invoices paid while the app was in the background, as soon as the user returns.\n\nA real-time version: while the service is running, keep a watcher for the connection's pending `make_invoice` activities and reconcile each when it settles.\n\n- Lightning (LND-based backends): subscribe to the invoice stream used by the Receive screen, and match settled invoices to pending activities by payment hash.\n- Backends without an invoice stream (CLN REST, LndHub, LDK Node, NWC as the backend, and others): poll pending activities on an interval, reusing the existing throttle for pending invoice refreshes.\n- Cashu: poll the mint quote state for pending Cashu invoices, as `reconcilePendingCashuMakeInvoice` does today.\n\nBoth versions should go through `settleMakeInvoice`, which already sends `payment_received` only when an activity moves to settled, so overlapping triggers (watcher, activity screen, `lookup_invoice`) still send one notification.\n\n## Things to decide\n\n- Which backends get a stream and which fall back to polling, and the polling interval and its effect on battery and data.\n- Whether the watcher runs only while the app is in the foreground, which is the only time iOS gives the NWC service a live connection. Notifications for invoices paid while the app is closed cannot be sent from the device.\n- Whether to cap the number of watched invoices per connection. `make_invoice` already limits outstanding invoices.\n\n## Out of scope\n\n- The `payment_hash` format returned by `make_invoice`, tracked in #5427.\n- Hooking the Cashu `pay_invoice` settlement path from #5311 into `notifyConnection` (belongs in whichever of that PR and #4347 merges second).\n\n## Acceptance\n\n- A `make_invoice` invoice paid while the app is in the foreground sends exactly one `payment_received` without the client calling `lookup_invoice` and without opening a screen.\n- An invoice paid while the app was in the background sends exactly one `payment_received` when the app becomes active.\n- Concurrent triggers (watcher plus `lookup_invoice` plus the activity screen) still send one notification.\n- Unit tests cover each backend path that gets a watcher.\n\nRelated: #4347, #4287, #5427, #5311",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/ZeusLN/zeus/pull/4347",
+   "title": "fix(nwc): publish NIP-47 payment notifications",
+   "state": "closed",
+   "author": "ajaysehwal",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/ZeusLN/zeus/pull/5610",
+   "title": "fix(nwc): list_transactions reconciles pending make_invoice activities",
+   "state": "closed",
+   "author": "ajaysehwal",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "FrankAleke/zeus",
+   "pushed": "2026-12-06",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:49Z"
+}

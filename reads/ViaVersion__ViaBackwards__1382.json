@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/ViaVersion/ViaBackwards/issues/1382",
+ "repo": "ViaVersion/ViaBackwards",
+ "number": 1382,
+ "title": "[26.4] Restore fully 2D biomes for <1.15",
+ "state": "open",
+ "author": "roccodev",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-02",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "Feature Request",
+   "by": "roccodev"
+  },
+  {
+   "name": "low priority",
+   "by": "kennytv"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem Description\n\n26.4 is switching to fully 3D biomes, which means there will be enough information to build a 2D biome map for 1.15 and below. Previously, biomes were only given in 4x4x4 regions by 1.15+ servers.\n\nMight give this a shot if not included in the initial 26.4 build\n\n### Solution Description\n\nPossibly make it so the 2D slice at y=0 is considered, which matches the current behavior and allows servers to easily define fallback biomes.\n\n### Alternatives\n\n_No response_\n\n### Additional Info\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "roggy666/ViaBackwards-26.4",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "common/src/main/java/com/viaversion/viabackwards/api/ViaBackwardsPlatform.java",
+    "common/src/main/java/com/viaversion/viabackwards/api/rewriters/BackwardsRegistryRewriter.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/Protocol26_4To26_3.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/data/BiomeDownsampler.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/BlockItemPacketRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/BlockPacketRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/CommandPacketRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/ComponentRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/EntityPacketRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/RegistryDataRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/rewriter/TagRewriter26_4.java",
+    "common/src/main/java/com/viaversion/viabackwards/protocol/v26_4to26_3/storage/ProtocolStorables26_4.java",
+    "common/src/main/resources/assets/viabackwards/data/biome-mappings.json",
+    "common/src/main/resources/assets/viabackwards/data/mappings-26.4to26.3.nbt",
+    "common/src/main/resources/assets/viabackwards/data/translation-mappings.json",
+    "common/src/test/java/com/viaversion/viabackwards/protocol/BiomeDownsamplerTest.java",
+    "gradle.properties"
+   ]
+  },
+  {
+   "fork": "ramitha1111/ViaBackwards",
+   "pushed": "2026-11-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/publish.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:48Z"
+}

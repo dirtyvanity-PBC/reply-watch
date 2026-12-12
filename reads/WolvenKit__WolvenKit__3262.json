@@ -1,0 +1,162 @@
+{
+ "url": "https://github.com/WolvenKit/WolvenKit/issues/3262",
+ "repo": "WolvenKit/WolvenKit",
+ "number": 3262,
+ "title": "ExportFiles returns immediately and exports everything at once (don't know when it's done/big exports can crash)",
+ "state": "open",
+ "author": "jazzathedev",
+ "assoc": "NONE",
+ "created": "2026-11-11",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jazzathedev"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nWhen using most scripts to do with exporting, e.g. exporting a sector, there is no clear point for when it has actually finished because the mesh exports are started as a background task and it returns instantly. This means that 1. Every export fires at once and 2. Scripts cant know when exports are ACTUALLY finished. It has caused both crashes because everything fires at once, and incorrect imports to blender because it tried to import 0 byte GLBs\n\n**Describe the solution you'd like**\nAny or all of these i think would be good:\n1. Make ExportFiles wait until all exports have finished before returning, or add the old blocking option back (defaulting to true)\n2. Return something the script can use like a count of succeeded and failed files, or the list of failed paths\n3. Limit concurrency, maybe with Parallel.ForEachAsync and a MaxDegreeOfParallelism (default to the CPU core count maybe? or settable by the script?).\n",
+ "comments": [
+  {
+   "author": "Ametis81",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-11",
+   "body": "I made a fix for that on my side but never shared it yet, cause in my fix you also need to change sector export script too. I find this a bit inconvenient, as it requires making changes to the script resources so that the updated script appears alongside the new version of WK. Therefore, if it’s possible to do it without that, I’ll try to share it for everyone to see."
+  },
+  {
+   "author": "manavortex",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-11",
+   "body": "The scripts update on every restart of WKit, so you'd just have to ensure backwards compatibility"
+  },
+  {
+   "author": "jazzathedev",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "@Ametis81 9bcb518668e19e927897ebfc1eb7fa54de1ea852 is a possible solution that needs no changes to scripts."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "oiken-u-dev/WolvenKit-Linux",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  },
+  {
+   "fork": "DoctorPresto/WolvenKit",
+   "pushed": "2026-11-23",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "xRevenantPulse/WolvenKit-Omarchy",
+   "pushed": "2026-11-22",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "README.md",
+    "README.upstream.md",
+    "Tests/ForkBinaryPolicy/Installer/Installer.Portable.csproj",
+    "Tests/ForkBinaryPolicy/Installer/README.md",
+    "Tests/ForkBinaryPolicy/Installer/Runner.cs",
+    "Tests/ForkBinaryPolicy/Installer/Tripwires.cs",
+    "Tests/ForkBinaryPolicy/Installer/Windows/Installer.Windows.csproj",
+    "Tests/ForkBinaryPolicy/Portable/ForkBinaryPolicy.Portable.csproj",
+    "Tests/ForkBinaryPolicy/Portable/Program.cs",
+    "Tests/ForkBinaryPolicy/Portable/Stubs.cs",
+    "Tests/ForkBinaryPolicy/README.md",
+    "Tests/ForkBinaryPolicy/Run-WindowsTests.ps1",
+    "Tests/ForkContentCache/.gitignore",
+    "Tests/ForkContentCache/Baseline.cs",
+    "Tests/ForkContentCache/ForkContentCache.csproj",
+    "Tests/ForkContentCache/Program.cs",
+    "Tests/ForkContentCache/README.md",
+    "Tests/ForkContentCache/Run-ContentCacheTests.ps1",
+    "Tests/ForkContentCache/ScriptBaseline.cs",
+    "Tests/ForkContentCache/cases.json",
+    "Tests/ForkContentCache/run-tests.py",
+    "Tests/ProtonNetworkHarness/ConnectorTests.cs",
+    "Tests/ProtonNetworkHarness/LateDnsTests.cs",
+    "Tests/ProtonNetworkHarness/NetworkProbe.cs",
+    "Tests/ProtonNetworkHarness/Program.cs",
+    "Tests/ProtonNetworkHarness/ProtonNetworkHarness.csproj",
+    "Tests/ProtonNetworkHarness/README.md",
+    "Tests/ProtonNetworkWindowsProbe/ProtonNetworkWindowsProbe.csproj",
+    "Tests/WolvenKit.UnitTests/App/ViewModels/AppViewModelImportArchiveTests.cs",
+    "Tests/WolvenKit.UnitTests/App/ViewModels/OpenFileViewModelTests.cs",
+    "Tests/WolvenKit.UnitTests/ForkBinaryUpdatePolicyTests.cs",
+    "Tests/WolvenKit.UnitTests/ForkContentClientWiringTests.cs",
+    "Tests/WolvenKit.UnitTests/Views/ProtonRendererCompatibilityTests.cs",
+    "Tests/WolvenKit.UnitTests/WolvenKit.UnitTests.csproj",
+    "WolvenKit.App/Helpers/ProtonAddressConnector.cs",
+    "WolvenKit.App/Helpers/ProtonHttpClientFactory.cs",
+    "WolvenKit.App/Helpers/RedTypeTemplateServiceHelper.cs",
+    "WolvenKit.App/Helpers/TransactionalContentUpdater.cs",
+    "WolvenKit.App/Services/ForkBinaryUpdatePolicy.cs",
+    "WolvenKit.App/Services/UpdateService.cs",
+    "WolvenKit.App/ViewModels/Dialogs/OpenFileViewModel.cs",
+    "WolvenKit.App/ViewModels/Dialogs/UpdateDialogViewModel.cs",
+    "WolvenKit.App/ViewModels/Shell/AppViewModel.cs",
+    "WolvenKit.Unpacker/Program.cs",
+    "WolvenKit.Unpacker/WolvenKit.Unpacker.csproj",
+    "WolvenKit/App.xaml.cs",
+    "WolvenKit/Helpers/ProtonRendererCompatibility.cs",
+    "WolvenKit/Resources/Proton/viewcube-labels-provenance.json",
+    "WolvenKit/Resources/Proton/viewcube-labels.png",
+    "WolvenKit/Views/Documents/RDTMeshView.xaml.cs",
+    "WolvenKit/Views/Shell/MainView.xaml.cs",
+    "WolvenKit/Views/Tools/PropertiesView.xaml.cs",
+    "WolvenKit/WolvenKit.csproj"
+   ]
+  },
+  {
+   "fork": "RikkaDoesThings/WolvenKit",
+   "pushed": "2026-11-21",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/bump-version.yml",
+    ".github/workflows/publish-nugets.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/stage-changelog.yml",
+    "CHANGELOG.md",
+    "WolvenKit.App/Helpers/ImportExportHelper.cs",
+    "WolvenKit.App/Helpers/ProjectResourceTools.cs",
+    "WolvenKit.App/Helpers/StringHelper.cs",
+    "WolvenKit.App/ViewModels/Dialogs/NewFileViewModel.cs",
+    "WolvenKit.App/ViewModels/Tools/ChunkViewModelExtended/ChunkViewModel.Value.cs",
+    "WolvenKit.App/ViewModels/Tools/ImportableItemViewModel.cs",
+    "WolvenKit.App/ViewModels/Tools/ProjectExplorerViewModel.cs",
+    "WolvenKit.Modkit/RED4/Import.cs",
+    "WolvenKit.Modkit/RED4/Tasks/ImportTask.cs",
+    "WolvenKit.Modkit/Scripting/ScriptFile.cs",
+    "WolvenKit.RED4/Archive/IO/RedPackageReader.cs",
+    "WolvenKit.RED4/Save/Helper/Compression.cs",
+    "WolvenKit.RED4/Save/Helper/SaveHashHelper.cs",
+    "WolvenKit.RED4/Save/IO/CyberpunkSaveWriter.cs",
+    "WolvenKit.RED4/Save/Parser/PersistencySystem2Parser.cs",
+    "WolvenKit.RED4/Types/ClassesExt/Appendix/WorldCooked/worldCookedStaticDecalNode.cs",
+    "WolvenKit.RED4/Types/IO/Red4Reader.cs",
+    "WolvenKit.RED4/Types/RedBaseClass.cs",
+    "WolvenKit.RED4/Types/Reflection/ExtendedEnumInfo.cs",
+    "WolvenKit.RED4/Types/Reflection/ExtendedPropertyInfo.cs",
+    "WolvenKit/Views/Dialogs/Windows/AddPropFileDialog.xaml",
+    "docs/package-lock.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:48Z"
+}

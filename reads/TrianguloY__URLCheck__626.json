@@ -1,0 +1,174 @@
+{
+ "url": "https://github.com/TrianguloY/URLCheck/issues/626",
+ "repo": "TrianguloY/URLCheck",
+ "number": 626,
+ "title": "Add support for \"extras\" action argument in the automations JSON",
+ "state": "open",
+ "author": "cipriancraciun",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "cipriancraciun"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe a related problem (optional)\n\nI am using the automations feature to route various URLs to various applications.\n\nHowever, some applications like HTTP Shortcuts (<https://github.com/Waboodoo/HTTP-Shortcuts>) or NextPlayer (<https://github.com/anilbeesetti/nextplayer>), allow the use of extra parameters, such as shortcut identifier in the former, and background or play speed in the later.\n\nAt the moment, URLCheck doesn't offer the possibility to also send these optional extra parameters with the share intent.\n\n### Describe your suggested feature\n\nIt would be nice to extend the `args` dictionary, so that in addition to `package` and `component`, one can also add an `extras` dictionary like for example:\n```\n\"args\" : {\n    \"package\" : \"...\",\n    \"component\" : \"...\",\n    \"extras\" : [\n        {\n            \"name\" : \"some_argument\",\n            \"type\" : \"string\",\n            \"value\" : \"some_value\",\n        }\n    ]\n}\n```\n\nI think this feature is best described by HTTP Shortcuts own documentation \"Send intent\" section (available at <https://github.com/Waboodoo/HTTP-Shortcuts/blob/develop/docs/scripting.md#send-intent>).  (It also allows one to specify an extra action, category, etc., but I don't think these are critical.)\n\n\n### Describe alternatives you've considered for your suggested feature\n\nI don't believe there are work-arounds to this feature.\n\n### Other details\n\n_No response_\n\n### Acknowledgements\n\n- [x] I have searched the existing issues and this is a new ticket, **NOT** a duplicate or related to another open issue.\n- [x] I have written a short but informative title.\n- [x] I will fill out all of the requested information in this form.",
+ "comments": [
+  {
+   "author": "TrianguloY",
+   "assoc": "OWNER",
+   "date": "2026-11-08",
+   "body": "Having to describe any possible extra as json may be difficult, but maybe I can start with the basic ones.\n\nOr maybe I can allow an [arbitrary uri](https://developer.android.com/reference/android/content/Intent#parseUri(java.lang.String,%20int)) ..."
+  },
+  {
+   "author": "cipriancraciun",
+   "assoc": "NONE",
+   "date": "2026-11-08",
+   "body": "Sincerely, although I'm a developer I don't know much about Android development, thus I don't know exactly how involved, or how exactly this feature should look like.\n\nHowever, I believe starting with something simple is good enough, and so far in my attempts to string Android applications together (like for example using HTTP Shortcuts to make a webhook call to pass a shared piece of text through a TTS, then receive the audio URL back, and passing it to NextPlayer and instructing it to use background play and a certain play speed), I believe that supporting only the basic types (`string`s, `boolean`s, `int`s/`long`s, `float`s/`double`s) should suffice for many use-cases.\n\nI understand that having to describe all this as a JSON is quite challenging, because even writing simple URL patterns and routing them to various applications in JSON is tedious enough.  That is why perhaps the JSON approach should support limited functionality, mainly constant values of atomic types.\n\n----\n\nHowever, if you've mentioned intent URIs, perhaps there is a second approach that could solve also a different use-case, namely that of custom URL rewriting.\n\nHow about adding support for something like URL rewriting rules that can hook into regex groups, and thus transform the URL?\n\nFor example, as part of each automation clause, there can be a list of rewrites, where each rewrite takes a regex, a rewriting string, and whether to move on next or just stop.  Something on the line of:\n```\n{\n    \"some rule\" : {\n        \"rewrites\" : [\n            \"match\" : \"^http://(.*)$\",\n            \"rewrite\" : \"https://{$1}\",\n            \"ifMatched\" : \"continue\" | \"stop\",\n            \"ifNotMatched\" : \"continue\" | \"stop\",\n        ]\n    } \n}\n```\n\nThe `{$1}` replacement syntax could allow a few filters such as `${1|uriEncode}` or `${1|uriEncodeComponent}`, `urlEncodeQuery`, `base64`, `base64Uri`, etc.\n\nThis could be perhaps enough to implement the intent URI, but also to transform URLs according to arbitrary custom rules.\n\n(I know that URLCheck also has URL cleaning support, etc.  However, this feature allows for tailored surgical changes to the URL, before it undergoes the routing layer.)\n\nUnfortunately such a feature I guess is even harder to implement, and to understand by the users, having to deal with a custom DSL, plus the extra JSON escaping.\n\n----\n\nPerhaps in the future, just like the HTTP Shortcuts application does, you could allow a more advanced user to describe the routing rules directly in some JavaScript engine, which could allow more customization.\n"
+  },
+  {
+   "author": "TrianguloY",
+   "assoc": "OWNER",
+   "date": "2026-11-09",
+   "body": "> I believe that supporting only the basic types (`string`s, `boolean`s, `int`s/`long`s, `float`s/`double`s) should suffice for many use-cases.\n\nAgree, although I need to be careful to introduce then in a way that can be extended and is not too confusing\n\n> However, if you've mentioned intent URIs,\n\nIntent uris are a string representation of an intent. In theory you can write any intent, with arbitrary extras, bundles and data, with just a single string. I need to take a look at this as it will be by far the simplest (for me, maybe not for you) yet powerful approach.\n\n\n> How about adding support for something like URL rewriting rules that can hook into regex groups, and thus transform the URL?\n\nWhat you describe is the pattern checker module. Take a look, you'll like it.\nIt's not incorporated as automations due to some internal flow, but they can also be made automatic.\n\n> Perhaps in the future, just like the HTTP Shortcuts application does, you could allow a more advanced user to describe the routing rules directly in some JavaScript engine, which could allow more customization.\n\nThis will probably require to include a JavaScript engine. That's not something that I'm opposed to, but if so I'd like to be a separate package to avoid increasing the size of the main app. There was an idea to allow external apps to \"hook\" into URLCheck (with the user permission) and I'd like to evaluate that, but can't promise when (and definitely not in the near future)\n\n"
+  },
+  {
+   "author": "cipriancraciun",
+   "assoc": "NONE",
+   "date": "2026-11-09",
+   "body": "> Intent uris are a string representation of an intent. In theory you can write any intent, with arbitrary extras, bundles and data, with just a single string. I need to take a look at this as it will be by far the simplest (for me, maybe not for you) yet powerful approach.\n\nAs long as there is good documentation about how to compose these URIs, I don't see any issue.\n\n----\n\n> > How about adding support for something like URL rewriting rules that can hook into regex groups, and thus transform the URL?\n> \n> What you describe is the pattern checker module. Take a look, you'll like it. It's not incorporated as automations due to some internal flow, but they can also be made automatic.\n\nIndeed, the pattern checker module is quite similar to what I'm describing.\n\nAlthough, I see the \"automations\" as something that runs immediately and (if any rule is matched) preempts any further modules to run, allowing the user to do explicit routing to various applications.  Meanwhile I see the \"modules\" as the normal flow of URL handling, that happens if no \"automations\" matched.\n\nMoreover, in my particular use-case, the pattern checker module doesn't help, because (based on how I believe URLChecker is working), if any automation matches, the pattern checker module doesn't get a change to run.\n\nMeanwhile the automation feature I'm describing is more akin to `sed` `-e 's/../../'` plus the (`T` or `t` modifiers) rules that allow one to really mangle the URL before opening it in an application.\n"
+  },
+  {
+   "author": "TrianguloY",
+   "assoc": "OWNER",
+   "date": "2026-11-14",
+   "body": "> Although, I see the \\\"automations\\\" as something that runs immediately and (if any rule is matched) preempts any further modules to run, allowing the user to do explicit routing to various applications. Meanwhile I see the \\\"modules\\\" as the normal flow of URL handling, that happens if no \\\"automations\\\" matched.\n\nActually...it's the other way around. Modules always run, then automations. If a pattern matches, that will run before automations will.\nThe actual rules and logic is a bit complex due to the multiple iterations that can happen, but a simplification very close to reality is as follows:\n\nEach time a new url is requested:\n1) Every pre-url step of all enabled modules run, in order. This step is for logging things (like the log module) and will always run.\n2) Every on-url step of all enabled modules run, in order. The modules can either ignore the new url or request a modification. This is where the pattern module requests a new url. As soon as a new url is requested the whole process is stopped and starts again from step 1 with the new url (actually there is a limit to avoid infinite recursion, but that's very unusual).\n3) Every post-url step of all enabled modules run, in order. This is mainly for preparing the ui.\n4) Automations run, in order. They can interact with the ui like the user (for example pressing buttons) but can also run some internal commands (like hidden buttons). If pressing a button requests a new url it would be like if the user pressed it."
+  },
+  {
+   "author": "Anarchtism",
+   "assoc": "NONE",
+   "date": "2026-11-20",
+   "body": "I think this feature would be helpful for me. Currently I use this automation:\n```JSON\n{\n  \"Google News to Tasker\": {\n    \"regex\": \"^https://news\\\\.google\\\\.com$\",\n    \"action\": \"open\",\n    \"args\": {\n      \"package\": \"net.dinglisch.android.taskerm\"\n    },\n    \"enabled\": true\n  }\n}\n```\n\nTasker triggers its \"Received Share\" event, but none of the variables it sends to the task contains the URL.\n\n**EDIT:**\nNvm, it's in `%rs_files()`."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "3ekodomo/URLCheck-fork",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "canbcyc/URLCheck",
+   "pushed": "2026-12-03",
+   "commits": 23,
+   "mentions": [],
+   "files": [
+    ".github/diagnose.sh",
+    ".github/workflows/diagnose.yml",
+    ".github/workflows/manual-release.yml",
+    "CLAUDE.md",
+    "app/build.gradle",
+    "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/com/trianguloy/urlchecker/activities/CrashActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/activities/MainActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/activities/ModulesActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/activities/SettingsActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/activities/ShortcutsActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/activities/ThemeActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/ModuleManager.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/companions/InstanceFormat.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/companions/InstanceStore.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/companions/MacroEngine.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/companions/TemplateUtil.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/companions/UrlCodec.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/CodecModule.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/InstancesModule.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/MacrosModule.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/TemplatesModule.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/TextInputModule.java",
+    "app/src/main/java/com/trianguloy/urlchecker/utilities/AndroidSettings.java",
+    "app/src/main/java/com/trianguloy/urlchecker/utilities/CrashReporter.java",
+    "app/src/main/java/com/trianguloy/urlchecker/utilities/ThemeApplier.java",
+    "app/src/main/java/com/trianguloy/urlchecker/utilities/ThemeColors.java",
+    "app/src/main/java/com/trianguloy/urlchecker/utilities/methods/AndroidUtils.java",
+    "app/src/main/res/drawable/backup.xml",
+    "app/src/main/res/drawable/code.xml",
+    "app/src/main/res/drawable/codec.xml",
+    "app/src/main/res/drawable/macro.xml",
+    "app/src/main/res/drawable/palette.xml",
+    "app/src/main/res/drawable/round_border.xml",
+    "app/src/main/res/drawable/swap.xml",
+    "app/src/main/res/layout/activity_about.xml",
+    "app/src/main/res/layout/activity_main.xml",
+    "app/src/main/res/layout/config_codec.xml",
+    "app/src/main/res/layout/config_instances.xml",
+    "app/src/main/res/layout/config_macros.xml",
+    "app/src/main/res/layout/config_module.xml",
+    "app/src/main/res/layout/config_templates.xml",
+    "app/src/main/res/layout/dialog_codec.xml",
+    "app/src/main/res/layout/dialog_instances.xml",
+    "app/src/main/res/layout/dialog_macros.xml",
+    "app/src/main/res/layout/dialog_templates.xml",
+    "app/src/main/res/layout/dialog_text.xml",
+    "app/src/main/res/values-night-v31/colors.xml",
+    "app/src/main/res/values-tr/strings.xml",
+    "app/src/main/res/values-v21/styles.xml",
+    "app/src/main/res/values-v29/styles.xml",
+    "app/src/main/res/values-v31/colors.xml",
+    "app/src/main/res/values-v31/styles.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values/ids.xml",
+    "app/src/main/res/values/strings.xml",
+    "app/src/main/res/xml/shortcuts.xml",
+    "docs/PROJECT_CONTEXT.md"
+   ]
+  },
+  {
+   "fork": "morocoeltopo/URLCheck_Personal",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Daniel-OS01/URLCheck",
+   "pushed": "2026-11-24",
+   "commits": 74,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jivandabeast/URLCheck",
+   "pushed": "2026-11-24",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "app/src/main/java/com/trianguloy/urlchecker/activities/ModulesActivity.java",
+    "app/src/main/java/com/trianguloy/urlchecker/dialogs/MainDialog.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/AModuleData.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/AutomationRules.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/ModuleManager.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/companions/CustomModulesCatalog.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/CustomModule.java",
+    "app/src/main/java/com/trianguloy/urlchecker/modules/list/CustomModulesModule.java",
+    "app/src/main/res/layout/config_custom.xml",
+    "app/src/main/res/layout/config_custom_manager.xml",
+    "app/src/main/res/layout/dialog_custom.xml",
+    "app/src/main/res/values/strings.xml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:47Z"
+}

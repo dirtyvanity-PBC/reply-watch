@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/Redot-Engine/redot-engine/issues/1589",
+ "repo": "Redot-Engine/redot-engine",
+ "number": 1589,
+ "title": "C#] [Export] does not support struct types (GD0102), inconsistent with GDScript struct support",
+ "state": "open",
+ "author": "niokasgami",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Arctis-Fireblight"
+  },
+  {
+   "name": "usability",
+   "by": "Arctis-Fireblight"
+  },
+  {
+   "name": "topic:dotnet",
+   "by": "Arctis-Fireblight"
+  }
+ ],
+ "assignees": [],
+ "body": "### Tested versions\n\nLatest Redot stable build.\n\n### System information\n\nWindow 11\n\n### Issue description\n\nGDScript has support for struct types, but the equivalent C#/Mono side does not — marking a C# struct field with [Export] fails to compile with GD0102. This is inconsistent: both GDScript and C# are first-class scripting languages in Redot, but only one of them can use structs as an exportable grouping of related fields.\n\nExpected: a C# struct should be exportable via [Export], consistent with GDScript's struct support — or, if this is intentionally unsupported, it should be documented clearly as a known C#/Mono limitation rather than failing with a generic \"type not supported\" diagnostic.\n\nActual: the project fails to build entirely, and they say that struct are not supported.\n\n### Steps to reproduce\n\nCreate a C# script with a [Export] field typed as a custom struct.\nAttempt to build the project.\nBuild fails with GD0102.\nMinimal reproduction code:\n\n```cs\n\npublic partial class Test : Node\n{\n    [Export] Stats stats;\n}\n\npublic partial struct Stats\n{\n    public int health;\n    public int maxHealth;\n    public int level;\n    public int maxLevel;\n}\n```\nError output:\n\nGD0102: The type of the exported member 'Test.stats' is not supported\n\n### Minimal reproduction project (MRP)\n\nNot needed just create a new mono project and export the C# struct as a member it will throw an error.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "charlieduzstuf/redot-engine",
+   "pushed": "2026-12-12",
+   "commits": 16,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "guddiji2512-dotcom/redot-engine",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Vlado-VG/redotplusplus",
+   "pushed": "2026-11-28",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MarkMurland/Phantom",
+   "pushed": "2026-11-17",
+   "commits": 12,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:46Z"
+}

@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/TerraformersMC/ModMenu/issues/1127",
+ "repo": "TerraformersMC/ModMenu",
+ "number": 1127,
+ "title": "Game crashes when changing filters",
+ "state": "open",
+ "author": "TRIVAIT-MODS",
+ "assoc": "NONE",
+ "created": "2026-11-11",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Jab125"
+  },
+  {
+   "name": "unverified",
+   "by": "gniftygnome"
+  }
+ ],
+ "assignees": [],
+ "body": "The game crashes after changing the mod load order (the crash occurs at the \"has update\" stage)\n\n```\nCaused by: java.lang.IllegalArgumentException: Scissor at -20, 820 with size 428x80 is out of bounds for render area RenderArea[x=0, y=0, width=1920, height=1080] \n```\n\nFabric, mc 26.3",
+ "comments": [
+  {
+   "author": "gniftygnome",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-11",
+   "body": "Please provide the client log."
+  },
+  {
+   "author": "TRIVAIT-MODS",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "[latest.log](https://github.com/user-attachments/files/34749693/latest.log)\n\n[crash-2026-11-12_17.19.24-client.txt](https://github.com/user-attachments/files/34749667/crash-2026-11-12_17.19.24-client.txt)"
+  },
+  {
+   "author": "gniftygnome",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-15",
+   "body": "I haven't managed to reproduce this, in prod or in dev, scrolling forward or backward through the ordering options, in any of the filter settings.\n\nThe one factor I can't assess is the \"placechunk 1.0.0\" mod.  I suppose this crash has happened in its dev environment.  Given the stack trace is pretty uninformative, I really need to be able to reproduce this to try to fix it.\n\n(It is interesting that iconbuttonsapi is present, since that's based on ModMenu code, but I can't see how it could be directly involved in the crash as described.  It may show that the placechunk mod is doing interesting things with the Minecraft menu system, however.)"
+  },
+  {
+   "author": "TRIVAIT-MODS",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "That’s very strange. I suspect this error only occurs under some highly unusual conditions; [placechunk ](https://github.com/TRIVAIT-MODS/PlaceChunk)contains almost no code that interacts with the user interface. I tested this in a fresh build with only ModMenu installed, and there was no crash even with iconbuttonsapi and placechunk present, the game didn’t crash.\n\nThis is a very specific type of crash! :)"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "sakura-ryoko/ModMenu",
+   "pushed": "2026-12-09",
+   "commits": 18,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Rektroth/ModMenu",
+   "pushed": "2026-11-12",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:47Z"
+}

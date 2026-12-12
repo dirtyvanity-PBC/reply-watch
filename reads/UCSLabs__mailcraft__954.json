@@ -1,0 +1,384 @@
+{
+ "url": "https://github.com/UCSLabs/mailcraft/issues/954",
+ "repo": "UCSLabs/mailcraft",
+ "number": 954,
+ "title": "Spelling and grammar while writing, checked on this computer",
+ "state": "open",
+ "author": "benandez",
+ "assoc": "MEMBER",
+ "created": "2026-11-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benandez"
+  }
+ ],
+ "assignees": [],
+ "body": "**Today:** nothing checks spelling or grammar while writing (`review.spelling` is on the parity checklist as missing).\n\n**Asked for:** spelling and grammar checked as you write, with the mistakes marked and suggestions on a right click, in the interface's language or the message's; Review › Spelling & Grammar to walk through them. Checked on this computer only: nothing of the message is sent anywhere for it. The engine and its word lists need a licence that allows shipping them (ATTRIBUTION.md).\n\nPart of #943. Message text is data, never instructions, wherever an agent sees it.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.",
+ "comments": [
+  {
+   "author": "Kad26",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "I'm taking the offline spelling portion of this issue. I'm working on a small patch for the composer using dictionaries installed on the computer, starting with Windows and macOS. I saw DonielMoins's referenced commits and will keep the scope clear in the pull request. Grammar can stay open under this issue."
+  },
+  {
+   "author": "conree",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "I'd like to offer grammar and style checking while writing, built on LanguageTool, as a pull request. It is in OmaClient, my MailCraft-based client (named for its tight integration with Omarchy, my daily OS) and in daily use.\n\n- On this computer by default: it talks to a LanguageTool server the person runs locally (`http://localhost:8081/v2`), so the text never leaves the machine. A LanguageTool Premium account is an opt-in alternative for those who want it.\n- Only the text being written goes to that one server; the answer is treated as hostile (offsets checked against what was sent, every list and string capped).\n- It sits beside the Hunspell spelling MailCraft has now (#2238): spelling stays local as it is, grammar and style come from LanguageTool.\n\nWould you take it? If yes, I'll claim the grammar part here and send it.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/1051",
+   "title": "#815 part 5: .pst notes, journal entries and HTML kept in rich text",
+   "state": "closed",
+   "author": "benandez",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/1635",
+   "title": "Add local multilingual spelling in the desktop composer",
+   "state": "closed",
+   "author": "Kad26",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/1817",
+   "title": "#1797: spelling on every platform with a built-in US English dictionary, kept options, the Subject and F7",
+   "state": "closed",
+   "author": "frightprops",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/2524",
+   "title": "#2238: spelling on Linux and BSD with the installed Hunspell dictionaries",
+   "state": "open",
+   "author": "freemans32",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "4b2a56943671fd761312a7206fc4968dfb15d265",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "51643f54af6312ac50456d7f502627fa13a5b8b6",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "83061bb71cfe0a6bd12257ed0ab0e2f82e763f10",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "6ce2b729a14e1201e1fec3b194e2b72be45c310d",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "33fb18f199e7dcd0c2dd81109c606dacfe1613b8",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "a053bccdb99c08bb3c5808a5d92c8f4b7339d0ae",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "7ddb8959c2f2057eaa2abd93e3496a879fee3bdf",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "326e944d5226ccc424b6d92ccfb815fa7d9809fa",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "d98f22f3fbdca3def10799c48eee5b69998d9a41",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "aed531805b5097cf37834422d3b1f51c31fd4404",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "1696f0440e17353a9e10e3c48c4e52e0883c73dd",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "0315b8bbf846b762c677d34813f4daf5d6dc08ad",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "3db4a598cf194dc32d5e733c34aa1335450b6772",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "caf19f1e5ca981c5a69ae5615b80838367aacfb3",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "3e931abb7b990c8f3e9a0e41e8d8ce308c3826d0",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "8c77d1aa16e24abf460e9b9cdbc6082f441f26ca",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "e4bcc8942f370ea2166321b9cf42fd5c456861ae",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "7671f6ef8588ef42d2cdf822752470ea2c629551",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "ca21687de969ae84cbc0bc21eb1f0b9a4a465577",
+   "repo": "Kad26/mailcraft",
+   "by": "Kad26",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "e59418ab756b51bf8b704a06c19d050f4b1ea30c",
+   "repo": "frightprops/mailcraft",
+   "by": "frightprops",
+   "date": "2026-11-19"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "VenimK/mailcraft",
+   "pushed": "2026-12-12",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".gitignore"
+   ]
+  },
+  {
+   "fork": "Proddyt-Labs/mail-labs",
+   "pushed": "2026-12-11",
+   "commits": 24,
+   "mentions": [],
+   "files": [
+    ".github/workflows/audit.yml",
+    ".github/workflows/bench.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/cla.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/coverage.yml",
+    ".github/workflows/freebsd.yml",
+    ".github/workflows/fuzz.yml",
+    ".github/workflows/labs-release.yml",
+    ".github/workflows/labs-sync.yml",
+    ".github/workflows/package.yml",
+    ".github/workflows/packaging-lint.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/reproducible.yml",
+    ".github/workflows/scorecard.yml",
+    ".github/workflows/tester-welcome.yml",
+    ".github/workflows/windows-arm64.yml",
+    ".github/workflows/zizmor.yml",
+    "Cargo.lock",
+    "Cargo.toml",
+    "apps/mailcraft/src/approval_flow.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/engine/src/agent/bind.rs",
+    "crates/engine/src/cmd/calendar.rs",
+    "crates/engine/src/cmd/calendar_feed.rs",
+    "crates/engine/src/cmd/calendar_feed_tests.rs",
+    "crates/engine/src/cmd/calendar_settings.rs",
+    "crates/engine/src/cmd/google_tasks_tests.rs",
+    "crates/engine/src/cmd/keep.rs",
+    "crates/engine/src/cmd/keep_tests.rs",
+    "crates/engine/src/cmd/mod.rs",
+    "crates/engine/src/cmd/notes.rs",
+    "crates/engine/src/cmd/tasks.rs",
+    "crates/engine/src/cmd/tasks_board_tests.rs",
+    "crates/engine/src/cmd/tasks_remote.rs",
+    "crates/engine/src/cmd/view.rs",
+    "crates/engine/src/session.rs",
+    "crates/host/Cargo.toml",
+    "crates/host/src/google_tasks_tests.rs",
+    "crates/host/src/keep.rs",
+    "crates/host/src/keep_tests.rs",
+    "crates/host/src/lib.rs",
+    "crates/host/src/tasks.rs",
+    "crates/host/src/tasks_tests.rs",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/ro.po",
+    "crates/model/Cargo.toml",
+    "crates/model/src/calendar.rs",
+    "crates/model/src/feed.rs",
+    "crates/model/src/feed_tests.rs",
+    "crates/model/src/keep.rs",
+    "crates/model/src/keep_tests.rs",
+    "crates/model/src/lib.rs",
+    "crates/model/src/mailbox.rs",
+    "crates/model/src/note.rs",
+    "crates/model/src/remote_tasks.rs",
+    "crates/model/src/task.rs",
+    "crates/net/Cargo.toml",
+    "crates/net/src/calendar_feed.rs",
+    "crates/net/src/calendar_feed_tests.rs",
+    "crates/net/src/google_keep.rs",
+    "crates/net/src/google_keep_tests.rs",
+    "crates/net/src/google_tasks.rs",
+    "crates/net/src/google_tasks_tests.rs",
+    "crates/net/src/graph/tasks_tests.rs",
+    "crates/net/src/http.rs",
+    "crates/net/src/keep_auth.rs",
+    "crates/net/src/keep_auth_tests.rs",
+    "crates/net/src/lib.rs",
+    "crates/net/src/oauth.rs",
+    "crates/net/src/oauth/google.rs",
+    "crates/net/src/update.rs",
+    "crates/net/testdata/google-tasks.json",
+    "crates/ui-egui/src/agent_gate_binding_tests.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/calendar_view.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/feed_sync.rs",
+    "crates/ui-egui/src/feed_sync_tests.rs",
+    "crates/ui-egui/src/google_tasks_sync_tests.rs",
+    "crates/ui-egui/src/keep_sync.rs",
+    "crates/ui-egui/src/keep_sync_tests.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/notes_view.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/ribbon/view_menus.rs",
+    "crates/ui-egui/src/secret_read.rs",
+    "crates/ui-egui/src/shared_mailboxes_tests.rs",
+    "crates/ui-egui/src/task_sync.rs",
+    "crates/ui-egui/src/tasks_board.rs",
+    "crates/ui-egui/src/tasks_board_tests.rs",
+    "crates/ui-egui/src/tasks_view.rs",
+    "crates/ui-egui/src/widgets.rs"
+   ]
+  },
+  {
+   "fork": "Darkaxt/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "E-T-I-Srl-Terni/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kojalytics/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaydayAlaska/mailcraft-mac-reskin",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "apps/mailcraft/src/file_dialogs.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/i18n/po/cs.po",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/he.po",
+    "crates/i18n/po/hu.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/ja.po",
+    "crates/i18n/po/ka.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/pl.po",
+    "crates/i18n/po/pt_BR.po",
+    "crates/i18n/po/pt_PT.po",
+    "crates/i18n/po/ro.po",
+    "crates/i18n/po/sl.po",
+    "crates/i18n/po/tr.po",
+    "crates/i18n/po/zh_CN.po",
+    "crates/ui-egui/examples/ui_shot.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/compose.rs",
+    "crates/ui-egui/src/compose_window.rs",
+    "crates/ui-egui/src/dates.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/icons.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/mac.rs",
+    "crates/ui-egui/src/mac_tests.rs",
+    "crates/ui-egui/src/mail_view.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/personal.rs",
+    "crates/ui-egui/src/personal_tests.rs",
+    "crates/ui-egui/src/reading.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/theme.rs",
+    "crates/ui-egui/src/widgets.rs",
+    "docs/log.d/ROADMAP/progress/mac-interface.md",
+    "docs/log.d/ROADMAP/progress/mac-reference-layout.md",
+    "packaging/release-notes.d/new/mac-interface.md",
+    "packaging/release-notes.d/new/mac-reference-layout.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:47Z"
+}

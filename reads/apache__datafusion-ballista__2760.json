@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/apache/datafusion-ballista/issues/2760",
+ "repo": "apache/datafusion-ballista",
+ "number": 2760,
+ "title": "AQE research: size output files for writes with a rebalance step (REBALANCE analog)",
+ "state": "open",
+ "author": "andygrove",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "andygrove"
+  }
+ ],
+ "assignees": [],
+ "body": "> **This is a research task.** Spark AQE is the reference point for the problem, not for the solution. Ballista has different constraints than Spark (DataFusion operators, stage-at-a-time replanning, no external shuffle service, partition-count-sensitive operators), so we may not want to copy how Spark does this. The first deliverable is a write-up of whether and how to do it here, ideally with a measurement showing the gain, before any implementation.\n\n## Problem\n\nSpark AQE also adapts the *output* of a query. The `REBALANCE` hint inserts a `RebalancePartitions` exchange before a write, and `OptimizeSkewInRebalancePartitions` then splits skewed partitions and coalesces small ones (`CoalesceShufflePartitions` handles the latter). The point is the size of the files that get written: not many tiny files from over-partitioned stages, and not one huge file from a skewed key.\n\nBallista can run `CopyTo` write plans, and Iceberg writes are planned in #2174. The number and size of files written follows the final stage's partition count. That is `target_partitions` after any coalescing, whatever the data volume or skew. A small result produces `target_partitions` small files, and a skewed one produces a few large files.\n\n## Questions to answer\n\n- Is file sizing a problem users actually hit with Ballista writes? Check what a small and a skewed `CREATE TABLE AS` / `COPY` produce today.\n- If so, what is the right shape: a SQL-visible hint, an automatic final-stage rebalance before a write sink, or a writer that rolls files by size?\n- Should the write sink (an extension node) declare that it tolerates a changed partition count? See #2728 for the same question for coalescing.\n- Does Iceberg's writer already own this (target file size) so Ballista need only avoid getting in its way?\n\n## Related\n\n- #2728, #2174, #2622\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:49Z"
+}
