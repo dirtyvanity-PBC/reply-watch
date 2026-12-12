@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/atuinsh/atuin/issues/4874",
+ "repo": "atuinsh/atuin",
+ "number": 4874,
+ "title": "Hackable Lua Config",
+ "state": "open",
+ "author": "markovejnovic",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "type:feature",
+   "by": "taylordotfish"
+  }
+ ],
+ "assignees": [],
+ "body": "As Atuin has grown, we have seen a significant growth `config.toml` complexity. Many configuration fields have behavior that's only relevant when other flags are enabled, some flags only serve to configure a specific mode in Atuin (eg. [`inline_height_shell_up_key_binding`](https://docs.atuin.sh/latest/configuration/config/#inline_height_shell_up_key_binding) and Atuin often gets feature requests that add yet more flags.\n\nWe strongly believe that Atuin has too many configuration flags and that their behavior is not immediately obvious. Atuin is yours to hack and configure, but we also cannot keep maintaining `config.toml` as it is now.\n\nWe are now proposing a new `lua`-based configuration file that allows you to program Atuin to fit your needs better. Similar to how you can configure `nvim` with lua, or `vim` with vimscript, we want to give you mechanisms to further tailor Atuin to your use-case.\n\nOur goal is to trim down the total number of `config.toml` flags and replace the plugin points with lua functions that you can program to work in a way that makes sense for you.\n\n## Example\n\n```toml\nfilter_mode = \"host\"\nfilter_mode_shell_up_key_binding = \"session\"\n```\n\nwould be replaced with something like\n\n```lua\natuin.on_open = function (i)\n  if i.trigger == \"recent-lookup\" then\n    i.window.filter_mode = \"session\"\n  else\n    i.window.filter_mode = \"host\"\n  end\nend)\n```\n\nThe exact shape of this API is relatively unclear (I am still exploring), but I would like to give you as many flexible pluggable facilities as possible.\n\n## Migration Path\n\nThis is a Herculean effort with a huge amount of migration risk. We plan on creating an automated migration script, as part of an Atuin release, that will migrate your existing `config.toml` to the new `config.lua`.\n\n# Challenges\n\n## Versioning\n\nOne of the most difficult things we've had with `config.toml` is how difficult it is to version. Our goal is to version the `config.lua` through an\n\n```lua\natuin.config.version = \"...\"\n```\n\nfield, enabling us to detect old versions and automatically migrate your `config.lua` as you update atuin.\n\n## Dynamic `config.lua` updates\n\nWhen updating `config.toml`, we've experienced the following difficulties:\n\n- **Preserving style**. When changing a field\n  ```toml\n  [section]\n  field_1 = \"foobar\" # Your comment\n  ```\n\n  we wanted to make sure that we'd never re-order sections, nor remove comments. In other words, if we wanted to tweak the config field, this is what the reslting output should be:\n\n  ```toml\n  [section]\n  field_1 = \"<atuin-update-set-this-field>\" # Your comment\n  ```\n\n  With lua, this problem becomes exponentially more difficult. Consider this\n\n  ```lua\n  if system == \"macos\" then\n    atuin.section.field_1 = \"your-value\"\n  else\n    atuin.section.field_1 = \"your-value-2\"\n  end\n  ```\n\n  Atuin now needs to solve a reachability problem. Is there a code path that reaches `atuin.section.field_1`? How do we handle this during static analysis? What if some of these fields are defined in functions?\n\n  We've got two options here:\n    * Automatic migrations become impossible. This kind of sucks, since we want to ship the best out-of-the-box UX we can, and that might mean patching your `config.lua`.\n    * Implementing a static analyzer. The idea here is to walk your AST, understand the semantics, and hotfix and patch your `config.lua` to an updated version. **Note this is not generally solvable.** However, it can be solved for most users, and may not involve massive amounts of work.\n\n## Feedback\n\nWe're looking for feedback from the community. As part of this effort, what would you like to see? This is going to be a massive shift in extending atuin and giving you the powers to tweak and configure atuin to be a tool you can tailor for yourself and we want to make sure that we build a platform that will truly enable this for you.\n\n## Target Issues/PRs\n\nWe are tracking issues we believe a hackable Lua config could replace here:\n\n- [ ] #2851 \n- [ ] #2933 \n- [ ] #3015 \n- [ ] #3038 \n- [ ] #3322 \n- [ ] #3508 \n- [ ] #3559 \n- [ ] #3969 \n- [ ] #3987 \n- [ ] #4021 \n- [ ] #4067 \n- [ ] #4290\n- [ ] #4308 \n- [ ] #4335 \n- [ ] #4499 \n- [ ] #4509 \n- [ ] #4591 \n- [ ] #4632\n\n(likely more I missed, happy to add if the community finds more)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:49Z"
+}

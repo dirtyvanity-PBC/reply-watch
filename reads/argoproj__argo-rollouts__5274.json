@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/argoproj/argo-rollouts/issues/5274",
+ "repo": "argoproj/argo-rollouts",
+ "number": 5274,
+ "title": "Add status.terminatingReplicas for parity with Kubernetes 1.35 Deployments",
+ "state": "open",
+ "author": "kamalmarhubi",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kamalmarhubi"
+  }
+ ],
+ "assignees": [],
+ "body": "# Summary\n\nThe DeploymentReplicaSetTerminatingReplicas feature gate graduated to beta in 1.35. This adds a new `terminatingReplicas` field to `status` for both ReplicaSet and Deployment, [documented as](https://pkg.go.dev/k8s.io/api/apps/v1#DeploymentStatus.TerminatingReplicas):\n\n> Total number of terminating pods targeted by this deployment. Terminating pods have a non-null `.metadata.deletionTimestamp` and have not yet reached the Failed or Succeeded `.status.phase`.\n\nAdd this field with equivalent semantics to Rollout.\n\n# Use Cases\n\nRight now, terminating replicas can still exist even when a Rollout's status reports Completed=True. This means that there's no way to be certain from the Rollout's status that no old versions of code are still running. This can be important, eg, when coordinating a backwards incompatible database schema change. The change is only safe once all running pods are updated.\n\nIt's possible to enumerate the pods ourselves, which we do, but given there's now a status field for this in upstream Kubernetes, it seems pretty reasonable to add it to Argo Rollouts as well.\n\n---\n<!-- Issue Author: Don't delete this message to encourage other users to support your issue! -->\n**Message from the maintainers**:\n\nNeed this enhancement? Give it a 👍. We prioritize the issues with the most 👍.\n",
+ "comments": [
+  {
+   "author": "kamalmarhubi",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "By the way, I'm open to contributing a PR for this!"
+  },
+  {
+   "author": "zachaller",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "this would come in via bumps to k8s libs, fyi"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:48Z"
+}

@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/aws/aws-lambda-dotnet/issues/2629",
+ "repo": "aws/aws-lambda-dotnet",
+ "number": 2629,
+ "title": "Durable execution: add the telemetry exporter plugin",
+ "state": "open",
+ "author": "hln33",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "dscpinheiro"
+  },
+  {
+   "name": "durable-functions",
+   "by": "dscpinheiro"
+  }
+ ],
+ "assignees": [],
+ "body": "Add a telemetry exporter plugin for `Amazon.Lambda.DurableExecution`, as in the JavaScript, Python and Java durable execution SDKs.\n\n## What to add\n\nA new package, for example `Amazon.Lambda.DurableExecution.Telemetry`, built on the instrumentation plugin API of #2611.\n\n- The plugin builds one cumulative record per execution: identity, status, timing, input, output, error, and the list of operations.\n- The record follows schema version `1.0`, the same schema the other three SDKs emit. So one consumer can read records from functions in any of these languages.\n- The plugin sends the record to one or more exporters. An `ITelemetryExporter` interface lets customers write their own.\n- Configuration, as in the other SDKs: sampling rate, emit mode (on complete, on change, on failure), operation detail (top level or full tree), and content options for input, output, errors and per-operation overrides.\n- Each exporter has a maximum record size. The plugin truncates a larger record before export and marks what it dropped.\n- The 13 built-in exporters of the Java package:\n\n  | Exporter | Destination |\n  |---|---|\n  | Lambda log | The function's log group, through stdout |\n  | CloudWatch Logs | Any log group |\n  | S3 | One object per execution |\n  | DynamoDB | One item per record or per execution |\n  | Aurora | One row per execution, through the RDS Data API |\n  | Redshift | One row per execution, through the Redshift Data API |\n  | OpenSearch | One document per execution |\n  | Firehose | One NDJSON record |\n  | EventBridge | One event |\n  | SQS | One message |\n  | OTel | One OTLP/HTTP JSON log record |\n  | HTTP | POST or PUT JSON to a URL |\n  | File | NDJSON or JSON files in a directory |\n\n- An exporter that needs an AWS SDK client should not force that dependency on customers who do not use it.\n- The package should work with trimming and Native AOT, as the core package does.\n\n## Why\n\nThe OpenTelemetry plugin (#2612) already reports execution status, timing, and each operation as spans. The telemetry exporter differs in three ways:\n\n1. **Payloads.** The record can include the execution input, the output, and selected step results. The spans of #2612 carry none of them.\n2. **Shape.** The exporter writes one document per execution that holds every fact. With traces, the same facts are split across many spans, and a consumer must query the trace backend and assemble them.\n3. **Destination.** The record goes to a store the customer queries directly, such as a DynamoDB item or an Aurora row. Spans go to a trace backend.\n\nThe two plugins are independent. A customer can register both.\n\nCustomers who run durable functions in several languages get the same record from each.\n\n## Depends on\n\n- #2611, the instrumentation plugin API.\n\n## References\n\n- JavaScript: [packages/aws-durable-execution-sdk-js-telemetry-exporter](https://github.com/aws/aws-durable-execution-sdk-js/tree/3fe0ac067aa2b7b288130028cac892a161dcf598/packages/aws-durable-execution-sdk-js-telemetry-exporter) ([README with the record schema](https://github.com/aws/aws-durable-execution-sdk-js/blob/3fe0ac067aa2b7b288130028cac892a161dcf598/packages/aws-durable-execution-sdk-js-telemetry-exporter/README.md))\n- Python: [packages/aws-durable-execution-sdk-python-telemetry-exporter](https://github.com/aws/aws-durable-execution-sdk-python/tree/ba7b153dd8e61d122ca7ae666c7d57e714d3ab67/packages/aws-durable-execution-sdk-python-telemetry-exporter)\n- Java: [telemetry-exporter](https://github.com/aws/aws-durable-execution-sdk-java/tree/92797d2048c78e0cfdaade5cc719f8c245768a22/telemetry-exporter) ([README with the exporter table](https://github.com/aws/aws-durable-execution-sdk-java/blob/92797d2048c78e0cfdaade5cc719f8c245768a22/telemetry-exporter/README.md))\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:50Z"
+}

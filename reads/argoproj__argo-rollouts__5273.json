@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/argoproj/argo-rollouts/issues/5273",
+ "repo": "argoproj/argo-rollouts",
+ "number": 5273,
+ "title": "Status condition parity with metav1.Condition: add observedGeneration",
+ "state": "open",
+ "author": "kamalmarhubi",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kamalmarhubi"
+  }
+ ],
+ "assignees": [],
+ "body": "# Summary\n\nCurrently Argo Rollouts has custom condition types `RolloutCondition` and `ExperimentCondition`. They both have all the fields from `metav1.Condition` except for `observedGeneration`.\n\nAdd that field to Argo Rollouts' condition types, and make the controller update it every time it evaluates a condition against a new generation, regardless of whether or not the condition changed.\n\n# Use Cases\n\nWhen writing a custom controller that processes Argo's own status conditions, it's currently not possible to know that they reflect the object's current `metadata.generation`.\n\nThe condition-level `lastUpdateTime` is almost a proxy, but I think it's not updated when status and reason don't change. That makes it closer to \"last time something changed in this condition\" than \"this condition is up-to-date as of\".\n\n---\n<!-- Issue Author: Don't delete this message to encourage other users to support your issue! -->\n**Message from the maintainers**:\n\nNeed this enhancement? Give it a 👍. We prioritize the issues with the most 👍.\n",
+ "comments": [
+  {
+   "author": "ParthSabhadiya",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Hi, I'd like to pick this up if the maintainers are fine with the direction.\n\nPlan: add an optional `observedGeneration` (int64) field to both `RolloutCondition` and `ExperimentCondition`, regenerate the CRDs/protos/clients, and have the controller stamp it from `metadata.generation` every time it evaluates a condition, including when status and reason stay the same (today `SetRolloutCondition` / `SetExperimentCondition` leave an unchanged condition alone, so that path needs to update just the generation). I'll add unit tests for both condition helpers and the rollout/experiment reconcile paths.\n\nDoes that match what you'd want, or would you rather move these types to `metav1.Condition` instead?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/argoproj/argo-rollouts/pull/5297",
+   "title": "feat(controller): add observedGeneration to Rollout conditions. Refs #5273",
+   "state": "open",
+   "author": "ParthSabhadiya",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "ParthSabhadiya"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:48Z"
+}

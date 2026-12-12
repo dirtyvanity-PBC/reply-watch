@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/arc53/DocsGPT/issues/3395",
+ "repo": "arc53/DocsGPT",
+ "number": 3395,
+ "title": "🚀 Feature: Run independent tool calls in parallel",
+ "state": "open",
+ "author": "pabik",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pabik"
+  },
+  {
+   "name": "frontend",
+   "by": "arc53-machine"
+  },
+  {
+   "name": "backend",
+   "by": "pabik"
+  }
+ ],
+ "assignees": [],
+ "body": "### 🔖 Feature description\n\nWhen a model asks for several tool calls in one turn, run the independent ones at the same time instead of one after another.\n\n### 🎤 Why is this feature needed ?\n\nToday DocsGPT runs every tool call in a turn in sequence. An agent that searches three sources, or fetches three web pages, waits for each call to finish before starting the next, so the answer takes as long as all the calls added together.\n\n### ✌️ How do you aim to achieve this?\n\n- Calls returned together in one model turn run concurrently, with a configurable limit on how many run at once.\n- Results go back to the model in the same order as the calls, so the conversation stays deterministic.\n- One failing call does not cancel the others; its error is returned as that call's result.\n- Tools that need user approval still wait for approval; calls that don't need it are not blocked by them.\n- The tool steps shown in the chat stay readable while several calls are running.\n\n### 🔄️ Additional Information\n\nSome tools may not be safe to run side by side (for example two calls that write to the same place). It should be possible to mark a tool as sequential-only.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:47Z"
+}

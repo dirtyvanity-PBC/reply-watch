@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/apache/opendal/issues/9713",
+ "repo": "apache/opendal",
+ "number": 9713,
+ "title": "new feature: support resumable multipart upload",
+ "state": "open",
+ "author": "dentiny",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "dentiny"
+  },
+  {
+   "name": "core",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nHi team, I'm migrating tens of PiB of data between cloud vendors; considering the network environment is super unreliable (network link often down, several hundreds of milliseconds RTT latency), resumable multipart upload is a necessity for me, otherwise I cannot make progress on large objects.\n\n### Problem and Solution\n\nFor S3 compatible storage,\n- OpenDAL should expose (or, at least, logging) upload id so it could be passed down to `MultipartWriter`\n- `MultipartWriter` should take an optional upload id -- `ListParts` should be exposed as well\n\n### Additional Context\n\n_No response_\n\n### Are you willing to contribute to the development of this feature?\n\n- [ ] Yes, I am willing to contribute to the development of this feature.",
+ "comments": [
+  {
+   "author": "Xuanwo",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "*AI-generated response.*\n\n@dentiny, does the transfer worker stay alive during a link outage, or do you need a new process to pick up an unfinished object? The distinction matters because OpenDAL’s S3 writer keeps the upload ID and completed part records in memory. A new `Writer` cannot reopen that upload or call `ListParts`, even if you have the ID from a log.\n\nIf you need to resume the same object after a restart today, you can keep reading the source through OpenDAL and use an S3 SDK for the destination. Persist the upload ID and each acknowledged part’s number and ETag so the next worker can continue the session.\n\nThe restart case is worth tracking here. The earlier design discussion explains why OpenDAL keeps S3 multipart details inside the writer and leaves room for a portable way to resume a write. https://github.com/apache/opendal/discussions/5875#discussioncomment-12613274\n"
+  },
+  {
+   "author": "dentiny",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Hi @Xuanwo , thanks for the quick reply!\n\n> does the transfer worker stay alive during a link outage, or do you need a new process to pick up an unfinished object? \n\nFor my scenario, I need a new process to restart and continue the unfinished transfer.\n\n> Persist the upload ID and each acknowledged part’s number and ETag so the next worker can continue the session.\n\nYes, since OpenDAL doesn't provide such functionality, I'm using s3 SDK primitive API to workaround for now, but think it's a good feature to have :)\n"
+  },
+  {
+   "author": "Xuanwo",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "*Posted with AI assistance under @Xuanwo's direction.*\n\n@dentiny, we drafted a design proposal covering portable cross-process resumption for both `Write` (contiguous-prefix resumption across S3/OSS/COS/OBS/TOS, GCS, and Azure Blob) and `List` via an opaque `resume_token`:\n\nhttps://github.com/apache/opendal/discussions/9761\n\nCould you take a look and share your feedback on whether this API fits your multi-PiB cross-cloud migration workflow?"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:46Z"
+}

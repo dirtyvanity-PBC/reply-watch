@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/apache/dubbo-go/issues/3950",
+ "repo": "apache/dubbo-go",
+ "number": 3950,
+ "title": "[Feature] 完善 Dubbo-Go 压测场景，增加 AI 流式推理 benchmark，并在 main 更新后自动生成报告",
+ "state": "open",
+ "author": "Alanxtl",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "✏️ Feature",
+   "by": "Alanxtl"
+  },
+  {
+   "name": "3.3.3",
+   "by": "Alanxtl"
+  }
+ ],
+ "assignees": [],
+ "body": "### What problem would this solve?\n\n### 背景\n\n#3485 引入了 Dubbo-Go、Dubbo-Java 和 gRPC 的 benchmark。目前默认脚本在本机运行 unary echo，覆盖 4 种请求大小，并发度为 50 和 100。这组测试可以比较相同条件下的吞吐和延迟，但每个压测 worker 都要等上一个请求返回才会发下一个。服务变慢时，发压速度也会下降，因此仅凭这组结果，很难判断持续流量下从何时开始排队，以及客户端和服务端哪一侧先达到瓶颈。\n现有压测脚本\nhttps://github.com/apache/dubbo-go/blob/2b68845f61459afefcaa86a7e20c60d0e293dcba/tools/benchmark/scripts/run_all.sh#L90-L95\n[压测引擎](https://github.com/apache/dubbo-go/blob/2b68845f61459afefcaa86a7e20c60d0e293dcba/tools/benchmark/client/engine/engine.go)\n\n### 建议改进\n\n- [ ] **评估现有场景能否反映真实业务压力。** 保留 unary echo 作为基线，选取至少一种有实际业务依据的请求大小分布和流量模式，说明参数来源。逐步提高请求到达速率，记录目标 QPS、实际完成 QPS、P99 和错误率。在吞吐不再增长或 P99 明显上升的位置，分别采集客户端和服务端的性能数据，给出一个可复现的瓶颈定位案例。\n\n- [ ] **增加 AI 流式推理场景。** 模拟客户端通过 Triple 发送一次 prompt，服务端按可配置的间隔持续返回多个小数据块。现有 `stream_ab` 已覆盖单条流传输多条消息的写缓冲对比，可以在此基础上补充推理场景更关心的指标：客户端多久收到首个数据块、后续数据块的到达间隔（P50/P99），以及并发增加后每秒能完成多少条流。加入慢客户端场景，观察它是否影响其他正常读取的请求。使用本地模拟服务，让开发者和 CI 都能复现。[现有流式 benchmark](https://github.com/apache/dubbo-go/blob/2b68845f61459afefcaa86a7e20c60d0e293dcba/tools/benchmark/stream_ab/main.go#L18-L30)\n\n- [ ] **在每次 `main` 更新后自动运行并生成报告。** 通过 GitHub Actions 的 `push` 事件监听 `main`，每次运行一组耗时可控的核心场景，至少包含 unary 基线和 AI 流式推理。完成后在 Actions 摘要中展示本次结果及其与上一次可比运行的差异，附上提交 SHA、Go 版本、runner 信息、场景参数和原始 JSON。某个预期场景缺少结果时，在摘要中明确标出。较耗时的完整矩阵可以每周运行一次，同时支持手动触发。\n",
+ "comments": [
+  {
+   "author": "Alanxtl",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "cc @AsperforMias @lizining1231 help evaluate this"
+  },
+  {
+   "author": "AsperforMias",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "有个问题，我们现在的main更新频率一般是什么样来着？因为平时我们基本都是pr dev branch的，我不确定我们一般是发版前再合一堆dev diff进main还是偶尔合一下dev进main。因为github有ci排队和三十分钟超时fail，如果在main merge ci上做自动bench报告，dev合入main的频率太高有可能ci排队时间跟不上（）\n\n然后这里需要等一下 #3914 ，慢客户端场景依赖新功能"
+  },
+  {
+   "author": "Alanxtl",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "> 有个问题，我们现在的main更新频率一般是什么样来着？因为平时我们基本都是pr dev branch的，我不确定我们一般是发版前再合一堆dev diff进main还是偶尔合一下dev进main。因为github有ci排队和三十分钟超时fail，如果在main merge ci上做自动bench报告，dev合入main的频率太高有可能ci排队时间跟不上（）\n> \n> 然后这里需要等一下 [#3914](https://github.com/apache/dubbo-go/pull/3914) ，慢客户端场景依赖新功能\n\n没什么硬性的时机，就是每隔一段时间就合一下"
+  },
+  {
+   "author": "AsperforMias",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "设计bench集中，晚些要走几次压测，比较慢，小mac的核心数比较少咳咳（）"
+  },
+  {
+   "author": "AsperforMias",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "设计方案如下，按三个 PR 依次推进。\n\n### 1. 开环压测与瓶颈定位\n\n现有引擎是闭环：worker 等上一个请求返回再发下一个，服务变慢时发压同步变慢，排队被掩盖。另外 `MetricsCollector` 每次记录都抢同一把锁，高并发下压测客户端自身先成为瓶颈；`config.yaml` 解析后即被丢弃，请求超时固定为 30s。\n\n- 新增开环引擎：按目标速率（泊松或匀速）调度，`--max-inflight` 个 worker 从等长队列取任务，队列满时记为 dropped。延迟从入队时刻计算，等待 worker 的时间计入延迟；调度器相对计划的迟到单独记为 `dispatch_lag`（派发延迟），P50 上升代表客户端自身达到上限。\n- 统计改为每个 worker 独立分片，测量结束后合并；成功与失败分开统计，QPS 以测量窗口为分母。\n- 阶梯加压 `--load ramp`：每档记录目标 QPS、实际调度速率、实际完成 QPS、P99、错误率、dropped、两侧 CPU 核数、GOMAXPROCS 和 Go 调度器延迟 P99。容量拐点：实际完成 QPS 低于实际调度速率的 95%、错误率高于 1%、派发延迟 P50 高于 1ms，满足其一即饱和，需随后一档确认，阶梯在此结束。延迟拐点单独记录：P99 超过第一档 2 倍且高出 1ms。CI 实测中 P99 在服务端 CPU 约 50% 时就已翻倍，远早于吞吐饱和，所以延迟拐点只作记录，阶梯继续加压。\n- 拐点确认后，以拐点和前一档速率各重跑一次，采集客户端和服务端 CPU profile。每档给出 `client / server / both / host / neither` 判定，依据是两侧 CPU 占用相对 GOMAXPROCS 的比例和派发延迟；两侧共用整机 CPU 并用满时判为 `host`。\n- 服务端新增 `--pprof`，同时暴露 pprof 和运行时指标，另有 `--mutex-profile-fraction` / `--block-profile-rate` 用于排查锁竞争；`run_ramp.sh` 在 Linux 上用 taskset 按物理核把服务端和客户端分开，超线程留在同一侧。\n- 请求大小分布取自 SOSP'23《A Cloud-Scale Characterization of Remote Procedure Calls》第 2.5 节对 Google 线上 RPC 的统计：请求中位数 1530 B、P90 11.8 KB、P99 196 KB，响应中位数 315 B、P90 10 KB、P99 563 KB。`BenchmarkRequest` 增加 `response_size`，服务端按需返回指定大小；`--payload-dist` / `--response-dist` 支持预设和自定义分位锚点。\n\n<img width=\"760\" alt=\"google-rpc-2023 请求与响应大小分布\" src=\"https://github.com/user-attachments/assets/0b92080c-a317-4c7b-96d4-05652d8c209c\" />\n\nfork 上的验证结果（`ubuntu-latest`，服务端与客户端各占一个物理核，unary 1KiB）：dubbo-go 容量拐点在 8000 QPS，瓶颈在服务端 CPU；grpc-go 在 50000 QPS，两侧 CPU 都在 74% 左右。服务端 profile 显示，配置 `compression=none` 时 dubbo-go 仍有 46% 的 CPU 花在 gzip 上：Triple 在客户端声明接受 gzip 时会压缩 512 B 及以上的响应，dubbo-go 客户端始终声明 gzip，而压测工具的 `compression` 参数在框架中处于失效状态。PR1 让服务端在 `--compression none` 时真正关闭响应压缩，之后 dubbo-go 的拐点升到 22000 QPS，瓶颈转到客户端（CPU 1.92/2）；按论文分布的场景从 3000 升到 19000 QPS。框架默认行为另开 issue 讨论。\n\n<img width=\"900\" alt=\"开环阶梯加压：实际 QPS 与 P99 延迟\" src=\"https://github.com/user-attachments/assets/842595f6-4bf5-41a6-b159-ddd6319506d5\" />\n\n### 2. AI 流式推理场景\n\n- proto 新增 `rpc Generate(GenerateRequest) returns (stream GenerateChunk)`，请求携带首块延迟、块数、块大小、块间隔，服务端按绝对时间表发块，块内带发送时间戳。dubbo-go 与 grpc-go 两个服务端都实现，便于对照。\n- 指标：TTFT 及扣除首块延迟后的框架开销、块间隔 P50/P99 及与配置间隔的偏差、`chunk_lag`（接收时间减发送时间）、每秒完成流数、流时长拉伸比、服务端 goroutine 和 RSS。\n- 慢客户端放在独立进程。Go HTTP/2 客户端默认每流接收窗口 4MB，短流数据量填满窗口之前服务端 `Send` 始终畅通，所以慢客户端通过 `http.HTTP2Config.MaxReceiveBufferPerStream` 把窗口降到 64KB 级别，或让单流数据量超过 4MB。对照矩阵为慢客户端数量 × `stream-send-timeout` 开关，观察正常客户端的 TTFT、块间隔 P99，以及服务端 goroutine 在超时后能否回落。\n\n### 3. main 更新后自动报告\n\n调研结论：\n\n- ASF 对 `actions/*`、`github/*`、`apache/*` 直接放行，其余 action 需在 `apache/infrastructure-actions` 白名单内并锁定 SHA。`benchmark-action/github-action-benchmark` 在白名单内，旧版本在新版本获批 3 个月后失效。\n- 公开仓库标准 runner 为 4 vCPU / 16GB（x64 和 arm64 相同）。CPU 型号随机分配：`ubuntu-latest` 出现过 EPYC 7763、EPYC 9V74、Xeon 8573C、Xeon 6975P-C 等，同型号之间也有明显波动；`ubuntu-24.04-arm` 在 fork 上实测同一次运行内分到了 Neoverse-N2 和 Neoverse-V3 两种。跨运行对比的数据只有同型号可比。\n- 过去 9 个月 main 共 push 30 次，约每周一次，排队压力很小。\n\n方案：\n\n- 新增 `benchmark.yml`：`push: main` 跑核心集合，每周 `schedule` 跑完整矩阵（最多 6 个 shard），支持 `workflow_dispatch`。\n- 核心集合运行在 `ubuntu-latest`（x64，与多数线上部署一致），在同一 job 内对 `github.event.before` 和当前提交做 A/B，按 ABAB 交替运行取中位数，两侧必然处在同一台机器上。x64 runner 为 2 物理核 × 2 超线程，`run_ramp.sh` 按物理核绑定，服务端与客户端各占一个物理核。`ubuntu-24.04-arm` 放在每周任务里作为参考。压测工具统一使用当前提交的版本，覆盖到 base 上编译；base 编译失败时只报告当前提交的绝对值并注明原因。\n- 核心集合：dubbo-go unary 1KB/16KB、AI 流式一组配置，加 grpc-go unary 1KB 作为噪声对照。对照组两侧依赖相同，变化幅度明显时整轮标记为噪声过大。预算约 20 分钟。\n- 报告写入 Actions 摘要：两侧 SHA、Go 版本、runner 镜像、CPU 型号、核数、场景参数，以及每个场景的 base、head 和变化幅度。按 `scenarios/core.yaml` 核对预期场景，缺失项标为 MISSING 并写明原因。原始 JSON、日志和 profile 作为 artifact 上传。\n- 只使用 `actions/*` 和 `gh` CLI。回归先只报告，积累 4–6 周数据确定噪声水平后再讨论阈值。\n\nPR 顺序：开环引擎与瓶颈定位（#3955）→ AI 流式场景 → 报告工具与 workflow。\n"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/apache/dubbo-go/pull/3955",
+   "title": "feat(benchmark): add open-loop ramp and bottleneck analysis",
+   "state": "open",
+   "author": "AsperforMias",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:46Z"
+}

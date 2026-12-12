@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/arc53/DocsGPT/issues/3401",
+ "repo": "arc53/DocsGPT",
+ "number": 3401,
+ "title": "🚀 Feature: Render charts in answers from a chart spec",
+ "state": "open",
+ "author": "pabik",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pabik"
+  },
+  {
+   "name": "frontend",
+   "by": "pabik"
+  }
+ ],
+ "assignees": [],
+ "body": "### 🔖 Feature description\n\nLet a model answer with a chart: it writes a chart specification in the answer, and the chat renders it as an interactive chart.\n\n### 🎤 Why is this feature needed ?\n\nToday answers can show Mermaid diagrams, chart images produced by the code executor, and MCP App views. A simple bar or line chart still needs the code executor to draw a static image, which is slow, can't be hovered or resized, and doesn't follow the app's light and dark themes.\n\n### ✌️ How do you aim to achieve this?\n\n- Pick a chart specification format the model can write reliably (for example Vega-Lite or a small JSON schema).\n- A fenced code block in that format is rendered as a chart in the answer, with tooltips and the app's theme colours.\n- An invalid spec falls back to showing the code block, with a short error.\n- The chart can be downloaded as an image.\n- Prompts or tool instructions tell the model when and how to use it.\n\n### 🔄️ Additional Information\n\nIt would be good if the same rendering worked in the embeddable chat widget.\n",
+ "comments": [
+  {
+   "author": "SUJALSPATEL",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-06",
+   "body": "Hey @pabik , can you assign this issue to me?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/arc53/DocsGPT/pull/3465",
+   "title": "feat(frontend): render chart specs from answers",
+   "state": "open",
+   "author": "alphan3231",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:47Z"
+}

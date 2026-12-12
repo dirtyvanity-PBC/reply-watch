@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/arc53/DocsGPT/issues/3398",
+ "repo": "arc53/DocsGPT",
+ "number": 3398,
+ "title": "🚀 Feature: Save large tool results as artifacts instead of cutting them",
+ "state": "open",
+ "author": "pabik",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pabik"
+  },
+  {
+   "name": "frontend",
+   "by": "arc53-machine"
+  },
+  {
+   "name": "backend",
+   "by": "pabik"
+  }
+ ],
+ "assignees": [],
+ "body": "### 🔖 Feature description\n\nWhen a tool returns more than fits in the model's budget, save the full result as an artifact and give the model a preview plus a way to read the rest.\n\n### 🎤 Why is this feature needed ?\n\nToday an oversized tool result is shortened before it reaches the model: the start and end are kept and the middle is cut. Whatever was in the middle is invisible to the model, and the user can't see the full result either.\n\n### ✌️ How do you aim to achieve this?\n\n- A tool result over the limit is stored in full as an artifact of the conversation.\n- The model receives a preview, the total size, and a reference to the artifact.\n- The model can read further parts of the artifact (by range or page) with a tool call.\n- The user can open or download the full result from the tool step in the chat.\n\n### 🔄️ Additional Information\n\nThe same mechanism could later serve any large output (long API responses, big file reads), not only one tool.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/arc53/DocsGPT/pull/3425",
+   "title": "feat(tools): tool scripts, tool search, stored results and return schemas",
+   "state": "closed",
+   "author": "dartpain",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/arc53/DocsGPT/pull/3417",
+   "title": "feat(tools): trim an oversized JSON tool result as JSON, so the model still gets valid JSON with its keys",
+   "state": "closed",
+   "author": "vaibhav375",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/arc53/DocsGPT/pull/3464",
+   "title": "feat(tools): per-action token budget for API tool results",
+   "state": "open",
+   "author": "alphan3231",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:47Z"
+}

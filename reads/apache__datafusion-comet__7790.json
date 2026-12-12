@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/apache/datafusion-comet/issues/7790",
+ "repo": "apache/datafusion-comet",
+ "number": 7790,
+ "title": "perf: measure whether exporting the output schema with every native batch matters outside microbenchmarks",
+ "state": "open",
+ "author": "andygrove",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "andygrove"
+  },
+  {
+   "name": "help wanted",
+   "by": "andygrove"
+  },
+  {
+   "name": "performance",
+   "by": "andygrove"
+  },
+  {
+   "name": "area:ffi",
+   "by": "andygrove"
+  }
+ ],
+ "assignees": [],
+ "body": "## What is the problem?\n\n`executePlan` hands each output batch to the JVM as one `ArrowArray` and one `ArrowSchema` per column. A plan's output schema rarely changes between batches, but native builds each column's format string, name, metadata and, for a nested type, its children for every batch. The JVM then allocates a struct for it, parses it back into a `Field`, and makes a JNI call to release it.\n\n#1115 raised this cost for batches going from the JVM to native, and #4572 removed it there by moving that direction to the Arrow C Stream Interface. Nothing has changed for batches going from native to the JVM.\n\n## What is known\n\n#7405 sends the schema only when it changes, by recording each output column's type and field metadata in native and setting a flag bit in the returned row count when a schema is sent. It was closed unmerged to cut down the number of open PRs. The branch is `cache-native-output-schema` on `andygrove/datafusion-comet`, and it includes a `CometPlanOutputBenchmark` that can be reused. The results below come from that benchmark and are the only measurements so far.\n\nMeasured with the benchmark, the per-batch cost is about 0.5 µs of CPU per flat column and 1.2 to 1.4 µs per `struct<bigint,string>` column, on top of exporting and importing the arrays themselves.\n\n| Case (1025 batches of 8192 rows, `local[1]`) | Wall time, schema every batch → cached | CPU per batch |\n| --- | --- | --- |\n| 100 output columns from one column read, `bigint` | 1.3x to 1.4x faster | 17% lower |\n| 100 output columns from one column read, `string` | 1.3x faster | 12% lower |\n| 100 output columns from one column read, `struct<bigint,string>` | 1.3x faster | 18% lower |\n| 1 or 10 output columns | within noise | within noise |\n| 100 distinct `bigint` columns read from Parquet | under 1% | under 1% |\n\nThese ran on an Apple M3 Max and on a Linux AMD Ryzen 9 7950X3D. The gain only shows where the plan does almost nothing per output column, so the schema work is a large share of the cost. When the plan decodes 100 different columns, the saving is lost in the decode.\n\nSo the saving is real but small in absolute terms, and it is not known whether any real query reaches the case where it matters. That is why #7405 was not pushed to a merge.\n\n## What needs research\n\n1. **Does it show up end to end?** Profile TPC-H and TPC-DS at a realistic scale, and at least one wide-table workload with hundreds of output columns, and measure how much CPU is spent building the schema in native and importing it in the JVM per batch. If it stays under about 1% of the task's CPU, the extra protocol (a flag bit in the row count, a schema record in `NativeUtil`) is probably not worth keeping.\n2. **Shuffle reads and small batches.** The cost is per batch, so it matters more when batches are small. Check queries that produce many small output batches, such as the output of a shuffle read or a highly selective filter.\n3. **Is an Arrow C Stream a better design?** #7405 chose to drop only the repeated schema because, when measured with arrow-rs 59.3 and Arrow Java 18.3, `ArrowArrayStreamReader` was slower than the current path for single-column and nested outputs. It builds a temporary `StructVector` for every batch through `Data.importIntoVectorSchemaRoot`. A stream would also turn native errors into `IOException` text, the problem #6243 worked around for input, and it would reuse one root for every batch, which changes who owns the batches `CometExecIterator` returns. The arrow-java 20.0.0 upgrade (#7664) may change the first measurement, so it is worth repeating.\n\nIf the answer to the first question is that it matters, the work to finish is small:\n\n- Rebase `cache-native-output-schema` onto `main`. #6883 has merged since, and the branch already merged it and passes `None` for the schema cache in `LocalQueryIterator`'s path, but check it again.\n- Two review asks from the last round are not done. The test that checks the schema is sent once per task should use a batch size of 20, since with the current size each task gets only two batches and the test passes even if native drops the cache after one reuse. The sentence in `ffi.md` about freeing the schema structs should say they stay until `NativeUtil.close()`.\n",
+ "comments": [
+  {
+   "author": "ningsiyuan1024",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "take\r\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/apache/datafusion-comet/pull/7405",
+   "title": "perf: send a native plan's output schema to the JVM only when it changes",
+   "state": "closed",
+   "author": "andygrove",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:46Z"
+}

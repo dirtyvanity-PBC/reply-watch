@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/aws/aws-cdk/issues/39942",
+ "repo": "aws/aws-cdk",
+ "number": 39942,
+ "title": "(aws-s3): default storage class on Bucket",
+ "state": "open",
+ "author": "moneytool",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "p2",
+   "by": "kumvprat"
+  },
+  {
+   "name": "feature-request",
+   "by": "kumvprat"
+  },
+  {
+   "name": "@aws-cdk/aws-s3",
+   "by": "kumvprat"
+  },
+  {
+   "name": "mixins",
+   "by": "kumsmrit"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nAmazon S3 general purpose buckets can have a default storage class since 2026-11-29. Objects written without the `x-amz-storage-class` header are stored in the bucket's default storage class instead of S3 Standard. The valid values are `STANDARD` and `INTELLIGENT_TIERING`. A storage class set on the write request still takes precedence, and objects already in the bucket are not changed.\n\nCloudFormation has `DefaultStorageClass` on `AWS::S3::Bucket` in the current resource schema. It is in `@aws-cdk/aws-service-spec` 0.1.238 and in the open L1 update #39935. Main pins 0.1.235, so the L1 is not in a release yet.\n\n`s3.Bucket` has no prop for it, so once the L1 lands it would still need an escape hatch on `CfnBucket`.\n\n### Use Case\n\nBuckets where the writers can't be changed to send a storage class: third-party tools, service integrations that deliver objects to a bucket, older upload code. Today the options are a lifecycle rule that transitions objects after they land in S3 Standard, or changing every client. With the bucket default, new objects go to S3 Intelligent-Tiering directly.\n\n### Proposed Solution\n\nA new enum and one optional prop on `BucketProps`:\n\n```ts\nnew s3.Bucket(this, 'Bucket', {\n  defaultStorageClass: s3.BucketDefaultStorageClass.INTELLIGENT_TIERING,\n});\n```\n\n- New `BucketDefaultStorageClass` enum: `STANDARD = 'STANDARD'`, `INTELLIGENT_TIERING = 'INTELLIGENT_TIERING'`.\n- `DefaultStorageClass` is rendered only when the prop is set, so existing templates do not change.\n- The prop works together with `intelligentTieringConfigurations`, which sets the archive tiers. Neither requires the other.\n\nTwo questions:\n\n1. The existing `StorageClass` class (used by lifecycle transitions) has `INTELLIGENT_TIERING` but no `STANDARD`, and most of its values are not valid here. That is why I'd add a separate enum. If you prefer reusing `StorageClass` with a synth-time check, I can do that instead.\n2. The API has no delete operation; the documented way back is to set `STANDARD`. I'd check what CloudFormation does when the property is removed from a template after it was `INTELLIGENT_TIERING`, and document the result on the prop.\n\nMatching Terraform issue: https://github.com/hashicorp/terraform-provider-aws/issues/51411\n\nI'd like to implement this. I'll open a PR with unit tests, an integ test with snapshot, and a README section once the L1 with `DefaultStorageClass` is in main.\n\n### Other Information\n\n- Announcement: https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-intelligent-tiering-default-storage-class/\n- API: https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketDefaultStorageClass.html\n- API: https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetBucketDefaultStorageClass.html\n- CloudFormation: `DefaultStorageClass` in `aws-s3-bucket.json` (string, enum `STANDARD` | `INTELLIGENT_TIERING`, updatable in place)\n\n### Acknowledgements\n\n- [x] I may be able to implement this feature request\n- [ ] This feature might incur a breaking change\n\n### AWS CDK Library version (aws-cdk-lib)\n\n2.278.0\n\n### AWS CDK CLI version\n\n2.1149.0\n\n### Environment details (OS name and version, etc.)\n\nN/A\n",
+ "comments": [
+  {
+   "author": "kumvprat",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-30",
+   "body": "Hi @moneytool,\n\n```\n┌────────────────────────────────────────────────────────┐\n│ 🔴 Reported State                                      │\n│ s3.Bucket has no prop for the bucket default           │\n│ storage class (AWS::S3::Bucket DefaultStorageClass)    │\n└────────────────────────────┬───────────────────────────┘\n                             │\n                             ▼\n┌────────────────────────────────────────────────────────┐\n│ 🔍 Root Cause                                          │\n│ CfnBucket in 2.278.0 is generated from service-spec    │\n│ 0.1.235, which has no DefaultStorageClass;             │\n│ BucketProps has no matching prop (bucket.ts)           │\n└────────────────────────────┬───────────────────────────┘\n                             │\n                             ▼\n┌────────────────────────────────────────────────────────┐\n│ 🟢 Suggested Fix                                       │\n│ Land L1 update #39935 (spec 0.1.238), then add a       │\n│ defaultStorageClass prop + enum to BucketProps         │\n└────────────────────────────────────────────────────────┘\n```\n\nThanks for the detailed request and for offering to implement it. I was able to reproduce this on `aws-cdk-lib` 2.278.0 with a synth-only app (no deploy). `s3.Bucket` and `CfnBucketPropsMixin` from `@aws-cdk/cfn-property-mixins` 2.278.0 both drop `defaultStorageClass` without an error, and `CfnBucket` has no `defaultStorageClass` property. In both cases the synthesized `AWS::S3::Bucket` has no `DefaultStorageClass`.\n\nIn the source, these are the props that [`Bucket`](https://github.com/aws/aws-cdk/blob/5e19fdc7df2398161118b53f1303ad2f24a38a71/packages/aws-cdk-lib/aws-s3/lib/bucket.ts#L1823) passes to `CfnBucket`. None of them sets the default storage class:\n\nhttps://github.com/aws/aws-cdk/blob/5e19fdc7df2398161118b53f1303ad2f24a38a71/packages/aws-cdk-lib/aws-s3/lib/bucket.ts#L2608-L2630\n\nThe L1 is generated from `@aws-cdk/aws-service-spec`, which `main` pins to 0.1.235:\n\nhttps://github.com/aws/aws-cdk/blob/5e19fdc7df2398161118b53f1303ad2f24a38a71/packages/aws-cdk-lib/package.json#L139\n\nI checked the published spec packages. In 0.1.235, `AWS::S3::Bucket` has no `DefaultStorageClass`. In 0.1.238 it is `string<STANDARD|INTELLIGENT_TIERING>` and has no replacement flag. The automated L1 update #39935 bumps the spec to 0.1.238 and lists `[+] DefaultStorageClass` for `AWS::S3::Bucket`. It is in the merge queue now.\n\n**Workaround on 2.278.0.** A mixin can't set this yet, because `CfnBucketPropsMixin` is generated from the same spec. Until the L1 update ships, the only option is a raw property override on the L1. I'd use it only as a stopgap:\n\n```ts\nconst bucket = new s3.Bucket(this, 'Bucket');\n(bucket.node.defaultChild as s3.CfnBucket).addPropertyOverride('DefaultStorageClass', 'INTELLIGENT_TIERING');\n\n// 2.278.0 validates against its bundled CfnBucket schema and warns about the unknown property (F3002)\nValidations.of(bucket).acknowledge({\n  id: 'CloudFormation-Validate::F3002',\n  reason: 'DefaultStorageClass is not in the bundled CfnBucket schema yet',\n});\n```\n\nIn my test this renders `\"DefaultStorageClass\": \"INTELLIGENT_TIERING\"`. Without the `acknowledge` call, synth prints the warning `'DefaultStorageClass' was unexpected` (it only becomes an error if you turn on `@aws-cdk/core:validateAgainstDefaultRules`). I did not deploy it, and the CloudFormation Template Reference page for `AWS::S3::Bucket` doesn't list the property yet, so please try it in a test account first.\n\n**After #39935 is released.** Replace the override with the mixin:\n\n```ts\nimport { CfnBucketPropsMixin } from '@aws-cdk/cfn-property-mixins/aws-s3';\n\nnew s3.Bucket(this, 'Bucket')\n  .with(new CfnBucketPropsMixin({ defaultStorageClass: 'INTELLIGENT_TIERING' }));\n```\n\n**Your two questions:**\n\n1. In my opinion, a separate enum is the better fit. [`StorageClass`](https://github.com/aws/aws-cdk/blob/5e19fdc7df2398161118b53f1303ad2f24a38a71/packages/aws-cdk-lib/aws-s3/lib/rule.ts#L201) lists lifecycle transition targets. It has no `STANDARD`, and five of its six values (`STANDARD_IA`, `ONEZONE_IA`, `GLACIER`, `GLACIER_IR`, `DEEP_ARCHIVE`) are invalid here. Reusing it would mean a synth-time check that rejects most of its own members. A closed `BucketDefaultStorageClass` enum that matches the schema's allowed values is type-safe and follows how `BucketProps` already uses enums such as [`ObjectOwnership`](https://github.com/aws/aws-cdk/blob/5e19fdc7df2398161118b53f1303ad2f24a38a71/packages/aws-cdk-lib/aws-s3/lib/bucket.ts#L1496) and [`TransitionDefaultMinimumObjectSize`](https://github.com/aws/aws-cdk/blob/5e19fdc7df2398161118b53f1303ad2f24a38a71/packages/aws-cdk-lib/aws-s3/lib/bucket.ts#L1791). The maintainers will confirm in review.\n2. It's a good idea to check removal in the integ test. The [PutBucketDefaultStorageClass](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketDefaultStorageClass.html) docs say there is no delete operation and that you revert by setting `STANDARD`. I couldn't find what CloudFormation does when the property is removed. Documenting the behavior you observe on the prop, and recommending an explicit `STANDARD` to revert, sounds right to me.\n\nThe rest of your plan also looks good to me: render the property only when it is set, keep it independent of `intelligentTieringConfigurations`, and add unit tests, an integ test with a snapshot and a README section. The PR should build on #39935, so that the L2 can pass the typed `defaultStorageClass` to `CfnBucket` without an override. A PR is very welcome once #39935 is on `main`.\n\n---\n\n_This response was generated automatically by our issue triage automation and may contain mistakes._\n\n_Please react with 👍 or 👎 to let us know if this response was helpful!_\n\n_Thank you for helping improve CDK! 🙌_"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/39973",
+   "title": "feat(s3): add `defaultStorageClass` to `Bucket`",
+   "state": "open",
+   "author": "moneytool",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "olitreadwell/aws-cdk",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:50Z"
+}

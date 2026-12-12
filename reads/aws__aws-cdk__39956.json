@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/aws/aws-cdk/issues/39956",
+ "repo": "aws/aws-cdk",
+ "number": 39956,
+ "title": "(cognito): support customer managed KMS keys for user pool encryption at rest",
+ "state": "open",
+ "author": "matoom-nomu",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "p2",
+   "by": "aemada-aws"
+  },
+  {
+   "name": "feature-request",
+   "by": "matoom-nomu"
+  },
+  {
+   "name": "@aws-cdk/aws-cognito",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "mixins",
+   "by": "kumsmrit"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nAdd an `encryptionKey` property to `UserPool` so that user pool data can be encrypted at rest with a customer managed KMS key.\n\nCloudFormation supports this through `AWS::Cognito::UserPool` `KeyConfiguration`, but the L2 does not expose it, so users have to set it on `CfnUserPool` and write the key policy themselves.\n\n### Use Case\n\nSome organizations must control the keys that encrypt personal data: who can use the key, rotation, revocation, and auditing key use in CloudTrail. A user pool holds attributes such as `email`, `phone_number` and `name`, and Amazon Cognito also uses this key for the searchable encryption of those attributes.\n\nA multi-Region customer managed key is also a prerequisite for user pool multi-Region replication.\n\n### Proposed Solution\n\n```ts\nconst key = new kms.Key(this, 'Key');\n\nnew cognito.UserPool(this, 'UserPool', {\n  encryptionKey: key,\n});\n```\n\n- Set `KeyConfiguration` to `{ KeyType: 'CUSTOMER_MANAGED_KEY', KmsKeyArn: <key ARN> }`.\n- Add the key policy statements that Amazon Cognito requires, following the [documentation](https://docs.aws.amazon.com/cognito/latest/developerguide/data-protection.html#data-encryption-at-rest).\n  - The policy must allow both `cognito-idp.amazonaws.com` and `identitystore.amazonaws.com`.\n  - The policy can't reference the user pool ARN, because the user pool references the key. That would be a circular dependency. The statements are scoped with `aws:SourceAccount` and `aws:SourceArn` for user pools in the same account and Region.\n- Reject an alias at synthesis time, because Amazon Cognito accepts only a key ARN.\n- Document that callers of user data APIs, such as `AdminCreateUser`, need permissions on the key through Amazon Cognito. Also document how to switch back to an AWS owned key.\n\n\n### Other Information\n\nI tested the behavior with real deployments:\n\n- Removing `encryptionKey` in a single deployment fails. The key policy statements are removed at the same time, and Amazon Cognito still needs the old key while it switches. Removing only `KeyConfiguration` first, then removing the prop in a second deployment, works.\n- Changing to a different key in a single deployment fails for the same reason.\n\n### Acknowledgements\n\n- [x] I may be able to implement this feature request\n- [ ] This feature might incur a breaking change\n\n### AWS CDK Library version (aws-cdk-lib)\n\n2.278.0\n\n### AWS CDK CLI version\n\n2.1149.0\n\n### Environment details (OS name and version, etc.)\n\nMad",
+ "comments": [
+  {
+   "author": "aemada-aws",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi @matoom-nomu,\n\n```\n┌────────────────────────────────────────────────────┐\n│ 🔴 Reported State                                  │\n│ UserPool L2 has no prop for a customer managed     │\n│ KMS key (KeyConfiguration); users drop to L1       │\n└──────────────────────────┬─────────────────────────┘\n                           │\n                           ▼\n┌────────────────────────────────────────────────────┐\n│ 🔍 Root Cause                                      │\n│ UserPoolProps never maps KeyConfiguration;         │\n│ CfnUserPool supports it (user-pool.ts L1263)       │\n└──────────────────────────┬─────────────────────────┘\n                           │\n                           ▼\n┌────────────────────────────────────────────────────┐\n│ 🟢 Suggested Fix                                   │\n│ Now: CfnUserPoolPropsMixin + key policy statement  │\n│ Later: native encryptionKey prop (PR welcome)      │\n└────────────────────────────────────────────────────┘\n```\n\nThanks for the detailed request, and for testing the key switch behavior with real deployments. That is very useful input for the design.\n\nI was able to confirm the gap with a synth-only app on `aws-cdk-lib@2.278.0`: `CfnUserPool` already has `keyConfiguration` (`KeyType` / `KmsKeyArn`), but [`UserPoolProps`](https://github.com/aws/aws-cdk/blob/74746b6858cd95a1add3a6057c9cbaf65ffcc333/packages/aws-cdk-lib/aws-cognito/lib/user-pool.ts#L686) has no matching property, and the [`UserPool`](https://github.com/aws/aws-cdk/blob/74746b6858cd95a1add3a6057c9cbaf65ffcc333/packages/aws-cdk-lib/aws-cognito/lib/user-pool.ts#L1263) constructor never sets it:\n\nhttps://github.com/aws/aws-cdk/blob/74746b6858cd95a1add3a6057c9cbaf65ffcc333/packages/aws-cdk-lib/aws-cognito/lib/user-pool.ts#L1263-L1295\n\n**Workaround for now:** you don't need to drop down to `CfnUserPool` overrides. The `CfnUserPoolPropsMixin` from `@aws-cdk/cfn-property-mixins` sets the L1 property on the L2. You still need to add the key policy statement yourself:\n\n```ts\nimport * as iam from 'aws-cdk-lib/aws-iam';\nimport * as kms from 'aws-cdk-lib/aws-kms';\nimport * as cognito from 'aws-cdk-lib/aws-cognito';\nimport { CfnUserPoolPropsMixin } from '@aws-cdk/cfn-property-mixins/aws-cognito';\n\nconst key = new kms.Key(this, 'Key');\nkey.addToResourcePolicy(new iam.PolicyStatement({\n  principals: [\n    new iam.ServicePrincipal('cognito-idp.amazonaws.com'),\n    new iam.ServicePrincipal('identitystore.amazonaws.com'),\n  ],\n  actions: ['kms:Encrypt', 'kms:Decrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKeyWithoutPlaintext', 'kms:DescribeKey'],\n  resources: ['*'],\n  conditions: {\n    StringEquals: { 'aws:SourceAccount': this.account },\n    ArnLike: { 'aws:SourceArn': this.formatArn({ service: 'cognito-idp', resource: 'userpool', resourceName: '*' }) },\n  },\n}));\n\nnew cognito.UserPool(this, 'UserPool').with(new CfnUserPoolPropsMixin({\n  keyConfiguration: { keyType: 'CUSTOMER_MANAGED_KEY', kmsKeyArn: key.keyArn },\n}));\n```\n\nIn my synth test this emits `KeyConfiguration: { KeyType: CUSTOMER_MANAGED_KEY, KmsKeyArn: !GetAtt Key.Arn }` and the statement above in the key policy. Please check the policy against the [Cognito data protection docs](https://docs.aws.amazon.com/cognito/latest/developerguide/data-protection.html#data-encryption-at-rest) before you use it. The docs example scopes the policy to one user pool ARN (and adds a `kms:EncryptionContext:aws:cognito-idp:userpool-arn` condition), which we can't do here without creating a cycle.\n\n**On the native property:** in my opinion this is a valid and worthwhile L2 addition. The wiring is more than a pass-through (a KMS key type instead of a raw ARN, key policy statements, alias rejection), so a mixin alone doesn't cover the whole experience. Some points a PR would probably need to settle:\n\n- Imported keys: `addToResourcePolicy` is a no-op on imported keys, so the docs (or a warning) should say that the key policy must be set up outside the stack.\n- The two-step removal and key switch you found should be documented, or the construct could keep the old statements during the switch.\n- Whether to offer a grant helper for callers of user data APIs (for example `AdminCreateUser`) through `kms:ViaService`.\n\nYou mentioned you may be able to implement this, and a PR would be very welcome! Following the existing `customSenderKmsKey` prop conventions in the same file would be a good place to start.\n\n---\n\n_This response was generated automatically by our issue triage automation and may contain mistakes._\n\n_Please react with 👍 or 👎 to let us know if this response was helpful!_\n\n_Thank you for helping improve CDK! 🙌_"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/39957",
+   "title": "feat(cognito): support customer managed KMS keys for user pool encryption at rest",
+   "state": "open",
+   "author": "matoom-nomu",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "olitreadwell/aws-cdk",
+   "pushed": "2026-12-11",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:49Z"
+}

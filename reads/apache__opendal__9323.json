@@ -1,0 +1,109 @@
+{
+ "url": "https://github.com/apache/opendal/issues/9323",
+ "repo": "apache/opendal",
+ "number": 9323,
+ "title": "new feature: generate C and Go operation options from core",
+ "state": "open",
+ "author": "chitralverma",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-28",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "chitralverma"
+  },
+  {
+   "name": "bindings/c",
+   "by": "chitralverma"
+  },
+  {
+   "name": "core",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "bindings/go",
+   "by": "chitralverma"
+  },
+  {
+   "name": "bindings/zig",
+   "by": "chitralverma"
+  }
+ ],
+ "assignees": [],
+ "body": "*Drafted with AI assistance; the author is accountable for it.*\n\n### Feature Description\n\nGenerate the C option structs and the Go options that fill them from core (one `generate -l c` run; Zig re-exports the header), then expose what both lack. Part of #9320, whose rules apply to every PR here.\n\n### Progress\n\nOne item per options struct, covering C and Go. A struct is done when its options are generated from core and every core field is exposed. New fields change struct layout, so they wait for one batched C/C++ layout break.\n\n- [ ] `ListOptions`\n  - [x] Generated from core (#9335)\n  - [ ] `glob`\n- [ ] `StatOptions`\n  - [x] Generated from core (#9350)\n  - [ ] Version conditions\n- [ ] `ReadOptions`\n  - [x] Generated from core (#9379)\n  - [ ] `limit` and version conditions\n- [ ] `ReaderOptions`\n  - [x] Generated from core (#9385)\n  - [ ] Version conditions\n- [ ] `WriteOptions`\n  - [x] Generated from core (#9389)\n  - [x] Borrowed string rules for write entry points (#9409)\n  - [ ] `content_language`, `expires`, version conditions, `if_not_changed`\n- [ ] `DeleteOptions`\n  - [x] Generated from core (#9368)\n  - [ ] Conditions\n- [ ] `CopyOptions`\n  - [x] Generated from core (#9402)\n  - [ ] Conditions and destination metadata\n- [ ] `RenameOptions`: needs a C entry point\n- [ ] `RestoreOptions`, `DeleterOptions`, `ComposeOptions`: need entry points (core blocking compose: #9423)\n- [ ] `checksum` (#9316)\n\n### Problem and Solution\n\nReference PRs: #9335 and #9350 (`RELEASED_OPTIONS` in `dev/src/generate/c/options.rs`). Regenerate with `cargo run --manifest-path=dev/Cargo.toml -- generate -l c`, then build the C binding so cbindgen refreshes `opendal.h`.\n\n**C and Go invariants**\n\n- `opendal.h` is ABI: member order, types, `sizeof`, offsets, and setter signatures stay as on `main`.\n- Each field keeps its unset encoding, pointer constness, and string ownership, and the docs state them.\n- Docs write `ErrorKind::X` as the `opendal_code` and Go `ErrorCode` from `bindings/c/src/error.rs`.\n- Conversions reading caller pointers are `pub(crate) unsafe fn` with `# Safety`, called under `// SAFETY:`, never safe `From`.\n- Generating existing options adds no `#[no_mangle]` symbol: Go resolves all C symbols at load, so new ones need rebuilt `opendal-go-services` and a `bindings/go/upgrade.md` note.\n- New fields change `sizeof`: declare it in `bindings/c/upgrade.md` and `release_impact.py` format for C and Go.\n\n**Design questions for new fields:** entry points for rename and the deleter, compose and restore functions, suffix ranges, and a copied `const opendal_metadata *` for `if_not_changed`.\n\n### Additional Context\n\nGenerating existing options is not release-impacting. New fields change the C ABI layout and the Go companion requirements.\n\n### Are you willing to contribute to the development of this feature?\n\n- [x] Yes, I am willing to contribute to the development of this feature.\n",
+ "comments": [
+  {
+   "author": "chitralverma",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "Status for anyone who picks this up.\n\nDone: every C options struct that existed on `main` (list, stat, read, reader, write, delete, copy) is generated from core by `generate -l c`, and the Go options that fill them come from the same run. No API or ABI change. The checklist above lists what each struct still lacks.\n\nNot started, and why: each new field appends a member, which changes `sizeof`. That is a declared break for C and Go, and the Go companion libraries must be rebuilt with it. The plan is one batched break for all C/Go and C++ appends in a single release, not one break per PR. Rename, deleter, restore, and compose need new entry points first. Blocking compose now exists in core (#9423).\n\nTo start:\n- Model PRs: #9402 (latest struct), #9389 and #9409 (pointer, UTF-8, and lifetime doc rules for borrowed strings).\n- Python #9421 and Node.js #9420 added the same fields. Their reviews show what each field needs (real-service checks, condition audits).\n- Declare each break in `bindings/c/upgrade.md`, `bindings/go/upgrade.md`, and the `release_impact.py` format.\n- `checksum` follows #9316.\n\n*This comment is AI assisted.*\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/apache/opendal/pull/9335",
+   "title": "feat(bindings/c,go): generate ListOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9350",
+   "title": "feat(bindings/c,go): generate StatOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9368",
+   "title": "feat(bindings/c,go): generate DeleteOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9379",
+   "title": "feat(bindings/c,go): generate ReadOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9385",
+   "title": "feat(bindings/c,go): generate ReaderOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9389",
+   "title": "feat(bindings/c,go): generate WriteOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9402",
+   "title": "feat(bindings/c,go): generate CopyOptions from core",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/apache/opendal/pull/9409",
+   "title": "docs(bindings/c): state the borrowed string rule for write options",
+   "state": "closed",
+   "author": "chitralverma",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:47Z"
+}
