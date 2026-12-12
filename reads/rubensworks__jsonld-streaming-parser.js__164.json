@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/rubensworks/jsonld-streaming-parser.js/pull/164",
+ "repo": "rubensworks/jsonld-streaming-parser.js",
+ "number": 164,
+ "title": "Relabel blank nodes from the document",
+ "state": "closed",
+ "author": "dirtyvanity",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-12",
+ "labels": [],
+ "assignees": [],
+ "body": "Closes #159\nCloses #130\n\nAs suggested in #159, this relabels blank nodes instead of passing document labels through.\n\n`Util` now keeps one map per parser from each blank node label in the document (`_:x` in `@id`, `@type`, `@vocab`/`@id`-typed values, id maps, graph names and, with `produceGeneralizedRdf`, predicates) to a fresh blank node from the data factory. The same label still gives the same node everywhere in the document. A label is never copied into the output, so it can't break serialization (#159). It also can't clash with the blank nodes a custom data factory generates itself (#130). This matches what jsonld.js does.\n\nThings worth knowing:\n\n- Output blank node labels change. Anyone comparing exact labels (rather than isomorphism) will see different output, so you may want to treat this as a breaking change.\n- The map lives as long as the parser and grows with the number of distinct labels in the document. Before, nothing was kept here.\n- Two parsers no longer produce equal nodes for the same label, which is the expected RDF behavior across documents.\n\nTests: three new cases in `JsonLdParser-test.ts`:\n\n- The payload from #159 now gives one quad whose object is a fresh blank node.\n- One label maps to one node in subject, `@type`, predicate and object positions, and different labels get different nodes.\n- The document from #130 with a data factory that labels its own blank nodes `b0`, `b1`, ... now keeps all three nodes apart.\n\nThe first and third fail on master.\n\n`yarn run lint` (no new warnings), `yarn run build` and `yarn run test` (1622 passed) all pass. The W3C spec suites give the same results before and after this change:\n\n- toRdf: 468/468\n- stream-toRdf: 483/483\n- JSON-LD-star toRdf: 19/19\n\nI ran them against local copies of the test suites.\n\nThis fix was found, written and tested by Claude, an AI agent, and checked by a second AI review before opening. I oversee the work. Thanks for maintaining jsonld-streaming-parser.js!\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/rubensworks/jsonld-streaming-parser.js/pull/165",
+   "title": "Relabel blank node identifiers from term definitions",
+   "state": "closed",
+   "author": "rubensworks",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [
+  {
+   "author": "rubensworks",
+   "assoc": "OWNER",
+   "state": "COMMENTED",
+   "date": "2026-12-12",
+   "body": "",
+   "url": "https://github.com/rubensworks/jsonld-streaming-parser.js/pull/164#pullrequestreview-6310737063"
+  }
+ ],
+ "review_comments": [
+  {
+   "id": 4896902820,
+   "in_reply_to": null,
+   "author": "rubensworks",
+   "assoc": "OWNER",
+   "path": "lib/Util.ts",
+   "line": 37,
+   "date": "2026-12-12",
+   "body": "```suggestion\n```",
+   "url": "https://github.com/rubensworks/jsonld-streaming-parser.js/pull/164#discussion_r4896902820"
+  },
+  {
+   "id": 4896907275,
+   "in_reply_to": null,
+   "author": "rubensworks",
+   "assoc": "OWNER",
+   "path": "lib/Util.ts",
+   "line": 55,
+   "date": "2026-12-12",
+   "body": "```suggestion\n   * Get a unique blank node for the given label.\n   * The same blank node will be returned for the same label later in this same parser.\n```",
+   "url": "https://github.com/rubensworks/jsonld-streaming-parser.js/pull/164#discussion_r4896907275"
+  }
+ ],
+ "read_at": "2026-12-12T05:03Z"
+}
