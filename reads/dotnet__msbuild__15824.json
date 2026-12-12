@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/dotnet/msbuild/issues/15824",
+ "repo": "dotnet/msbuild",
+ "number": 15824,
+ "title": "MSB4062 loading SDK tar tasks via Runtime=\"NET\" on VS MSBuild < 18.14: MetadataLoadContext resolves VS's Microsoft.Build.Framework",
+ "state": "open",
+ "author": "ViktorHofer",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ViktorHofer"
+  },
+  {
+   "name": "Area: TaskHost",
+   "by": "ViktorHofer"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\r\n\r\nOn .NET Framework MSBuild older than 18.14 (e.g. VS 18.11), the SDK's `TarDirectory`, `TarFiles` and `Untar` tasks fail to load when the .NET SDK's MSBuild is 18.14 or newer. Since 18.11, `Microsoft.Common.CurrentVersion.targets` registers these tasks on Full MSBuild from `$(NetCoreSdkRoot)Microsoft.Build.Tasks.Core.dll` with `Runtime=\"NET\"`.\r\n\r\n```\r\nerror MSB4062: The \"Microsoft.Build.Tasks.Untar\" task could not be loaded from the assembly D:\\a\\_work\\1\\s\\.dotnet\\sdk\\12.0.100-alpha.1.26609.104\\Microsoft.Build.Tasks.Core.dll. Could not find type 'Microsoft.Build.Utilities.TaskLoggingHelper' in assembly 'C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\MSBuild\\Current\\Bin\\Microsoft.Build.Framework.dll'.\r\n```\r\n\r\nThis was hit in dotnet/dotnet#11729 ([build](https://dev.azure.com/dnceng-public/public/_build/results?buildId=1719474), Windows_x64 leg). That build used VS 2026 Enterprise with MSBuild `18.11.1-1.26513.3` and SDK `12.0.100-alpha.1.26609.104`, whose MSBuild is 18.15.\r\n\r\n### Root cause\r\n\r\n1. Before .NET Framework MSBuild dispatches a `Runtime=\"NET\"` task to the .NET TaskHost, it inspects the task type through a `MetadataLoadContext`. On .NET Framework, [`CreateMetadataLoadContext`](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Framework/Loader/TypeLoader.cs#L270-L301) merges the resolver paths so that MSBuild's own directory ([`runtimeAssemblies`](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Framework/Loader/TypeLoader.cs#L76-L89)) wins over the task's directory. `Microsoft.Build.Framework` is therefore always resolved from VS, never from the SDK.\r\n2. #15431 (18.14) moved `TaskLoggingHelper` into `Microsoft.Build.Framework`, and `Microsoft.Build.Utilities.Core` now has a `TypeForwardedTo`. As a result, an 18.14+ `Microsoft.Build.Tasks.Core.dll` references `[Microsoft.Build.Framework]Microsoft.Build.Utilities.TaskLoggingHelper`, which VS's pre-18.14 `Microsoft.Build.Framework.dll` doesn't define.\r\n3. Every `Microsoft.Build.Tasks.Core` task derives from `TaskExtension`, which declares [`public new TaskLoggingHelper Log`](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Tasks/TaskExtension.cs#L36). `LoadedType` calls [`type.GetProperties(BindingFlags.Instance | BindingFlags.Public)`](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Framework/Loader/LoadedType.cs#L172) without a try/catch. To filter out the hidden `Task.Log`, MetadataLoadContext [compares the two `PropertyType`s](https://github.com/dotnet/runtime/blob/9cd5ee2658b471b8910e6112ab89c2aa983a9369/src/libraries/System.Reflection.MetadataLoadContext/src/System/Reflection/Runtime/BindingFlagSupport/PropertyPolicies.cs#L60-L77). That forces `TaskLoggingHelper` to be resolved, so it throws `TypeLoadException` and MSBuild reports MSB4062. `LoadedType` already tolerates a property whose `PropertyType` can't be resolved, but this exception is thrown before that handling runs.\r\n\r\n### Impact\r\n\r\n- Only tasks whose inspection reaches an unresolvable type on an unguarded path are affected. In practice that means every `Microsoft.Build.Tasks.Core` task, and the only ones registered with `Runtime=\"NET\"` on Full MSBuild are `TarDirectory`, `TarFiles` and `Untar`.\r\n- Tasks that derive from `Microsoft.Build.Utilities.Task` without hiding a property are fine, because `Task.Log` resolves from VS's own `Microsoft.Build.Utilities.Core`. With VS 18.10, the SDK's ApiCompat (2) and Containers (4) tasks and the Arcade SDK tasks (18) all inspect successfully.\r\n- Affected combination: VS 18.11 through 18.13 with a .NET 11+ SDK that carries MSBuild 18.14 or newer. The SDK's minimum MSBuild is 18.11, so this combination is supported.\r\n- The `GetProperties` call is still unguarded on `main`. Any future type move or addition that a task reaches through a hiding property would break newer VS versions in the same way.\r\n\r\n### Standalone repro\r\n\r\nThis mirrors `CreateMetadataLoadContext` on .NET Framework, where later entries win: task directory, then the .NET Framework runtime directory, then the MSBuild directory.\r\n\r\n```csharp\r\n#:package System.Reflection.MetadataLoadContext@10.0.0\r\n#:property PublishAot=false\r\nusing System.Reflection;\r\n\r\nstring vsBin = @\"C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\MSBuild\\Current\\Bin\"; // < 18.14\r\nstring tasksCore = @\"<.NET SDK with MSBuild >= 18.14>\\Microsoft.Build.Tasks.Core.dll\";\r\n\r\nvar paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);\r\nforeach (string p in Directory.GetFiles(Path.GetDirectoryName(tasksCore)!, \"*.dll\")\r\n    .Concat(Directory.GetFiles(@\"C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\", \"*.dll\"))\r\n    .Concat(Directory.GetFiles(vsBin, \"*.dll\")))\r\n{\r\n    paths[Path.GetFileName(p)] = p;\r\n}\r\n\r\nusing var mlc = new MetadataLoadContext(new PathAssemblyResolver(paths.Values));\r\nmlc.LoadFromAssemblyPath(tasksCore)\r\n    .GetType(\"Microsoft.Build.Tasks.TarDirectory\")!\r\n    .GetProperties(BindingFlags.Instance | BindingFlags.Public); // TypeLoadException\r\n```\r\n\r\nResults:\r\n\r\n- **VS 18.10 MSBuild directory:** 80 of the 83 task types in an 18.14 `Microsoft.Build.Tasks.Core.dll` throw the error above.\r\n- **18.14 MSBuild directory:** the tar tasks inspect successfully.\r\n\r\n### Possible fixes\r\n\r\n- Make the `GetProperties` call in `LoadedType` resilient for MetadataLoadContext-loaded types. For example, catch the exception and fall back to walking `DeclaredOnly` properties up the hierarchy, deduplicating by name without resolving property types. This would match how individual unresolvable property types are already tolerated.\r\n- Alternatively, for `Runtime=\"NET\"` inspection, prefer the `Microsoft.Build.*` assemblies next to the task assembly when they exist, since those are what the .NET TaskHost actually loads. This needs care, because the `ITaskItem` lookup explicitly loads MSBuild's own `Microsoft.Build.Framework.dll`.\r\n\r\nThe shipped 18.11 through 18.13 Common targets can't be fixed retroactively, so those versions would need servicing. A fix in `main` at least prevents the problem from recurring.\r\n\r\n**Workaround:** use `Exec tar` when `'$(MSBuildRuntimeType)' == 'Full'` and `$(MSBuildVersion)` is below 18.14, or build with `dotnet build`.\r\n",
+ "comments": [
+  {
+   "author": "rainersigwald",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "> On .NET Framework MSBuild older than 18.14 (e.g. VS 18.11), the SDK's `TarDirectory`, `TarFiles` and `Untar` tasks fail to load when the .NET SDK's MSBuild is 18.14 or newer.\n\nThis is a fun one for the matrix @marcpopMSFT.\n\n\n\n> * Alternatively, for `Runtime=\"NET\"` inspection, prefer the `Microsoft.Build.*` assemblies next to the task assembly when they exist, since those are what the .NET TaskHost actually loads.\n\nI would say that it shouldn't be \"next to the task assembly\" but \"from the SDK that would be used to run the task\". The \n\n> This needs care, because the `ITaskItem` lookup explicitly loads MSBuild's own `Microsoft.Build.Framework.dll`.\n\nI don't think I understand this, can you say more?"
+  },
+  {
+   "author": "ViktorHofer",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "> I would say that it shouldn't be \"next to the task assembly\" but \"from the SDK that would be used to run the task\".\n\nAgreed.\n\n> I don't think I understand this, can you say more?\n\n`Microsoft.Build.Framework` gets into the MetadataLoadContext in two ways:\n\n1. Through the `PathAssemblyResolver` when the task's references are resolved. The executing MSBuild's copy wins ([#L84-L88](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Framework/Loader/TypeLoader.cs#L84-L88), [#L555](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Framework/Loader/TypeLoader.cs#L555)).\n2. Directly by path, for the `ITaskItem` type that `LoadedType` uses in its `IsAssignableFrom` checks. This is always the executing MSBuild's copy ([#L872](https://github.com/dotnet/msbuild/blob/204c37f0709da653c5a6c6f8596544033f493aef/src/Framework/Loader/TypeLoader.cs#L872)).\n\nToday both point at the same file. If only the resolver switches to the SDK's copy, the context ends up with two files that have the same identity (`Microsoft.Build.Framework, Version=15.1.0.0, PublicKeyToken=b03f5f7f11d50a3a`) but different MVIDs. MetadataLoadContext rejects that with a `FileLoadException` ([MetadataLoadContext.Loading.cs#L56-L57](https://github.com/dotnet/runtime/blob/9cd5ee2658b471b8910e6112ab89c2aa983a9369/src/libraries/System.Reflection.MetadataLoadContext/src/System/Reflection/MetadataLoadContext.Loading.cs#L56-L57)); I confirmed this with a local repro. The fix is to look up `ITaskItem` by name, using `context.LoadFromAssemblyName(\"Microsoft.Build.Framework\")`, so it always comes from the copy the resolver picked."
+  },
+  {
+   "author": "marcpopMSFT",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "The 11.0.1xx band SDk should have an older version of MSBuild and should be fine on 18.11, correct? That's the min version allowed in that band. For 2xx, I haven't updated the minimum msbuild yet but it sounds like we should."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/dotnet/dotnet/pull/11729",
+   "title": "Use MSBuild tar tasks instead of tar Exec calls",
+   "state": "closed",
+   "author": "ViktorHofer",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/dotnet/sdk/pull/57521",
+   "title": "[release/11.0.2xx] Raise minimum MSBuild version to 18.12",
+   "state": "closed",
+   "author": "marcpopMSFT",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/dotnet/msbuild/pull/15859",
+   "title": "Ensure that tasks loaded on external TaskHosts never taint worker nodes",
+   "state": "open",
+   "author": "baronfel",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "3b079bb769b681cacf24deefb899e857bd2e6141",
+   "repo": "dotnet/dotnet",
+   "by": "ViktorHofer",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:18Z"
+}

@@ -1,0 +1,75 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5122",
+ "repo": "dyad-sh/dyad",
+ "number": 5122,
+ "title": "[bug] Unable to preview the system due to Dyad iframe issue.",
+ "state": "open",
+ "author": "mindhuggies-dev",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please fill in all fields in English -->\n\n## What happened\nI have connected all the code and data inside Dyad, but I am failed to preview the system and the agent said that it is Dyad iframe issue , and ask me to ask for help from the support.\n\n## Screenshot\nScreenshot status: declined\n\n## Chat session\nSession ID: v2:5fded0c5-181b-4ce8-961b-933f4648be9c\nSession Schema: v2.0\nCrash dumps: none on the reporter's machine\n\n## System Information\n- Dyad Version: 1.24.0\n- Platform: darwin\n- Architecture: arm64\n- Node Version: v26.13.1\n- PNPM Version: 11.29.0\n- Node Path: /usr/local/bin/node\n- Pro User ID: n/a\n- Telemetry ID: a79b853d-cf90-46b6-884a-873b8b4afb2c\n- Model: auto:auto | customId: undefined\n\n## Settings\n- Selected Model: auto:auto\n- Chat Mode: local-agent\n- Auto Approve Changes: n/a\n- Dyad Pro Enabled: n/a\n- Effort Level: medium\n- Runtime Mode: n/a\n- Release Channel: stable\n\n## Logs\n```\nApplications/dyad.app/Contents/Resources/app.asar/.vite/build/main-D9Q4IhGO.js:594:4149)\n    at async Zf (/Applications/dyad.app/Contents/Resources/app.asar/.vite/build/main-D9Q4IhGO.js:594:18517)\n    at async g6e (/Applications/dyad.app/Contents/Resources/app.asar/.vite/build/main-D9Q4IhGO.js:594:31141)\n    at async /Applications/dyad.app/Contents/Resources/app.asar/.vite/build/main-D9Q4IhGO.js:7030:8007\n    at async n (/Applications/dyad.app/Contents/Resources/app.asar/.vite/build/main-D9Q4IhGO.js:130:15149)\n    at async _m.onTrustFailure (/Applications/dyad.app/Contents/Resources/app.asar/.vite/build/main-D9Q4IhGO.js:130:15599)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:110632)\n[2026-12-07 13:08:13.285] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 2\n[2026-12-07 13:08:17.780] [warn]  (local_agent_handler) Normalized local-agent tool-call transcript before step for chat 2\n[2026-12-07 13:15:01.140] [error] (app_runtime_service) App 2 (PID: 9610) stderr: $ bash start.sh --port 32102\n[2026-12-07 13:17:20.740] [error] (app_runtime_service) App 2 (PID: 9807) stderr: $ bash start.sh --port 32102\n[2026-12-07 13:19:41.466] [error] (app_runtime_service) App 2 (PID: 10016) stderr: $ bash start.sh --port 32102\n[2026-12-07 13:25:14.110] [error] (app_runtime_service) App 2 (PID: 10321) stderr: $ bash start.sh --port 32102\n[2026-12-07 13:27:31.934] [error] (app_runtime_service) App 2 (PID: 10422) stderr: $ bash start.sh --port 32102\n[2026-12-07 14:22:19.252] [error] (app_runtime_service) App 2 (PID: 12055) stderr: $ bash start.sh --port 32102\n```\n\n## Auto-Updater Logs\n```\nLast updater error (this session):\n[2026-12-07T03:22:17.781Z] 網際網路連線已斷開。\nError: 網際網路連線已斷開。\n```\n",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "Hi @mindhuggies-dev, thanks for sending this from Dyad.\n\n**What's going on:** We can't tell yet why the preview isn't showing your app. The report shows Dyad starting your app several times with your own start script, but nothing in it explains why the preview stays empty, so we need to see what you see.\n\n**To help us fix it:** A screenshot of the error is the fastest way for us to help.\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- 1.24.0 (latest stable; CURRENT_VERSION 1.25.0-beta.2, reporter on stable channel), darwin arm64, auto:auto, Agent mode (local-agent). Node v26.13.1, pnpm 11.29.0. Screenshot declined.\n- App uses a custom start command: repeated `(app_runtime_service) App 2 stderr: $ bash start.sh --port 32102` (6 restarts 13:15–14:22). The stderr lines are only the echoed command, no actual error output captured. Likely an imported / non-Vite project; unknown whether start.sh actually binds to the passed port.\n- Truncated stack ending in `onTrustFailure` (src/ipc/handlers/trusted_handle.ts / base.ts) at top of logs; error message cut off, so can't tell which IPC call failed or whether it relates to the preview.\n- Agent told the user it's a 'Dyad iframe issue' — unverified. Could be the app not listening on the expected port, the app setting X-Frame-Options/CSP frame-ancestors, or a proxy issue.\n- Auto-updater error (network disconnected, zh-TW message) is the #4466 background check; ignored.\n- No playbook match; no confirmed prior report. Need screenshot of preview + contents/purpose of start.sh (what framework, which port it listens on). Session ID present for deeper look.\n- Confidence: low.\n- Assessment: needs_info · Playbook: no match\n- Possibly related: #4958 (blank preview on 1.21.0; resolved after fully restarting Dyad, cause unknown), #1798 (app works in browser but not in preview (iframe restrictions on Google login))\n</details>"
+  },
+  {
+   "author": "mindhuggies-dev",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "<img width=\"1512\" height=\"982\" alt=\"螢幕截圖 2026-12-07 下午2 47 22\" src=\"https://github.com/user-attachments/assets/8d715964-eb3d-4c6c-89bc-694fb5aeda85\" />"
+  },
+  {
+   "author": "mindhuggies-dev",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "<img width=\"3024\" height=\"1964\" alt=\"image\" src=\"https://github.com/user-attachments/assets/6ffe5b3b-e495-4f82-a48a-2a9bf28913e7\" />\n\nkeeping the same error, i have tried a few time already"
+  },
+  {
+   "author": "RyanGroch",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Hi @mindhuggies-dev, thanks for the report. Dyad doesn't currently have support for Python apps (only JavaScript currently) so using a Python framework like Streamlit is an edge case. You might be able to get it to work, but you'll likely run into other issues like this one.\n\nRegarding this particular error - Dyad's preview specifically looks for a URL in the format `http://localhost:<port>` in the app's startup output, for example `http://localhost:32102`. Your server address looks to be set to `0.0.0.0`, which produces a URL of `http://0.0.0.0:32102`. This is not the format that Dyad expects, so I'd try changing the address setting from `0.0.0.0` to `localhost` in `start.sh` or Streamlit's config."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:19Z"
+}

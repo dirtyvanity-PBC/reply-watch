@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44984",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44984,
+ "title": "Typed local variable is in scope inside its own initializer when referenced from an anonymous function",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina compiles this program and prints `120`: the anonymous function in the initializer of `fact` refers to `fact` itself. The spec (section 7.11, local variable declaration statements) says the scope of a variable declared by a local-var-decl starts immediately after the statement, so `fact` is not in scope inside its own initializer. jBallerina already rejects the `var` form of the same program (`undefined function 'fact'`) and `int z = z + 1;` (`self referenced variable 'z'`), but not this form with an explicit function type.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\npublic function main() {\n    function (int) returns int fact = function (int n) returns int {\n        return n <= 1 ? 1 : n * fact(n - 1);\n    };\n    io:println(fact(5));\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\n\nRunning executable\n\n120\n```\n\n## Expected Behaviour\n\nA compile error at `fact(n - 1)`: `fact` is an undefined symbol there.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:16Z"
+}

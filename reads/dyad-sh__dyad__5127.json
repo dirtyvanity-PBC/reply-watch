@@ -1,0 +1,79 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5127",
+ "repo": "dyad-sh/dyad",
+ "number": 5127,
+ "title": "[bug] Supabase could not register this app's preview redirect URLs. Authentication redirects may not work. Check your Supabase connection, then restart and retry.",
+ "state": "open",
+ "author": "TrapperBo",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  },
+  {
+   "name": "pro",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please fill in all fields in English -->\n\n## What happened\nError message after latest upgrade: Supabase could not register this app's preview redirect URLs. Authentication redirects may not work. Check your Supabase connection, then restart and retry.\n\nSupabase organization is no longer showing correctly in the app settings. This is across all of my apps.\n\n## Screenshot\nScreenshot status: declined\n\n## Chat session\nSession ID: v2:eee6ad24-9b42-4bc7-b8b1-452bfa95a275\nSession Schema: v2.0\nCrash dumps: 5\n\n## System Information\n- Dyad Version: 1.25.0\n- Platform: win32\n- Architecture: x64\n- Node Version: v24.18.0\n- PNPM Version: 11.28.2\n- Node Path: C:\\Users\\beaug\\AppData\\Roaming\\dyad\\managed-tools\\node\\v24.18.0\\node.exe\r\nC:\\Program Files\n- Pro User ID: ****iLCm\n- Telemetry ID: b05f6e4b-e2b6-44d2-aaa1-151815ce1fcb\n- Model: claude-code:claude-opus-5-5 | customId: undefined\n\n## Settings\n- Selected Model: claude-code:claude-opus-5-5\n- Chat Mode: local-agent\n- Auto Approve Changes: n/a\n- Dyad Pro Enabled: true\n- Effort Level: medium\n- Runtime Mode: host\n- Release Channel: beta\n\n## Logs\n```\nasync AXe (C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:603:10657)\n    at async YEn (C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:614:14058)\n    at async C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:1462:8356\r\n[2026-12-08 01:15:11.630] [warn]  (app_runtime_service) supabase preview registration failed for app 182 DyadError: Supabase token refresh failed (HTTP 404). Supabase couldn't refresh your connection. Try again in a moment.\n    at BEn (C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:603:6453)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:530:3577\n    at async OP (C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:603:7220)\n    at async C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:603:10810\n    at async C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:530:3577\n    at async AXe (C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:603:10657)\n    at async YEn (C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:614:14058)\n    at async C:\\Users\\beaug\\AppData\\Local\\dyad\\app-1.25.0\\resources\\app.asar\\.vite\\build\\main-Chdbcy9T.js:1462:8356\r\n```\n\n## Auto-Updater Logs\n```\nApplyReleasesImpl: Starting fixPinnedExecutables\r\n[07/12/26 13:19:20] info: ApplyReleasesImpl: Fixing up tray icons\r\n[07/12/26 13:19:20] info: ApplyReleasesImpl: cleanDeadVersions: checking for version 1.25.0\r\n[07/12/26 13:19:20] info: ApplyReleasesImpl: cleanDeadVersions: exclude current version folder app-1.25.0-beta2\r\n[07/12/26 13:19:20] info: ApplyReleasesImpl: cleanDeadVersions: exclude new version folder app-1.25.0\r\n[07/12/26 13:19:22] info: Program: Finished Squirrel Updater\r\n\n```\n",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Hi @TrapperBo, thanks for sending this from Dyad.\n\n**What's going on:** Your logs show that Dyad couldn't renew its connection to your Supabase account, so it couldn't set up sign-in redirects for your app's preview. That would also explain why your Supabase organization isn't showing in any of your apps. Your Supabase projects themselves look fine. We think the problem is on Dyad's side, and another user reported the same thing in an earlier version.\n\n**What you can do now:**\n1. Open **Settings**, disconnect Supabase, then connect it again.\n2. Restart Dyad and run your app again to see if the message is gone.\n\n**Others with the same problem:** #4915 (same Supabase token refresh 'Not Found' error, started after an update (1.21.0))\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- 1.25.0 (latest stable; CURRENT_VERSION 1.25.0-beta.2), win32 x64, claude-code:claude-opus-5-5, local-agent mode, beta channel, Pro. Session ID provided. 5 crash dumps reported (not visible in the logs).\n- Log: `(app_runtime_service) supabase preview registration failed for app 182 DyadError: Supabase token refresh failed (HTTP 404). Supabase couldn't refresh your connection. Try again in a moment.` The banner text comes from src/ipc/services/app_runtime_service.ts:696.\n- The 404 comes from the Dyad OAuth refresh endpoint `supabase-oauth.dyad.sh/api/connect-supabase/refresh`, called by refreshSupabaseTokenOnce / refreshSupabaseTokenForOrganization in src/supabase_admin/supabase_management_client.ts.\n- src/supabase_admin/supabase_errors.ts maps 404 to External (\"Try again in a moment\") rather than to the reconnect guidance used for 400/401/403. If 404 means an unknown or revoked refresh token, the user gets the wrong advice. Worth considering 404 as auth-rejected.\n- Reporter says it began right after updating to 1.25.0 and affects every app, and that the org no longer shows in app settings. 1.25.0 includes #5067 (self-hosted Supabase experiment) and #5052 (Supabase publishable key cache). Either could have touched org settings or the token path; not verified (shallow clone).\n- #4915 (open) has the same 404 on refresh, and there reconnecting did not help. This reporter previously fixed a similar 404 (#442) by reconnecting. Steps are the maintainer's disconnect/reconnect advice from #2568 and #442.\n- Supabase status: operational.\n- No playbook entry for Supabase token refresh; this is the second recent report, so it's a candidate for one.\n- Confidence: medium that this is a Dyad-side issue (refresh endpoint or stale org credentials after upgrade); low on the exact cause.\n- Assessment: likely_dyad_bug · Playbook: no match\n- Possibly related: #442 ('Token refresh failed: Not Found' on supabase:list-projects (2025); this same reporter fixed it then by removing and re-adding Supabase), #2568 (Supabase token refresh failure; maintainer advised disconnect/reconnect in Settings), #3671 (Supabase organization not found)\n</details>"
+  },
+  {
+   "author": "wwwillchen",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Hi @TrapperBo - thanks for reporting this issue and sorry for the inconvenience!\n\n As @dyad-assistant noted, if you reconnect to Supabase, it should address this error:\n\n1. In Dyad, go to Settings → Integrations → Supabase and click Disconnect next to the affected organization. If the organization is missing but Disconnect All is available, that clears every saved Supabase connection in Dyad.\n2. Open the affected app and go to Configure → Database Setup: Supabase. Click Connect to Supabase, or Add Organization if another Supabase account is still connected.\n\nPlease let us know if you're still experiencing this issue after reconnecting.\n\nWe'll also improve the error message to make it clearer how to resolve this in the future."
+  },
+  {
+   "author": "TrapperBo",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Disconnecting and reconnecting to Supabase seems to have resolved this. But I am forced to reconnect every single app. "
+  },
+  {
+   "author": "wwwillchen",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Hi @TrapperBo - for one Supabase org, if you disconnect and reconnect that Supabase org, it should automatically apply for all the apps connected to projects in that Supabase org. \n\nIf you have multiple Supabase orgs, you may need to reconnect each org. Let me know if that makes sense."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:19Z"
+}

@@ -1,0 +1,75 @@
+{
+ "url": "https://github.com/codewhale-hq/Codewhale/issues/7744",
+ "repo": "codewhale-hq/Codewhale",
+ "number": 7744,
+ "title": "fix(catalog): reconcile curated selections with current Models.dev rows",
+ "state": "closed",
+ "author": "laozidabo",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:providers",
+   "by": "Hmbown"
+  },
+  {
+   "name": "v0.10.6",
+   "by": "Hmbown"
+  }
+ ],
+ "assignees": [],
+ "body": "### What are you sharing? 贡献类型\n\nA branch, commit or patch\n\n### What should change, and how do we know it works? 目标行为与完成标准\n\nCatalog refresh cannot update the bundled fallback catalog because its seed selections conflict with current Models.dev data. This contribution addresses the catalog failures reported in [#7738](https://github.com/codewhale-hq/Codewhale/issues/7738), using `main` at `fbfb04730783a5ba2242b3307939c3cda58a951e` as the baseline.\n\nThe [1 December job](https://github.com/codewhale-hq/Codewhale/actions/runs/46583005340/job/142421964858) recorded three conflicts. The newer [6 December job](https://github.com/codewhale-hq/Codewhale/actions/runs/47612429341/job/145964887276) adds Z.ai GLM-5.4. All four reproduce with the original specification against the newly saved upstream response:\n\n| Selection | Problem and repair |\n| --- | --- |\n| OpenRouter `dots-studio/dots-3-note-preview:free` | Missing from the captured Models.dev provider listing; remove this seed selection. |\n| StepFun `step-5` | Now present upstream; replace its curated declaration and hand-maintained block with an ordinary upstream selection. |\n| OrcaRouter `deepseek/deepseek-v4.1-flash-1017` | Now present in its provider's upstream listing; migrate it the same way. |\n| Z.ai `GLM-5.4` | Now present upstream as `glm-5.4`; derive the row while preserving the existing uppercase wire ID. |\n\nThe six-file patch updates the specification, regenerates the complete lock and bundled seed, corrects GLM-5.4's price-hold explanation, adds an offline Python regression, and updates the existing Rust assertions for Step 5 GA versus Preview. The changed files are:\n\n- `scripts/catalog/models_dev_seed.toml`\n- `scripts/catalog/models_dev_seed.lock.json`\n- `crates/config/assets/models_dev.bundled.json`\n- `crates/config/assets/catalog_corrections.json`\n- `scripts/catalog/catalog_models_dev_test.py`\n- `crates/config/src/catalog/tests.rs`\n\nThe expected result is that the existing strict lock command accepts the corrected selections, produces a reproducible seed, and continues rejecting missing rows and curated/upstream conflicts. The generator and workflow YAML are unchanged. This does not repeat the completed [#7659](https://github.com/codewhale-hq/Codewhale/issues/7659) `pipefail` repair.\n\nAll 23 provider defaults remain unchanged, including Z.ai `GLM-5.3`. StepFun's provider-wide price hold and the Z.ai model-specific price holds remain effective; upstream PAYG metadata is not treated as Coding Plan or Step Plan billing. Step 5 GA now has the upstream five effort values; Preview retains its three-value assertion. The tests compare the complete lists separately.\n\nRe-locking also mechanically updates **32 existing provider/model rows**, including prices, limits, descriptions, and lifecycle metadata. The evidence includes every changed field and its previous/new value. The lock changes from **116 to 118 rows**; the bundled seed changes from **143 to 142 rows**, across the same 23 providers. These generated changes need review alongside the four selection repairs.\n\n### Branch, commit or patch (optional) 参考分支、提交或补丁（可选）\n\n- [Review the six-file fix commit](https://github.com/laozidabo/Codewhale/commit/31140e39c04a6c7ee7060065344257648eab7a80)\n- [Source branch](https://github.com/laozidabo/Codewhale/tree/contribution/catalog-refresh-20261209)\n- [Download the complete offline evidence ZIP](https://github.com/laozidabo/Codewhale/blob/8a4d14c375ffa867be16e145f86744de75a74b3a/catalog-refresh-evidence-20261209.zip?raw=true)\n- [Standalone patch](https://github.com/laozidabo/Codewhale/blob/8a4d14c375ffa867be16e145f86744de75a74b3a/catalog-refresh-20261209.patch)\n\nThe evidence branch is for the review archive only; the source integration target is the six-file fix commit above. The ZIP SHA-256 is `912cb70ec370d1611c278647a2d47cb41f22f64d7fefb3109c51e1d9c96c2eb1`. Local path labels in the public reports and logs are redacted; the patch and original Models.dev response bytes are unchanged.\n\nThe evidence package includes the patch, saved public source response, reproduction helper, technical explanations, field-level change inventory, and executed-check records. The patch contains 512 insertions and 413 deletions and is 63,667 bytes.\n\nThe Models.dev response was captured at **2026-12-08 23:26:47 UTC / 2026-12-09 07:26:47 Asia/Shanghai**, HTTP 200, 7,460,223 bytes. Its SHA-256 is:\n\n```text\n34f7a810d11a2a05b1b641dc3a594fcf6b06b5c2d059254811c86f97a3495d2e\n```\n\nThe new lock records `2026-12-08T23:27:18Z`. That is the original command's local lock-generation timestamp, not an upstream publication date. The complete lock and generated seed were reconstructed from the saved response and verified byte for byte. This avoids mixing older locked rows with a new source digest.\n\n### Edge cases and what you tested (optional) 边界情况与本地验证（可选）\n\nObserved on Linux with Python 3.12.16, Node v24.22.3, and Git 2.56.1:\n\n| Check | Observed result |\n| --- | --- |\n| Existing baseline Python suite | 21/21 passed; it did not detect this upstream drift. |\n| Final candidate Python suite | **22/22 passed.** |\n| New regression on the original specification | One intended failure containing all four conflicts. |\n| Real-snapshot lock attempt on the original specification | Exactly four refusals; the previous lock remained byte-identical. |\n| Lock/seed reconstruction, render check, and snapshot shape | Passed. |\n| Lock age checks at 7 and 30 days | Passed at execution time. |\n| Website facts check | Passed after restoring required source files to the sparse checkout, without a shallow-check exemption. |\n| Isolated local workflow computation replay | Exit 0, including another 22/22 Python tests. |\n| Final patch application and whitespace checks | Passed. |\n\nThe isolated replay ran discovery, lock, render, facts derivation, and local checks. Its nine proposed candidate entries are **excluded** from this repair patch. It did not run publication steps.\n\nTo reproduce, start from the recorded baseline and place the extracted evidence package at `../catalog-refresh-evidence`:\n\n```sh\ngit apply --check ../catalog-refresh-evidence/catalog-refresh-20261209.patch\ngit apply ../catalog-refresh-evidence/catalog-refresh-20261209.patch\npython3 ../catalog-refresh-evidence/reproduce_offline.py --repo . --baseline-red\n```\n\nThe helper uses saved bytes and local Git. `EXPECTED RED` confirms reproduction of the original defect. The unit-test fixture is deliberately synthetic and separate from the real response used to generate the production lock. The regression also preserves case mapping and defaults, while the existing negative test now proves that rejected refreshes do not overwrite a previous lock.\n\n**Not executed:** Rust compilation, Rust tests, rustfmt, hosted/cross-platform CI, or inference calls. The environment lacks `cargo`, `rustc`, and `rustfmt`. The hosted workflow uses Node 22, so the local Node 24 result does not establish hosted-run parity. Suggested remaining Rust checks are `scripts/dev-test.sh config stepfun_bundled_coding_models_preserve_default_and_plan_pricing_boundary` and `scripts/dev-test.sh config catalog`, recording actual test counts.\n\nAt the audit, GitHub reported Catalog refresh as **`disabled_manually`**. This patch does not enable or dispatch it, and no hosted recovery is claimed. The Dots observation establishes absence only from the captured Models.dev OpenRouter listing, not universal unavailability across OpenRouter accounts or endpoints. This contribution addresses the catalog portion of #7738.\n\n### Where? 涉及范围\n\nProviders and models\n\n### License 许可\n\n- [x] I wrote this or may submit it, and I contribute it, including any linked branch or pasted patch, under the MIT License. 我有权提交此内容并按 MIT 协议贡献。\n",
+ "comments": [
+  {
+   "author": "Hmbown",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thanks @laozidabo for reconciling the curated Models.dev selections, seed lock, and catalog corrections!\n\nIntegrated onto `main` in `dc65d2698` (preserving your authorship).\n\n**Scope & adaptations:**\n- Kept your full patch across `crates/config/assets/`, `crates/config/src/catalog/tests.rs`, and `scripts/catalog/`.\n- Added the 3 matching Rust test/golden alignments that required a local Rust toolchain:\n  1. `crates/config/src/route/tests.rs`: updated Z.ai `glm-5.1` context window expectation from `200_000` to `202_752`.\n  2. `crates/config/src/route/providers-export.golden.json`: regenerated against the updated catalog.\n  3. `crates/runtime/src/config/model_resolution.golden.tsv`: regenerated to reflect the canonical rows for `stepfun/step-5`, `zhipuai/glm-5.4`, `deepseek/deepseek-v4.1-flash-1017`, Moonshot highspeed variants, Z.ai `202_752` context windows, and retired `dots-studio/dots-3-note-preview:free`.\n- Verified with `catalog_models_dev_test.py` (22/22), `catalog_models_dev.py seed render --check`, `check-provider-registry.py`, `codewhale-config` unit tests (882 passed), and `codewhale-runtime` `config::` unit tests (378 passed, including `model_resolution_matches_the_committed_golden`).\n\n**Release status:** landed on `main` for the upcoming `0.10.6` cycle (not yet in a tagged release)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "dc65d2698537a526e36579f4402e3b58a1e39e19",
+   "repo": "EngramTools/codewhale-hq-codewhale",
+   "by": "ayoa77",
+   "date": "2026-12-10"
+  },
+  {
+   "sha": "a68885b6911dba201a7dcd2d642c9617060c22f2",
+   "repo": "codewhale-hq/Codewhale",
+   "by": "Hmbown",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "Pinvou/CodeWhale",
+   "pushed": "2026-12-11",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Norcean/Codewhale",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main-landing.yml",
+    ".github/workflows/riscv64.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:17Z"
+}

@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/codewhale-hq/Codewhale/issues/7752",
+ "repo": "codewhale-hq/Codewhale",
+ "number": 7752,
+ "title": "bug(tui): pending Work projections are reported as session save failures",
+ "state": "closed",
+ "author": "Hmbown",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:tui",
+   "by": "Hmbown"
+  },
+  {
+   "name": "reliability",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:state",
+   "by": "Hmbown"
+  },
+  {
+   "name": "priority:p1",
+   "by": "Hmbown"
+  },
+  {
+   "name": "v0.10.6",
+   "by": "Hmbown"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nA pending Work/to-do projection can surface as `Session <id> could not be saved (a newer Work update remains pending). Recent work may not be saved.` even though the session persistence write succeeds.\n\nObserved in 0.10.5 session `0ab39e59`: the main session had 436 messages and the newer checkpoint had 440 messages, with a later timestamp. Both documents parsed and retained their Work graph.\n\n## Cause\n\n`publish_saved_work_projection` and `publish_saved_work_state` return `a newer Work update remains pending` when the active Work graph no longer matches the saved projection (`crates/tui/src/tui/ui/session_state.rs:108-127`, `crates/tui/src/tui/app.rs:7900-7913`). The stale-projection rejection is correct, but `persist_with_pending_work_boundary` propagates it through the session-save failure surface, which reports a generic persistence alarm.\n\n## Expected\n\n- A stale Work projection remains pending and never rewinds newer Work state.\n- The UI distinguishes `session saved; Work views pending` from `session save failed`.\n- The generic SessionSaveFailed alarm is reserved for actual snapshot/build/actor failures.\n- A later successful save or matching Work publication retires the warning.\n\n## Acceptance\n\n- Regression test: queue a stale session projection while a newer Work update is pending; assert no save-failure toast/standing alarm is emitted and the pending Work update survives.\n- Regression test: a real persistence actor failure still emits SessionSaveFailed and remains visible until a later successful save.\n- Exercise the actual 0.10.5-style race in a TUI integration/PTY test and verify subsequent session/checkpoint writes continue.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "07837d52b58660d0e83f34361fa1cedf70833dd8",
+   "repo": "BeatusMomentum/CodeWhale",
+   "by": "BeatusMomentum",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "Pinvou/CodeWhale",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Norcean/Codewhale",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main-landing.yml",
+    ".github/workflows/riscv64.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:17Z"
+}

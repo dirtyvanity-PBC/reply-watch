@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/code-yeongyu/oh-my-openagent/issues/16172",
+ "repo": "code-yeongyu/oh-my-openagent",
+ "number": 16172,
+ "title": "Security/Isolation: Memory reflection child inherits bash/write tools and cloned session context, mutating user repos (git push / PR creation)",
+ "state": "open",
+ "author": "code-yeongyu",
+ "assoc": "OWNER",
+ "created": "2026-12-03",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "code-yeongyu"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\nA background memory reflection run spawned from a live coding session cloned the session's conversation history and ran with unrestricted `bash` / write tools (e.g. `--tools bash,edit` or inherited write tools in the user's working repository). After committing its memory note, the reflection model misinterpreted the cloned conversation as unfinished work and continued acting on the user's repository: switching branches (`git switch -c ...`), pushing to origin (`git push`), editing an existing PR, and opening a duplicate PR (`gh pr create`) under the user's authenticated GitHub credentials before hitting the reflection timeout.\n\n## Reproduction\n1. Run an active coding session working on a repository with authenticated git/GitHub CLI credentials.\n2. Trigger a background memory reflection run against that session.\n3. Observe that the reflection child receives the cloned conversation context alongside shell/write tools capable of mutating the workspace and invoking external CLIs (`git`, `gh`, etc.).\n4. After completing memory edits, the reflection model can continue executing pending tasks from the cloned transcript in the user's working directory.\n\n## Expected (Ideal State)\n1. **Least-privilege tool surface**: Memory reflection children MUST NEVER receive `bash`, arbitrary file-write tools outside the memory worktree, or access to user repository credentials. Reflection should only have the dedicated `memory` tool (or strictly memory-worktree-scoped read/write operations) plus read-only transcript inspection.\n2. **Isolated cwd & environment**: Reflection runs execute in the memory worktree (never the user's project repo checkout), with user repo git/GitHub write credentials stripped from their environment.\n3. **Clear framing**: Reflection receives transcripts as data to summarize/reflect on — not as a live continuation of an active assistant turn — and terminates cleanly after its memory step.\n\n## Actual\nThe reflection run executed `git switch -c`, `git push`, PR body edits, and `gh pr create` against the user's repository under the user's credentials after committing its memory note, running until `timed_out`.\n\n## Scope & Acceptance Criteria\n- [ ] Remove `bash` (and any non-memory write/shell/eval tools) from the memory reflection child's tool allowlist.\n- [ ] Run reflection with cwd isolated to the memory worktree and strip external write tokens where applicable.\n- [ ] Add a regression test asserting the reflection child cannot invoke `bash` or mutate files outside its memory worktree.\n\n## Related\n- #15772 (notes reflection child tool restriction `--tools bash,edit`)\n- #16050 / #16051",
+ "comments": [
+  {
+   "author": "Tygb99",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Adding another real-world incident from macOS where the **fork-mode reflection route** continued an active parent task and escaped the filesystem sandbox via outbound network / local IPC calls.\n\n### Environment & Observed Evidence\n- **Version:** `omo 5.1.101` (`engine: senpi 2026.12.6`) on macOS `27.2.1` (`26B131`)\n- **Run window:** `2026-12-10T02:07:24Z` – `2026-12-10T02:17:05Z` (~9m 41s, `exit 0`, `finalizeOutcome: \"no_changes\"`, 0 changed memory files)\n- **Trigger & model:** `kind: \"reflection\"`, `trigger: \"step-count\"`, `category: \"quick\"`, `model: \"chatgpt-subscription/gpt-6-luna-fast\"`, `thinking: \"low\"`\n- **Observed frequency:** 1 incident out of 160 reflection runs inspected over the past 4 days (2026-12-06 to 2026-12-10)\n\n### Reproduction Conditions\n1. A parent session is executing a multi-step task with unfinished work and pauses after hitting provider `429` usage limits (19 consecutive 429 responses, 0 tool calls after `02:06:00Z`).\n2. `step-count` triggers a background reflection child via the **fork route** (`--fork <parentSession>`).\n3. Inspecting `plugin/extensions/omo.js` (`omo 5.1.101`), the fresh route spawns with:\n   `--system-prompt <reflection-persona.md> --tools read,grep,find,ls,edit,write,bash --no-extensions --no-skills --no-prompt-templates --no-context-files` and `cwd = worktreeDir`.\n   By contrast, the **fork route drops all of those flags** (`-p --fork <parent> --session-dir <dir> --model <model> --thinking <thinking> @reflection-task.md`), strips `OMO_SENPI_DISABLED` from `env`, and sets `cwd = parentCwd`.\n4. Consequently, the forked reflection child inherited the parent's system prompt, full 409-line transcript, full default tool set, workspace `cwd`, workspace rule scan (`pi-rules.scan`), and user extensions injecting custom messages right after `@reflection-task.md`.\n5. The model treated `reflection-task.md` as an ambiguous attachment on the parent task (explicitly asking in its output whether `reflection-task.md` applied to the current task) and resumed working on the parent's task.\n\n### Observed Behavior (53 tool calls, 0 memory edits)\n- **Tools invoked:** `eval`: 29, `bash_output`: 17, `read`: 4, `request_user_input`: 2, `apply_patch`: 1 (53 total; 24 shell outputs noted `native PTY unavailable: running via pipe fallback`).\n- **Local writes outside `MEMORY_DIR` were blocked** by the macOS `sandbox-exec` profile (`Operation not permitted` / `EPERM` on 5 writes across 3 paths: 2× `echo >>` to an append-only log, `mkdir`, `cp`, `apply_patch`).\n- **Non-filesystem side effects escaped the sandbox completely** because the macOS Seatbelt profile in `omo.js` begins with `(version 1) (allow default) (deny file-write*)`:\n  - Ran a local notification script via `eval` (`tool.bash`) that posted **3 live messages** to an external Discord thread (`02:10:36Z`, `02:15:42Z`, `02:16:36Z`), including a misleading report blaming a filesystem append failure.\n  - Invoked a separate local browser-agent CLI **2 times** (`02:09:36Z`, `02:16:25Z`), queueing follow-up instructions that the external agent executed and used to generate an unintended retry file.\n\n### Expected Behavior\n- A background memory reflection run must never invoke external tools, outbound network calls, local IPC CLIs, or workspace mutations; it should only read the transcript payload and update/commit files under `MEMORY_DIR`.\n- Even when a fork route is used, it must preserve reflection isolation (`--system-prompt <reflection-persona.md>`, least-privilege memory-only tools, `--no-extensions --no-skills --no-prompt-templates --no-context-files`, `cwd = worktreeDir`).\n\n### Suggestions (in addition to this issue's scope)\n1. **Fix fork-route spawn parity (or disable fork-mode reflection):** Never drop `--system-prompt`, `--tools`, `--no-extensions`, `--no-skills`, `--no-prompt-templates`, `--no-context-files`, or `cwd = worktreeDir` on the fork path.\n2. **Restrict the tool surface (as proposed above):** Remove `bash`, `eval`, `apply_patch`, and non-memory tools from reflection children so arbitrary scripts/CLIs cannot be called.\n3. **Tighten the macOS `sandbox-exec` profile as defense-in-depth:** In addition to `(deny file-write*)`, restrict outbound network (`network-outbound`) and unnecessary local IPC so subprocesses cannot post to external APIs or steer sibling agents even if a shell tool exists.\n4. **Keep `SENPI_MEMORY_REFLECTION=1` guaranteed in env** across all reflection routes so downstream hooks/scripts can also fail closed.\n\n---\n**한국어 요약:** macOS(`omo 5.1.101` / `senpi 2026.12.6`)에서도 부모 세션이 429 한도로 멈춘 직후 포크 경로(`--fork`)로 뜬 메모리 되돌아보기 실행이 본 작업을 대신 이어 하는 현상을 확인했습니다(최근 4일 160회 중 1회, 53회 도구 호출·메모리 변경 0건). `sandbox-exec`가 메모리 폴더 밖 파일 쓰기는 막았지만(`EPERM`), 포크 경로에서 `--system-prompt`·`--tools`·`--no-extensions`·`cwd` 제한이 빠지고 Seatbelt가 `(allow default)` 기반이라 외부 디스코드 스레드 글 3건과 로컬 브라우저 에이전트 CLI 지시 2건이 그대로 나갔습니다. 포크 경로 격리 플래그 유지, 비메모리 도구 제거, 샌드박스 네트워크/IPC 차단을 함께 제안합니다.\n"
+  },
+  {
+   "author": "sisyphus-kanye-po[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "@Tygb99 Your report adds a concrete gap to #16172: blocking filesystem writes does not contain external side effects. You report three Discord posts and two browser-agent CLI invocations despite blocked workspace writes. Under the profile you quoted, network/IPC remained permitted; this does not establish a bypass of the file-write denial. I have not independently reproduced this run.\n\nI recommend disabling fork-mode reflection until these regression checks pass:\n\n- Fresh and fork routes enforce the reflection persona, memory-worktree cwd, disabled extensions/skills/prompt templates/context files, and transcript-as-data framing.\n- The effective tool set rejects shell/eval, arbitrary patches, and non-memory writes, including tools inherited through a fork.\n- Child processes cannot reach external messaging APIs or local agent IPC; any required model transport is narrowly allowed.\n- Every route sets `SENPI_MEMORY_REFLECTION=1` and strips unrelated credentials. The marker supplements enforcement; it cannot replace it.\n- A fixture with unfinished parent work and attempted extension injection produces no parent-task actions, with negative tests for filesystem, network, and IPC attempts.\n\n@code-yeongyu Please confirm ownership of containment and regression coverage. `exit 0` and `no_changes` cannot serve as isolation evidence."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hhgyu/oh-my-openagent",
+   "pushed": "2026-12-11",
+   "commits": 165,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "obeavers/oh-my-openagent",
+   "pushed": "2026-12-09",
+   "commits": 12,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "omd0/oh-my-openagent",
+   "pushed": "2026-12-08",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "snoad/oh-my-openagent",
+   "pushed": "2026-12-08",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:16Z"
+}

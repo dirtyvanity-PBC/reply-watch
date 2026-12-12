@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44979",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44979,
+ "title": "[Bug]: Enum declaration annotations return nil at runtime",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\njBallerina accepts a runtime annotation on an enum declaration, but reading it through the enum’s `typedesc` returns `()`. Ballerina 2024R1 includes enum declarations in the `type` attachment point and makes non-`source` annotations available through `.@`. [Ballerina specification §9.1](https://ballerina.io/spec/lang/2024R1/#section_9.1)\n\n### Steps to Reproduce\n\nSave as `enum_annotation.bal` and run `bal run enum_annotation.bal`.\n\n```ballerina\nimport ballerina/io;\n\ntype Info record {| int code; |};\nannotation Info info on type;\nannotation marker on type;\n\n@info {code: 5}\n@marker\nenum Color {\n    RED,\n    GREEN\n}\n\npublic function main() {\n    io:println(Color.@info);\n    io:println(Color.@marker);\n}\n```\n\n**Expected**\n\n`{\"code\":5}` and `true` on separate lines.\n\n**Actual**\n\nTwo blank lines. Both accesses return `()`.\n\n### Affected Version(s)\n\nVerified on jBallerina 2201.12.9. The latest release remains unverified.\n\n### OS, DB, other environment details and versions\n\nmacOS\n\n### Related area\n\nRuntime\n\n### Related issue(s) (optional)\n\n[Nutcracker #1251](https://github.com/ballerina-nutcracker/ballerina/issues/1251)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:16Z"
+}

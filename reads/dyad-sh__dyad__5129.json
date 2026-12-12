@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5129",
+ "repo": "dyad-sh/dyad",
+ "number": 5129,
+ "title": "AI requests ignore the Windows system proxy (main process uses Node fetch, not Chromium net)",
+ "state": "open",
+ "author": "senq1337",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**What happens**\n\nai requests from dyad don't use the windows system proxy. the rest of the app does: posthog, jsdelivr etc. go through it, and so does dyad's managed node download (`net.request`). so anyone on a network where the proxy is mandatory (corporate proxy, or a vpn client in \"system proxy\" mode, which is how a lot of people in RU / CN / IR reach openai, anthropic, gemini) gets timeouts / `other side closed` / provider geo errors, while the same url works in the browser.\n\n**Repro** (dyad v1.25.0, windows, your own e2e harness + fake llm, provider base url on a non-loopback ip so proxies apply)\n\nruns: https://github.com/senq1337/test/actions/runs/48127052677 (workflow `dyad-e2e`, spec + scripts in `kits/dyad/e2e`)\n\n| system proxy | v1.25.0 | v1.25.0 + fix |\n|---|---|---|\n| none | answers | answers |\n| `127.0.0.1:9` (nothing listening) | **still answers**: request reached the provider directly ([screenshot](https://github.com/senq1337/test/blob/r/dyad-e2e-orig-48127052677/out/A1-dead-proxy/02-after-hi.png)) | `net::ERR_PROXY_CONNECTION_FAILED`, same as the browser ([screenshot](https://github.com/senq1337/test/blob/r/dyad-e2e-patched-48127052677/out/A1-dead-proxy/02-after-hi.png)) |\n| logging proxy on `127.0.0.1:8899` | answers, 0 requests to the provider in the proxy log | answers, the `POST .../v1/chat/completions` shows up in the proxy log |\n\nthe renderer traffic in the same run does go through the proxy (posthog, cdn.jsdelivr.net show up as CONNECT in the log), so it's only the model requests.\n\nsame thing in a bare electron 40.0.0 app on windows server 2025, no dyad involved: with the system proxy on a dead port `globalThis.fetch` in main gets 200 from example.com, `net.fetch` fails with `ERR_PROXY_CONNECTION_FAILED` (https://github.com/senq1337/test/actions/runs/48127052285).\n\n**Workaround for users right now:** start dyad with `HTTPS_PROXY=http://<proxy>` and `NODE_USE_ENV_PROXY=1` in its environment. checked on v1.25.0: with that set the model request shows up in the proxy log (as do the npm installs for the app) ([run](https://github.com/senq1337/test/actions/runs/48129674840)). maybe worth a line in the docs until there's a fix\n\n**Where** (v1.25.0)\n- `getModelClientFetchOption()` only returns the test override, so in production every provider factory falls back to the main process global `fetch` (node/undici), which never reads the os proxy: https://github.com/dyad-sh/dyad/blob/v1.25.0/src/ipc/utils/get_model_client.ts#L72-L74\n- same fallback in the engine fetch wrapper: https://github.com/dyad-sh/dyad/blob/v1.25.0/src/ipc/utils/llm_engine_provider.ts#L181\n- managed node download uses `net.request`, which does honour it: https://github.com/dyad-sh/dyad/blob/v1.25.0/src/ipc/utils/managed_node.ts#L409\n\npossibly related: #5087 / #5083 (`other side closed`, bot suggested turning the vpn/proxy off) and #5103 (chrome works, desktop requests time out). not claiming same cause, just the same \"browser fine, dyad not\" shape.\n\n**Fix** (have it with tests, the \"+ fix\" column above is it; happy to open a pr if the approach works for you)\n\nask chromium per request: `session.defaultSession.resolveProxy(url)`. `DIRECT` (no proxy, almost everyone) keeps the current global fetch, so nothing changes and errors stay undici-shaped for the retry/logging code. anything else goes through `net.fetch` with `credentials: \"omit\"`. hooked into `getModelClientFetchOption()` since every provider factory already goes through it, plus key validation so proxy users can get past adding a key.\n\n**Env:** windows server 2025 / windows 2022 github runners, en-US. also happy to check on my win11 box if you want a second env",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Hi @senq1337, thanks for the report.\n\n**What's going on:** Thanks for the detailed write-up. We checked the current code and agree: AI requests are sent without looking at the Windows system proxy, so on networks where a proxy is required they can time out even though the same address works in the browser. The team will review your proposed approach and reply about a pull request.\n\nSomeone from the Dyad team will follow up here.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- Reporter on 1.25.0 stable (newest release; CURRENT_VERSION 1.25.0-beta.2), Windows Server 2025/2022 CI runners, e2e harness with fake LLM. Not an in-app report.\n- Claim verified in code: `getModelClientFetchOption()` in `src/ipc/utils/get_model_client.ts` only returns `getTestFetchOption()`, so in production providers use the Node/undici global `fetch`, which doesn't read the OS proxy. `src/ipc/utils/llm_engine_provider.ts:181` falls back to `(options.fetch || fetch)` the same way. No `resolveProxy`, `ProxyAgent`, or `setGlobalDispatcher` anywhere in `src/`. Renderer traffic and `net.request` (managed node download) go through Chromium and do use the proxy.\n- Reporter has public CI evidence: with a dead proxy at 127.0.0.1:9 the request still gets through on v1.25.0, and with a logging proxy no provider requests show up in its log. Also reproduced in a bare Electron 40 app (`globalThis.fetch` vs `net.fetch`).\n- Proposed fix: per request, call `session.defaultSession.resolveProxy(url)`. DIRECT keeps the global fetch (undici-shaped errors, so retry/logging code is unaffected); otherwise use `net.fetch` with `credentials: 'omit'`. Hook it into `getModelClientFetchOption()` and API key validation. They have tests and offer to open a PR, which needs a maintainer decision.\n- Reporter-suggested workaround (not a playbook or maintainer step, so it's left out of the reporter-facing steps): launch with `HTTPS_PROXY=...` and `NODE_USE_ENV_PROXY=1`. Could be added to the docs.\n- Impact: recent 'other side closed' / timeout reports (#5083, #5087, #5103) got the `network-dns` advice ('turn off VPN/proxy'). For users who must use a proxy, that advice can't help. Worth a playbook entry once this is fixed or documented.\n- No playbook entry covers this. Confidence: high that the behavior is real; the fix approach is the maintainers' call.\n- Assessment: likely_dyad_bug · Playbook: no match\n- Possibly related: #5103 (Chrome reaches the endpoints but desktop requests time out; maintainer suspects network filtering. A system proxy is not confirmed (reporter says no manual/WinHTTP proxy).), #5083 ('other side closed' on every model, Windows 1.24.0; told it was likely a network or proxy issue), #5087 (same reporter and error as #5083)\n</details>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nithin-aashik-mcw/dyad",
+   "pushed": "2026-12-09",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "scripts/generate-playwright-summary.js",
+    "src/ipc/handlers/__tests__/local_agent_ask.integration.test.ts",
+    "src/ipc/handlers/__tests__/local_agent_large_attachment.integration.test.tsx",
+    "src/ipc/handlers/__tests__/local_agent_request.integration.test.ts",
+    "src/ipc/handlers/__tests__/mcp.integration.test.tsx",
+    "src/ipc/handlers/__tests__/zip_attachment.integration.test.tsx",
+    "src/ipc/services/claude_code/turn.integration.test.ts",
+    "src/pro/main/ipc/handlers/local_agent/tools/shell_process.test.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:19Z"
+}

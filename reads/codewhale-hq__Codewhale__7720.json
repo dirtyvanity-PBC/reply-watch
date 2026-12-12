@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/codewhale-hq/Codewhale/issues/7720",
+ "repo": "codewhale-hq/Codewhale",
+ "number": 7720,
+ "title": "Authority-recap trailer dangles when the base-prompt constitution is overridden",
+ "state": "closed",
+ "author": "asto18089",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:core",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "priority:p2",
+   "by": "Hmbown"
+  },
+  {
+   "name": "v0.10.6",
+   "by": "Hmbown"
+  }
+ ],
+ "assignees": [],
+ "body": "### What should change, and how do we know it works?\n\n**Summary**: The turn-completion authority recap trailer (\"consult `### Whose word wins` in the base prompt\") is pushed on every non-headless turn, including turns where the base prompt's constitution section has been replaced via `prompts/constitution.md` + `CODEWHALE_ALLOW_BASE_PROMPT_OVERRIDE`. When the override file does not carry a section with that exact heading, the trailer instructs the model to consult a section that no longer exists — a dangling precedence cross-reference in the system prompt assembly.\n\n**Proposed behavior**: skip (or reword) the recap trailer when a base-prompt override is active and the replacement does not declare the `### Whose word wins` section; keep the trailer in every other configuration.\n\n**How we know it works**: with an override file lacking the section + the env opt-in, the recap block is absent from the assembled system prompt; without the override (default config), the recap block is present, unchanged.\n\n### Where? 涉及范围\n\n- [x] Other / not sure — engine prompt assembly (`crates/engine/src/prompts.rs`, recap push sites around the `!headless` guard; interacts with the `#3638` scoped base-prompt override flow)\n\n### Edge cases and what you tested (optional)\n\nFound during a fork audit (this mirrors a fix we carry in our fork). This is filed as an issue first rather than a PR because it touches prompt-assembly policy (`prompts/` content and the override flow), where maintainer agreement should come first. Happy to send a branch if the maintainers want the behavior.\n\n### License 许可\n\n- [x] I wrote this or may submit it, and I contribute it, including any linked branch or pasted patch, under the MIT License. 我有权提交此内容并按 MIT 协议贡献。\n",
+ "comments": [
+  {
+   "author": "Hmbown",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thank you @asto18089 for reporting and scoping this!\n\nLanded on `main` at e0d52c010 (with co-authorship and credit in `CHANGELOG.md`, `docs/CONTRIBUTORS.md`, and `web/lib/release-credits.ts` at `26843cd47`):\n- Skips appending `## Authority Recap` when an opted-in `prompts/constitution.md` override omits a real `### Whose word wins` heading (ignoring fenced/indented code blocks and handling UTF-8 BOM + optional closing ATX hashes).\n- Keeps `/context` (`crates/tui/src/context_report.rs`) in sync by omitting `SourceKind::AuthorityRecap` when `authority_recap_trailer()` is `None`.\n\nThis is on `main` for the upcoming `0.10.6` cycle (not yet in a tagged release)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e0d52c010fd4993a40a4b278daec34012c3a8078",
+   "repo": "BeatusMomentum/CodeWhale",
+   "by": "BeatusMomentum",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "Pinvou/CodeWhale",
+   "pushed": "2026-12-11",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Norcean/Codewhale",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main-landing.yml",
+    ".github/workflows/riscv64.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:17Z"
+}

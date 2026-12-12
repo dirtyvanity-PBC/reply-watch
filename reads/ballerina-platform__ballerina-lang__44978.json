@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44978",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44978,
+ "title": "[Bug]: foreach over an inclusive range panics before yielding the maximum int",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  },
+  {
+   "name": "Team/jBallerina",
+   "by": "ballerina-cicd-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nA `foreach` over a closed integer range ending at `9223372036854775807` prints the first value, then panics with `int range overflow` before yielding the upper bound. A closed range includes its upper bound, and the loop should complete normally when the range is exhausted. See the Ballerina 2024R1 specification for [range expressions](https://ballerina.io/spec/lang/2024R1/#section_6.26) and [foreach](https://ballerina.io/spec/lang/2024R1/#section_7.21.1).\n\n### Steps to Reproduce\n\nSave this as `repro.bal` and run `bal run repro.bal`.\n\n```ballerina\nimport ballerina/io;\n\nconst int MAX = 9223372036854775807;\n\npublic function main() {\n    foreach int i in (MAX - 1) ... MAX {\n        io:println(i);\n    }\n    io:println(\"done\");\n}\n```\n\nExpected output (exit status 0)\n\n```text\n9223372036854775806\n9223372036854775807\ndone\n```\n\nActual output (exit status 1)\n\n```text\n9223372036854775806\nerror: {ballerina}NumberOverflow {\"message\":\"int range overflow\"}\n        at repro:main(repro.bal:6)\n```\n\n### Affected Version(s)\n\nReproduced on jBallerina 2201.13.4 (Swan Lake Update 13).\n\n### OS, DB, other environment details and versions\n\nmacOS on Apple Silicon.\n\n### Related area\n\n-> Runtime\n\n### Related issue(s) (optional)\n\n[ballerina-nutcracker/ballerina#1169](https://github.com/ballerina-nutcracker/ballerina/issues/1169) reports a related failure in the Go implementation.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:16Z"
+}
