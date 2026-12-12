@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/pylint-dev/pylint/issues/11860",
+ "repo": "pylint-dev/pylint",
+ "number": 11860,
+ "title": "\"ValueError: generator already executing\" in astroid _infer_attribute printed at exit (pylint 4.1.x / astroid 4.3.x)",
+ "state": "open",
+ "author": "isidore",
+ "assoc": "NONE",
+ "created": "2026-11-21",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "Bug :beetle:",
+   "by": "Pierre-Sassoulas"
+  },
+  {
+   "name": "Astroid",
+   "by": "Pierre-Sassoulas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\n\nOn a real project, `pylint .` ends with a clean 10.00/10 score and exit code 0, but then prints an ignored exception from astroid's inference at interpreter shutdown:\n\n```\nException ignored in: <generator object _infer_attribute at 0x...>\nTraceback (most recent call last):\n  File \".../site-packages/astroid/nodes/node_classes.py\", line 1109, in _infer_attribute\n    yield from owner.igetattr(node.attrname, context)\n  File \".../site-packages/astroid/bases.py\", line 290, in igetattr\n    yield from _infer_stmts(\nValueError: generator already executing\n```\n\nSo a generator is being re-entered during inference, and the failure is swallowed.\n\n### How to reproduce\n\nThis reproduces every time from a fresh clone:\n\n```sh\ngit clone https://github.com/approvals/ApprovalTests.Python.git\ncd ApprovalTests.Python\ngit checkout 668eff9a\npython3.11 -m venv .venv && . .venv/bin/activate\npip install -r requirements.dev.txt\npip install pylint==4.1.4      # the repo pins pylint<4.1 to work around this\npython -m pylint .\n```\n\nThe previous commit on that repo's history that we tested, `32ccbd1d`, is clean with the same versions. The commits between them only add a few small methods (for example to `approvaltests/string_writer.py`) and one abstract base class change in `approvaltests/core/writer.py`.\n\n### What we noticed\n\n- It's deterministic for a given tree: 8 of 8 runs crashed on `668eff9a` and 8 of 8 were clean on `32ccbd1d`, with `PYTHONHASHSEED` set to 0–7.\n- It's very sensitive to unrelated edits. Adding trivial `def f(self) -> None: pass` methods to one class on `32ccbd1d` toggled it (2 methods: crash, 3: clean, 4: crash), and even a missing final newline changed the result. The repo has an `__init__.py` at its root, so module names include the checkout folder name, which may also matter.\n- `--jobs=1` and `--jobs=4` behave the same.\n- We couldn't shrink it to a small standalone example yet, because of how sensitive it is.\n\n| pylint | astroid | result on 668eff9a |\n| - | - | - |\n| 4.1.4 | 4.3.4 | crash |\n| 4.1.4 | 4.3.3 | crash |\n| 4.1.3 | 4.3.4 | crash |\n| 4.1.1 | 4.3.4 | crash |\n| 4.0.10 | 4.0.4 | clean |\n\n### Configuration\n\nThe repo's `.pylintrc` at that commit.\n\n### Command used\n\n```shell\npython -m pylint .\n```\n\n### Expected behavior\n\nNo exception printed. Or, if inference fails, pylint should report it rather than having it swallowed at shutdown.\n\n### Pylint version\n\n```shell\npylint 4.1.4\nastroid 4.3.4\nPython 3.11.15\n```\n\n### OS / Environment\n\nmacOS (Darwin 25)\n\n---\nWritten on behalf of Llewellyn by Claude",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pylint-dev/astroid/pull/3483",
+   "title": "Avoid reentrant cleanup of attribute inference iterators",
+   "state": "open",
+   "author": "hector2394",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/pylint-dev/astroid/pull/3492",
+   "title": "Avoid yielding inside except blocks to prevent generator finalization ValueError",
+   "state": "open",
+   "author": "Pushkar-Shahi",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:48Z"
+}

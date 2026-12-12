@@ -1,0 +1,32 @@
+{
+ "url": "https://github.com/pester/Pester/issues/3133",
+ "repo": "pester/Pester",
+ "number": 3133,
+ "title": "`$p` / `$d` caller-scope leak from #3060 still present in 5.9.x line",
+ "state": "open",
+ "author": "PtJade-Ceramic",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [],
+ "assignees": [],
+ "body": "### Checklist\n\n- [x] Issue has a meaningful title\n- [x] I have searched the existing issues. See [all issues](https://github.com/pester/Pester/issues?q=is%3Aissue)\n- [x] I have tested using the latest version of Pester. See [Installation and update guide](https://pester.dev/docs/introduction/installation).\n\n### What is the issue?\n\nRefs  #3061.\n\nhttps://github.com/pester/Pester/blob/60a52186ffa4c7ad3c9ebb16d2b73a90c8e9abf8/src/Pester.Runtime.ps1#L2738-L2747\n\nhttps://github.com/pester/Pester/blob/5f29e9dd38da4c06afcec3eb8620378e128158f6/src/Pester.Runtime.ps1#L3249-L3260\n\nSo anyone who stays on the 5.x maintenance line keeps the bug and its consequences.\n\nThe consequence worth calling out is that a second `Invoke-Pester` in the same session fails outright, with a message that says nothing about the real cause:\n\n> The expression after '.' in a pipeline element produced an object that was not valid. It must result in a command name, a script block, or a CommandInfo object.\n\n### Expected Behavior\n\nThe 5.9.x line carries the same one-line change as 6.3.0, so the caller's `$p` and `$d` survive `Invoke-Pester` and two runs in one session both discover the tests.\n\n### Steps To Reproduce\n\n```powershell\n# repro.ps1\nImport-Module Pester -RequiredVersion 5.9.2 -Force\n\nSet-Content (Join-Path $PSScriptRoot 'minimal.Tests.ps1') @'\nDescribe 'minimal' { It 'runs' { $true | Should -BeTrue } }\n'@\n\n$p = Join-Path $PSScriptRoot 'minimal.Tests.ps1'\n$TestFile = $p\n\n[pscustomobject]@{ Run = 'first';  Tests = (Invoke-Pester -Path $p -Output None -PassThru).TotalCount;                                          TestFile = $TestFile; CallerPath = $p } | Format-List\n\n$Second = Invoke-Pester -Path $p -Output None -PassThru\n[pscustomobject]@{ Run = 'second'; Tests = $Second.TotalCount; ContainerErrors = @($Second.Containers.ErrorRecord | Where-Object { $_ }).Count; TestFile = $TestFile; CallerPath = $p } | Format-List\n```\n\nRun with `pwsh -NoProfile -File repro.ps1`.\n\n#### 5.9.2\n\n```Output\nRun        : first\nTests      : 1\nTestFile   : C:\\...\\minimal.Tests.ps1\nCallerPath : C:\\...\\Pester\\5.9.2/Pester.ps1\n\n\nRun             : second\nTests           : 0\nContainerErrors : 1\nTestFile        : C:\\...\\minimal.Tests.ps1\nCallerPath      : C:\\...\\Pester\\5.9.2/Pester.ps1\n```\n\n#### 6.3.0 (same script, `-RequiredVersion 6.3.0`)\n\n```Output\nRun        : first\nTests      : 1\nTestFile   : C:\\...\\minimal.Tests.ps1\nCallerPath : C:\\...\\minimal.Tests.ps1\n\n\nRun             : second\nTests           : 1\nContainerErrors : 0\nTestFile        : C:\\...\\minimal.Tests.ps1\nCallerPath      : C:\\...\\minimal.Tests.ps1\n```\n\n### Describe your environment\n\n```Output\nPester version     : 6.2.0 C:\\Users\\tbyta\\OneDrive\\文档\\PowerShell\\Modules\\Pester\\6.2.0\\Pester.psm1                     \nPowerShell version : 7.7.0\nOS version         : Microsoft Windows NT 10.0.26300.0\n```\n\n### Possible Solution?\n\nCherry-pick the [`src/Pester.Runtime.ps1` change](https://github.com/pester/Pester/commit/0c252653c108af3c3a59e7327f636bfe7bb57760#diff-6d0cf0fa327a00d0eb4498e49ca90780c5b230597cf4703e82d6d6e4ba810065) from #3061 onto [`rel/5.x.x`](https://github.com/pester/Pester/tree/rel/5.x.x):\n\n```diff\n-    . $wrapper $Path $Data\n+    & $wrapper $Path $Data\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pester/Pester/pull/3135",
+   "title": "Call the script scope wrapper instead of dot-sourcing it",
+   "state": "open",
+   "author": "PtJade-Ceramic",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:49Z"
+}

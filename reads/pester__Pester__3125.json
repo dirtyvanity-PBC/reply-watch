@@ -1,0 +1,32 @@
+{
+ "url": "https://github.com/pester/Pester/issues/3125",
+ "repo": "pester/Pester",
+ "number": 3125,
+ "title": "A CodeCoverage.Path wildcard that matches no file fails the run with \"Cannot bind argument to parameter LiteralPath\"",
+ "state": "open",
+ "author": "nohwnd",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [],
+ "assignees": [],
+ "body": "A code coverage path that is a wildcard inside a directory that exists, matching no file, fails the\nrun before any test starts:\n\n```\nInvoking step RunStart failed:\nResult 1 - Error 1:Get-CoverageInfoFromUserInput: Cannot bind argument to parameter 'LiteralPath' because it is null.\n\nat Get-CodeCoverageFilePaths, src/functions/Coverage.ps1: line 235\nat Resolve-CoverageInfo, src/functions/Coverage.ps1: line 212\nat Get-CoverageInfoFromUserInput, src/functions/Coverage.ps1: line 137\nat Enter-CoverageAnalysis, src/functions/Coverage.ps1: line 16\n```\n\n`Resolve-Path` returns nothing, without writing an error, when the wildcard's parent directory exists\nand nothing matches, so the `try`/`catch` in `Resolve-CoverageInfo` never fires and `$resolvedPaths`\nstays empty. `Get-CodeCoverageFilePaths` then passes it to `Get-ChildItem -LiteralPath`.\n\n### What is the issue?\n\n`src` here is a directory that exists and holds one `.psm1` file and no `.ps1` file. Run:\n`evidence/raw/scripts/coverage-path-matrix.ps1`, inlined below.\n\n```powershell\n$cases = @(\n    @{ Name = 'one glob, no match, parent exists'; Paths = @(\"$Root/src/*.ps1\") }\n    @{ Name = 'two globs, neither matches'       ; Paths = @(\"$Root/src/*.ps1\", \"$Root/src/*.nothing\") }\n    @{ Name = 'one matches, one does not'        ; Paths = @(\"$Root/src/*.ps1\", \"$Root/src/*.psm1\") }\n    @{ Name = 'one glob, matches'                ; Paths = @(\"$Root/src/*.psm1\") }\n    @{ Name = 'glob whose parent is missing'     ; Paths = @(\"$Root/nodir/*.ps1\") }\n)\nforeach ($case in $cases) {\n    $c = New-PesterConfiguration\n    $c.Run.Path = \"$Root/a.Tests.ps1\"\n    $c.Run.PassThru = $true\n    $c.Output.Verbosity = 'None'\n    $c.CodeCoverage.Enabled = $true\n    $c.CodeCoverage.Path = $case.Paths\n    $r = Invoke-Pester -Configuration $c\n    '{0,-38} analyzed={1}' -f $case.Name, $r.CodeCoverage.CommandsAnalyzedCount\n}\n```\n\nPester 6.2.0, and `main` at 5f29e9d, behave the same:\n\n| coverage path | 4.10.1 | 6.2.0 and main |\n| --- | --- | --- |\n| one glob, no match, parent exists | analyzed=0 | **throws** |\n| two globs, neither matches | analyzed=0 | **throws** |\n| one matches, one does not | analyzed=1 | analyzed=1 |\n| one glob, matches | analyzed=1 | analyzed=1 |\n| glob whose parent is missing | analyzed=0 | analyzed=0 |\n\nTwo things in that table are worth separating. The first two rows are the bug. The third row is why\nit can sit in a build for a long time without anyone noticing: as soon as one of the paths resolves,\nthe same unresolvable path causes no failure at all.\n\n### Expected Behavior\n\nA coverage path that matches no file analyzes no file, the way it does on Pester 4 and the way a\nwildcard that matches nothing behaves everywhere else. `Enter-CoverageAnalysis` already expects that\ncase and has a message for it:\n\n```powershell\nif ($null -eq $coverageInfo) {\n    if ($null -ne $logger) {\n        & $logger \"No no files were found for coverage.\"\n    }\n\n    return @()\n}\n```\n\nIf instead this should be an error, then it needs to say which path did not match, rather than naming\na parameter of an internal function.\n\n### Possible Solution?\n\n`Resolve-CoverageInfo` already returns early when a path cannot be resolved at all. The same guard\ncovers a path that resolves to nothing:\n\n```powershell\n     catch {\n         & $SafeCommands['Write-Error'] \"Could not resolve coverage path '$path': $($_.Exception.Message)\"\n         return\n     }\n\n+    if (0 -eq @($resolvedPaths).Count) {\n+        return\n+    }\n+\n     $filePaths = Get-CodeCoverageFilePaths -Paths $resolvedPaths -IncludeTests $includeTests -RecursePaths $recursePaths\n```\n\nWith that in `main`, the whole table reads `analyzed=0`, `analyzed=0`, `analyzed=1`, `analyzed=1`,\n`analyzed=0`. I have it on a branch locally and can open a PR with a test if you want it.\n\n### Describe your environment\n\nPester 6.2.0 from the gallery and `main` at 5f29e9d built locally. PowerShell 7.5.5 on macOS 15.7.7.\n\n### Related\n\n[pester/Pester#2327](https://github.com/pester/Pester/issues/2327) -- *Pester fails during code\ncoverage setup if a hidden directory is included in CodeCoverage.Path* is the same function failing\nfor a different reason: there `Get-Item` could not find a dot-prefixed directory, and the error names\nthe path. Here nothing is missing, the wildcard simply matches no file, and the error names\n`LiteralPath`.\n\n### Where this came from\n\nMoving [OutSystems/OutSystems.SetupTools#193](https://github.com/OutSystems/OutSystems.SetupTools/pull/193)\n-- *Move the tests and the build to Pester 6* off Pester 4. Its build sets\n`$CodeCoverageFiles = \"$SrcRootDir\\*.ps1\", \"$SrcRootDir\\*.psm1\"` and only the second one matches\nanything, which is the third row of the table, so that build is unaffected. I hit the first row while\nrewriting the build task with the source root set one directory too high.\n\n🤖\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pester/Pester/pull/3126",
+   "title": "fix: handle coverage wildcards without matches",
+   "state": "open",
+   "author": "NginxL",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:49Z"
+}

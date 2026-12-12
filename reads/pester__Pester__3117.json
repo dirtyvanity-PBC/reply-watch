@@ -1,0 +1,32 @@
+{
+ "url": "https://github.com/pester/Pester/issues/3117",
+ "repo": "pester/Pester",
+ "number": 3117,
+ "title": "The parallel wall-clock test compares the run total with the container sum, which a slow agent can invert",
+ "state": "open",
+ "author": "nohwnd",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [],
+ "assignees": [],
+ "body": "`uses wall-clock for the run total and blanks the per-phase run totals (#2794)` in `tst/Pester.RSpec.Parallel.ts.ps1` fails on a slow agent. It failed today on `PS5.1 - Windows latest` while the other 13 legs of the same run passed, and it passed on a re-run of that same job with no code change.\n\n```\n[n] - uses wall-clock for the run total and blanks the per-phase run totals (#2794) -> Expected $true but got 'False'.\n   at Verify-True, D:\\a\\Pester\\Pester\\tst\\axiom\\Verify-True.ps1:12\n   at <ScriptBlock>, D:\\a\\Pester\\Pester\\tst\\Pester.RSpec.Parallel.ts.ps1:225\n```\n\nLine 225 is the third of three assertions:\n\n```powershell\n($r.Duration -gt [TimeSpan]::Zero) | Verify-True\n($r.Duration -le $sw.Elapsed) | Verify-True\n($r.Duration -lt $containerSum) | Verify-True     # line 225\n```\n\n## Why it is not guaranteed\n\nThe test writes two files that each sleep 1000 ms in `BeforeAll`, runs them with `Run.Parallel`, and checks that the run total is below the sum of the two container durations.\n\n`$containerSum` counts only the time spent inside the containers, so it is about 2000 ms however fast the machine is. `$r.Duration` is the orchestrator's wall-clock, so it carries the overlap, about 1000 ms, **plus** everything the orchestrator does outside the containers: opening the runspaces and importing Pester into each of them.\n\nSo the margin the assertion lives on is one sleep minus the parallel overhead. Measured here, macOS, three runs:\n\n```\nrun  Run.Duration  elapsed  containerSum   margin(sum-Duration)\n1       1 510ms     1 523ms     2 410ms       901ms\n2       1 185ms     1 188ms     2 051ms       866ms\n3       1 189ms     1 189ms     2 044ms       855ms\n```\n\n855 to 901 ms of headroom, and the overhead that eats it was 170 to 500 ms. On a two-core Windows agent under Windows PowerShell 5.1, importing Pester into two fresh runspaces costs much more than that. Once the overhead passes about 1000 ms the inequality inverts, and the test fails without anything being wrong with the run total.\n\nThe second assertion, `$r.Duration -le $sw.Elapsed`, is the one that actually proves the run total is a measured wall-clock rather than a sum. It holds regardless of how slow the agent is, and the numbers above show it holding with 3 ms to 13 ms to spare.\n\n## What could be done\n\n- **Drop line 225.** The assertion above it already establishes that the run total is wall-clock and not a sum of the parts. This removes the dependency on the overhead being smaller than the sleep.\n- **Keep the claim but measure the overlap directly.** The thing worth asserting is that the two files ran at the same time. That is visible in the containers' own start and end times, and does not involve the orchestrator's overhead at all.\n- **Raise both sleeps.** 3000 ms each would give roughly 3000 ms of headroom instead of 1000. It keeps the assertion as written and costs about four seconds of CI time per leg, and it only moves the threshold rather than removing it.\n\nI have no preference between the first two. The third one I would rather not do.\n\n## Where this came from\n\nFound on 2026-12-04 in the CI run for [pester/Pester#3114](https://github.com/pester/Pester/pull/3114) - *Print the tests a failed setup never ran*, run `47383912906`, job `PS5.1 - Windows latest`. That PR changes `src/functions/Output.ps1` and one test file, nothing in the parallel path and nothing that measures time.\n\nEvidence that it is the test and not the diff: 13 of 14 legs in that run passed, `PS5.1 - Windows 2022` among them; the file passes locally on macOS at 61 passed, 0 failed, with the named test reporting `[y]`; and a re-run of the failed job with no code change passed in 12m14s. The numbers above are from that same branch, built locally.\n\nThe test was added in [pester/Pester#2773](https://github.com/pester/Pester/pull/2773).\n\n🤖\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pester/Pester/pull/3129",
+   "title": "Drop the unstable parallel duration comparison",
+   "state": "open",
+   "author": "luoye520ww",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:49Z"
+}

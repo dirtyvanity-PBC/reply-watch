@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/unionai-oss/pandera/issues/2756",
+ "repo": "unionai-oss/pandera",
+ "number": 2756,
+ "title": "`is_geopandas_dtype` retries a failing geopandas import on every dtype resolution",
+ "state": "open",
+ "author": "KristoofJuhaasz",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "KristoofJuhaasz"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`pandera.engines.pandas_engine.is_geopandas_dtype` runs `from geopandas.array import GeometryDtype` on every call. When geopandas is not installed, the import fails every time, and Python does not cache a failed import, so every call goes through the import machinery again. `Engine.dtype` calls it whenever a dtype misses the registry, once per column here, so every `validate` pays it regardless of frame size. pyarrow, by contrast, is probed once at module import (`PYARROW_INSTALLED`).\n\n- [x] I have checked that this issue has not already been reported. (#2724 / #2725 fixed the other fixed per-validate cost we found, the failure report on a passing dtype check; this one is separate.)\n- [x] I have confirmed this bug exists on the latest version of pandera. (Measured on 0.30.1; `is_geopandas_dtype` is unchanged in v0.36.0 and on main.)\n- [x] (optional) I have confirmed this bug exists on the main branch of pandera.\n\n#### Code Sample, a copy-pastable example\n\n```python\nimport timeit\n\nimport pandas as pd\nimport pandera\nimport pandera.pandas as pa\nfrom pandera.engines import pandas_engine\n\ncalls = 0\noriginal = pandas_engine.is_geopandas_dtype\n\n\ndef counting(pd_dtype):\n    global calls\n    calls += 1\n    return original(pd_dtype)\n\n\nschema = pa.DataFrameSchema({\"a\": pa.Column(str), \"b\": pa.Column(str), \"c\": pa.Column(float)})\ndf = pd.DataFrame({\"a\": [\"x\"] * 10, \"b\": [\"y\"] * 10, \"c\": [1.0] * 10})\nschema.validate(df)\npandas_engine.is_geopandas_dtype = counting\nschema.validate(df)\nprint(f\"pandera {pandera.__version__}: {calls} is_geopandas_dtype calls per validate\")\nprint(f\"{timeit.timeit(lambda: original('object'), number=10_000) / 10_000 * 1e6:.0f} us per is_geopandas_dtype call\")\npandas_engine.is_geopandas_dtype = original\nbefore = timeit.timeit(lambda: schema.validate(df), number=2_000) / 2_000 * 1e3\npandas_engine.is_geopandas_dtype = lambda pd_dtype: False\nafter = timeit.timeit(lambda: schema.validate(df), number=2_000) / 2_000 * 1e3\nprint(f\"{before:.2f} ms per validate, {after:.2f} ms when is_geopandas_dtype returns False at once\")\n```\n\nOutput (geopandas not installed):\n\n```\npandera 0.30.1: 3 is_geopandas_dtype calls per validate\n67 us per is_geopandas_dtype call\n2.66 ms per validate, 2.37 ms when is_geopandas_dtype returns False at once\n```\n\nThe cost per call grows with the number of `sys.path` entries. On a 5-column frame from our service it is 4.7 ms vs 4.0 ms per validate (about 15%), and a run of ours does about 2,400 validations.\n\n#### Expected behavior\n\nWhether geopandas is installed is decided once, like `PYARROW_INSTALLED`, so a missing geopandas costs nothing per call. For example, without importing geopandas eagerly:\n\n```python\nGEOPANDAS_INSTALLED = importlib.util.find_spec(\"geopandas\") is not None\n\n\ndef is_geopandas_dtype(pd_dtype):\n    if not GEOPANDAS_INSTALLED:\n        return False\n    try:\n        from geopandas.array import GeometryDtype\n    except ImportError:\n        return False\n    ...\n```\n\nHappy to open a PR.\n\n#### Desktop (please complete the following information):\n\n- OS: macOS 27 (arm64)\n- Python: 3.12.11\n- Version: pandera 0.30.1, pandas 2.3.3 (function unchanged in v0.36.0 and on main)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unionai-oss/pandera/pull/2758",
+   "title": "perf(pandas): check for geopandas once instead of on every dtype lookup",
+   "state": "open",
+   "author": "quatrecentdouze",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:49Z"
+}

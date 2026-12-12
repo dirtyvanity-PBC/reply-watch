@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/pester/Pester/issues/3130",
+ "repo": "pester/Pester",
+ "number": 3130,
+ "title": "A test file with [CmdletBinding()] gets Pester's module folder in $PSScriptRoot based parameter defaults, on Windows PowerShell",
+ "state": "open",
+ "author": "nohwnd",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "On Windows PowerShell, a test file declared with `[CmdletBinding()]` has its parameter defaults\nevaluated in the scope that dot-sources it, so `$PSScriptRoot` in a default is the **Pester module\nfolder**, not the file's folder. A file with a plain `param()` block is correct, and PowerShell 7 is\ncorrect in both cases.\n\n## Repro\n\nTwo files that differ only in the `[CmdletBinding()]` line.\n\n`Plain.Tests.ps1`:\n\n```powershell\nparam(\n    [string] $DefaultPath = \"$PSScriptRoot\\Exceptions.ps1\"\n)\nWrite-Host \"PARAM-DEFAULT: $DefaultPath\"\nWrite-Host \"FILE-LEVEL   : $PSScriptRoot\"\nDescribe \"probe\" { It \"runs\" { $true | Should -Be $true } }\n```\n\n`Advanced.Tests.ps1`:\n\n```powershell\n[CmdletBinding()]\nParam (\n    [switch] $SkipTest,\n\n    [string] $DefaultPath = \"$PSScriptRoot\\Exceptions.ps1\"\n)\nWrite-Host \"PARAM-DEFAULT: $DefaultPath\"\nWrite-Host \"FILE-LEVEL   : $PSScriptRoot\"\nDescribe \"advanced\" { It \"runs\" { $true | Should -Be $true } }\n```\n\nRun both with `Invoke-Pester` under Windows PowerShell 5.1. The files are in\n`D:\\a\\Pester\\Pester\\probe`, Pester is installed in the CurrentUser scope.\n\n```\n# plain param()\nPARAM-DEFAULT: D:\\a\\Pester\\Pester\\probe\\Exceptions.ps1\nFILE-LEVEL   : D:\\a\\Pester\\Pester\\probe\n\n# [CmdletBinding()] Param()\nPARAM-DEFAULT: C:\\Users\\runneradmin\\Documents\\WindowsPowerShell\\Modules\\Pester\\6.3.0\\Exceptions.ps1\nFILE-LEVEL   : D:\\a\\Pester\\Pester\\probe\n```\n\n## What I measured\n\nAll five cells in one job on `windows-latest`, the first four under Windows PowerShell 5.1, the last\nunder PowerShell 7.5. `main` is a `./build.ps1 -Clean` of `40501ac`.\n\n| test file | 4.10.1 | 5.9.1 | 6.3.0 | `main` | 6.3.0 on PowerShell 7 |\n| --- | --- | --- | --- | --- | --- |\n| plain `param()` | file's folder | file's folder | file's folder | file's folder | file's folder |\n| `[CmdletBinding()] Param()` | file's folder | **Pester's folder** | **Pester's folder** | **Pester's folder** | file's folder |\n\n`$PSScriptRoot` at the top level of the file is correct in every cell, inside `BeforeDiscovery` as\nwell. Only the defaults move. Calling `Invoke-Pester` from a script file instead of the command line\nchanges nothing: that script's own `$PSScriptRoot` prints correctly in the same run, so the value\ndoes not come from the caller's scope.\n\nRun and workflow: [nohwnd/Pester run 47685051650](https://github.com/nohwnd/Pester/actions/runs/47685051650).\n\n## Where it comes from\n\nPester 4 called the file, which pushes a new scope:\n\n```powershell\n# Pester 4.10.1, Pester.psm1\n& $Path @Parameters @Arguments\n```\n\nPester 5 and 6 dot-source it, inside a wrapper declared in `Pester.psm1`, so `$PSScriptRoot` in that\nscope is the Pester module folder:\n\n```powershell\n# Invoke-File\n$sb = {\n    param ($private:p, $private:d, $private:setupFiles)\n    ...\n    . $private:p @d\n}\n```\n\nDot-sourcing a plain script sets `$PSScriptRoot` before the parameters bind. For an advanced script\non Windows PowerShell it does not, and the default reads the wrapper's value.\n\n## Where I hit it\n\nMigrating d365fo.tools to Pester 6:\n[d365collaborative/d365fo.tools#933](https://github.com/d365collaborative/d365fo.tools/pull/933) --\n*Move the tests and the build to Pester 6*. `tests/general/Help.Tests.ps1` defaults\n`$ExceptionsFile` to `\"$PSScriptRoot\\Help.Exceptions.ps1\"`, and on their Windows CI the file did not\nload:\n\n    The term 'C:\\Users\\runneradmin\\Documents\\WindowsPowerShell\\Modules\\Pester\\6.3.0\\Help.Exceptions.ps1'\n    is not recognized as the name of a cmdlet, function, script file, or operable program.\n\nThe same file runs 636 tests on macOS, so this is invisible to anyone migrating a suite on\nPowerShell 7. The June Blender help test is the ancestor of a lot of module test suites and it has\n`[CmdletBinding()]` with `$PSScriptRoot` defaults, so I expect more repositories to hit this during\na migration.\n\n## Workaround\n\nFill the paths in the body of the file instead of in the defaults, or pass them in with `-Data`.\n\n```powershell\n[CmdletBinding()]\nParam (\n    [string] $ExceptionsFile\n)\nif (-not $ExceptionsFile) { $ExceptionsFile = \"$PSScriptRoot\\Help.Exceptions.ps1\" }\n```\n\n🤖\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pester/Pester/pull/3132",
+   "title": "Give the dot-sourced test file its own $PSScriptRoot",
+   "state": "open",
+   "author": "nohwnd",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "0e52a435ec0958ce56346aa45c40b3dd53db220f",
+   "repo": "nohwnd/d365fo.tools",
+   "by": "nohwnd",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "79119f3c555968a951b13e23f7b1626924663ff5",
+   "repo": "nohwnd/awesome-copilot",
+   "by": "nohwnd",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:49Z"
+}
