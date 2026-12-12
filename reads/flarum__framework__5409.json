@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/flarum/framework/issues/5409",
+ "repo": "flarum/framework",
+ "number": 5409,
+ "title": "Default language is ignored for anyone who chose a language, when the language selector is hidden",
+ "state": "open",
+ "author": "imorland",
+ "assoc": "MEMBER",
+ "created": "2026-11-06",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "imorland"
+  }
+ ],
+ "assignees": [],
+ "body": "Reported on discuss: https://discuss.flarum.org/d/40146\n\n### What happens\n\nWith **Show language selector** switched off, changing the forum's **Default language** in Basics has no effect for anyone who chose a language before, even after `php flarum cache:clear`. They keep seeing their earlier choice, and with the selector hidden they have no way to change it.\n\n### Steps to reproduce\n\n1. Install a second language pack (for example French) next to English.\n2. With the language selector shown, pick English from the selector.\n3. In Basics, switch **Show language selector** off and set **Default language** to French.\n4. Reload the forum: it is still in English.\n\nThe same happens to a guest who picked a language (via the `locale` cookie).\n\n### Cause\n\n`Flarum\\Http\\Middleware\\SetLocale` always applies the signed-in user's `locale` preference, or a guest's `locale` cookie, and never checks whether the language selector is shown:\n\n```php\nif ($actor->exists) {\n    $locale = $actor->getPreference('locale');\n} else {\n    $locale = Arr::get($request->getCookieParams(), 'locale');\n}\n```\n\n### Expected\n\nWhen the selector is hidden, people can't choose a language, so the forum's default language should apply to everyone and saved choices should be ignored (but kept, so they come back if the selector is switched on again).\n\nSeen on 2.0.2; the code is the same on 2.x.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/flarum/framework/pull/5419",
+   "title": "fix(core): default language ignored for users who chose one while the language selector is hidden",
+   "state": "open",
+   "author": "1AbdullahButt",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:06Z"
+}

@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/hluk/CopyQ/issues/3779",
+ "repo": "hluk/CopyQ",
+ "number": 3779,
+ "title": "Option in Preferences to change the data storage location.",
+ "state": "open",
+ "author": "roofcaredev",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "roofcaredev"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nCopyQ stores all its data (clipboard history, tabs, item data and settings) in %APPDATA% and %LOCALAPPDATA% on the system drive, and there is no option in Preferences to change this location. I'd like to keep all CopyQ data on another drive, for example D:\\CopyQ, to keep the system drive (SSD) small, make backups easier, and keep my history when reinstalling Windows.\n\n**Describe the solution you'd like**\nAn option in Preferences (e.g. on the General or History tab) to choose the folder where CopyQ stores its data, ideally with:\n- a \"Browse…\" button to select the folder,\n- an option to move existing history and settings to the new location automatically,\n- a note that a restart is required, if needed.\n\n**Describe alternatives you've considered**\n- Setting the COPYQ_SETTINGS_PATH and COPYQ_ITEM_DATA_PATH environment variables. This works, but it's not obvious for most users, it's easy to get the paths wrong, and existing data has to be moved manually.\n- Using the portable version, which stores everything in the \"config\" subfolder next to the executable. This works too, but it means giving up the installed version and its automatic updates.\n\n**Additional context**\nThis would also make it easy to store data in a synced folder (e.g. a cloud drive) to share history between computers.",
+ "comments": [
+  {
+   "author": "dimateos",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "Yep it took me some time to find that these most important settings are not editable inside the preferences window."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "puchu/CopyQ",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "qxt/qxtglobalshortcut_x11.cpp",
+    "src/gui/shortcutdialog.cpp",
+    "src/gui/shortcutdialog.h"
+   ]
+  },
+  {
+   "fork": "Fs-Jaffrey/CopyQ",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src/gui/iconfactory.cpp"
+   ]
+  },
+  {
+   "fork": "Terrydaktal/CopyQ",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gardy-doob/CopieP",
+   "pushed": "2026-11-29",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:08Z"
+}

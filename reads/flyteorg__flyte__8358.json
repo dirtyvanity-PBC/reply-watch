@@ -1,0 +1,80 @@
+{
+ "url": "https://github.com/flyteorg/flyte/issues/8358",
+ "repo": "flyteorg/flyte",
+ "number": 8358,
+ "title": "[BUG] [V2] Dir.walk_sync ignores recursive and file_pattern; Dir.walk(recursive=False) descends one level",
+ "state": "open",
+ "author": "ppiegaze",
+ "assoc": "MEMBER",
+ "created": "2026-11-09",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ppiegaze"
+  },
+  {
+   "name": "flyte2",
+   "by": "ppiegaze"
+  },
+  {
+   "name": "flyte-sdk",
+   "by": "ppiegaze"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\n`flyte.io.Dir`'s walk and list methods don't do what their parameters and docstrings say (flyte-sdk 2.13.0; `src/flyte/io/_dir.py` is unchanged on `main`):\n\n1. **`walk_sync` ignores `recursive` and `file_pattern`.** It passes only `max_depth` to `fs.walk`, so `walk_sync(recursive=False)` returns every file in the tree, and `walk_sync(file_pattern=\"*.txt\")` returns non-matching files too.\n2. **`list_files_sync()` is therefore recursive**, although its docstring says \"(non-recursive)\": it calls `walk_sync(recursive=False)`.\n3. **`walk(recursive=False)` goes one directory deep, not top-level only.** It sets `max_depth = 2`, and fsspec's `maxdepth=2` includes the first level of subdirectories. The docstring says \"If False, only list files in the top-level directory.\" `list_files()` inherits this.\n4. **`walk(recursive=False)` overrides an explicit `max_depth`.** `walk(recursive=False, max_depth=1)` still returns files one level down.\n\n### Reproduction\n\n```python\nimport asyncio, os, tempfile\nfrom flyte.io import Dir\n\nroot = tempfile.mkdtemp()\nfor rel in [\"a.txt\", \"b.csv\", \"s1/c.txt\", \"s1/s2/d.txt\", \"s1/s2/s3/e.txt\"]:\n    p = os.path.join(root, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, \"w\").write(\"x\")\nd = Dir.from_existing_remote(root)\nrel = lambda fs: sorted(os.path.relpath(f.path, root) for f in fs)\n\nasync def collect(it): return [f async for f in it]\nasync def main():\n    print(\"walk(recursive=False)             \", rel(await collect(d.walk(recursive=False))))\n    print(\"walk(recursive=False, max_depth=1)\", rel(await collect(d.walk(recursive=False, max_depth=1))))\n    print(\"list_files()                      \", rel(await d.list_files()))\nasyncio.run(main())\nprint(\"walk_sync(recursive=False)        \", rel(d.walk_sync(recursive=False)))\nprint(\"walk_sync(file_pattern='*.txt')   \", rel(d.walk_sync(file_pattern=\"*.txt\")))\nprint(\"list_files_sync()                 \", rel(d.list_files_sync()))\n```\n\nOutput with `uv run --with flyte==2.13.0 python repro.py`:\n\n```\nwalk(recursive=False)              ['a.txt', 'b.csv', 's1/c.txt']\nwalk(recursive=False, max_depth=1) ['a.txt', 'b.csv', 's1/c.txt']\nlist_files()                       ['a.txt', 'b.csv', 's1/c.txt']\nwalk_sync(recursive=False)         ['a.txt', 'b.csv', 's1/c.txt', 's1/s2/d.txt', 's1/s2/s3/e.txt']\nwalk_sync(file_pattern='*.txt')    ['a.txt', 'b.csv', 's1/c.txt', 's1/s2/d.txt', 's1/s2/s3/e.txt']\nlist_files_sync()                  ['a.txt', 'b.csv', 's1/c.txt', 's1/s2/d.txt', 's1/s2/s3/e.txt']\n```\n\n### Expected behavior\n\n- `recursive=False`: top-level files only (`['a.txt', 'b.csv']`), in both `walk` and `walk_sync`, and so in `list_files` / `list_files_sync`.\n- `file_pattern` filters by glob (`*.txt` → no `b.csv`).\n- An explicit `max_depth` isn't silently replaced; or the docstring says which wins.\n\n### Docs impact\n\nThe Union.ai/Flyte user guide currently documents the actual behavior as a caveat (unionai-docs#1800, the Files and directories page), while the generated API reference, built from these docstrings, describes the intended behavior. Once fixed, the guide's note can be removed.\n",
+ "comments": [
+  {
+   "author": "runllm[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-09",
+   "body": "The report is consistent with the supplied implementation: `walk_sync()` passes `max_depth` to `fs.walk` but does not apply `recursive` or `file_pattern`; async `walk()` sets `max_depth = 2` when `recursive=False`, overriding an explicit value. This also explains the reported sync behavior of `list_files_sync()` and async behavior of `list_files()`. [Source](https://github.com/flyteorg/flyte-sdk/blob/main/src/flyte/io/_dir.py)\n\nThe documented contract says non-recursive walking lists only top-level files, and `walk_sync`’s `file_pattern` filters by glob. The provided sources do not specify a particular code fix. Would you like me to suggest one?\n\nSources:\n- [Flyte SDK `Dir` implementation](https://github.com/flyteorg/flyte-sdk/blob/main/src/flyte/io/_dir.py)\n- [Flyte `Dir` API documentation](https://www.union.ai/docs/v2/flyte/llms-full.txt)\n\n---\nThis is an AI-generated response and your feedback is appreciated! Please leave a 👍 if this is helpful and 👎 if it is not.\n\nMention @herald to ask follow-up questions. See [runllm.com](https://runllm.com/) for more!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/flyteorg/flyte-sdk/pull/1795",
+   "title": "Honor recursive, file_pattern and top-level listing in Dir.walk/walk_sync",
+   "state": "open",
+   "author": "Vivek1898",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/flyteorg/flyte-sdk/pull/1799",
+   "title": "fix(io): honor recursive, file_pattern and max_depth in Dir.walk/walk_sync",
+   "state": "open",
+   "author": "m86hussein",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "b34e49a8b1bd5a5c5bcdec3590af45b417c0b478",
+   "repo": "Vivek1898/flyte-sdk",
+   "by": "Vivek1898",
+   "date": "2026-11-12"
+  },
+  {
+   "sha": "7a8eb3c9bcd1552e131604ae4dbfb9168a253de5",
+   "repo": "m86hussein/flyte-sdk",
+   "by": "m86hussein",
+   "date": "2026-11-20"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "shantanusharma/flyte",
+   "pushed": "2026-12-11",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:06Z"
+}

@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/haskell-servant/servant/issues/1928",
+ "repo": "haskell-servant/servant",
+ "number": 1928,
+ "title": "`servant-openapi3` assumes the same schema works for all media types",
+ "state": "open",
+ "author": "michaelpj",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "LaurentRDC"
+  },
+  {
+   "name": "servant-openapi3",
+   "by": "LaurentRDC"
+  }
+ ],
+ "assignees": [],
+ "body": "OpenAPI3 allows a schema per-media-type, but `servant-openapi3` expects just `ToSchema a` and reports that for every media type.\n\nConcretely, this makes it troublesome to document endpoints which accept both JSON and form data requests. \n\nIt is possible to do this correctly: OpenAPI3 specifies that an object schema gives a form encoding by a default flattening method, but if you want any other form encoding then the schema will be incorrect!",
+ "comments": [
+  {
+   "author": "LaurentRDC",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "Hmmm thanks for your report. I had never considered this.\n\nI suspect that the solution is to tag `ToSchema` with additional type information ( the media type), which would be a breaking change. That's fine, but worth noting."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:07Z"
+}

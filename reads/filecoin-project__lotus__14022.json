@@ -1,0 +1,116 @@
+{
+ "url": "https://github.com/filecoin-project/lotus/issues/14022",
+ "repo": "filecoin-project/lotus",
+ "number": 14022,
+ "title": "Distinguish block-production drand HTTP requests via User-Agent",
+ "state": "open",
+ "author": "eshon",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-10",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "eshon"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checklist\n\n- [x] This is **not** brainstorming ideas. If you have an idea you'd like to discuss, please open a new discussion on [the lotus forum](https://github.com/filecoin-project/lotus/discussions/categories/ideas) and select the category as `Ideas`.\n- [x] I **have** a specific, actionable, and well motivated feature request to propose.\n\n### Lotus component\n\n- [x] lotus daemon - chain sync\n- [ ] lotus fvm/fevm - Lotus FVM and FEVM interactions\n- [ ] lotus miner/worker - sealing\n- [x] lotus miner - proving(WindowPoSt/WinningPoSt)\n- [ ] lotus JSON-RPC API\n- [ ] lotus message management (mpool)\n- [ ] Other\n\n### What is the motivation behind this feature request? Is your feature request related to a problem? Please describe.\n\n**Context**\n\nLotus already identifies its drand HTTP requests with the User-Agent `drand-client-lotus/<version>` (`chain/beacon/drand/drand.go`). drand can therefore see Lotus traffic on its HTTP relays, but it can't tell which requests matter most for the Filecoin network.\n\n**Motivation**\n\nThe most critical drand requests from Lotus are those made on the block-production path: the round a node needs to check its eligibility and produce a block for the current epoch. If that request fails or is slow, the miner loses that epoch's block. Other requests (startup, RPC lookups, background activity) are less time-sensitive.\n\nIf drand could tell these apart, they could prioritize:\n- monitoring latency and availability specifically for block-production requests;\n- seeing how much of their relay load is critical and how much is background traffic;\n- spotting problems that affect Filecoin block production early.\n\n### Describe the solution you'd like\n\n**Ask**\n\nWould it be feasible for requests made on block-production/miner code paths to carry a distinct User-Agent, or another identifying marker, compared with other drand requests? Something that signals \"this node is about to check eligibility / produce a block, important drand request\"\n\nOne possible approach is a separate client instance for that path, but we'd welcome maintainers' view on whether this makes sense and what the cleanest way would be.\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\n**Notes**\n\n- This is a lower priority than reducing unnecessary relay traffic (#14014).\n- This can help drand ensure availability for critical Filecoin network needs\n- Also see #14015 and #14016 for other drand http relay load mitigation issues\n",
+ "comments": [
+  {
+   "author": "AnomalRoil",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-11",
+   "body": "This is actually more of a problem in Forest / Venus land: they don't report any user agents, but yeah having more granularity on the Lotus side could be informative."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/ChainSafe/forest/pull/7869",
+   "title": "chore: send `User-Agent` on Drand and other outgoing HTTP requests",
+   "state": "closed",
+   "author": "EclesioMeloJunior",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "haoshengzhen/lotus",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "chain/store/index.go",
+    "itests/fevm_test.go"
+   ]
+  },
+  {
+   "fork": "holmeschina/lotus",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "blockstore/mem.go"
+   ]
+  },
+  {
+   "fork": "pqhyl07/lotus",
+   "pushed": "2026-11-26",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "gateway/node.go",
+    "tools/stats/sync/sync.go"
+   ]
+  },
+  {
+   "fork": "zerozebrazone/lotus",
+   "pushed": "2026-11-19",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "lib/oldpath/path.go"
+   ]
+  },
+  {
+   "fork": "unixglo/lotus",
+   "pushed": "2026-11-16",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "api/api_full.go",
+    "api/v0api/full.go",
+    "build/openrpc/full.json",
+    "documentation/en/api-methods-v0-deprecated.md",
+    "documentation/en/api-methods-v1-stable.md",
+    "itests/eth_fee_history_test.go",
+    "node/impl/eth/trace.go"
+   ]
+  },
+  {
+   "fork": "zjubiology/lotus",
+   "pushed": "2026-11-13",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "zjuncal/lotus",
+   "pushed": "2026-11-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "cli/miner/actor.go",
+    "itests/eth_account_abstraction_test.go",
+    "itests/kit/node_unmanaged.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:05Z"
+}

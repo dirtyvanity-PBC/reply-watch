@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/jaredwray/keyv/issues/2305",
+ "repo": "jaredwray/keyv",
+ "number": 2305,
+ "title": "S3 adapter (lightweight AWS option for medium/large values)",
+ "state": "open",
+ "author": "benthorner",
+ "assoc": "NONE",
+ "created": "2026-11-04",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benthorner"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nExisting Keyv adapters for AWS services can be problematic:\n\n- Elasticache (Redis / Valkey) infrastructure setup is complex - requires a VPC\n- DynamoDB only supports 400KB maximum payload sizes*\n\nAs a team that uses serverless AWS to run our platform, none of the existing adapters fulfilled the \"lightweight cache for medium-to-large size values\" requirement we had.\n\n\\*Another minor problem we had with this was the adapter tries to create its own table, which conflicts with our preference for deploying all infrastructure explicitly as code (IaC).\n\nWe did find a third party adapter for S3, [microlinkhq](https://github.com/microlinkhq)[keyv-s3](https://github.com/microlinkhq/keyv-s3), but it's not generic as it seems to be designed for caching web traffic e.g. all objects have a \"public read\" permission, which wouldn't be secure for us.\n\n**Describe the solution you'd like**\nAdd an S3 adapter - we've made one in our private codebase and would like to contribute it.\n\nExample usage:\n\n```typescript\nnew Keyv({\n  store: new KeyvS3({\n    s3Client: ...,\n    bucket: ...,\n  })\n})\n```\n\nThe adapter expects an S3 Client and the name of an existing bucket.\n\nA pitfall of using S3 for caching is it doesn't support per-object TTLs. We worked around this:\n\n- Set a bucket-level TTL to ensure eventual cleanup.\n- Store per-key TTLs as metadata on the object (value) and enforce them in the adapter.\n\nAssuming this is something you agree to, we were wondering about testing: the existing adapter tests (like DynamoDB and Valkey) run the test-suite tests but also have a lot of additional tests; is this necessary?\n\nOverall, what are your thoughts?",
+ "comments": [
+  {
+   "author": "jaredwray",
+   "assoc": "OWNER",
+   "date": "2026-11-04",
+   "body": "@benthorner would be happy to look at your adapter. Do you have it somewhere that I can review it?"
+  },
+  {
+   "author": "benthorner",
+   "assoc": "NONE",
+   "date": "2026-11-04",
+   "body": "Thanks @jaredwray! I haven't got a PR yet as [the contributing guidance](https://github.com/jaredwray/keyv/blob/main/CONTRIBUTING.md) said to raise an issue first.\n\n<details>\n<summary>Current source from our private repository</summary>\n\n<pre>\nexport class KeyvS3Adapter {\n  private s3Client: S3Client;\n\n  private bucket: string;\n\n  public namespace?: string;\n\n  constructor(args: { s3Client: S3Client; bucket: string }) {\n    this.s3Client = args.s3Client;\n    this.bucket = args.bucket;\n  }\n\n  // Indicate this implements the v6 API: \"set\" has an \"expires\"\n  // parameter, instead of the older \"ttl\" parameter.\n  get capabilities() {\n    return keyvStorageCapability(this);\n  }\n\n  async get(key: string): Promise<unknown> {\n    let response;\n    try {\n      response = await this.s3Client.send(new GetObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }));\n    } catch (error) {\n      if (error instanceof NoSuchKey) {\n        return undefined;\n      }\n      throw error;\n    }\n\n\n    // Always consume the body, even if expired, so the connection is released.\n    const body = await response.Body?.transformToString();\n\n    return KeyvS3Adapter.isExpired(response.Metadata) ? undefined : body;\n  }\n\n  async set(key: string, value: unknown, expires?: number): Promise<boolean> {\n    await this.s3Client.send(\n      new PutObjectCommand({\n        Bucket: this.bucket,\n        Key: this.objectKey(key),\n        Body: value as string,\n        Metadata: expires === undefined ? undefined : { expires: String(expires) },\n      }),\n    );\n\n    // Always return true: Keyv will transform any thrown errors into \"false\".\n    return true;\n  }\n\n  async has(key: string): Promise<boolean> {\n    try {\n      const response = await this.s3Client.send(\n        new HeadObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }),\n      );\n\n      return !KeyvS3Adapter.isExpired(response.Metadata);\n    } catch (error) {\n      if (error instanceof NotFound) {\n        return false;\n      }\n      throw error;\n    }\n  }\n\n  async delete(key: string): Promise<boolean> {\n    const existed = await this.has(key);\n    // DeleteObject reports no per-key outcome (it succeeds even if the key is absent) - failures throw.\n    await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }));\n    return existed;\n  }\n\n  async clear(): Promise<void> {\n    const pages = paginateListObjectsV2({ client: this.s3Client }, { Bucket: this.bucket, Prefix: this.prefix() });\n\n    for await (const page of pages) {\n      const objectKeys = (page.Contents ?? []).map(({ Key }) => ({ Key }));\n\n      // A page has at most 1000 keys, which is also the DeleteObjects limit (and it rejects an empty list).\n      if (objectKeys.length > 0) {\n        const response = await this.s3Client.send(\n          new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: objectKeys, Quiet: true } }),\n        );\n\n        // DeleteObjects can succeed overall while failing for individual keys.\n        if (response.Errors && response.Errors.length > 0) {\n          throw new Error(`Failed to clear cache: ${JSON.stringify(response.Errors)}`);\n        }\n      }\n    }\n  }\n\n  // Emulate expiry using the stored metadata - S3 doesn't support\n  // per-object expiry (just bucket-level rules).\n  private static isExpired(metadata?: Record<string, string>): boolean {\n    const expires = metadata?.expires;\n    return expires !== undefined && Number(expires) <= Date.now();\n  }\n\n  private prefix(): string {\n    return `${this.namespace ?? 'default'}/`;\n  }\n\n  private objectKey(key: string): string {\n    return `${this.prefix()}${key}`;\n  }\n}\n</pre>\n</details>\n\nI'm on holiday for the next couple of weeks and I don't think anyone else from my team will have time to respond in the meantime. Hopefully this is enough for your make a determination on adding an S3 adapter in principle though. \n\nI can then look at doing a PR when I'm back if you like."
+  },
+  {
+   "author": "benthorner",
+   "assoc": "NONE",
+   "date": "2026-11-04",
+   "body": "Note: as you'll see from the current source, we've just implemented the MVP API for now; for our usecase we're only setting cache keys one at a time; but we appreciate a full adapter should have the full complement of functions."
+  },
+  {
+   "author": "benthorner",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "@jaredwray any thoughts on this?"
+  },
+  {
+   "author": "jaredwray",
+   "assoc": "OWNER",
+   "date": "2026-12-06",
+   "body": "@benthorner do you want me or you to get a PR going around this? Happy to collaborate on it\n"
+  },
+  {
+   "author": "benthorner",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "@jaredwray that would be great if you have time. If not, I should have some time next week."
+  },
+  {
+   "author": "jaredwray",
+   "assoc": "OWNER",
+   "date": "2026-12-07",
+   "body": "@benthorner - will get started on this in a couple weeks."
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:11Z"
+}

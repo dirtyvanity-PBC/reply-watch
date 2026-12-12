@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/hluk/CopyQ/issues/3785",
+ "repo": "hluk/CopyQ",
+ "number": 3785,
+ "title": "macOS 27.2: crash (EXC_BREAKPOINT) in QImage::toCGImage when hovering the toolbar handle (Qt 6.11.1, QTBUG-147602)",
+ "state": "open",
+ "author": "RoggerFabri",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hluk"
+  },
+  {
+   "name": "macOS",
+   "by": "hluk"
+  },
+  {
+   "name": "help wanted",
+   "by": "hluk"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nOn macOS 27.2, CopyQ crashes (EXC_BREAKPOINT / SIGTRAP) as soon as the mouse hovers the main window toolbar's drag handle. Reproduced four times in a row.\n\nIt is the Qt 6.11.1 regression [QTBUG-147602](https://bugreports.qt.io/browse/QTBUG-147602): `qt_mac_cgImageFormatForImage()` returns an already-released `CGColorSpaceRef`, so `QImage::toCGImage()` hands a dangling pointer to `CGImageCreate`, and macOS 27.2 traps on it. Qt's Cocoa plugin goes through that path whenever it builds a cursor from a pixmap. Here that is the open-hand cursor `QToolBar` sets over its handle. Fixed in Qt 6.11.2 by commit `08e464f8559` (\"Fix regression in QImage::toCGImage() with custom color space\").\n\n**To Reproduce**\n\n1. On macOS 27.2 (Apple Silicon), open the CopyQ main window with the toolbar visible.\n2. Hover the toolbar's move/drag handle.\n3. CopyQ crashes.\n\n**Expected behavior**\n\nThe cursor changes to the open hand and CopyQ keeps running.\n\n**Crashing thread**\n\n```\n0  CoreFoundation   __CF_IS_OBJC\n1  CoreFoundation   CFGetTypeID\n2  CoreGraphics     CGColorSpaceGetType\n3  CoreGraphics     valid_image_colorspace\n4  CoreGraphics     verify_image_parameters\n5  CoreGraphics     CGImageCreate\n6  QtGui            QImage::toCGImage() const\n7  QtGui            ?\n8  libqcocoa.dylib  ?\n9  libqcocoa.dylib  ?\n10 libqcocoa.dylib  ?\n11 QtGui            QWindowPrivate::setCursor(QCursor const*)\n12 QtWidgets        ?\n13 QtWidgets        QWidget::setCursor(QCursor const&)\n14 QtWidgets        QToolBar::event(QEvent*)\n15 QtWidgets        QApplicationPrivate::notify_helper(QObject*, QEvent*)\n16 QtWidgets        QApplication::notify(QObject*, QEvent*)\n17 CopyQ            ?\n18 QtCore           QCoreApplication::sendSpontaneousEvent(QObject*, QEvent*)\n19 QtWidgets        QApplicationPrivate::sendMouseEvent(...)\n```\n\n**Version, OS and Environment**\n\n```\nCopyQ Clipboard Manager 17.0.0\nArch: arm64-little_endian-lp64\nAudio: miniaudio 0.11.25\nCompiler: GCC\nKNotifications: 6.29.0\nKStatusNotifierItem: 6.29.0\nOS: macOS 27.2.1\nQCA: 2.3.10\nQt: 6.11.1\nQtKeychain: 0.17.0\nhas-audio: 1\nhas-encryption: 1\n```\n\nInstalled from the official GitHub release dmg (`-macos-13-m1`), re-signed ad hoc after copying so Apple Silicon launches it.\n\n**Additional context**\n\nThe same crash, with the same root cause, hits other apps that bundle Qt 6.11.1 on macOS 27.2: obsproject/obs-studio#14061, keepassxreboot/keepassxc#13896, and [KDE bug 527498](https://bugs.kde.org/show_bug.cgi?id=527498) (Kate). The Kate report confirms with a minimal program that Qt 6.11.2 and 6.12.0 no longer crash. A macOS build against Qt >= 6.11.2 should fix it.\n\nAccording to the Kate report, any Qt-built cursor or drag image goes through the same path, so dragging items out of CopyQ may crash too (not tested).\n\nWorkaround: hide the toolbar (`copyq config hide_toolbar true`) so there is no drag handle to hover.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "puchu/CopyQ",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "qxt/qxtglobalshortcut_x11.cpp",
+    "src/gui/shortcutdialog.cpp",
+    "src/gui/shortcutdialog.h"
+   ]
+  },
+  {
+   "fork": "Fs-Jaffrey/CopyQ",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src/gui/iconfactory.cpp"
+   ]
+  },
+  {
+   "fork": "Terrydaktal/CopyQ",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gardy-doob/CopieP",
+   "pushed": "2026-11-29",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:08Z"
+}

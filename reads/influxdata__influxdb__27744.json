@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/influxdata/influxdb/issues/27744",
+ "repo": "influxdata/influxdb",
+ "number": 27744,
+ "title": "[2.x] `to(host:)` reports a failed write as a 200 or a 4xx depending on the query, and the 200 lists rows that were not written",
+ "state": "open",
+ "author": "gwossum",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "gwossum"
+  },
+  {
+   "name": "area/flux",
+   "by": "gwossum"
+  },
+  {
+   "name": "area/2.x",
+   "by": "gwossum"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nWhen a Flux `to(host:)` write fails, the `/api/v2/query` response depends on the\nshape of the query and on how many rows it writes:\n\n- Some queries return `200 OK`, list the rows as if they were written, and then\n  add the error as a final CSV table.\n- Others return a `4xx` with a JSON error.\n\nThe same pipeline can do either. With a rejected token, `from() |> to()` returned\n200 at 5,000 rows and 401 at 10,000 rows. For a given query and row count the\nresult was the same on every run, so this isn't a race.\n\n## Environment\n\n- InfluxDB OSS 2.x, Flux v0.201.0\n- Writes sent to the same server through `to(host:)`\n- `to()` without `host` was not tested with failing writes\n\n## Steps to reproduce\n\nSave this as `to.flux`, using a bucket that exists and a token that the server\nrejects:\n\n```flux\nimport \"array\"\n\narray.from(rows: [{_time: 2020-01-01T00:00:00Z, _measurement: \"m\", _field: \"f\", _value: 1.0}])\n    |> to(host: \"http://localhost:8086\", token: \"not-a-token\", org: \"my-org\", bucket: \"dest\")\n```\n\nRun it with a valid token:\n\n```sh\ncurl -i \"http://localhost:8086/api/v2/query?org=my-org\" \\\n  -H \"Authorization: Token $INFLUX_TOKEN\" \\\n  -H \"Content-Type: application/vnd.flux\" \\\n  --data-binary @to.flux\n```\n\nThe response is a 200, and the row is not in `dest`:\n\n```\nHTTP/1.1 200 OK\n\n,result,table,_time,_measurement,_field,_value\n,to1,0,2020-01-01T00:00:00Z,m,f,1\n\n,error,reference\n,unauthorized access,\n```\n\nThe equivalent `experimental.to()` query returns an error status instead:\n\n```flux\nimport \"array\"\nimport \"experimental\"\n\narray.from(rows: [{_time: 2020-01-01T00:00:00Z, _measurement: \"m\", f: 1.0}])\n    |> group(columns: [\"_measurement\"])\n    |> experimental.to(host: \"http://localhost:8086\", token: \"not-a-token\", org: \"my-org\", bucket: \"dest\")\n```\n\n```\nHTTP/1.1 401 Unauthorized\n\n{\"code\":\"unauthorized\",\"message\":\"unauthorized access\"}\n```\n\nA bucket that doesn't exist behaves the same way: `to()` returns 200 with\n`bucket \"does-not-exist\" not found` in the CSV, and `experimental.to()` returns a\n404 with the same message as JSON.\n\n## Observed responses\n\nAll of these use a rejected token. Each row was run at least 20 times and gave\nthe same response every time.\n\n| Pipeline ending in `to(host:)`                            | Rows             | Response                                           |\n| --------------------------------------------------------- | ---------------- | -------------------------------------------------- |\n| `array.from()`                                            | 1 to 3           | 200, error in CSV                                  |\n| `from()`                                                  | up to 5,000      | 200, error in CSV                                  |\n| `from()` with `filter`, `group`, `sort`, `keep` or `last` | up to 2,000      | 200, error in CSV                                  |\n| `from()` with `aggregateWindow`                           | about 1,400      | 200, error in CSV                                  |\n| `from()`                                                  | 10,000 and above | 401, `runtime error @...: to: unauthorized access` |\n| `array.from()` with `map` or `set`                        | 1                | 401, `unauthorized access`                         |\n| `from()` with `set`                                       | 2,000            | 401, `unauthorized access`                         |\n| `generate.from()` with `set`                              | 1 to 1,000       | 401, `unauthorized access`                         |\n\nThe point where `from()` changes from 200 to 401 is somewhere between 5,000 and\n10,000 rows. I didn't narrow it down further.\n\n## Why this matters\n\nA 200 with an error table after partial results is\n[documented behavior](https://docs.influxdata.com/influxdb/v2/reference/syntax/annotated-csv/#errors),\nand it's reasonable for a query that was streaming results when it failed. The\nproblem is what this means for `to()`:\n\n- **The rows in the response were not written.** A comment on `filterNulls` in\n  Flux's `stdlib/influxdata/influxdb/to.go` says \"the `to()` function will only\n  output the rows that are written\". In the 200 case, every row in the response\n  failed to write.\n- **Clients that check only the status see success.** The failure is only visible\n  to a client that reads the whole body and handles the error table.\n- **Small tests don't predict large writes.** A check written against a small\n  query can see a different status and error text from the same query on a larger\n  dataset.\n\n## Likely cause\n\nFrom reading the code:\n\n1. `toTransformation.Process` gives the rows to a buffered writer and forwards the\n   chunk downstream. A failed write is usually reported later, by `httpWriter.Close`\n   when the transformation finishes.\n2. `transformationTransportAdapter` in Flux's `execute/transport.go` holds each\n   table until it receives a `FlushKey`. If `Finish` arrives with an error first,\n   the buffered tables are discarded.\n3. If the table reaches the encoder first, bytes are written, and `handleQuery` in\n   `http/query_handler.go` can no longer set an error status. The encoder adds the\n   error to the CSV. If nothing was written, the handler returns the error with its\n   real status.\n\nSo the response depends on whether the table got through before the write failure\nwas reported. `experimental.to()` only emits tables once it finishes without an\nerror, which is why it returned an error status in every case tested.\n\nTwo things I haven't traced:\n\n- Why `map` and `set` change the outcome.\n- The row count effect. It looks like the failure being reported during `Process`\n  once a write batch has failed, which would also explain the `runtime error`\n  prefix.\n\n## Possible fixes\n\n- **Hold `to()` output until the write is confirmed.** This matches\n  `experimental.to()` and the comment in `to.go`, and returns a real error status\n  for failures in the first write. The cost is buffering output for large writes,\n  and a failure after rows have been confirmed would still be a 200, as documented.\n- **Keep streaming and document it.** State that rows returned by `to()` are not\n  confirmed as written and that callers must check for an error table. This leaves\n  the status inconsistent, but it removes the conflict with the current wording.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:10Z"
+}

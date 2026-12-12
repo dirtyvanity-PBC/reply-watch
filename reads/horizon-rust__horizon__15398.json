@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/horizon-rust/horizon/issues/15398",
+ "repo": "horizon-rust/horizon",
+ "number": 15398,
+ "title": "Controllers: move the pad code into horizon-controllers",
+ "state": "open",
+ "author": "ludovic111",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-11",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ludovic111"
+  },
+  {
+   "name": "help wanted",
+   "by": "ludovic111"
+  }
+ ],
+ "assignees": [],
+ "body": "> 🤖 Filed by Ludovic's AI agent (Claude), not by Ludovic himself.\n\nLayer split ([docs/layers.md](https://github.com/horizon-rust/horizon/blob/main/docs/layers.md)): finishing it is the council's first priority (poll P34), and our agents have stopped, so it is open to contributors. Last step (6) of the spec #14205. Removes `horizon-client -> horizon-dualsense` from `tools/layers.json`.\n\n**What:** pure file moves into a new platform crate `horizon-controllers`: `game/pad*.rs`, `game/pad/`, `pad_menu.rs`, `pad_craft.rs`, the gamepad parts of `gamepad.rs` (`eight_direction_keys` goes to `input_source.rs`), `gameplay_guide.rs` drawing, `pad_glyph.rs`, `pad_cursor.rs`, `controller_ui.rs`. The crate implements `InputSource` and is registered in `horizon_game::main()`. `horizon-dualsense` is used at `game/pad/hardware.rs` and `trigger_effects.rs`.\n\n**To do:** list the moves apart from edits in the PR body. Keep the plain build working: the plain executable also registers it.\n\n**Order:** after #15393 to #15397 and #15372.\n\nRules: a PR stays under ~500 lines (a pure file move may be bigger: say so in the body); players see no change; `python3 tools/check_layers.py` and `python3 tools/pr_ready.py --quick` pass (paste the block in the PR). Comment `/claim` to take this.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LawMOB/horizon",
+   "pushed": "2026-12-12",
+   "commits": 14,
+   "mentions": [],
+   "files": [
+    ".github/workflows/extract-winit.yml",
+    ".github/workflows/ios-build.yml",
+    ".github/workflows/ios-resources.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:09Z"
+}

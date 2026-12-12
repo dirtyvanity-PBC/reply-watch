@@ -1,0 +1,88 @@
+{
+ "url": "https://github.com/jellyfin/jellyfin-mpv-shim/issues/865",
+ "repo": "jellyfin/jellyfin-mpv-shim",
+ "number": 865,
+ "title": "Ability to select surround->2ch downmix algorithm (clientside or via forcing audio transcode)",
+ "state": "open",
+ "author": "bangstk",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "bangstk"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nWhen using the existing \"force stereo\" client setting, it uses a very basic mix which leaves dialogue very quiet and music very loud.\n\nJellyfin Server has options for changing the surround-to-stereo downmixing algorithm when transcoding to solve this common issue, but there is not really any good way I can tell to initiate this from mpv-shim, without also severely penalizing the video quality (because it tends to still direct play audio unless a crazy low bitrate is selected).\n\nIdeally, I would like a way to direct play the video when possible, while still forcing the audio to be transcoded so it can use jellyfin server's downmix features.\n\n**Describe the solution you'd like**\nMy suggestion would be adding a separate \"Force Stereo (Transcode)\" option to the Audio Output Mode dropdown setting, which will achieve the downmix by asking the jellyfin server for 2ch rather than having jellyfin direct send the 5.1 audio and then having mpv do the downmix.\n\n**Other alternatives**\nI tried using the existing \"Force audio codec\" setting to try to force the jellyfin downmixing to happen, but it seems mpv-shim is still asking the jellyfin server for 5.1 audio in this case, so jellyfin doesn't use its downmixing settings. This is even with \"Force Stereo\" selected in the mpv-shim Audio Output Mode. I am only seeing jellyfin drop down to 2ch in its transcoding if I select a very low bitrate in the mpv-shim player.\n\nI am aware of the \"night mode\" volume normalization setting, but it's not quite the same thing and doesn't do as good a job separating dialogue from music when they're both happening at the same time.",
+ "comments": [
+  {
+   "author": "slothbrains",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-02",
+   "body": "Since MPV uses ffmpeg, downmix algorithms can also be applied client side. You don't need the server to transcode the audio. Although maybe some users prefer offloading that task to the server.\n\nI'd propose an alternate solution to the issue could be adding additional audio filters to the client. Currently there is the dynamic audio normalization filter \"night mode\". The inclusion of stereo downmix algorithms like Dave750 could be useful."
+  },
+  {
+   "author": "bangstk",
+   "assoc": "NONE",
+   "date": "2026-11-02",
+   "body": "Yeah, I think being able to set the downmix algo clientside would suit my purpose as well.\n\nI guess it must already be possible then using custom mpv config, but I think this is a common enough scenario that it deserves a setting in mpv-shim.\n\nFor consistency, the proposed clientside downmix selection could offer [the same choices that Jellyfin Server does](https://jellyfin.org/docs/general/post-install/transcoding/downmix/), I believe these are the ffmpeg parameters that mpv could also use:\n\n```\n    public static readonly Dictionary<(DownMixStereoAlgorithms, string), string> AlgorithmFilterStrings = new()\n    {\n        { (DownMixStereoAlgorithms.Dave750, \"5.1\"), \"pan=stereo|c0=0.5*c2+0.707*c0+0.707*c4+0.5*c3|c1=0.5*c2+0.707*c1+0.707*c5+0.5*c3\" },\n        // Use AC-4 algorithm to downmix 7.1 inputs to 5.1 first\n        { (DownMixStereoAlgorithms.Dave750, \"7.1\"), \"pan=5.1(side)|c0=c0|c1=c1|c2=c2|c3=c3|c4=0.707*c4+0.707*c6|c5=0.707*c5+0.707*c7,pan=stereo|c0=0.5*c2+0.707*c0+0.707*c4+0.5*c3|c1=0.5*c2+0.707*c1+0.707*c5+0.5*c3\" },\n        { (DownMixStereoAlgorithms.NightmodeDialogue, \"5.1\"), \"pan=stereo|c0=c2+0.30*c0+0.30*c4|c1=c2+0.30*c1+0.30*c5\" },\n        // Use AC-4 algorithm to downmix 7.1 inputs to 5.1 first\n        { (DownMixStereoAlgorithms.NightmodeDialogue, \"7.1\"), \"pan=5.1(side)|c0=c0|c1=c1|c2=c2|c3=c3|c4=0.707*c4+0.707*c6|c5=0.707*c5+0.707*c7,pan=stereo|c0=c2+0.30*c0+0.30*c4|c1=c2+0.30*c1+0.30*c5\" },\n        { (DownMixStereoAlgorithms.Rfc7845, \"3.0\"), \"pan=stereo|c0=0.414214*c2+0.585786*c0|c1=0.414214*c2+0.585786*c1\" },\n        { (DownMixStereoAlgorithms.Rfc7845, \"quad\"), \"pan=stereo|c0=0.422650*c0+0.366025*c2+0.211325*c3|c1=0.422650*c1+0.366025*c3+0.211325*c2\" },\n        { (DownMixStereoAlgorithms.Rfc7845, \"5.0\"), \"pan=stereo|c0=0.460186*c2+0.650802*c0+0.563611*c3+0.325401*c4|c1=0.460186*c2+0.650802*c1+0.563611*c4+0.325401*c3\" },\n        { (DownMixStereoAlgorithms.Rfc7845, \"5.1\"), \"pan=stereo|c0=0.374107*c2+0.529067*c0+0.458186*c4+0.264534*c5+0.374107*c3|c1=0.374107*c2+0.529067*c1+0.458186*c5+0.264534*c4+0.374107*c3\" },\n        { (DownMixStereoAlgorithms.Rfc7845, \"6.1\"), \"pan=stereo|c0=0.321953*c2+0.455310*c0+0.394310*c5+0.227655*c6+0.278819*c4+0.321953*c3|c1=0.321953*c2+0.455310*c1+0.394310*c6+0.227655*c5+0.278819*c4+0.321953*c3\" },\n        { (DownMixStereoAlgorithms.Rfc7845, \"7.1\"), \"pan=stereo|c0=0.274804*c2+0.388631*c0+0.336565*c6+0.194316*c7+0.336565*c4+0.194316*c5+0.274804*c3|c1=0.274804*c2+0.388631*c1+0.336565*c7+0.194316*c6+0.336565*c5+0.194316*c4+0.274804*c3\" },\n        { (DownMixStereoAlgorithms.Ac4, \"3.0\"), \"pan=stereo|c0=c0+0.707*c2|c1=c1+0.707*c2\" },\n        { (DownMixStereoAlgorithms.Ac4, \"5.0\"), \"pan=stereo|c0=c0+0.707*c2+0.707*c3|c1=c1+0.707*c2+0.707*c4\" },\n        { (DownMixStereoAlgorithms.Ac4, \"5.1\"), \"pan=stereo|c0=c0+0.707*c2+0.707*c4|c1=c1+0.707*c2+0.707*c5\" },\n        { (DownMixStereoAlgorithms.Ac4, \"7.0\"), \"pan=5.0(side)|c0=c0|c1=c1|c2=c2|c3=0.707*c3+0.707*c5|c4=0.707*c4+0.707*c6,pan=stereo|c0=c0+0.707*c2+0.707*c3|c1=c1+0.707*c2+0.707*c4\" },\n        { (DownMixStereoAlgorithms.Ac4, \"7.1\"), \"pan=5.1(side)|c0=c0|c1=c1|c2=c2|c3=c3|c4=0.707*c4+0.707*c6|c5=0.707*c5+0.707*c7,pan=stereo|c0=c0+0.707*c2+0.707*c4|c1=c1+0.707*c2+0.707*c5\" },\n    };\n```"
+  },
+  {
+   "author": "slothbrains",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "Adding some info for anyone that comes across this and is looking for a mpv.conf solution that can mimic the Jellyfin server downmixing.\n\nI'll use NightmodeDialogue as an example. You would add two conditional profiles to the mpv.conf file found inside the jellyfin-mpv-shim config folder. The first profile handles 5.1 audio (6 channels). The second is for 7.1 (8 channels).\n\n```\n[NightmodeDialogue - 5.1]\nprofile-cond = p[\"audio-params/channel-count\"] == 6\naf=lavfi=[pan=stereo|c0=c2+0.30*c0+0.30*c4|c1=c2+0.30*c1+0.30*c5]\nprofile-restore=copy\n\n[NightmodeDialogue - 7.1]\nprofile-cond = p[\"audio-params/channel-count\"] == 8\naf=lavfi=[pan=5.1(side)|c0=c0|c1=c1|c2=c2|c3=c3|c4=0.707*c4+0.707*c6|c5=0.707*c5+0.707*c7,pan=stereo|c0=c2+0.30*c0+0.30*c4|c1=c2+0.30*c1+0.30*c5]\nprofile-restore=copy\n```"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "EddyPronk/jellyfin-gapless-audio-sink",
+   "pushed": "2026-11-17",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "docs/configuration.md",
+    "docs/gapless-playback.md",
+    "docs/native-flac-plan.md",
+    "jellyfin_mpv_shim/action_thread.py",
+    "jellyfin_mpv_shim/clients.py",
+    "jellyfin_mpv_shim/conf.py",
+    "jellyfin_mpv_shim/event_handler.py",
+    "jellyfin_mpv_shim/mpv_shim.py",
+    "jellyfin_mpv_shim/mpvtk_browser/config.py",
+    "jellyfin_mpv_shim/native_audio/__init__.py",
+    "jellyfin_mpv_shim/native_audio/__main__.py",
+    "jellyfin_mpv_shim/native_audio/decoder.py",
+    "jellyfin_mpv_shim/native_audio/engine.py",
+    "jellyfin_mpv_shim/native_audio/fetcher.py",
+    "jellyfin_mpv_shim/native_audio/output.py",
+    "jellyfin_mpv_shim/player_select.py",
+    "jellyfin_mpv_shim/sink_player.py",
+    "jellyfin_mpv_shim/sink_source.py",
+    "jellyfin_mpv_shim/timeline.py",
+    "pyproject.toml",
+    "tests/_sink_fakes.py",
+    "tests/test_native_audio.py",
+    "tests/test_player_select.py",
+    "tests/test_sink_player.py",
+    "tests/test_sink_source.py",
+    "tools/gapless_spike/gen_tones.py",
+    "tools/gapless_spike/play_gapless.py",
+    "tools/gapless_spike/run_alsa.py",
+    "tools/gapless_spike/run_real.py",
+    "tools/gapless_spike/run_spike.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:11Z"
+}

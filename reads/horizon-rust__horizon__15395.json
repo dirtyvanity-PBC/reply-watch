@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/horizon-rust/horizon/issues/15395",
+ "repo": "horizon-rust/horizon",
+ "number": 15395,
+ "title": "Controllers: InteractionView and the recipe book view",
+ "state": "open",
+ "author": "ludovic111",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-11",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ludovic111"
+  },
+  {
+   "name": "help wanted",
+   "by": "ludovic111"
+  }
+ ],
+ "assignees": [],
+ "body": "> 🤖 Filed by Ludovic's AI agent (Claude), not by Ludovic himself.\n\nLayer split ([docs/layers.md](https://github.com/horizon-rust/horizon/blob/main/docs/layers.md)): finishing it is the council's first priority (poll P34), and our agents have stopped, so it is open to contributors. Step 3 of the spec #14205.\n\n**What:** `InteractionView` for the gameplay guide (the engine keeps the builder, `gameplay_guide.rs`; only the drawing leaves), and a recipe book view for `pad_craft.rs`. The pad stops reading `Game` fields, one group of call sites per PR.\n\n**To do:** every PR keeps `game/pad/parity_tests.rs` green. A contributor PR reads a stack's slots in the pad guide: #13750.\n\n**Order:** after #15393 (independent of #15394).\n\nRules: a PR stays under ~500 lines (a pure file move may be bigger: say so in the body); players see no change; `python3 tools/check_layers.py` and `python3 tools/pr_ready.py --quick` pass (paste the block in the PR). Comment `/claim` to take this.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LawMOB/horizon",
+   "pushed": "2026-12-12",
+   "commits": 14,
+   "mentions": [],
+   "files": [
+    ".github/workflows/extract-winit.yml",
+    ".github/workflows/ios-build.yml",
+    ".github/workflows/ios-resources.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:09Z"
+}

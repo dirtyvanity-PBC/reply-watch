@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/hluk/CopyQ/issues/3781",
+ "repo": "hluk/CopyQ",
+ "number": 3781,
+ "title": "Warn users about missing legacy GnuPG keys when importing encrypted items",
+ "state": "open",
+ "author": "sin-34",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "sin-34"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nYes. When migrating clipboard history containing items encrypted with CopyQ's legacy GnuPG Encryption plugin, the import process does not clearly warn users that the encryption keys are not included in the exported data.\n\nI encountered this while migrating from **CopyQ 13.0.0 (native Ubuntu/PPA installation)** to **CopyQ 17.0.0 (Flathub Flatpak)** on Xubuntu 24.04.5 LTS.\n\nAfter exporting my CopyQ 13 configuration, commands and clipboard history to a `.cpq` file and importing them into CopyQ 17, my tabs and items appeared to have migrated successfully. (That is, after a lot of debugging due to the bug reported in #3780 )\n\nHowever, attempting to decrypt previously encrypted items failed with the following GnuPG error:\n\n```text\ngpg: public key decryption failed: No secret key\ngpg: decryption failed: No secret key\n```\n\nThe CopyQ legacy encryption command consequently failed with:\n\n```text\nScriptError: Failed to execute GPG!\n```\n\nInitially, I suspected missing GnuPG executables, inaccessible private keys, Flatpak sandbox restrictions or an incompatible GPG-agent version.\n\nAfter extensive troubleshooting, I discovered that:\n\n- The original CopyQ 13 installation could still decrypt the encrypted items.\n- The original GnuPG private key was present and functional.\n- Both installations could communicate with the same GPG agent.\n- The original and Flatpak installations contained different `copyq.pub` public keyring files.\n- Even the host's working GPG installation failed to decrypt a test file when using the Flatpak's public keyring.\n- Using the original CopyQ 13 public keyring inside Flatpak successfully decrypted the test file.\n- After backing up both public keyrings and replacing the Flatpak's `copyq.pub` with the original, **GnuPG decryption and the legacy CopyQ Decrypt command worked correctly**, without granting Flatpak additional access to `~/.gnupg`.\n\nThe issue was therefore resolved by restoring the original public keyring rather than regenerating keys or modifying the encrypted items.\n\nI later discovered that the maintainer had already explained in issue #42 that the legacy Encryption plugin's public and private keys are not included in the export/import process:\n\nhttps://github.com/hluk/CopyQ/issues/42\n\nI understand that this is an existing limitation rather than necessarily a regression in CopyQ 17.\n\nHowever, the current workflow can give users the impression that their encrypted clipboard history has been migrated successfully, even though they may be unable to decrypt their items afterward.\n\nFor users who no longer have access to the original installation or a backup of its encryption keys, this could be especially problematic.\n\n**Describe the solution you'd like**\n\nI would like CopyQ to provide a clear warning or informational message when exporting or importing data associated with the legacy GnuPG Encryption plugin. \n\nIdeally, this would include:\n\n1. **A warning during export** explaining that the `.cpq` archive does not include the legacy GnuPG public/private keys and that the export password, if provided, is separate from the keys used to encrypt existing items.\n\n2. **A warning during import**, where technically feasible, when imported items or configuration appear to depend on the legacy Encryption plugin, explaining that the original encryption keys may need to be restored separately.\n\n3. **A link to official migration instructions**, explaining how users can safely preserve and restore their existing legacy encryption setup when moving between installations, operating systems or packaging formats such as native packages and Flatpak.\n\n4. **Clearer error guidance** when decryption fails because the required key material is unavailable or the public keyring does not match the original. Rather than only displaying a generic GPG execution error, CopyQ could suggest checking the legacy encryption keyring and consulting the migration documentation.\n\nI am not requesting that CopyQ automatically export or expose private keys, since that could introduce significant security risks.\n\nEven a simple warning explaining this limitation before users replace or remove their original installation would be extremely helpful.\n\n**Describe alternatives you've considered**\n\nI considered several approaches while troubleshooting:\n\n**1. Exporting and importing through CopyQ's existing interface**\n\nThis successfully migrated my tabs, history and configuration, but did not ensure that my legacy encrypted items could be decrypted afterward.\n\n**2. Granting the Flatpak access to my host's GnuPG directory**\n\nI temporarily tested read-only access to `~/.gnupg` while diagnosing the failure.\n\nHowever, this alone did not resolve the original public-keyring mismatch. After restoring the correct `copyq.pub`, decryption worked with the Flatpak's normal permissions.\n\nI would prefer not to grant applications unnecessary access to my entire GnuPG directory.\n\n**3. Manually preserving and restoring the original `copyq.pub`**\n\nThis ultimately resolved my problem.\n\nHowever, I only discovered the need to preserve the original public keyring after considerable troubleshooting. A user unfamiliar with GnuPG might not know that this file needs attention during migration.\n\nIt would be helpful if CopyQ made this requirement clearer.\n\n**4. Using CopyQ's newer built-in Encrypt Tabs functionality**\n\nI understand that CopyQ 14.0.0 and later provide built-in tab encryption, which is recommended over the legacy GnuPG plugin.\n\nHowever, the newer encryption system does not directly replace the legacy plugin's existing per-item encryption or automatically decrypt previously encrypted items.\n\nUsers migrating from older installations may therefore still need their legacy GnuPG setup.\n\n**Additional context**\n\n### Environment\n\n**Original installation:**\n- CopyQ 13.0.0\n- Native Ubuntu package from `ppa:hluk/copyq`\n- Xubuntu 24.04.5 LTS\n- XFCE / X11\n\n**New installation:**\n- CopyQ 17.0.0\n- Flathub Flatpak (`com.github.hluk.copyq`)\n- KDE Flatpak runtime\n- Qt 6.10.3\n- Xubuntu 24.04.5 LTS / XFCE / X11\n\n### Relevant keyring locations\n\nOriginal native installation:\n\n```text\n~/.config/copyq/copyq.pub\n```\n\nFlatpak installation:\n\n```text\n~/.var/app/com.github.hluk.copyq/config/copyq/copyq.pub\n```\n\nThe two files initially differed.\n\nAfter backing up both versions and restoring the original public keyring to the Flatpak installation, decryption worked successfully.\n\nI did not need to regenerate my original private key or permanently expose my host's GnuPG directory to Flatpak.\n\nI cannot determine exactly why the Flatpak's public keyring differed from the original following migration; my request is primarily about providing clearer warnings and recovery guidance for this known limitation.\n\n### Related documentation and discussion\n\n- CopyQ issue #42 — More general Import/Export: https://github.com/hluk/CopyQ/issues/42\n- CopyQ password protection documentation: https://copyq.readthedocs.io/en/latest/password-protection.html\n- CopyQ backup and import/export documentation: https://copyq.readthedocs.io/en/latest/backup.html\n\n### Suggested documentation improvement\n\nA short migration checklist could help users who rely on the legacy Encryption plugin:\n\n- Back up the existing CopyQ configuration and encryption-related files before migrating.\n- Ensure the original GnuPG private keys remain available through the intended GPG environment.\n- Restore the appropriate legacy public keyring when necessary.\n- Verify that encrypted items can actually be decrypted in the new installation before removing the old one.\n- Distinguish the optional `.cpq` export password from the legacy GnuPG encryption passphrase.\n\nI believe this would make migrations safer and less confusing, particularly for users upgrading from older CopyQ versions or moving between native and sandboxed installations.\n\nThank you for maintaining CopyQ. I hope this experience helps improve the migration process for other users who still depend on the legacy Encryption plugin.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "puchu/CopyQ",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "qxt/qxtglobalshortcut_x11.cpp",
+    "src/gui/shortcutdialog.cpp",
+    "src/gui/shortcutdialog.h"
+   ]
+  },
+  {
+   "fork": "Fs-Jaffrey/CopyQ",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src/gui/iconfactory.cpp"
+   ]
+  },
+  {
+   "fork": "Terrydaktal/CopyQ",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gardy-doob/CopieP",
+   "pushed": "2026-11-29",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:08Z"
+}

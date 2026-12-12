@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/horizon-rust/horizon/issues/15403",
+ "repo": "horizon-rust/horizon",
+ "number": 15403,
+ "title": "Splitscreen: move into horizon-splitscreen",
+ "state": "open",
+ "author": "ludovic111",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-11",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ludovic111"
+  },
+  {
+   "name": "help wanted",
+   "by": "ludovic111"
+  }
+ ],
+ "assignees": [],
+ "body": "> 🤖 Filed by Ludovic's AI agent (Claude), not by Ludovic himself.\n\nLayer split ([docs/layers.md](https://github.com/horizon-rust/horizon/blob/main/docs/layers.md)): finishing it is the council's first priority (poll P34), and our agents have stopped, so it is open to contributors. Steps 4 and 5 of the spec #14206. Needs a spec first (over 500 lines).\n\n**What:** `split.rs`, `split/`, `split_layout.rs`, `split_profiles.rs`, `split_ui.rs` (1,662 lines, the Setup screen) and `split_map.rs` become pure file moves into a platform crate `horizon-splitscreen`. The Setup screen and the map need free-drawn pages (\"pages v3\") first, which nobody has built: write that API as its own short spec. `split/pads.rs` routes devices to players and needs the input sources of the controllers spec #14205.\n\n**Order:** after #15402, #15398 and a pages v3 spec.\n\nRules: a PR stays under ~500 lines (a pure file move may be bigger: say so in the body); players see no change; `python3 tools/check_layers.py` and `python3 tools/pr_ready.py --quick` pass (paste the block in the PR). Comment `/claim` to take this.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LawMOB/horizon",
+   "pushed": "2026-12-12",
+   "commits": 14,
+   "mentions": [],
+   "files": [
+    ".github/workflows/extract-winit.yml",
+    ".github/workflows/ios-build.yml",
+    ".github/workflows/ios-resources.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:09Z"
+}

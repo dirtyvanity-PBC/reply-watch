@@ -1,0 +1,76 @@
+{
+ "url": "https://github.com/jellyfin/jellyfin-mpv-shim/issues/870",
+ "repo": "jellyfin/jellyfin-mpv-shim",
+ "number": 870,
+ "title": "Plans for Touch Support?",
+ "state": "open",
+ "author": "nickgirga",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nickgirga"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nNavigation is very difficult using a touch screen. A user must try to tap on the small scroll bars. Swipe-to-scroll is not implemented and it appears to be built with a widget toolkit that does not automatically inherit swipe-to-scroll behavior.\n\n**Describe the solution you'd like**\n\nPlease add basic touch support. We don't necissarily need complex gestures, but mostly just swipe to scroll vertically and through categories.\n\n**Describe alternatives you've considered**\n\nI figure it's probably easiest to build a custom implementation of touch support into the existing UI, as it already has many features fleshed out with the current UI and input controls. However, in terms of less custom logic needing to be written, it may be easier to migrate to a widget toolkit that would allow the app to inherit the touch support that they already have, such as GTK4 or Qt6. Though this is no small feat and I figure there are probably several factors that led to the choice of the current widget toolkit that might be lost if you chose to migrate.\n\n**Additional context**\nAdd any other context or screenshots about the feature request here.\n",
+ "comments": [
+  {
+   "author": "iwalton3",
+   "assoc": "MEMBER",
+   "date": "2026-11-08",
+   "body": "There's no plans for *this* project to use a third-party widget toolkit as that is contrary to the client's primary goal of not breaking MPV's video output.\n\nWorkarounds, by what they fix:\n- Paginated UI mode: Covers the worst pages (library views), doesn't help on home page, detail page, or settings page.\n- Use a web browser and set it to \"Auto Cast\" to MPV: Covers all feature that would matter on a touch screen, but doesn't address offline mode or user switching.\n- Keyboard nav: Eliminates the issue, but is not ideal. Summoning the on screen keyboard on touchscreen devices for text boxes is honestly more likely to be an issue too.\n\nI will look into touch screen support, the biggest question is if MPV can distinguish a touch screen from a regular mouse. If not, it will likely show up as a drag to scroll setting you need to turn on to avoid usability issues.\n\nWill post a dev build when I have something implemented."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "EddyPronk/jellyfin-gapless-audio-sink",
+   "pushed": "2026-11-17",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "docs/configuration.md",
+    "docs/gapless-playback.md",
+    "docs/native-flac-plan.md",
+    "jellyfin_mpv_shim/action_thread.py",
+    "jellyfin_mpv_shim/clients.py",
+    "jellyfin_mpv_shim/conf.py",
+    "jellyfin_mpv_shim/event_handler.py",
+    "jellyfin_mpv_shim/mpv_shim.py",
+    "jellyfin_mpv_shim/mpvtk_browser/config.py",
+    "jellyfin_mpv_shim/native_audio/__init__.py",
+    "jellyfin_mpv_shim/native_audio/__main__.py",
+    "jellyfin_mpv_shim/native_audio/decoder.py",
+    "jellyfin_mpv_shim/native_audio/engine.py",
+    "jellyfin_mpv_shim/native_audio/fetcher.py",
+    "jellyfin_mpv_shim/native_audio/output.py",
+    "jellyfin_mpv_shim/player_select.py",
+    "jellyfin_mpv_shim/sink_player.py",
+    "jellyfin_mpv_shim/sink_source.py",
+    "jellyfin_mpv_shim/timeline.py",
+    "pyproject.toml",
+    "tests/_sink_fakes.py",
+    "tests/test_native_audio.py",
+    "tests/test_player_select.py",
+    "tests/test_sink_player.py",
+    "tests/test_sink_source.py",
+    "tools/gapless_spike/gen_tones.py",
+    "tools/gapless_spike/play_gapless.py",
+    "tools/gapless_spike/run_alsa.py",
+    "tools/gapless_spike/run_real.py",
+    "tools/gapless_spike/run_spike.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:11Z"
+}
