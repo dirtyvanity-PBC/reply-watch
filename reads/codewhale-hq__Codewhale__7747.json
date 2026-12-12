@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/codewhale-hq/Codewhale/issues/7747",
+ "repo": "codewhale-hq/Codewhale",
+ "number": 7747,
+ "title": "feat(oauth): implement Google AI Ultra PKCE + RFC 9449 ES256 DPoP auth in codewhale-runtime",
+ "state": "open",
+ "author": "Hmbown",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Hmbown"
+  },
+  {
+   "name": "rust",
+   "by": "Hmbown"
+  },
+  {
+   "name": "security",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:providers",
+   "by": "Hmbown"
+  },
+  {
+   "name": "v0.10.6",
+   "by": "Hmbown"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nAdd a Codewhale-owned Google OAuth 2.0 flow in `crates/runtime/src/oauth.rs` supporting Google's **Connect with Gemini** pilot (`Google AI Ultra` plan via `https://ai.dev/connect`), using PKCE and **RFC 9449 ES256 (P-256) DPoP** to bind Google's 7-day refresh token to the enrolling host.\n\nCodewhale's runtime already carries `jsonwebtoken` (with `aws_lc_rs`), `aws-lc-rs`, `ring`, and `sha2` (`crates/runtime/Cargo.toml`) and uses a table-driven `OAuthProvider` / `OAuthProviderParams` model (`crates/runtime/src/oauth.rs`).\n\n## Requirements\n\n### 1. Authorization Flow & Loopback Callback\n- Add a Google AI Ultra provider row in `crates/runtime/src/oauth.rs` following the existing `OAuthProvider` / `OAuthProviderParams` architecture.\n- Use OAuth 2.0 Authorization Code flow with **PKCE (`S256`)**, `state`, and OIDC `nonce`.\n- Bind an ephemeral loopback listener on `http://127.0.0.1:<port>/oauth2callback`.\n- Support a **manual callback URL paste fallback** (and `--no-browser` / headless flag) so remote SSH sessions and containers can complete login cleanly.\n- Request scopes:\n  - `openid`\n  - `email`\n  - `profile`\n  - `https://www.googleapis.com/auth/generative-language.peruserquota`\n- **Strict scope check:** Verify the granted token response actually includes `https://www.googleapis.com/auth/generative-language.peruserquota`; if the user unchecked the quota scope on the consent screen, fail loudly and refuse to store the grant.\n- **OIDC ID token validation:** Verify the returned ID token (`iss`, `aud`, `exp`, `nonce`) against Google's JWKS before accepting the session.\n\n### 2. RFC 9449 DPoP Binding (ES256 / P-256)\n- Generate a fresh **ECDSA P-256 (`ES256`)** key pair locally on the enrolling host and attach a `DPoP` JWT proof (`typ: dpop+jwt`, `alg: ES256`, embedded public `jwk`, `htm`, `htu`, `iat`, `jti`, and `nonce` when supplied) on token exchange and token refresh calls.\n- Follow Google's Connect with Gemini DPoP requirements:\n  - Bind the **7-day refresh token** to the local host key; the private DPoP key must stay strictly local (`0600` file / OS keyring) and **never** sync, export, or copy across hosts.\n  - On authorization code exchange, derive `jti` deterministically/safely per Google's spec (code hash binding where required) and store the latest server-issued `DPoP-Nonce`.\n  - Handle `use_dpop_nonce` with a bounded single retry using the returned `DPoP-Nonce` header.\n  - Handle `invalid_dpop_proof` (clock skew) with a bounded single retry adjusting `iat` from the HTTP response `Date` header.\n  - On `invalid_grant` or `unauthorized_client` during refresh, immediately invalidate the stored credential and surface a clear re-authentication prompt rather than looping.\n\n### 3. Client Configuration & Compliance Boundaries\n- **No spoofed or third-party OAuth client IDs:** Never reuse Antigravity or another app's OAuth client credentials (`ProviderKind::Antigravity` is already retired in `crates/config/src/provider_kind.rs`).\n- Support runtime-configured desktop client credentials via environment variables (`CODEWHALE_GOOGLE_ULTRA_CLIENT_ID` and `CODEWHALE_GOOGLE_ULTRA_CLIENT_SECRET`, read at runtime and **never** written into user credential files) so allowlisted testing and builds work cleanly before or alongside an official Codewhale desktop OAuth client ID.\n- Local-only credential storage (`0600` / protected store); zero server-side token proxying, pooling, or relay.\n- All `Debug` / logging paths must redact access tokens, refresh tokens, ID tokens, client secrets, and DPoP private keys.\n\n### 4. Revocation & Lifecycle Metadata\n- Track token issuance / 7-day refresh expiry metadata so CLI/TUI status surfaces can warn before expiry and prompt timely re-authentication.\n- Support local sign-out (clearing local token + DPoP key) and remote Google OAuth token revocation (`https://oauth2.googleapis.com/revoke`), still cleaning local state if the revoke endpoint is unreachable (matching existing `Chatgpt` revoke contract).\n\n## Acceptance Criteria & Tests\n- Unit & mock HTTP server tests in `crates/runtime/src/oauth/` covering:\n  - PKCE + `nonce` + ID token verification (`iss`, `aud`, `exp`, `nonce` mismatch rejection).\n  - Refusal to persist credentials when `generative-language.peruserquota` scope is missing.\n  - ES256 DPoP header structure (`dpop+jwt`, public `jwk`, `htm`, `htu`, `iat`, `jti`).\n  - `use_dpop_nonce` single retry with updated `DPoP-Nonce`.\n  - `invalid_dpop_proof` single retry using response `Date` header skew correction.\n  - `invalid_grant` / `unauthorized_client` invalidation without infinite refresh loops.\n  - Redaction of secrets/keys in `Debug` output and runtime-only handling of env client credentials.\n  - Remote revoke + local cleanup when offline.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Pinvou/CodeWhale",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Norcean/Codewhale",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main-landing.yml",
+    ".github/workflows/riscv64.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:57Z"
+}

@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/codewhale-hq/Codewhale/issues/7748",
+ "repo": "codewhale-hq/Codewhale",
+ "number": 7748,
+ "title": "feat(gemini): add Interactions API perUserQuota transport and strict API-key billing fence",
+ "state": "open",
+ "author": "Hmbown",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Hmbown"
+  },
+  {
+   "name": "rust",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:providers",
+   "by": "Hmbown"
+  },
+  {
+   "name": "area:core",
+   "by": "Hmbown"
+  },
+  {
+   "name": "v0.10.6",
+   "by": "Hmbown"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nAdd Google AI Ultra plan inference support in `crates/engine` using Google's **Gemini Interactions API** `createPerUserQuota` endpoint (`https://ai.dev/connect`), while enforcing a strict billing fence between Google AI Ultra plan OAuth credentials and paid Gemini API keys.\n\nDirect `ProviderKind::Google` routes currently dispatch over Gemini's native Generate Content API (`:streamGenerateContent?alt=sse`) with `x-goog-api-key` (`crates/engine/src/client.rs`, `crates/engine/src/client/gemini.rs`). Google's Connect with Gemini pilot routes plan inference through a distinct Interactions endpoint and auth header contract.\n\n## Requirements\n\n### 1. Interactions API `createPerUserQuota` Transport\n- Route `ProviderKind::Google` requests authenticated with a Google AI Ultra OAuth grant to:\n  - `POST https://generativelanguage.googleapis.com/v1beta/interactions:createPerUserQuota`\n- Request payload & headers:\n  - Set `Authorization: Bearer <access_token>` **only**.\n  - Explicitly strip `x-goog-api-key`, `x-goog-user-project`, and `DPoP` headers from inference requests (DPoP is used at the OAuth token endpoint, not inference calls).\n  - Send `User-Agent: codewhale/<version>`.\n  - Send `store: false` and `stream: true`.\n- Implement request projection and SSE stream decoding for Interactions API responses (text, thinking/thought signatures, tool/function calls, usage tokens, finish reasons) into Codewhale's `StreamEvent` / `MessageResponse` types without regressing existing `GenerateContent` API-key routes.\n\n### 2. Eligible Plan Model Catalog & Feature Gating\n- Restrict or validate the Google AI Ultra plan route against the Connect with Gemini eligible model set (currently `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, already represented in `crates/config/src/route/providers-export.golden.json`), with clear user guidance if an ineligible model is selected on the plan route.\n- Gate features that are unsupported on the `perUserQuota` plan endpoint so they fail cleanly or are omitted before dispatch rather than producing opaque `400`/`403`/`429` errors:\n  - `google_search` grounding\n  - Server-side Deep Research\n  - File Search\n  - Image generation\n  - TTS\n\n### 3. Strict Billing Fence & Route Billing Presentation\n- **Never silently fail over** from a Google AI Ultra plan credential (`429`, `401`, `403`, expired 7-day refresh token, or quota exhaustion) to a stored or ambient `GEMINI_API_KEY` / `GOOGLE_API_KEY`.\n- Keep plan-authenticated `ProviderKind::Google` routes explicitly distinct from paid API-key routes in `crates/engine/src/route_billing.rs` and cost/status reporting so plan usage is never misreported as metered API spend.\n\n### 4. Actionable Error Mapping\n- Extend Gemini error mapping (`crates/engine/src/client/gemini.rs`) for `createPerUserQuota` responses with clear, actionable messages:\n  - `401` / `UNAUTHENTICATED`: token expired or revoked — direct user to `codewhale auth google` / `/auth google`.\n  - `403` / `PERMISSION_DENIED`: ineligible account (e.g., Google AI Pro/Plus, shared family member, Google Workspace/Business account, or app/OAuth client not yet allowlisted) — explain eligibility rather than hinting at API key errors.\n  - `429` / `RESOURCE_EXHAUSTED`: distinguish short burst rate-limit retry (1-minute window) from monthly third-party bonus quota exhaustion, and never fall back to paid API billing.\n  - `400`: unsupported model, unsupported region, or unsupported tool on the plan route.\n\n## Acceptance Criteria & Tests\n- Mock HTTP / wire-level tests in `crates/engine/src/client/` verifying:\n  - Endpoint URL is `.../v1beta/interactions:createPerUserQuota` with `store: false`, `stream: true`, and `User-Agent: codewhale/<version>`.\n  - `Authorization: Bearer <token>` is present and `x-goog-api-key`, `x-goog-user-project`, and `DPoP` are absent on inference calls.\n  - Streaming text, thinking, tool calls (including `thought_signature` preservation), usage, and finish reasons decode cleanly.\n  - Unsupported plan tools (`google_search`, etc.) are gated cleanly on the plan route without affecting paid API-key routes.\n  - Exhausted/rejected Ultra plan requests (`429`/`401`/`403`) **never** retry using a configured `GEMINI_API_KEY`.\n  - `route_billing.rs` classifies Google AI Ultra plan routes accurately without regressing paid `ProviderKind::Google` API-key metering.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Pinvou/CodeWhale",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Norcean/Codewhale",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main-landing.yml",
+    ".github/workflows/riscv64.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:56Z"
+}

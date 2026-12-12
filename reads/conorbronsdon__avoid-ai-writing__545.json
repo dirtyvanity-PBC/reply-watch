@@ -1,0 +1,122 @@
+{
+ "url": "https://github.com/conorbronsdon/avoid-ai-writing/issues/545",
+ "repo": "conorbronsdon/avoid-ai-writing",
+ "number": 545,
+ "title": "Notability name-dropping: add \"maintains an active digital presence\" and coverage described by outlet type",
+ "state": "open",
+ "author": "conorbronsdon",
+ "assoc": "OWNER",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "conorbronsdon"
+  }
+ ],
+ "assignees": [],
+ "body": "## Idea\n\n\"Notability name-dropping\" covers stacks of named outlets (\"cited in The New York Times, BBC, Financial Times\"). Two nearby forms pad a profile without naming anything:\n\n1. **Online-presence padding.** The text states that a person or organization is active on social media, as though that were a fact worth reporting:\n   > The club maintains an active digital presence to engage supporters and share club updates.\n2. **Coverage by outlet type.** It describes the kinds of sources that covered the subject instead of what any of them said:\n   > The startup has received coverage from regional and national media outlets and trade publications.\n\nForm 2 sits between name-dropping (named outlets) and \"Vague third-party validation\" (an unnamed authority). This proposal refines name-dropping and cross-references the other rule. It does not add a category.\n\n## Text that should be flagged\n\n> The club maintains an active digital presence to engage supporters and share club updates.\n\n> The bakery maintains a strong social media presence, particularly on Instagram.\n\n> The startup has received coverage from regional and national media outlets and trade publications.\n\n## Nearby text that must stay clean\n\n> The club posts match results on its Instagram account after every home game.\n\n> The Seattle Times covered the launch and quoted the founder on pricing.\n\n> Our social media presence shrank after we left X in 2024, and referral traffic fell by a third.\n\nThe clean versions state a specific, checkable fact, or use \"presence\" for something measured.\n\n## Evidence\n\n- Wikipedia, \"Signs of AI writing\", revision 1388199657 (2026-11-27), section \"Undue emphasis on online presence\", editorial and not peer reviewed: \"In articles about people or organizations that use social media, LLMs will often note that they 'maintain an active social media presence' or something similar. This wording is particularly idiosyncratic to AI text and relatively uncommon on Wikipedia before ~2024.\" Words to watch: \"maintains an active / a strong digital presence, social media presence\". Currency: on 2026-11-10 (revision 1384925231) an editor tagged the section as outdated and proposed moving it to Historical indicators. On 2026-11-18, revision 1386427151 (\"found newer examples\") removed the tag and added two November 2026 draft examples, and revision 1386451427 restored the older June 2025 one. One of the new examples: \"Bawaleshie Young Boys SA FC maintains an active digital presence to engage supporters and share club updates.\" No model family is named.\n- Same page, section \"Undue emphasis on notability, attribution, and media coverage\" (WP:AIATTR): words to watch \"independent coverage, local/regional/national/[country name] media outlets, music/business/tech outlets, trade publications, cited/featured/profiled in\". The page says the focus falls \"on characteristics of the sources themselves: their contents, their availability/unavailability in public searching, and their classification in relation to the media landscape\", and that this is \"most common in text from AI tools released from mid-2025 to mid-2026.\"\n- GPTZero, \"10 AI Patterns\" (2026-08-19), product post, not peer reviewed, supports the existing named-outlet form only: \"Name Dropping: This pattern piles up press coverage references to make the subject seem more credible ... Wired, Forbes and BBC\". Its example is a GPT-5.6 Sol document. The page does not mention online presence.\n\nNot measured. One editorial source is enough under CONTRIBUTING to add guidance.\n\n## Who gets flagged by mistake\n\nMarketing and social-media reports discuss \"presence\" as a measured quantity (followers, reach), and press kits list coverage on purpose. Keep the phrase when it carries a number or a named account. Flag it as filler when it is the whole claim.\n\n## Can a regex find it?\n\nForm 1, maybe: \"maintains an? (active|strong|robust|vibrant)? (digital|online|social media) presence\" is narrow. Count it on the human control corpus before adding it to a tier. Form 2 stays judgment-only, since \"regional media outlets\" is ordinary in press and policy writing.\n\n## Skill guidance\n\nAdd to \"Notability name-dropping\":\n\n- Online presence: cut the sentence, or replace it with the specific account or fact the source supplies. Do not invent a follower count or a platform.\n- Coverage by type: name the outlet and what it reported when the source supplies them. Otherwise cut or flag the gap. See also \"Vague third-party validation\".\n\n## May the examples be used as public fixtures?\n\nYes for the examples under \"should be flagged\" and \"must stay clean\", which were written for this proposal. The Wikipedia quotations are not fixtures.\n\n## Register\n\nBiographical and organizational profiles, press releases, about pages and LinkedIn bios.\n\n## Open questions\n\n1. Is form 1 worth a phrase entry, given that a Wikipedia editor thought it had gone quiet until two new examples appeared?\n2. Should form 2 move under \"Vague third-party validation\" instead?\n\n## Acceptance criteria\n\n- `references/patterns.md` \"Notability name-dropping\" names both forms with the carve-outs, cites Wikipedia by revision (editorial, no model family) and GPTZero for the named-outlet form (product post, GPT-5.6 Sol example).\n- Any phrase entry ships with a fixture pair and a human-corpus count.\n- `npm test` and `bash scripts/check-pattern-count.sh` pass.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/conorbronsdon/avoid-ai-writing/pull/558",
+   "title": "feat(detector): flag a single trailing significance participle (#542)",
+   "state": "closed",
+   "author": "stmr",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "pratik-saptarshi/avoid-ai-writing",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nghiant03/refine-writing",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "FjkFjkFjk314/avoid-ai-writing-zh",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "GLOSSARY.md",
+    "README.md",
+    "SKILL.full.md",
+    "SKILL.md",
+    "action.yml",
+    "bin/avoid-ai-writing-gate.js",
+    "bin/avoid-ai-writing-gate.test.js",
+    "bin/avoid-ai-writing.js",
+    "bin/avoid-ai-writing.test.js",
+    "cursor-rules/avoid-ai-writing.mdc",
+    "detector/CATEGORIES.md",
+    "detector/README.md",
+    "detector/patterns.js",
+    "detector/patterns.test.js",
+    "dist/avoid-ai-writing.md",
+    "docs/detector-cli-and-action.md",
+    "evals/rewrite/README.md",
+    "evals/rewrite/check-zh-academic.cjs",
+    "evals/rewrite/zh-academic-scenarios.json",
+    "plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/SKILL.md",
+    "plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/detector/CATEGORIES.md",
+    "plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/references/patterns.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/SKILL.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/detector/CATEGORIES.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/detector/patterns.js",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/references/patterns.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/scripts/detect.js",
+    "references/patterns.md",
+    "scripts/self-scan-diagnostics.test.js",
+    "scripts/self-scan.js",
+    "skills/ai-writing-detector/SKILL.md",
+    "skills/ai-writing-detector/scripts/detect.js",
+    "skills/ai-writing-detector/scripts/patterns.js",
+    "skills/avoid-ai-writing-router/SKILL.md",
+    "skills/avoid-ai-writing-router/references/handoff-contract.md",
+    "skills/avoid-ai-writing/SKILL.md",
+    "skills/avoid-ai-writing/detector/CATEGORIES.md",
+    "skills/avoid-ai-writing/detector/patterns.js",
+    "skills/avoid-ai-writing/references/patterns.md",
+    "skills/avoid-ai-writing/scripts/detect.js",
+    "skills/file-edit-in-place/SKILL.md",
+    "skills/preservation-verifier/SKILL.md",
+    "skills/preservation-verifier/scripts/patterns.js",
+    "skills/voice-preserving-rewriter/SKILL.md"
+   ]
+  },
+  {
+   "fork": "fukien/avoid-ai-writing",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "slmntopuz-cmd/avoid-ai-writing",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:58Z"
+}

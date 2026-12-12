@@ -1,0 +1,106 @@
+{
+ "url": "https://github.com/conductor-oss/conductor/issues/1951",
+ "repo": "conductor-oss/conductor",
+ "number": 1951,
+ "title": "Add support for Qdrant vector search provider (PR #1770)",
+ "state": "open",
+ "author": "nthmost-orkes",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nthmost-orkes"
+  }
+ ],
+ "assignees": [],
+ "body": "PR #1770 adds Qdrant as a fourth vector search provider (alongside pgvector, MongoDB Atlas, and Pinecone). It's a solid, well-tested contribution from the Qdrant side (anush008), with Testcontainers coverage and docs.\n\nOpening this to track demand before we merge. Every provider we bring in is a provider we then have to support -- keep its client current, chase its CVEs, keep its Testcontainers lane green, and answer issues when it breaks. That's a standing cost per provider, so we'd like to see real OSS pull before taking it on rather than adding it on spec.\n\nIf you'd use a Qdrant vector-search provider in Conductor, please give this a thumbs-up or drop a comment describing your use case. That signal is what we'll weigh the merge against.\n\nContext:\n- PR: #1770\n- Current providers: pgvector, MongoDB Atlas, Pinecone\n- Qdrant: https://qdrant.tech/\n\n(Note: #1770 also fixes a real doc/example bug -- the `llmMaxResults` key in example workflows that no code reads, so those examples silently returned one result. That fix is worth landing regardless of the Qdrant decision.)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/conductor-oss/conductor/pull/1770",
+   "title": "feat(ai): Add Qdrant vector search provider",
+   "state": "open",
+   "author": "anush008",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mileadevx/conductor",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".github/workflows/debug-docker-credentials.yml",
+    ".github/workflows/hardened-source.yml",
+    "ai/src/main/java/org/conductoross/conductor/ai/LLMHelper.java",
+    "conductor_server.sh",
+    "core/src/main/java/com/netflix/conductor/core/events/ScriptEvaluator.java",
+    "core/src/main/java/com/netflix/conductor/core/execution/evaluators/PythonEvaluator.java",
+    "core/src/main/java/org/conductoross/conductor/service/SchemaService.java",
+    "docker/docker-compose.yaml",
+    "docker/server/Dockerfile",
+    "docker/server/Dockerfile.next",
+    "docker/server/bin/startup.sh",
+    "docker/server/config/config-redis-es8.properties",
+    "docker/server/nginx/hardened-nginx.conf",
+    "docker/server/nginx/nginx.conf",
+    "docs/css/custom.css",
+    "docs/index.html",
+    "docs/overrides/main.html",
+    "grpc-server/src/main/java/com/netflix/conductor/grpc/server/GrpcConfiguration.java",
+    "http-task/src/main/java/com/netflix/conductor/tasks/http/BoundedResponseStream.java",
+    "http-task/src/main/java/com/netflix/conductor/tasks/http/HttpDestinationPolicy.java",
+    "http-task/src/main/java/com/netflix/conductor/tasks/http/HttpTask.java",
+    "http-task/src/main/java/com/netflix/conductor/tasks/http/providers/DefaultRestTemplateProvider.java",
+    "mkdocs.yml",
+    "security/EGRESS-INVENTORY.md",
+    "security/HARDENING_FINDINGS.md",
+    "security/HARDENING_VALIDATION.md",
+    "security/HttpDestinationPolicyTest.java",
+    "security/README.md",
+    "security/check_hardened_source.py",
+    "security/test_release_verifier.py",
+    "security/verify_release.py",
+    "server/build.gradle",
+    "server/src/main/java/com/netflix/conductor/server/config/ForwardedHeaderConfiguration.java",
+    "server/src/main/java/com/netflix/conductor/server/config/HardenedSecurityConfiguration.java",
+    "server/src/main/resources/application.properties",
+    "ui-next/index.html",
+    "ui-next/public/context.js",
+    "ui-next/src/components/App.tsx",
+    "ui-next/src/growthbook/MaybeGrowthbookProvider.tsx",
+    "ui-next/src/growthbook/growthbookInstance.ts",
+    "ui-next/src/growthbook/plugins.ts",
+    "ui-next/src/growthbook/useMaybeIdentifyGrowthbook.tsx",
+    "ui-next/src/index.css",
+    "ui-next/src/utils/cloudTemplates.ts",
+    "ui-next/src/utils/gtag.ts",
+    "ui-next/src/utils/tracker.tsx"
+   ]
+  },
+  {
+   "fork": "Oviainc/conductor-ovia-inc",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "newwork-software/conductor",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:57Z"
+}

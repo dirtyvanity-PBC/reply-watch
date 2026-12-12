@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/cloud-custodian/cloud-custodian/issues/11412",
+ "repo": "cloud-custodian/cloud-custodian",
+ "number": 11412,
+ "title": "AWS - s3 - toggle-logging - option to create the target log bucket if missing",
+ "state": "open",
+ "author": "hiteshmck",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "hiteshmck"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nAn opt-in option on toggle-logging (e.g. create_target: true) that creates the target bucket when it doesn't exist. A single policy could then enforce access logging without any pre-provisioning:\n\n```\npolicies:\n  - name: s3-enforce-access-logging\n    resource: s3\n    filters:\n      - type: bucket-logging\n        op: not-equal\n        target_bucket: \"{account_id}-{source_bucket_region}-s3-logs\"\n        target_prefix: \"{source_bucket_name}/\"\n    actions:\n      - type: toggle-logging\n        target_bucket: \"{account_id}-{source_bucket_region}-s3-logs\"\n        target_prefix: \"{source_bucket_name}/\"\n        create_target: true\n```\n\n**Expected behaviour:**\n\n- Off by default, so current behaviour is unchanged.\n- The created bucket works as a log target\n- Works with templated target names, e.g. one log bucket per region.\n- An existing target bucket is used as-is.\n- If the target can't be created (e.g. another account already owns the name), the affected buckets fail with a clear error.\n\n### Extra information or context\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:56Z"
+}

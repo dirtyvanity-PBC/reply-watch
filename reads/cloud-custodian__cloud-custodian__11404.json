@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/cloud-custodian/cloud-custodian/issues/11404",
+ "repo": "cloud-custodian/cloud-custodian",
+ "number": 11404,
+ "title": "azure - cost filter: option to query amortized cost",
+ "state": "open",
+ "author": "felipekiko",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "felipekiko"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nHi!\n\nThe Azure `cost` filter always queries Cost Management with `type='ActualCost'` (hardcoded in `CostFilter._query_costs`, `c7n_azure/filters.py`).\n\nFor resources covered by a reservation, actual cost is $0, because the reservation is paid upfront. For example, a VM on a 3-year reservation shows $0, while its amortized cost (its share of the reservation) is about $55/month. When the filter is used to report the cost of each resource (e.g. in notifications to resource owners), amortized cost is the meaningful value.\n\nThe Cost Management Query API already supports `AmortizedCost`, so it would be useful to have an option like:\n\n```yaml\n- type: cost\n  timeframe: 30\n  cost-type: AmortizedCost   # default: ActualCost\n```\n\nThanks!\n\n### Extra information or context\n\nRelated: #9346 (throttling on the same Cost Management query) and #11403 (option to ignore filter errors).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:56Z"
+}

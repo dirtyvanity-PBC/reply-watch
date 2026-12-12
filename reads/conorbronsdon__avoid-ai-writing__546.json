@@ -1,0 +1,114 @@
+{
+ "url": "https://github.com/conorbronsdon/avoid-ai-writing/issues/546",
+ "repo": "conorbronsdon/avoid-ai-writing",
+ "number": 546,
+ "title": "Treadmill effect: cover repetition across sections, and measure an n-gram overlap check before shipping one",
+ "state": "open",
+ "author": "conorbronsdon",
+ "assoc": "OWNER",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "conorbronsdon"
+  }
+ ],
+ "assignees": [],
+ "body": "## Idea\n\n\"Treadmill effect / low information density\" asks of each paragraph \"what's actually new here?\". Long documents also fail one level up: the conclusion restates the introduction in different words, and the results section repeats the methods. SciSlopBench measured this across whole papers with a deterministic n-gram overlap and found that it separates AI papers from human ones slightly better than a token-level detector.\n\nThis issue asks for two things: a sentence of skill guidance now, and a measurement on the corpus before any detector type.\n\n## Text that should be flagged\n\nA short illustration (written for this proposal):\n\n> Introduction: Caching reduces latency for repeat requests and lowers load on the database.\n>\n> Conclusion: In summary, caching lowers database load and reduces latency for requests that repeat.\n\nThe conclusion adds nothing the introduction did not say.\n\n## Nearby text that must stay clean\n\n> Introduction: We test whether caching reduces latency for repeat requests.\n>\n> Conclusion: Caching cut median latency from 180 ms to 40 ms for repeat requests, but did not change database load, because the database was not the bottleneck.\n\nAbstracts, executive summaries and the \"tell them what you told them\" convention in teaching material repeat by design. A summary that adds a result is not a treadmill.\n\n## Evidence\n\n- Oh, Lee, Ahn, Kim and Kang, \"Science or Slop?: Benchmarking and Mitigating Scientific Slop in AI-Generated Papers\", arXiv 2610.00531, submitted 2026-09-30. A preprint, not peer reviewed. https://arxiv.org/abs/2610.00531\n  - §3.1: \"Macro redundancy captures when later sections repeat earlier material instead of developing the scientific argument ... We measure such reuse with cross-section n-gram overlap (Welleck et al., 2020).\"\n  - Table 3: macro redundancy pairwise accuracy 0.723, AUROC 0.727, TPR 0.467 at 5% FPR. Table 2: Binoculars, \"the strongest token-level detector\", 0.687, 0.683 and 0.238.\n  - §5.3: \"slop-aware revision pushes scores past the human means and increasingly away from them, suggesting overcorrection.\"\n  - Scope: 390 AI-generated papers from the FARS and Agents4Science 2025 pipelines, each paired with a human paper on the same problem. Whole scientific papers, not short prose. The models behind the pipelines are not given in the passages I read.\n- Caution: the paper's strongest single measure (0.905) is \"Cross-section refs.\", which counts sections that no other section refers to. That is missing cross-references, not repetition, and it should not be cited for this rule.\n\n## Who gets flagged by mistake\n\nAbstracts, summaries, legal recitals, teaching material, and any document whose sections are meant to stand alone (a README's install section and its quickstart). Short documents have too little text for an overlap score to mean anything.\n\n## Can a regex find it?\n\nPossibly, as a document-level statistic, but only after measurement. Proposed measurement before any detector type:\n\n1. Split documents of 400 words or more in the corpus into sections (Markdown headings, or thirds when there are none).\n2. Compute cross-section n-gram overlap (try n = 3 to 5 on lowercased tokens, excluding stopword-only n-grams) between the first and last sections and between adjacent ones.\n3. Report the distributions for human and machine documents with the same lift and interval method as `evals/fp-by-rule/2026-11-29`.\n\nShip a detector type only if it separates on the matched cuts (HC3, RAID), not just the pooled one. The pooled human class mixes register with class.\n\n## Skill guidance\n\nAdd to \"Treadmill effect\":\n\n- The same test applies across sections: if the conclusion or summary only restates the opening, cut it to what is new, or flag it when the scope does not allow restructuring.\n- Over-correcting is a failure too. SciSlopBench found that revising aimed at slop scores overshoots the human level. Do not strip a summary that the genre requires.\n\n## May the examples be used as public fixtures?\n\nYes. Both illustrations were written for this proposal.\n\n## Register\n\nReports, papers, long blog posts and documentation over about 400 words.\n\n## Open questions\n\n1. Is a document-level statistic worth adding to a detector that is mostly paragraph-based?\n2. Which corpus documents have section structure? The book slices may not.\n\n## Acceptance criteria\n\n- `references/patterns.md` \"Treadmill effect\" gains the cross-section sentence and the over-correction caution, citing SciSlopBench with its scope (whole scientific papers, preprint).\n- The measurement above lands as an eval report under `evals/` before any detector change.\n- `npm test` passes.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "pratik-saptarshi/avoid-ai-writing",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nghiant03/refine-writing",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "FjkFjkFjk314/avoid-ai-writing-zh",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "GLOSSARY.md",
+    "README.md",
+    "SKILL.full.md",
+    "SKILL.md",
+    "action.yml",
+    "bin/avoid-ai-writing-gate.js",
+    "bin/avoid-ai-writing-gate.test.js",
+    "bin/avoid-ai-writing.js",
+    "bin/avoid-ai-writing.test.js",
+    "cursor-rules/avoid-ai-writing.mdc",
+    "detector/CATEGORIES.md",
+    "detector/README.md",
+    "detector/patterns.js",
+    "detector/patterns.test.js",
+    "dist/avoid-ai-writing.md",
+    "docs/detector-cli-and-action.md",
+    "evals/rewrite/README.md",
+    "evals/rewrite/check-zh-academic.cjs",
+    "evals/rewrite/zh-academic-scenarios.json",
+    "plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/SKILL.md",
+    "plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/detector/CATEGORIES.md",
+    "plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/references/patterns.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/SKILL.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/detector/CATEGORIES.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/detector/patterns.js",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/references/patterns.md",
+    "plugins/avoid-ai-writing/skills/avoid-ai-writing/scripts/detect.js",
+    "references/patterns.md",
+    "scripts/self-scan-diagnostics.test.js",
+    "scripts/self-scan.js",
+    "skills/ai-writing-detector/SKILL.md",
+    "skills/ai-writing-detector/scripts/detect.js",
+    "skills/ai-writing-detector/scripts/patterns.js",
+    "skills/avoid-ai-writing-router/SKILL.md",
+    "skills/avoid-ai-writing-router/references/handoff-contract.md",
+    "skills/avoid-ai-writing/SKILL.md",
+    "skills/avoid-ai-writing/detector/CATEGORIES.md",
+    "skills/avoid-ai-writing/detector/patterns.js",
+    "skills/avoid-ai-writing/references/patterns.md",
+    "skills/avoid-ai-writing/scripts/detect.js",
+    "skills/file-edit-in-place/SKILL.md",
+    "skills/preservation-verifier/SKILL.md",
+    "skills/preservation-verifier/scripts/patterns.js",
+    "skills/voice-preserving-rewriter/SKILL.md"
+   ]
+  },
+  {
+   "fork": "fukien/avoid-ai-writing",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "slmntopuz-cmd/avoid-ai-writing",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:58Z"
+}

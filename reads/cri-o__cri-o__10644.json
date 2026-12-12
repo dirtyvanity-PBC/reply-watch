@@ -1,0 +1,93 @@
+{
+ "url": "https://github.com/cri-o/cri-o/issues/10644",
+ "repo": "cri-o/cri-o",
+ "number": 10644,
+ "title": "statsserver: refresh each sandbox when it is due instead of in a periodic full pass",
+ "state": "open",
+ "author": "dgrisonnet",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "openshift-ci[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nWith `collection_period > 0`, [`updateLoop`](https://github.com/cri-o/cri-o/blob/main/internal/lib/statsserver/stats_server.go) waits one period, then refreshes every sandbox serially under `ss.mutex`:\n\n- **The interval drifts.** The real interval is the period plus the pass duration (#10413 measured about 1.9s for 280 sandboxes).\n- **Freshness depends on list position.** The last sandboxes in the list are always the stalest.\n- **One slow sandbox delays all the ones after it.**\n- **Reads come in bursts.** Every sandbox is read at once, then nothing until the next period.\n\n#10413 shortens the pass but keeps its order and its bursts.\n\n## Proposal\n\nKeep a priority queue of sandboxes ordered by next-due time, served by a small pool of workers. A sandbox is due when its last sample is `collection_period` old. This is the client-go delaying workqueue pattern.\n\n```go\nfor {\n\tsb := q.popDue(ctx)                // blocks until the earliest entry is due\n\tobs, err := ss.collect(ctx, sb)    // no lock held\n\tif err != nil {\n\t\tq.push(sb, now().Add(backoff)) // capped at collection_period\n\t\tcontinue\n\t}\n\tss.publish(sb, obs)                // takes ss.mutex\n\tq.push(sb, obs.Time.Add(period))\n}\n```\n\nRequirements: (https://github.com/cri-o/cri-o/pull/10643)\n\n- **Read outside `ss.mutex`.** Lock only to publish, otherwise the workers still run one at a time.\n- **One entry per sandbox.** `push` updates the existing entry and skips sandboxes being collected (client-go's dirty and processing sets).\n- **Never publish an older sample over a newer one.** A worker and an on-demand cache miss can read the same sandbox at once, and an older sample published last makes the `UsageNanoCores` subtraction wrap around.\n- **Never bring back a removed sandbox.** Check that the sandbox still exists before publishing and re-queueing.\n- **Spread the first due times across the period.** Otherwise every sandbox is due at startup and the reads stay in one burst.\n- **Find new and removed sandboxes by comparing `ListSandboxes()` with the queue once per period.** This needs no new hooks in `ContainerServer`, and a missed event fixes itself on the next pass.\n\n## Result\n\n| | Today | Queue |\n| --- | --- | --- |\n| Max sample age | period + pass duration | about period + one read |\n| Overloaded | the same sandboxes are always stalest | all sandboxes age evenly |\n| Slow sandbox | delays the rest of the pass | ties up one worker |\n| New sandbox | waits for the next pass | read immediately |\n\nNo CRI or config change. `collection_period = 0` is unaffected.\n\n## Open questions\n\nWorker count: a constant, CPU-based, or configurable? Disk walks don't scale linearly, so it should stay small.\n\n## Related\n\n#10413, #10421",
+ "comments": [
+  {
+   "author": "dgrisonnet",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "/kind feature"
+  },
+  {
+   "author": "kushal-93",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "HI @dgrisonnet , I would like to take it up, if it is available. I see you have PRs linked with it. "
+  },
+  {
+   "author": "dgrisonnet",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "Hi @kushal-93 thank you for your interest. For now I just opened this issue to gather feedback from the maintainers about this new approach. Ideally I would want to wait for this entire effort: https://github.com/cri-o/cri-o/pull/10643 before moving forward with this."
+  },
+  {
+   "author": "kushal-93",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "Sounds good. Thanks. "
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/cri-o/cri-o/pull/10643",
+   "title": "docs: propose a consolidation of the stats server",
+   "state": "open",
+   "author": "dgrisonnet",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/cri-o/cri-o/pull/10465",
+   "title": "statsserver: refresh container stats on periodic updates",
+   "state": "open",
+   "author": "spnngl",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/cri-o/cri-o/pull/10413",
+   "title": "statsserver: parallelize background stats update loop",
+   "state": "open",
+   "author": "dgrisonnet",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/cri-o/cri-o/pull/10693",
+   "title": "Do not block stats collection on a stopping container",
+   "state": "open",
+   "author": "saschagrunert",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "swcstudiospace/dcri-o",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/muse-review.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:58Z"
+}
