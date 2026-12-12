@@ -1,0 +1,105 @@
+{
+ "url": "https://github.com/yairm210/Unciv/issues/16141",
+ "repo": "yairm210/Unciv",
+ "number": 16141,
+ "title": "Feature request: Can't we get rid of the massive warning orgy on compile?",
+ "state": "open",
+ "author": "SomeTroglodyte",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "SomeTroglodyte"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem Description\n\n<details><summary>Excerpt from a recent CI runner log</summary>\n\n```\n> Task :core:compileKotlin\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/Timers.kt:25:41 Unnecessary safe call on a non-null receiver of type 'UncivGame'.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/Timers.kt:38:49 Unnecessary safe call on a non-null receiver of type 'UncivGame'.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/city/ConstructionAutomation.kt:176:41 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/city/ConstructionAutomation.kt:199:55 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/BarbarianManager.kt:105:58 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/BarbarianManager.kt:107:45 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/BarbarianManager.kt:144:44 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/DiplomacyAutomation.kt:505:27 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/NextTurnAutomation.kt:497:74 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/NextTurnAutomation.kt:528:54 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/NextTurnAutomation.kt:547:70 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/civilization/ReligionAutomation.kt:120:18 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., includeCivUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/unit/CivilianUnitAutomation.kt:139:35 'fun getCityConstructions(): CityConstructions' is deprecated. Scheduled for removal - views should unwrap() instead.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/unit/UnitAutomation.kt:57:29 'fun getUnit(): MapUnit' is deprecated. Scheduled for removal - views should unwrap() instead.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/unit/UnitAutomation.kt:483:29 'fun getUnit(): MapUnit' is deprecated. Scheduled for removal - views should unwrap() instead.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/unit/UnitAutomation.kt:491:117 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/unit/UnitAutomation.kt:607:29 'fun getUnit(): MapUnit' is deprecated. Scheduled for removal - views should unwrap() instead.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/automation/unit/UnitAutomation.kt:676:29 'fun getUnit(): MapUnit' is deprecated. Scheduled for removal - views should unwrap() instead.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/AirInterception.kt:164:22 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Battle.kt:217:48 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Battle.kt:355:31 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Battle.kt:356:53 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., includeCivUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Battle.kt:477:44 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Battle.kt:865:23 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/BattleDamage.kt:126:27 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/BattleUnitCapture.kt:51:27 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/CityCombatant.kt:90:21 'fun getTriggeredUniques(trigger: UniqueType, gameContext: GameContext = ..., triggerFilter: (Unique) -> Boolean = ..., includeCivUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachTriggeredUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/GreatGeneralImplementation.kt:42:25 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/MapUnitCombatant.kt:68:14 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Nuke.kt:62:42 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Nuke.kt:65:41 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/Nuke.kt:68:35 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/TargetHelper.kt:45:35 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/TargetHelper.kt:141:32 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/TargetHelper.kt:147:32 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., checkCivInfoUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/battle/TargetHelper.kt:165:34 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/City.kt:348:9 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., includeCivUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/City.kt:403:40 'fun getTilesInDistance(distance: Int): Sequence<Tile>' is deprecated. forEachTileInDistance is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/City.kt:629:17 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/City.kt:630:17 'fun getLocalMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ...): Sequence<Unique>' is deprecated. forEachLocalMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/City.kt:633:28 'fun getUniques(uniqueType: UniqueType): Sequence<Unique>' is deprecated. forEachUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/City.kt:667:22 'fun getUniques(uniqueType: UniqueType): Sequence<Unique>' is deprecated. forEachUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/CityConstructions.kt:154:47 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ..., includeCivUniques: Boolean = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/CityConstructions.kt:829:30 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\nw: file:///home/runner/work/Unciv/Unciv/core/src/com/unciv/logic/city/CityConstructions.kt:830:30 'fun getMatchingUniques(uniqueType: UniqueType, gameContext: GameContext = ...): Sequence<Unique>' is deprecated. forEachMatchingUnique is faster. If not viable, then this can still be used.\n```\n\n</details> \n\nAnd so on (this is only 1/4th), the full list causes github to refuse. That's a bit excessive, and has been going on for months. I think the grace period is over, and those should be treated and/or un-deprecated.\n\n### Related Issue Links\n\n#14724\n\n### Desired Solution\n\nI fondly remember times when a build and run was warning-free... Sigh... And a new warning was _helpful_, not lost in a vast ocean.\n\nNow, we have no chance thanks to those \"A restricted method in java.lang.System has been called\" (Gdx chore), \"A terminally deprecated method in sun.misc.Unsafe has been called\", (lwjgl3 chore), \"Unsupported JNI version detected, this may result in a crash. Please inform LWJGL developers\", \"No SLF4J providers were found.\" (ktor's fault),... and so on.\n\n### Alternative Approaches\n\nSuffer silently 🙃 \n\n### Additional Context\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "leo-in-the-house/Unciv-Pokepunk",
+   "pushed": "2026-12-12",
+   "commits": 19,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dangdinhbaohoang12/Unciv",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Xisrith/Unciv",
+   "pushed": "2026-12-09",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "summoner001/Unciv",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "android/assets/jsons/translations/Hungarian.properties"
+   ]
+  },
+  {
+   "fork": "meanwhile131/Unciv",
+   "pushed": "2026-12-06",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/scripts/fix-build-and-deploy.py",
+    ".github/scripts/rebase-yadisk.sh",
+    ".github/workflows/rebaseYadisk.yml"
+   ]
+  },
+  {
+   "fork": "Magistren/Unciv",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "desktop/build.gradle.kts",
+    "gradle.properties"
+   ]
+  },
+  {
+   "fork": "quackstra/unciv-web",
+   "pushed": "2026-12-06",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/desk.yml",
+    "CHANGES-WEB.md",
+    "core/src/com/unciv/ui/screens/mainmenuscreen/MainMenuScreen.kt",
+    "core/src/com/unciv/utils/PlatformSpecific.kt",
+    "desk/LICENSE-desk.txt",
+    "desk/_headers",
+    "desk/build_site.py",
+    "desk/credits.template.html",
+    "desk/index.html",
+    "desk/shell.css",
+    "desk/shell.js",
+    "desk/test/saves.cjs",
+    "desk/test/soak.cjs",
+    "web/src/main/java/com/unciv/app/web/BrowserFiles.java",
+    "web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt",
+    "web/src/main/kotlin/com/unciv/app/web/WebSaverLoader.kt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:56Z"
+}

@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/web-token/jwt-framework/issues/841",
+ "repo": "web-token/jwt-framework",
+ "number": 841,
+ "title": "feat(encryption): post-quantum and hybrid key management for JWE through HPKE (draft-ietf-jose-hpke-pq-pqt)",
+ "state": "open",
+ "author": "Spomky",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Spomky"
+  },
+  {
+   "name": "Compliance",
+   "by": "Spomky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nSee the ANSSI advisory of 2026-12-01 ([link](https://cyber.gouv.fr/actualites/avis-de-lanssi-sur-avancees-permises-par-lia-et-leur-impact-sur-la-cryptographie/)). For signatures, the \"harvest now, decrypt later\" threat is limited because tokens are short lived. For **encryption** it is not: a JWE captured today with ECDH-ES or RSA-OAEP key management could be decrypted later. ANSSI asks to prioritize hybrid PQ/T and to migrate sensitive systems by the end of 2030.\n\nThe library offers no post-quantum key management for JWE today.\n\n## Proposal\n\nImplement the JOSE algorithms of [draft-ietf-jose-hpke-pq-pqt](https://datatracker.ietf.org/doc/draft-ietf-jose-hpke-pq-pqt/) (-02, in WG Last Call), which extends HPKE for JWE (#729) with ML-KEM:\n\n- PQ/T hybrid: `HPKE-8` (ML-KEM-768 + P-256), `HPKE-9` (ML-KEM-768 + X25519), `HPKE-10` (ML-KEM-1024 + P-384)\n- Pure post-quantum: `HPKE-12` (ML-KEM-768), `HPKE-13` (ML-KEM-1024)\n- Each one in integrated encryption and with its `-KE` key-encryption twin; SHAKE256 as KDF, AES-256-GCM as AEAD; recipient keys are AKP keys\n\nThe hybrid identifiers are the ones that match the ANSSI \"hybrid\" recommendation.\n\n[draft-ietf-jose-pqc-kem](https://datatracker.ietf.org/doc/draft-ietf-jose-pqc-kem/), the earlier ML-KEM draft, has been replaced by draft-ietf-cose-pqc-kem, which covers COSE only. For JWE, HPKE is the path.\n\nPoints to settle:\n\n- Builds on #729 (HPKE for JWE, draft PR #740), whose draft is in the RFC Editor queue: this lands after it\n- OpenSSL 3.5 provides ML-KEM; check what PHP's ext-openssl exposes for encapsulation / decapsulation, otherwise FFI\n- Where SHAKE256 comes from (ext-hash, ext-openssl)\n- AKP keys for ML-KEM and the hybrid KEMs: JWK import/export, thumbprints, key analyzer\n- Gating identical to ML-DSA (`isSupported()`, bundle registration only when available)\n- Keep it experimental until the identifiers are registered\n\nRoadmap: experimental in 5.1 (June 2027 wave) after HPKE for JWE, hybrid suites in 5.2 (December 2027 wave).\n\n## Related\n\n- #729 HPKE for JWE, #740\n- Beffroi (OIDC provider) encrypts ID tokens and userinfo responses with RSA-OAEP-256 and ECDH-ES+A256KW today (beffroi-auth/beffroi#1514)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:55Z"
+}

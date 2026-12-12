@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/zenml-io/zenml/issues/5497",
+ "repo": "zenml-io/zenml",
+ "number": 5497,
+ "title": "Support resuming standard DAG runs on `LocalOrchestrator` from a completed upstream step",
+ "state": "open",
+ "author": "strickvl",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "strickvl"
+  },
+  {
+   "name": "core-team",
+   "by": "strickvl"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nAllow resuming a failed, stopped, or completed standard DAG pipeline run from a chosen step (for example `zenml pipeline runs resume <run_id> --from-step <step_name>` or `pipeline.with_options(from_run=..., start_at=...)`) on `LocalOrchestrator` as well as remote orchestrators, reusing upstream step outputs from the prior run even when `enable_cache=False` is set on the pipeline.\n\n### Problem or Use Case\n\nIn iterative ML/RL fine-tuning workflows (for example `prepare_data -> train -> sample_test_set -> score_test_set -> report_card`), `enable_cache=False` is often set on the pipeline or training step because training is non-deterministic.\n\nTwo common situations force users out of ZenML today:\n\n1. **Failure after an expensive upstream step:** `train` completes after ~60 minutes and persists its checkpoint artifact, then `sample_test_set` fails or is killed mid-way. `zenml pipeline runs resume` only supports dynamic pipelines, and `Client.replay_pipeline_run()` does not offer a simple local DAG \"resume from `sample_test_set` using the prior run's `train` outputs\".\n2. **Evaluating an alternate checkpoint from the same training run:** Training saves both a best-on-tune checkpoint and a final checkpoint. Scoring the second checkpoint through `sample_test_set -> score_test_set -> report_card` currently requires re-running `train` or dropping out to standalone scripts outside ZenML, leaving the resulting scores and report cards unrecorded in ZenML.\n\n### Proposed Solution\n\nSupport starting a run from a specified step of an existing run by loading its upstream inputs directly from that run's stored artifacts (optionally allowing an override for one input artifact), working on `LocalOrchestrator` and standard DAG pipelines regardless of `enable_cache=False`.\n\n### Alternatives Considered\n\n- Turning caching on globally (breaks intentional re-training with the same config/data or different random behavior).\n- Running downstream scoring scripts outside ZenML (loses lineage, metadata, and dashboard report cards).\n\n### Priority\n\nHigh - Critical for my use case\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:57Z"
+}

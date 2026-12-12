@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/zaproxy/zaproxy/issues/9609",
+ "repo": "zaproxy/zaproxy",
+ "number": 9609,
+ "title": "Add-on idea: check that sessions are invalidated server-side after logout",
+ "state": "open",
+ "author": "enesbaldemir",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "enesbaldemir"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nZAP doesn't currently check whether a server still accepts session tokens after the user logs out (WSTG-SESS-06). It's a common finding in manual tests, but it's tedious to check by hand.\n\n### Describe the solution you'd like:\n\nAn alpha add-on that, after a context user logs out, replays a few of their authenticated requests with the old session tokens and raises an alert if the server still accepts them. It would reuse the context's users, session management and logged in/out indicators. This is what my browser extension Session Afterlife does, but ZAP's contexts would make it much more reliable.\n\n### Describe alternatives you've considered:\n\n- Manual testing: log out, then resend a captured request with the old token in the Requester. Works, but it's per request and easy to skip.\n- A browser extension: I maintain Session Afterlife (Firefox/Chrome), which does this from the browser. It only sees what the browser sends and can't use ZAP's contexts or users, so it's less reliable than doing it inside ZAP.\n- A script: possible, but it would need to reimplement what contexts and session management already provide.\n\n### Screenshots:\n\n_No response_\n\n### Additional context:\n\nRelated WSTG test: https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/06-Session_Management_Testing/06-Testing_for_Logout_Functionality\nIf this fits, I'm happy to build it and would welcome pointers on which existing add-on or extension points to start from.\n\n### Would you like to help fix this issue?\n\n- [x] Yes",
+ "comments": [
+  {
+   "author": "thc202",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "This should be a scan rule."
+  },
+  {
+   "author": "enesbaldemir",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Thanks, that makes sense. I'm thinking of an active scan rule in ascanrulesAlpha that runs once per host when scanning as a context user: send an authenticated request and confirm it's logged in via the context's verification, send the logout request, then resend the first request with the old session tokens and raise an alert (CWE-613, WSTG-SESS-06) if it's still logged in.\n\nTwo questions before I start:\n1. Is there an existing way to identify the logout request, or should the rule look for logout-like URLs in the site tree?\n2. Is it OK for a rule to log the user out mid-scan and rely on ZAP to re-authenticate, or should it use a separate session so other rules aren't affected?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "YurilLAB/WireZap",
+   "pushed": "2026-12-12",
+   "commits": 106,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:56Z"
+}

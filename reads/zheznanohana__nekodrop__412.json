@@ -1,0 +1,157 @@
+{
+ "url": "https://github.com/zheznanohana/nekodrop/issues/412",
+ "repo": "zheznanohana/nekodrop",
+ "number": 412,
+ "title": "[Bug] 按需模式归还原厂驱动后，网卡 WMI 唤醒/电源管理标志被重置导致 WOL 失效（MT7922 / RZ616）",
+ "state": "closed",
+ "author": "JiPengLin",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "zheznanohana"
+  },
+  {
+   "name": "fix released",
+   "by": "zheznanohana"
+  },
+  {
+   "name": "card: MT7921/MT7922",
+   "by": "zheznanohana"
+  },
+  {
+   "name": "area: Wi-Fi",
+   "by": "zheznanohana"
+  }
+ ],
+ "assignees": [],
+ "body": "### nekodrop 版本 / Version\n\n2.9.2 (Preview)\n\n### 网卡 / Wi-Fi card\n\n其他 / other — `MediaTek MT7922 / AMD RZ616`（`PCI\\VEN_14C3&DEV_0616&SUBSYS_061614C3&REV_00`，原厂驱动 `MediaTek, Inc. 3.5.0.1349` / `oem60.inf` / `mtkwlex`）\n\n### 发生了什么 / What happened\n\n在 **按需模式（OnDemand）** 下，每次 AirDrop 传输结束、`NekoDropService` 将无线网卡交还给原厂驱动（`giving the card back to oem60.inf`）后，Windows 设备管理器中无线网卡「电源管理」选项卡里的唤醒选项会被自动重置为未勾选，导致 **Wake-on-LAN / WoWLAN（S4 休眠魔术包唤醒）彻底失效**。\n\n#### 复现与实测对比\n\n1. **接管前 / 正常配置状态**：\n   - `root\\wmi` → `MSPower_DeviceEnable.Enable = True`（允许计算机关闭此设备以节约电源）\n   - `root\\wmi` → `MSPower_DeviceWakeEnable.Enable = True`（允许此设备唤醒计算机）\n   - `root\\wmi` → `MSNdis_DeviceWakeOnMagicPacketOnly.EnableWakeOnMagicPacketOnly = True`（只允许魔术包唤醒）\n   - `powercfg /devicequery wake_armed` 中包含 `RZ616 Wi-Fi 6E 160MHz`\n2. **触发一次按需模式 AirDrop 并等待自动归还原厂驱动后**：\n   - 驱动成功交还给 `oem60.inf`（`mtkwlex`），Wi-Fi 正常连回路由器；\n   - 网卡「高级」选项卡里的 `DisableWakeOnMagic`（`0` / 启用）和 `UAPSDSupport`（`0` / 禁用）未丢失；\n   - **但 WMI 电源管理唤醒标志被重置为默认关闭**：\n     - `MSPower_DeviceEnable.Enable = True`\n     - `MSPower_DeviceWakeEnable.Enable = False` ❌\n     - `MSNdis_DeviceWakeOnMagicPacketOnly.EnableWakeOnMagicPacketOnly = False` ❌\n   - `powercfg /devicequery wake_armed` 中 `RZ616 Wi-Fi 6E 160MHz` 消失（仅剩在 `wake_programmable` 列表中），休眠后发魔术包无法唤醒。\n\n#### 期望行为 / 建议改进\n\n与 `#225`（接管前保存静态 IPv4、归还驱动后自动恢复）的思路类似：\n\n建议 `NekoDropService` 在**接管网卡前**读取该设备实例在 `root\\wmi` 下的三项电源管理标志（`MSPower_DeviceEnable`、`MSPower_DeviceWakeEnable`、`MSNdis_DeviceWakeOnMagicPacketOnly`），在**归还原厂驱动且原厂驱动启动就绪后**按原值自动写回。\n\n实测通过 WMI 写回这三个属性耗时 < 0.2s，**不会重启网卡、也不会中断 Wi-Fi 连接**，可以让按需模式 AirDrop 与台式机/笔记本的无线 WOL 完美共存。\n\n*(注：目前我临时用 Windows 任务计划监听 `Microsoft-Windows-Kernel-PnP/Configuration` Event ID `410` + `ServiceName=mtkwlex` 自动恢复上述 WMI 标志作为绕过方案，已实测可用。)*\n\n### 诊断报告 / Diagnostic report\n\n环境摘要（已脱敏）：\n- 系统：Windows 11 专业版 `10.0.26300` (x64)，Secure Boot 开启，VBS/HVCI 开启\n- 网卡：`RZ616 Wi-Fi 6E 160MHz`，`PCI\\VEN_14C3&DEV_0616&SUBSYS_061614C3&REV_00`\n- 原厂驱动：`MediaTek, Inc. 3.5.0.1349`（`oem60.inf`，服务 `mtkwlex`）\n- 模式：`OnDemand`，高吞吐模式（HE80 + MTU 1500）开启\n\n`NekoDropService.exe --status`（归还驱动后）：\n```text\ncard: PCI\\VEN_14C3&DEV_0616&SUBSYS_061614C3&REV_00\\<INST>\n  driver service mtkwlex, INF C:\\WINDOWS\\INF\\oem60.inf, taken by nekodrop: False\n  profile: MediaTek MT7922 (RZ616) (14C3:0616), radio Mt792x (MediaTek backend), concurrent Wi-Fi True, register BAR >= 0x100000\n  bound driver provider \"MediaTek, Inc.\": MediaTek's driver\nwifi: \"<SSID-1>\" <MAC-1> channel 48, WPA2-Personal\nmode OnDemand, start channel 6, country \"CN\", peer channel 149\n```\n\n`service.log` 归还驱动关键日志：\n```text\n2026-12-09 08:18:07 stopping: idle\n2026-12-09 08:18:07 radio: 08:18:07.993 mtkradio: awdld client disconnected\n2026-12-09 08:18:08 radio: 08:18:08.010 mtkradio: closing MTK radio (WFSYS reset)\n2026-12-09 08:18:08 timing: radio stopped in 141 ms (clean=True)\n2026-12-09 08:18:08 giving the card back to oem60.inf\n2026-12-09 08:18:11 Wi-Fi: driver binding returned after 3378 ms\n2026-12-09 08:18:11 Wi-Fi: restored Windows software radio to On\n2026-12-09 08:18:11 Wi-Fi: asking Windows to reconnect to \"<SSID-1>\"\n2026-12-09 08:18:18 Wi-Fi: Windows is connected to \"<SSID-1>\"\n```\n\n对应时刻 Windows `Microsoft-Windows-Kernel-PnP/Configuration` 日志（Event ID 400/410 显示驱动重绑）：\n```text\nEventID 400 (08:18:08): PCI\\VEN_14C3&DEV_0616&SUBSYS_061614C3&REV_00\\<INST> -> oem60.inf (3.5.0.1349, MediaTek, Inc.)\nEventID 410 (08:18:11): Device started, ServiceName=mtkwlex, DriverName=oem60.inf\n```\n\n归还后立即查询 WMI 与 `powercfg` 输出：\n```text\nMSPower_DeviceEnable.Enable                                    : True\nMSPower_DeviceWakeEnable.Enable                                : False\nMSNdis_DeviceWakeOnMagicPacketOnly.EnableWakeOnMagicPacketOnly : False\n\npowercfg /devicequery wake_armed:\n  (RZ616 Wi-Fi 6E 160MHz missing)\npowercfg /devicequery wake_programmable:\n  RZ616 Wi-Fi 6E 160MHz\n```\n",
+ "comments": [
+  {
+   "author": "zheznanohana",
+   "assoc": "OWNER",
+   "date": "2026-12-09",
+   "body": "谢谢这么完整的分析，连要恢复哪三项、怎么查、写回会不会断网都测好了，照着做就行。\n\n已在 [v2.9.5（预览版）](https://github.com/zheznanohana/nekodrop/releases/tag/v2.9.5) 发布，思路和你建议的一样，参照 #225 保存静态 IPv4 的做法：\n\n- 原厂驱动管着网卡时，nekodrop 记下 `root\\wmi` 里的 `MSPower_DeviceEnable`、`MSPower_DeviceWakeEnable`、`MSNdis_DeviceWakeOnMagicPacketOnly`（服务启动时、每次交还网卡后，以及接管前再顺手记一次），存到 `%ProgramData%\\nekodrop\\wlan-wake.json`。\n- 交还给原厂驱动后，原来开着、回来变成关的，按这个顺序重新打开。nekodrop 不会关掉任何一项；只在设备上有 `MSNdis_*` 时才记录，所以不会把 nekodrop 自己驱动的值当成你的设置。\n- `service.log` 里会有 `Wi-Fi: keeping the card's wake settings …` 和 `Wi-Fi: turned the card's wake settings on again: …` 两行。\n\n更新后可以先把你的计划任务停掉，传一次文件，再看 `powercfg /devicequery wake_armed` 里网卡还在不在。有问题请附上 service.log 里这两行附近的内容。\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n"
+  },
+  {
+   "author": "JiPengLin",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "感谢极速修复！已在实机（`MT7922 / AMD RZ616`, `14C3:0616`, Windows 11 Build `26300`）升级到 **`v2.9.5`** 并完成验证，**完全正常，可以关闭本 Issue**：\n\n1. 已先停用并移除我自己临时的计划任务（`Restore-RZ616-WOL`）。\n2. 升级后 `%ProgramData%\\nekodrop\\wlan-wake.json` 准确记录了三项原厂唤醒设置：\n   ```json\n   {\"InstanceId\":\"PCI\\\\VEN_14C3&DEV_0616&SUBSYS_061614C3&REV_00\\\\<INST>\",\"Values\":{\"MSPower_DeviceEnable\":true,\"MSPower_DeviceWakeEnable\":true,\"MSNdis_DeviceWakeOnMagicPacketOnly\":true}}\n   ```\n3. 触发一次按需接管并等待自动归还 `oem60.inf` 后，`service.log` 两行关键日志均按预期出现：\n   ```text\n   2026-12-10 00:40:10 Wi-Fi: keeping the card's wake settings (MSPower_DeviceEnable on, MSPower_DeviceWakeEnable on, MSNdis_DeviceWakeOnMagicPacketOnly on)\n   2026-12-10 00:52:45 giving the card back to oem60.inf\n   2026-12-10 00:52:48 Wi-Fi: driver binding returned after 3377 ms\n   2026-12-10 00:52:49 Wi-Fi: turned the card's wake settings on again: MSPower_DeviceWakeEnable, MSNdis_DeviceWakeOnMagicPacketOnly\n   ```\n4. 归还后执行 `powercfg /devicequery wake_armed`，`RZ616 Wi-Fi 6E 160MHz` 保持在唤醒列表中，Wi-Fi 也正常无感重连。\n\n---\n*注：本 Issue 报告与本条验证回复均由 AI 辅助整理并生成（所有日志与测试结果均来自本人真机实测）。*\n"
+  },
+  {
+   "author": "zheznanohana",
+   "assoc": "OWNER",
+   "date": "2026-12-11",
+   "body": "谢谢在 MT7922 / RZ616 上确认 v2.9.5 修复。按需接管后，交还原厂驱动还能保留 WoWLAN 设置，这条收尾。"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "b8173a9ac5766c9a1c46d295ccb93404c7dcbef2",
+   "repo": "zheznanohana/nekodrop",
+   "by": "zheznanohana",
+   "date": "2026-12-09"
+  },
+  {
+   "sha": "378067d28176745c7c47962c5cee20694d2dc477",
+   "repo": "xiaowanduzi99/nekodrop",
+   "by": "xiaowanduzi99",
+   "date": "2026-12-09"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "loikuan/nekodrop",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "app/client/PluginInstaller.cs"
+   ]
+  },
+  {
+   "fork": "ZASAonSK/nekodrop",
+   "pushed": "2026-12-11",
+   "commits": 137,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    ".gitignore",
+    "app/service/CardCatalog.cs",
+    "app/service/Radio/IntelBackend.cs",
+    "app/service/Radio/RadioBackends.cs",
+    "docs/COMPATIBILITY.md",
+    "docs/COMPATIBILITY.zh-CN.md",
+    "docs/IWM-3165-CALIBRATION.zh-CN.md",
+    "driver/regproxy/winawdl_regproxy.inf",
+    "installer/install.ps1",
+    "installer/nekodrop.iss",
+    "installer/report.ps1",
+    "installer/restore.ps1",
+    "installer/uninstall.ps1",
+    "iwmradio/CMakeLists.txt",
+    "iwmradio/src/iwm_cmd.h",
+    "iwmradio/src/iwm_device.h",
+    "iwmradio/src/iwm_dma.h",
+    "iwmradio/src/iwm_dma_pool.cpp",
+    "iwmradio/src/iwm_dma_pool.h",
+    "iwmradio/src/iwm_firmware.h",
+    "iwmradio/src/iwm_fwload.h",
+    "iwmradio/src/iwm_hw.h",
+    "iwmradio/src/iwm_probe.h",
+    "iwmradio/src/iwm_proxy.h",
+    "iwmradio/src/iwm_regs.h",
+    "iwmradio/src/iwm_session.h",
+    "iwmradio/src/iwm_upload.h",
+    "iwmradio/src/main.cpp",
+    "iwmradio/tests/selftest.cpp",
+    "scripts/build-installer.ps1",
+    "scripts/build-radio-iwm.ps1",
+    "scripts/fetch-deps.ps1",
+    "scripts/iwm-bind.ps1",
+    "scripts/iwm-calibrate/fw-bringup.ps1",
+    "scripts/iwm-calibrate/monitor-test.ps1",
+    "scripts/iwm-calibrate/一键固件加载-双击.bat",
+    "scripts/iwm-calibrate/一键校准-绑定探测还原.ps1",
+    "scripts/iwm-calibrate/一键校准-重新登录后双击.bat",
+    "scripts/iwm-calibrate/一键监听测试-双击.bat",
+    "scripts/iwm-calibrate/先看我-双击顺序.txt",
+    "scripts/iwm-calibrate/第0步-自检.bat",
+    "scripts/iwm-calibrate/第1.5步-安装本分支驱动.bat",
+    "scripts/iwm-calibrate/第1步-查看状态.bat",
+    "scripts/iwm-calibrate/第2步-绑定网卡.bat",
+    "scripts/iwm-calibrate/第3步-抓取CSR日志.bat",
+    "scripts/iwm-calibrate/第4步-还原网卡.bat"
+   ]
+  },
+  {
+   "fork": "andy0989/nekodrop",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/sync-releases.yml"
+   ]
+  },
+  {
+   "fork": "small32/LocalDrop",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "CHANGELOG.md",
+    "app/client/App.Tray.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:57Z"
+}

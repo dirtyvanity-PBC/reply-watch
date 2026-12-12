@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/x86byte/Obfusk8/issues/35",
+ "repo": "x86byte/Obfusk8",
+ "number": 35,
+ "title": "Extend local edge-case and attacker-simulation test corpus",
+ "state": "open",
+ "author": "x86byte",
+ "assoc": "OWNER",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "x86byte"
+  },
+  {
+   "name": "help wanted",
+   "by": "x86byte"
+  }
+ ],
+ "assignees": [],
+ "body": "Goal: grow the local negative test corpus while keeping zero recoveries.\r\n\r\nWork:\r\n- add more OBFUSCATE_STRING and OBFUSCATE_WSTRING cases to tests/k8_roundtrip.cpp, covering boundary lengths, wide literals, and API or module names\r\n- add attacker-simulation cases: single-byte XOR, ADD, and SUB recovery attempts plus short repeating XOR keys over protected literals\r\n- verify that verify_hardening.py reports a growing literal corpus with hits=0 and attacker simulation recovers 0 literals\r\n\r\nContext: the current corpus is 32 literals with hits=0 and attacker simulation recovers 0 literals. That invariant must hold as the corpus grows.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:55Z"
+}

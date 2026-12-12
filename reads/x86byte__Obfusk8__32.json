@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/x86byte/Obfusk8/issues/32",
+ "repo": "x86byte/Obfusk8",
+ "number": 32,
+ "title": "Add clang-cl and PE header post-processing assertions to tests/run_tests.ps1",
+ "state": "open",
+ "author": "x86byte",
+ "assoc": "OWNER",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "x86byte"
+  },
+  {
+   "name": "help wanted",
+   "by": "x86byte"
+  }
+ ],
+ "assignees": [],
+ "body": "Obfusk8/tests/run_tests.ps1 currently builds with cl.exe and runs verify_hardening.py. Extend the test runner to invoke Obfusk8/SCRIPTS/obfuscate_pe.ps1 on a test copy, assert that the Rich header and Debug data directory are zeroed without altering the relocation directory on both PE32 and PE32+ binaries, and run a clang-cl build pass when clang-cl is available.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:56Z"
+}

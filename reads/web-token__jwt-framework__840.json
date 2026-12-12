@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/web-token/jwt-framework/issues/840",
+ "repo": "web-token/jwt-framework",
+ "number": 840,
+ "title": "feat(signature): composite ML-DSA signatures, PQ/T hybrid (draft-ietf-jose-pq-composite-sigs)",
+ "state": "open",
+ "author": "Spomky",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Spomky"
+  },
+  {
+   "name": "Compliance",
+   "by": "Spomky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nML-DSA-44/65/87 (RFC 9964, AKP key type) shipped in 4.3 (#723). The French cybersecurity agency (ANSSI) published on 2026-12-01 an advisory about recent cryptanalysis results on lattices ([link](https://cyber.gouv.fr/actualites/avis-de-lanssi-sur-avancees-permises-par-lia-et-leur-impact-sur-la-cryptographie/)). No practical impact on ML-DSA, but the recommendations are explicit: prioritize **hybrid** PQ/T, use the highest parameter sets, and design for crypto-agility. ANSSI qualification will include the quantum threat from 2027 (critical products) and 2028 (others).\n\nA pure ML-DSA signature does not meet the \"hybrid\" recommendation. The JOSE WG draft for composite signatures does.\n\n## Proposal\n\nImplement the JOSE algorithms of [draft-ietf-jose-pq-composite-sigs](https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/) (currently -07, WG document):\n\n- ML-DSA-44-ES256, ML-DSA-65-ES256, ML-DSA-65-ES384, ML-DSA-87-ES384\n- ML-DSA-44-Ed25519\n\nPoints to settle:\n\n- Key representation (AKP with composite `pub`/`priv`, per the draft) and thumbprints\n- Reuse of the existing ML-DSA and ECDSA/EdDSA code paths, and the domain separation / non-separability rules of the draft\n- The list of identifiers changed with -07 and none is registered yet: re-check it before merging\n- Same gating as ML-DSA: `isSupported()`, bundle registers the algorithms only when they can run\n- Since the draft is not final, ship behind a clear \"draft\" marker (separate package or experimental namespace) so identifiers can change\n\nRoadmap: 5.2 (December 2027 wave), experimental until the identifiers are registered.\n\n## Test vectors\n\nThe draft provides examples in its appendix; the IETF repository has more.\n\n## Related\n\n- web-auth/cose-lib#247 (same draft, COSE side)\n- Spomky-Labs/pki-framework#145 (ML-DSA certificates, composite as a follow-up)\n- Beffroi (OIDC provider) will consume these algorithms for ID tokens and JWKS (beffroi-auth/beffroi#1514)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Spomky-Labs/docs/pull/58",
+   "title": "docs(hub): the roadmap of the libraries, from December 2026 to December 2029",
+   "state": "closed",
+   "author": "Spomky",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:55Z"
+}

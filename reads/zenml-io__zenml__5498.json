@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/zenml-io/zenml/issues/5498",
+ "repo": "zenml-io/zenml",
+ "number": 5498,
+ "title": "Support live step-indexed metrics (`log_metric(step=...)`) and native curve visualization during long-running steps",
+ "state": "open",
+ "author": "strickvl",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "strickvl"
+  },
+  {
+   "name": "core-team",
+   "by": "strickvl"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nAdd a lightweight API for logging step-indexed scalar time series during a running step (e.g., `log_metric(\"train_loss\", value, step=i)` or `log_metrics({...}, step=i)`) that flushes incrementally to the ZenML server and renders natively as line charts on the run/step page.\n\n### Problem or Use Case\n\nWhen a training step runs for 30–70 minutes (e.g., LoRA DPO or GRPO over 24–64 optimizer steps):\n\n1. `log_metadata()` stores flat key-value snapshots rather than step-indexed series, and is typically called once at step completion. While training runs, ZenML shows no live loss/reward trajectory, and if the step is killed mid-way, zero training metrics reach ZenML.\n2. Users and coding agents monitoring long runs end up `tail`ing local JSONL log files instead of looking at ZenML.\n3. Showing a simple train-vs-validation loss curve in the ZenML dashboard currently requires hand-writing hundreds of lines of inline HTML/SVG and returning an `HTMLString` artifact.\n\n### Proposed Solution\n\n- Provide a `log_metric` / `log_metrics` helper inside steps that batches updates periodically to the server while the step is running.\n- Store series as `(metric_name, step, value, timestamp)` linked to the step run so partial trajectories survive crashes/cancellations.\n- Render logged series natively as line charts in the dashboard (and expose them via SDK/CLI).\n\n### Alternatives Considered\n\n- Hand-rolling custom `HTMLString` SVG report cards at the end of the pipeline (no live updates, lost on mid-step failure, high boilerplate).\n- Wiring a separate external experiment tracker just to see a loss curve.\n\n### Additional Context\n\nRelated: #4859 (OTel Metrics Store as a stack component). A lightweight built-in metric-series API on step runs would cover the common training-curve case with zero extra infrastructure.\n\n### Priority\n\nMedium - Would improve my workflow\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:57Z"
+}
