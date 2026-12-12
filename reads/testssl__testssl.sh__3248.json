@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/testssl/testssl.sh/issues/3248",
+ "repo": "testssl/testssl.sh",
+ "number": 3248,
+ "title": "[Feature request] Use Extended Master Secret with systems that require it",
+ "state": "open",
+ "author": "mafalb",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "mafalb"
+  }
+ ],
+ "assignees": [],
+ "body": "Newer RHEL or clones with FIPS mode activated is enforcing EMS, Extended Master Secret.\nhttps://www.redhat.com/en/blog/tls-extended-master-secret-and-fips-rhel\n\ntestssl.sh TLS version 1.2 handshake fails when checking such a system, because no EMS extension is used.\nNote that it is not a FIPS-only thing, one could require EMS with a custom security policy and use that on non FIPS systems, AFAIK.\n\n**Please check this repo whether this is a known feature request**\n I did and found nothing.\n\n**Describe your feature request (if it's a technical feature)**\nI have a server with TLS 1.2 and TLS 1.3, but TLS 1.2 is not detected, like this.\n\n```\nTesting protocols via sockets except NPN+ALPN \n\n SSLv2      not offered (OK)\n SSLv3      not offered (OK)\n TLS 1      not offered\n TLS 1.1    not offered\n TLS 1.2    not offered\n TLS 1.3    offered (OK): final\n QUIC       not offered or timed out\n NPN/SPDY   There's no such thing as NPN on TLS 1.3-only hosts\n ALPN/HTTP2 not offered\n```\nHowever, I can connect with local s_client quite fine\n\n```\n$ openssl s_client -tls1_2 -connect XXX:443 -servername XXX\n...\nNew, TLSv1.2, Cipher is ECDHE-ECDSA-AES256-GCM-SHA384\nProtocol: TLSv1.2\nServer public key is 256 bit\nSecure Renegotiation IS supported\nCompression: NONE\nExpansion: NONE\nNo ALPN negotiated\nSSL-Session:\n    Protocol  : TLSv1.2\n    Cipher    : ECDHE-ECDSA-AES256-GCM-SHA384\n    Session-ID: XXXX\n    Session-ID-ctx: \n    Master-Key: XXXXXXX\n    PSK identity: None\n    PSK identity hint: None\n    SRP username: None\n    TLS session ticket lifetime hint: 7200 (seconds)\n    TLS session ticket:\n    0000 - aa 13 b5 a4 8b 6c 51 1a-1a 16 9d ad 87 88 c3 72   .....lQ........r\n    0010 - a6 7e fa c3 1b f4 cc 73-2b 31 d4 ad 79 e8 d0 b5   .~.....s+1..y...\n    0020 - eb ae 35 ef 39 70 2e 15-a5 ad 83 9f 24 37 ea 93   ..5.9p......$7..\n    0030 - 60 bf dd 18 8d 3a 6f a1-a3 c9 ec d9 38 ed bf 50   `....:o.....8..P\n    0040 - de b0 11 4e 51 2f 6f 5f-13 3e 60 90 8b 97 c9 75   ...NQ/o_.>`....u\n    0050 - 25 4c 7b 03 e6 f5 18 27-53 54 81 6f 19 d6 ac da   %L{....'ST.o....\n    0060 - 84 2f b3 8b 7e ca 56 01-f4 0c 02 7f 09 94 37 1b   ./..~.V.......7.\n    0070 - a3 85 d0 37 57 70 1e d8-c7 f6 08 bc e9 11 ee fa   ...7Wp..........\n    0080 - d6 04 e4 81 35 88 36 75-ef 8c 03 f9 1a 95 55 92   ....5.6u......U.\n    0090 - fb 34 14 30 dd 2d aa 1c-4b 6d 07 34 ff 56 79 2a   .4.0.-..Km.4.Vy*\n    00a0 - 74 b5 4b c3 80 26 1c cc-b9 8e d3 49 a2 54 f9 1d   t.K..&.....I.T..\n    00b0 - 83 ae 42 87 4d 72 8a ee-14 e3 e5 73 ba 26 51 8c   ..B.Mr.....s.&Q.\n\n    Start Time: 1796347033\n    Timeout   : 7200 (sec)\n    Verify return code: 0 (ok)\n    Extended master secret: yes\n```\nIn working client hello I find this:\n\n    Extension: extended_master_secret (len=0)\n                Type: extended_master_secret (23)\n                Length: 0\n\nIt turns out that the target system is FIPS enabled and requires EMS\n\n**Describe the solution you'd like**\n\nMy idea: If TLS 1.2 handshake fails, try the handshake again with extension extended_master_secret.\nMaybe a hint in the output could be helpful mentioning that EMS is mandatory for this server.\n\n**Which version of testssl.sh are you referring to?**\n\n3.3dev\n",
+ "comments": [
+  {
+   "author": "drwetter",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-04",
+   "body": "hmm 🤔, @dcooper16 ?"
+  },
+  {
+   "author": "dcooper16",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-05",
+   "body": "I haven't done any testing, but my guess is that we could change `prepare_tls_clienthello()` to include EMS in every ClientHello sent using `tls_sockets()`. However, since support for EMS was not added to OpenSSL until version 1.1.0, I'm not sure what would happen if testssl.sh were used with OpenSSL 1.0.2-bad. I think testssl.sh would report that it couldn't connect to the server using $OPENSSL and would recommend retrying with `--openssl=$OPENSSL2\", but I'm not certain.\n\nRather than always including EMS in every ClientHello sent by `tls_sockets()`, we could modify `determine_optimal_sockets_params()` to test for whether the extension is needed. At the moment `determine_optimal_sockets_params()` sends up to three TLS 1.2 ClientHello messages (with different sets of cipher suites) to determine, and making this change would result in sending up to six TLS 1.2 ClientHello messages. The advantage would be that testssl.sh could then report on whether the server requires the EMS extension. (Once `determine_optimal_sockets_params()` determined that EMS was needed, then `prepare_tls_clienthello()` would include it in all ClientHello messages send using `tls_sockets()`.)\n\nAt the moment testssl.sh reports if a server does not support EMS. If reporting whether a server requires it would be valuable, then modifying `determine_optimal_sockets_params()` would be the way to go. However, simply adding the extension to all ClientHello messages would be easier. We just need to ensure that testssl.sh reports a problem if the server requires EMS and $OPENSSL does not support it."
+  },
+  {
+   "author": "mafalb",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "> If reporting whether a server requires it would be valuable\n\nIt could be helpful to some. Look at me, trying hours to understand why it doesn't detect TLS 1.2...\nssllabs does not send EMS btw.\n\nThe client data for old devices does not include information about EMS capabilities AFAICS. What to do? Sending with EMS could lead to a false positive, sending without EMS could lead to a false negative."
+  },
+  {
+   "author": "drwetter",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-06",
+   "body": "FYI, @dcooper16 . I'd like to \"~remove\" our *OpenSSL bad* rather sooner than later as there's little benefit at the moment. If it helps here, we could check the version of $OPENSSL2 and just use OPENSSL2 for that protocol check. \n\n\"~remove\" could also mean to still ship it but don't use it primarily for all OPENSSL calls, TBD. "
+  },
+  {
+   "author": "dcooper16",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "I tried creating a server to test against by compiling OpenSSL from source with the FIPS mode enabled and then running `openssl s_server`. I believe that I was successful in getting things to run, but the results I am seeing differ from the above.\n\nWhen I use `openssl s_client -connect XXX -no_ems` to connect, the client and server complete the handshake, but then the server sends an internal error alert. When using `tls_sockets()`, testssl.sh stops before the handshake is complete, so wouldn't notice that the connection actually failed. When using `$OPENSSL s_client`, `sclient_connect_successful()` also reports that the connection was successful. While `openssl s_client` returns a non-zero exit code, `sclient_connect_successful()` reports that the connection was successful because the output include a \"Master-Key:\". The result is that testssl.sh reports as successful connections that actually failed, but some tests do not run correctly when the tests require sending data after the handshake is complete.\n\nI had one thought for how to detect that a server requires EMS based on the description above, but it may be that different servers will fail in different ways, and I don't know a good way at the moment to deal with a server that fails in the way the one I created does."
+  },
+  {
+   "author": "mafalb",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Is the EMS check enabled in the config for the fips provider? It may be that this is not the case by default\nhttps://docs.openssl.org/master/man1/openssl-fipsinstall/#options\n\n```\n-ems_check\nConfigure the module to enable a run-time Extended Master Secret (EMS) check when using the TLS1_PRF KDF algorithm. This check is disabled by default. See RFC 7627 for information related to EMS.\n```\n\nhttps://docs.openssl.org/master/man5/fips_config/#fips-indicator-options\n```\ntls1-prf-ems-check\nSee [\"OPTIONS\" in openssl-fipsinstall(1)](https://docs.openssl.org/master/man1/openssl-fipsinstall/) -ems_check\n```"
+  },
+  {
+   "author": "mafalb",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "> When I use `openssl s_client -connect XXX -no_ems` to connect, the client and server complete the handshake, but then the server sends an internal error alert. \n\nAh, I could reproduce this locally with s_server\nBut when I connect to real server this happens:\n\n```\n$ openssl s_client -connect XX:443 -tls1_2 -no_ems\nConnecting to xx.xx.xx.xx\nCONNECTED(00000003)\n4007F877F27F0000:error:0A000410:SSL routines:ssl3_read_bytes:ssl/tls alert handshake failure:ssl/record/rec_layer_s3.c:918:SSL alert number 40\n---\nno peer certificate available\n---\nNo client certificate CA names sent\n---\nSSL handshake has read 7 bytes and written 215 bytes\nVerification: OK\n---\nNew, (NONE), Cipher is (NONE)\nProtocol: TLSv1.2\nSecure Renegotiation IS NOT supported\nCompression: NONE\nExpansion: NONE\nNo ALPN negotiated\nSSL-Session:\n    Protocol  : TLSv1.2\n    Cipher    : 0000\n    Session-ID: \n    Session-ID-ctx: \n    Master-Key: \n    PSK identity: None\n    PSK identity hint: None\n    SRP username: None\n    Start Time: 1797045082\n    Timeout   : 7200 (sec)\n    Verify return code: 0 (ok)\n    Extended master secret: no\n---\n```\n"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:46Z"
+}

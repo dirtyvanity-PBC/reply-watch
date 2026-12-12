@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/tikv/tikv/issues/20456",
+ "repo": "tikv/tikv",
+ "number": 20456,
+ "title": "Stale read on a leader with an expired lease returns DataIsNotReady instead of doing a read index",
+ "state": "open",
+ "author": "sanketkedia",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "contribution",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "type/feature-request",
+   "by": "sanketkedia"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature Request\n\n### Is your feature request related to a problem? Please describe:\n\nA stale read sent to the region leader can fail with `DataIsNotReady`, although the leader could serve it as an ordinary leader read.\n\n#15726 added a fallback for stale reads on the leader: when `safe_ts < read_ts`, the local reader clears the stale read flag and tries a local leader read. That fallback only works while the leader lease is valid. When the lease is not valid, the local reader returns the original `DataIsNotReady`:\n\n```rust\n// components/raftstore/src/store/worker/read.rs, RequestPolicy::StaleRead\nif let Some(read_resp) = self.try_local_leader_read(...) {\n    // local_executed_stale_read_fallback_success_requests\n    read_resp\n} else {\n    // local_executed_stale_read_fallback_failure_requests\n    cb.set_result(ReadResponse { response: err_resp, ... });\n    return;\n}\n```\n\nA non-stale leader read in the same state does not fail. The `RequestPolicy::ReadLocal` branch forwards the request to raftstore, which does a read index and renews the lease:\n\n```rust\n} else {\n    // Forward to raftstore.\n    self.redirect(RaftCommand::new(req, cb));\n    return;\n}\n```\n\nSo with an expired lease:\n\n| Request to the leader | Result |\n|---|---|\n| Leader read | Served after a read index |\n| Stale read, `safe_ts >= read_ts` | Served locally |\n| Stale read, `safe_ts < read_ts` | `DataIsNotReady` |\n\nThe lease is expired on a leader whenever the region is hibernated, because `on_check_leader_lease_tick` stops when the group state is idle. So the first stale reads to an idle region hit this whenever `safe_ts` is behind the read ts.\n\n**Why it matters.** client-go assumes the leader does not return `DataIsNotReady` after #15726. When it does, the client has already tried the leader, so it retries on a follower as a replica read. That costs an extra round trip and a read index from the follower. With the in-memory engine it also means the read is not served from it, since it is only used on the leader.\n\n\n### Describe the feature you'd like:\n\nWhen the stale read fallback fails because the lease is not valid, forward the request to raftstore as the `ReadLocal` branch does, so the leader does a read index and serves the read.\n\n\n### Describe alternatives you've considered:\nNo alternatives exist\n\n### Teachability, Documentation, Adoption, Migration Strategy:\n\nNo configuration or API change. Stale reads to the leader would stop returning `DataIsNotReady` in this state.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/tikv/tikv/pull/20462",
+   "title": "raftstore: fence leader leases with Hyper-V PTP",
+   "state": "open",
+   "author": "exit-code-1",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:47Z"
+}

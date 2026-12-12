@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/termux-user-repository/tur/issues/3179",
+ "repo": "termux-user-repository/tur",
+ "number": 3179,
+ "title": "[Enhancement]: Re-enable GNAT",
+ "state": "open",
+ "author": "1234562026",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "licy183"
+  },
+  {
+   "name": "gcc",
+   "by": "licy183"
+  }
+ ],
+ "assignees": [],
+ "body": "Bug: gnat cannot install with ndk-sysroot-gcc-compact=30\n\nEnvironment:\narch: aarch64\nndk-sysroot-gcc-compact version: 30\ntur repo enabled\n\nProblem:\ngnat depends on gcc-11, and gcc-11 has hard dependency ndk-sysroot-gcc-compact (<29).\nNow only version 30 is available in tur repo, so `pkg install gnat` fails:\nE: Unable to correct problems, you have held broken packages.\n\nRoot cause: gcc-11's header patchset only works with sysroot 29, incompatible with 30.\n\nRequest:\n1. Build GNAT based on GCC 14 (enable ada frontend), compatible with ndk-sysroot-gcc-compact 30;\nOR\n2. Provide archived ndk-sysroot-gcc-compact=29 for bootstrap purpose.\n\nNote: GNAT has bootstrap chicken-and-egg problem: compiling new GNAT requires an existing working GNAT binary.",
+ "comments": [
+  {
+   "author": "licy183",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-04",
+   "body": "TUR provides packages for versions prior to gcc-11 (including GNAT) solely for the benefit of other potential user. In reality, these packages are no longer maintained.\n\nEnabling the GNAT build might happen later, most likely in GCC 15, as I intend to use GCC 15 as the long-term version for TUR."
+  },
+  {
+   "author": "GourangaDasSamrat",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "@licy183 @TomJo2000 Why isn't the GCC package included in the main repository? Also, the main repository currently uses GCC as a symlink to Clang, which prevents us from installing and using GCC alongside Clang.\n\nI think it would be better to move the actual GCC package to the main repository and include it in the \"build-essential\" metapackage, as most standard Linux distributions do."
+  },
+  {
+   "author": "licy183",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "Because Android does not officially support GCC. This decision was made when Google abandoned GCC in the Android NDK."
+  },
+  {
+   "author": "TomJo2000",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Having \"standard\" GCC toolchains available in the main repos could be nice, but is somewhat complicated by Bionic libc not being the libc implementation generally expected to be used with `gcc`.\n\n> As of the 16.1 release, GCC includes front ends for C (gcc), C++ (g++), Objective-C, Objective-C++, Fortran (gfortran), Ada (GNAT), Go (gccgo), D (gdc, since 9.1), Modula-2 (gm2, since 13.1), Rust (gccrs, since 15.1), COBOL (gcobol, since 15.1), and ALGOL 68 (ga68, since 16.1) programming languages.\n\n###### https://en.wikipedia.org/wiki/GNU_Compiler_Collection#Supported_languages\n\nOf those we have other toolchains available for:\n- C/C++/Objective-C: `clang`\n- D: `ldc`\n- FORTRAN: `flang`\n- Go: `golang` (upstream)\n- Rust: `rust` (upstream)\n- COBOL: `gnucobol` (this appears to be the GCC COBOL compiler)\n- Ada: I don't think we actually have a toolchain for this.\n- ALGOL(68): Nope.\n- Modula-2: Nope.\n\nSo we'd be adding 3 toolchains with no current equivalent in the main repository (provided we actually build them), but it's by far the least used 3.\nIt'd also require some changes to our existing LLVM and Clang/Flang packages.\nKeeping these in the TUR seems fine to me, I don't think moving them to the main repos would be a big improvement for enabling more usecases out of the box."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "w1475963/tur",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "tur/librime-with-lua/CMakeLists.txt.patch",
+    "tur/librime-with-lua/build.sh"
+   ]
+  },
+  {
+   "fork": "cesarismybeloved/tur",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "tur/fs/build.sh"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:45Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/tikv/pd/issues/11823",
+ "repo": "tikv/pd",
+ "number": 11823,
+ "title": "gc: track incremental-only WatchGCStates subscriptions and CSE cache management",
+ "state": "open",
+ "author": "wfxr",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "type/enhancement",
+   "by": "ti-chi-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Enhancement Task\n\nA Starter v2 cluster can have up to one million `ENABLED` keyspaces, with only about 1% running a TiDB instance at a given time. When PD leadership changes, the new leader can spend time warming safe points for every enabled keyspace while multiple Cloud Storage Engine (CSE) nodes reconnect and each request a full snapshot.\n\nThis issue tracks incremental `WatchGCStates` subscriptions across PD and CSE and two follow-ups for long-running clusters. It is part of the broader [GCStateManager scalability work](https://github.com/tikv/pd/issues/10659).\n\n### Initial rollout\n\n- [ ] **PD.** Load safe points on demand. With `gc-state-cache-warmup-concurrency = 0`, the proposed NextGen default, PD skips both the enabled-keyspace index and background safe point warmup. In this mode, `WatchGCStates` accepts incremental subscriptions, rejects initial snapshot requests, and omits `Removed` notifications. [PD issue #11812](https://github.com/tikv/pd/issues/11812) · [PD PR #11817](https://github.com/tikv/pd/pull/11817)\n- [ ] **CSE.** Set `skip_loading_initial = true` on first connect and every reconnect. A cold process starts with an empty cache and uses `0` for an unknown GC safe point (`G`). A reconnecting process keeps its cache and applies `Upsert` and `Removed` events in order. A keyspace absent from the first batch keeps its previous value.\n\n### Follow-up 1 — Reconcile missed safe points for inactive keyspaces\n\nA keyspace can lose its last TiDB instance and remain `ENABLED`. If CSE misses its final `Upsert` while disconnected, another update may never arrive. The cached `G` is safe to use because `G` advances monotonically, but MVCC versions eligible for collection can remain on disk indefinitely.\n\n- [ ] Measure the storage cost of delayed reclamation. If it warrants reconciliation, stagger background refreshes across CSE nodes independently of watch establishment and reconnect. A daily refresh is one candidate.\n- [ ] Evaluate `GetAllKeyspacesGCStates` first. It returns both the transaction safe point (`T`) and `G`. On a cold cache, PD may read and cache both values for nearly one million keyspaces even though CSE only needs `G`.\n- [ ] If that cost is too high, evaluate a dedicated `GetAllKeyspacesGCSafePoints` API. PD could page through the GC safe point prefix at a single etcd revision and return `(keyspace_id, G)` directly, without populating its GC state cache. Define whether the API returns only `ENABLED` keyspaces, since the prefix can contain disabled or deleted ones. When merging results, CSE must preserve newer watch updates and must not restore an entry deleted by a concurrent `Removed`.\n\n### Follow-up 2 — Evict CSE cache entries that stop receiving updates\n\nThe set of active keyspaces changes over time. A long-running CSE process can accumulate entries for many more keyspaces than are active at once.\n\n- [ ] Measure CSE cache memory as the active set changes. If it warrants eviction, record the local time of each entry’s last `Upsert` and evict entries that have received no update for a configurable interval. After eviction, a lookup returns `0` until the next `Upsert` repopulates the entry. Choose the interval based on memory saved and the resulting delay in MVCC reclamation.\n",
+ "comments": [
+  {
+   "author": "wfxr",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "/type enhancement\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/tikv/pd/pull/11861",
+   "title": "gc: make full GC safe point cache warmup optional (#11817)",
+   "state": "closed",
+   "author": "wfxr",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:47Z"
+}

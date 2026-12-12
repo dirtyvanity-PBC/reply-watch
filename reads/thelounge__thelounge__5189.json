@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/thelounge/thelounge/issues/5189",
+ "repo": "thelounge/thelounge",
+ "number": 5189,
+ "title": "Public mode: the page stays at \"Disconnected\" after the server restarts",
+ "state": "open",
+ "author": "rabbit59",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Type: Feature",
+   "by": "rabbit59"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nIn public mode the client doesn't reconnect after the server goes away (restart, upgrade,\ncrash). This is deliberate, since the session only lives in the server's memory, but it leaves\nevery connected browser stuck showing \"Disconnected from the server (<reason>), The Lounge does\nnot reconnect in public mode.\" on top of channels that no longer exist. Clicking the message\nonly dismisses it, and the user has to work out for themselves that a manual reload is needed.\n\nRequested: in public mode, once the connection is lost, the client keeps checking whether the\nserver is reachable again and reloads the page by itself when it is, so the user lands back on\nthe connect form without doing anything.\n\nThe client already has what's needed to show this: the built-in loading page, with its status\nline giving the reason and its \"Reload page\" button. With the reload in place, that page is what\nusers see while the server is down, and it goes away by itself once the server is back.\n\nAlso requested: the \"Leave site? / Reload site?\" confirmation that public mode adds should not\nappear once the connection is lost - the session is already gone, so there is nothing to lose,\nand it would otherwise block the automatic reload.\n\nSeen on 4.5.2; the same behaviour is in master.\n",
+ "comments": [
+  {
+   "author": "dgw",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "> Also requested: the \"Leave site? / Reload site?\" confirmation that public mode adds should not\n> appear once the connection is lost - the session is already gone, so there is nothing to lose\n\nThe connection can be lost only locally (ISP outage, moved out of Wi-Fi range, disconnected cable, any number of reasons), not just because the server has gone away."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:46Z"
+}

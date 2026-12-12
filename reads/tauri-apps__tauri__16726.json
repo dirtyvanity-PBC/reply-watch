@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/tauri-apps/tauri/issues/16726",
+ "repo": "tauri-apps/tauri",
+ "number": 16726,
+ "title": "[v3][CEF] Allow the macOS bundler to use the application's renderer executable",
+ "state": "open",
+ "author": "Sergey-Chernyshev",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "FabianLars"
+  },
+  {
+   "name": "scope: cef",
+   "by": "FabianLars"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the problem\n\nOn macOS, the CEF bundler compiles its standalone renderer helper from the source embedded in tauri-bundler. An application that links a customized tauri-runtime-cef can therefore build and launch successfully while its renderer runs a different implementation from the one selected by the application. This affects applications that own their renderer setup, for example to install an application-specific document-start binding. [Helper build introduced in tauri-apps/tauri#15981](https://github.com/tauri-apps/tauri/pull/15981)\n\n### Reproduce\n\n1. On Apple Silicon with macOS 15, use tauri-cli 3.0.0-alpha.6, tauri 3.0.0-alpha.6, tauri-runtime-cef 3.0.0-alpha.7 and the matching CEF distribution (154.0.34).\n2. In a minimal CEF app, annotate `main` with `#[tauri_runtime_cef::cef_entry_point]`. Use a local patch of tauri-runtime-cef that writes an inert marker such as `eprintln!(\"app renderer hook\")` from its render process handler's `on_context_created`.\n3. Run `cargo tauri build --bundles app`. Launch the executable from inside the signed bundle and load an ordinary HTML page. The build log reports a separate CEF helper build. The renderer is launched from the generated helper app and the application-specific marker is absent.\n\n### Proposed change\n\nProvide an explicit macOS CEF helper mode that uses the already-built, target-matched application executable for the generated helper bundles. The app opts in when its entry point handles `--type=...` through `cef_entry_point`. Keep the existing helper locations, Info.plists, sandbox startup and nested signing order. The standalone helper remains the default.\n\nA bundle test can check that the renderer marker is emitted once a document loads with this option and that `codesign --verify --deep --strict` accepts the result.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:45Z"
+}

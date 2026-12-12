@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/tauri-apps/tauri/issues/16742",
+ "repo": "tauri-apps/tauri",
+ "number": 16742,
+ "title": "[feat] Add --env-file option to tauri build/dev/bundle",
+ "state": "open",
+ "author": "LilaccFlowerr",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "LilaccFlowerr"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the problem\n\n### Describe the problem\n\nSigning and notarizing macOS builds locally needs a bunch of env vars\n(`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,\nor the `APPLE_API_*` set). Right now I have to keep them in a `.env` file\nand remember to `source` it (or wrap the command with dotenv-cli) before\nevery `tauri build`.\n\n#16380 adds `tauri signer ... --env-file <PATH>`, which *writes* these values\nto a dotenv file — but nothing in the CLI reads that file back, so the flow\nstill ends with a manual `source`.\n\n### Describe the solution you'd like\n\nAn explicit `--env-file <PATH>` flag on `tauri build`, `tauri dev` and\n`tauri bundle` (and possibly the mobile build commands) that loads the file\nbefore anything else runs, so the bundler/signing code picks the values up:\n\n    tauri build --env-file .env.signing\n\n- Explicit only: no automatic `.env` loading, so nothing is picked up by surprise.\n- Variables already set in the environment take precedence over the file.\n- Implementation would be small, e.g. `dotenvy::from_path` at the start of\n  the command in `crates/tauri-cli`. \n\n### Alternatives considered\n\n`source .env` / `dotenv-cli` / `direnv` work, but need extra tooling or shell\ntricks (not portable to Windows), and don't help `cargo tauri` users without npm.\n\n### Additional context\n\nWould complement the `signer --env-file` output from #16380.\nI'd be happy to open a PR for this if it's something you'd accept.",
+ "comments": [
+  {
+   "author": "getexord",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Simple workaround (without `dotenv-cli` install/ephemeral shell session pollution) that can be used to limit scope of .env vars to one build or use OS keychain at build time for pull secrets:\n\n1. Use a one-liner subshell / script to export vars in child process scope only (e.g. on macOS/Linux: \"set -a && source ~/.secrets/tauri.env && set +a && cargo tauri build\" or on powershell: parse lines only for child process scope \"Process\" and clear it in \"finally {\"). Wrapp `tauri build` inside it.\n2. Don't use <repo>/.env but put creds file elsewhere, e.g. ~/.secrets/... so that neither bundlers or Vite VITE_* glob loaders or AI code bots in your workspace gobble up sign keys in context/build output.\n\nWe've faced similar secrets scope limitations when we build Exord v0.10 (W11 desktop overlay in Rust/tauri2 AGPL-3.0). We just keep keys in OS keyring and don't read any .env* files on disk.\nhttps://github.com/getexord/exord"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:44Z"
+}

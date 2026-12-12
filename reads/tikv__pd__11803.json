@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/tikv/pd/issues/11803",
+ "repo": "tikv/pd",
+ "number": 11803,
+ "title": "gc: PD retains safe-point cache entries after keyspaces leave ENABLED",
+ "state": "open",
+ "author": "wfxr",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "type/enhancement",
+   "by": "ti-chi-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\n### What did you do?\n\nI reviewed the PD-side GC state cache lifecycle for Starter v2 clusters with frequent keyspace creation and retirement. The following sequence exercises the retention path on a NextGen PD leader:\n\n1. Create a keyspace and advance its transaction safe point successfully so that it enters `gcStateCache`.\n2. Keep a `WatchGCStates` subscription open and transition the keyspace from `ENABLED` to `DISABLED`.\n3. Check the PD leader's `gcStateCache` after the stream emits `Removed`. Repeat with fresh keyspace IDs in the same leadership term, without polling `GetAllKeyspacesGCStates`.\n\n### What did you expect to see?\n\nPD should evict its cached safe points when the enabled-keyspace index reports that a keyspace has left `ENABLED`. This reclaims entries during routine Starter v2 keyspace churn without depending on a full-state poll or a leadership change.\n\n#### Best-effort cleanup\n\nAn index reload after a metadata watch failure can miss removals, and an in-flight GC operation can repopulate an evicted entry. Those entries may remain until a later cleanup. Reusing the existing removal callback covers normal retirement with one cache deletion per reported keyspace. Reconciling the cache after index reloads and coordinating cache fills with metadata changes would add work and synchronization to reclaim those residual entries. [Implementation and trade-offs](https://github.com/tikv/pd/pull/11804)\n\n### What did you see instead?\n\nWhen the metadata watch sees a keyspace leave `ENABLED`, PD removes it from the enabled-keyspace index and sends `Removed` to subscribers. The callback leaves the entry in PD's local `gcStateCache`. [Removal callback](https://github.com/tikv/pd/blob/b9c128fb98bdfe27e00d7be9e579e4e0e0f2b42d/pkg/gc/gc_state_watcher.go#L488-L499) · [Related PR #11508](https://github.com/tikv/pd/pull/11508)\n\nA successful `GetAllKeyspacesGCStates` scan with `exclude_gc_barriers=true` prunes inactive entries. A watch-only workload does not trigger that scan, so entries for retired keyspaces can accumulate throughout a leadership term even when the active keyspace count stays flat. [Cache pruning](https://github.com/tikv/pd/blob/b9c128fb98bdfe27e00d7be9e579e4e0e0f2b42d/pkg/gc/gc_state_manager.go#L1172-L1213)\n\n### What version of PD are you using (`pd-server -V`)?\n\nIdentified by source review at [`b9c128fb9`](https://github.com/tikv/pd/commit/b9c128fb98bdfe27e00d7be9e579e4e0e0f2b42d). Production memory growth has not been measured.\n",
+ "comments": [
+  {
+   "author": "wfxr",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "/type enhancement"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/tikv/pd/pull/11804",
+   "title": "gc: evict cached safe points when keyspaces leave ENABLED",
+   "state": "open",
+   "author": "wfxr",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/tikv/pd/pull/11817",
+   "title": "gc: make full GC safe point cache warmup optional",
+   "state": "closed",
+   "author": "wfxr",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:47Z"
+}

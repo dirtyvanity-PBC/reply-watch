@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/tauri-apps/tauri/issues/16687",
+ "repo": "tauri-apps/tauri",
+ "number": 16687,
+ "title": "[feat] Add a `tauri signer verify` command",
+ "state": "open",
+ "author": "SnowCait",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "SnowCait"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the problem\n\nTauri CLI provides `signer generate` and `signer sign`, but no command to verify signatures.\n\nIn CI/CD, public and private keys are managed separately. Accidentally using another application's private key or updating only one of the keys can cause a mismatch. Since Tauri only warns about key mismatches during builds, unusable updates may still be published.\n\nVerifying updater artifacts before publication currently requires an external tool and Base64-decoding the public key and signature.\n\n### Describe the solution you'd like\n\nAdd a `tauri signer verify` command that verifies a file against its signature using a public key.\n\nThe command should accept public keys and signatures in Tauri's existing format and return a non-zero exit code if verification fails, allowing release workflows to stop before publishing invalid updater artifacts.\n\n### Alternatives considered\n\nUse Minisign or rsign2 after Base64-decoding the public key and signature, as described in #4023.\n\nWhile this works, a built-in command would eliminate the need for an external tool and manual decoding.\n\n### Additional context\n\nRelated issues: #4023, #10488.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:45Z"
+}

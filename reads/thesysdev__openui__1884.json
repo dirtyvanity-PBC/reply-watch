@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/thesysdev/openui/issues/1884",
+ "repo": "thesysdev/openui",
+ "number": 1884,
+ "title": "swift-lang: a way to export child slots as `anyOf` the library's components, like a react-lang `z.lazy(() => z.union(refs))` slot",
+ "state": "open",
+ "author": "andreiverdes",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem?**\n\nThe spec 1.0 conformance library types `Stack.children` as `any[]` in the signature, with `items: anyOf` all its\ncomponents' `$ref`s in the schema. react-lang writes that from `z.lazy(() => z.union(refs))`, and the parser then\nreports text or data in the slot as `type-mismatch`.\n\nA Swift library can read that spec, but its typed API can't write it.\n- `OpenUIChild`, `OpenUIChildren` and an `OpenUIEntry` field export `{}`.\n- An `@OpenUIModel` enum of components exports `anyOf`, but its signature prints every name (`A | B | C`) instead of\n  `any`.\n\nSo a Swift library can't match its web twin's spec, and `checkSpec` against it fails.\n\n**Describe the solution you'd like**\n\nThe capability: a child slot that exports `anyOf` the library's registered components and prints `any`. We're open on\nthe API.\n\nOne shape, on our fork as a proposal:\nhttps://github.com/horizon-loop/openui/tree/feat/any-component-child-slots\n- `OpenUILibrary(…, childrenAreComponents: true)` writes every child slot as `anyOf` the components, in library order.\n- Off by default, so existing specs are byte-for-byte unchanged.\n- It adds an `OpenUIPropType.anyComponent` case. That is source-breaking only for code that switches over the enum\n  exhaustively.\n\n**Describe alternatives you've considered**\n\n- **Per-slot type** (`OpenUIChild<AnyComponent>`): finer-grained, but more public types.\n- **Enum of components:** works today, but the signature lists every name.\n- **`Node = z.any()` on the web side,** as OpenUI's own library does. This gives parity with no change, but loses the\n  parser's check that a slot holds a component.\n- The flag is library-wide, so it can't mix component-only and `any` slots as the web can.\n\n**Additional context**\n\n- Kotlin's `openui-compose` has the same gap; the branch is Swift-only.\n- Impact: HorizonUI's web library has 17 such slots in 14 components.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:47Z"
+}
