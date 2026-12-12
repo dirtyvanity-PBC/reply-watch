@@ -428,16 +428,21 @@ def collect(fetch=gh_graphql, now=None, rest=gh_rest, old=None):
     return {"generated": iso(now), "query": QUERY_TERMS, "open": len(items), "graphql_cost": cost, "items": items}
 
 
+FRESH_MIN = 10
+
+
 def write_if_changed(sweep, out):
     """Write unless only `generated`/`graphql_cost` would change (keeps the state branch from a commit per run),
-    but always rewrite once a day so quiet-day counts stay current."""
+    but rewrite once `generated` is FRESH_MIN old: the public page's "Checked" time is this stamp, and skipping it
+    left "Checked 9:26 PM" on the page at 10:00 PM after a run at 9:52 found nothing new (forge 242, 2026-12-12)."""
     out = pathlib.Path(out)
     if out.exists():
         try:
             old = json.loads(out.read_text())
             same = {k: v for k, v in old.items() if k not in ("generated", "graphql_cost")} == \
                    {k: v for k, v in sweep.items() if k not in ("generated", "graphql_cost")}
-            if same and (old.get("generated") or "")[:10] == sweep["generated"][:10]:
+            age = (parse_time(sweep["generated"]) - parse_time(old["generated"])).total_seconds() / 60
+            if same and age < FRESH_MIN:
                 return False
         except ValueError:
             pass
