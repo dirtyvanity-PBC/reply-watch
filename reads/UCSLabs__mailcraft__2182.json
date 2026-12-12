@@ -1,0 +1,136 @@
+{
+ "url": "https://github.com/UCSLabs/mailcraft/issues/2182",
+ "repo": "UCSLabs/mailcraft",
+ "number": 2182,
+ "title": "Test a_read_of_many_names_in_other_letters_respells_many_items_in_one_pass fails on a busy machine (2 s limit)",
+ "state": "open",
+ "author": "SetsuaD",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "benandez"
+  }
+ ],
+ "assignees": [],
+ "body": "`crates/engine/src/cmd/categories_remote_tests.rs:2334` asserts that one `read` respelling 20,000 items takes under 2 s (`assert!(took.as_millis() < 2000, ...)`). On a machine busy with other work, it fails even though nothing is wrong:\n\n| Where | Load average | `read` took |\n|---|---|---|\n| Full `cargo xtask ci`, 24 shared cores | ~30 | 2.2 s |\n| Same machine, three earlier full runs (2026-11-19) | higher | 2.15 s, 3.89 s, 2.23 s |\n| The test run alone | low | 0.6–0.9 s |\n| Full `cargo xtask ci` on a quiet 24-vCPU VM | ~4 | passes |\n\nThe comment above the test says the old per-category search took about 7 s, and the lookup about 0.2 s. A debug build that shares its cores with the rest of the suite can be several times slower than that, so a fixed 2 s limit flakes long before the 7 s regression it guards against comes back.\n\nOne way to keep the guard and drop the noise: raise the limit to about 5 s, which still fails on the 7 s search. I'm happy to send that as a PR, or another approach if you'd rather time it differently.\n\nI saw this while gating #2153–#2156 and #2165 locally. Upstream CI hasn't failed on it for those yet.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n",
+ "comments": [
+  {
+   "author": "benandez",
+   "assoc": "MEMBER",
+   "date": "2026-12-01",
+   "body": "A pull request raising the limit to about 5 s is welcome."
+  },
+  {
+   "author": "M1sterMo",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "@SetsuaD you offered to send this; I have the 5 s change ready (test-only, with the reason in the test's comment). OK if I open the PR?"
+  },
+  {
+   "author": "SetsuaD",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "@M1sterMo Yes, please go ahead, and thanks for picking it up.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Proddyt-Labs/mail-labs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Darkaxt/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 117,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "E-T-I-Srl-Terni/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kojalytics/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaydayAlaska/mailcraft-mac-reskin",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "apps/mailcraft/src/file_dialogs.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/i18n/po/cs.po",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/he.po",
+    "crates/i18n/po/hu.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/ja.po",
+    "crates/i18n/po/ka.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/pl.po",
+    "crates/i18n/po/pt_BR.po",
+    "crates/i18n/po/pt_PT.po",
+    "crates/i18n/po/ro.po",
+    "crates/i18n/po/sl.po",
+    "crates/i18n/po/tr.po",
+    "crates/i18n/po/zh_CN.po",
+    "crates/ui-egui/examples/ui_shot.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/compose.rs",
+    "crates/ui-egui/src/compose_window.rs",
+    "crates/ui-egui/src/dates.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/icons.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/mac.rs",
+    "crates/ui-egui/src/mac_tests.rs",
+    "crates/ui-egui/src/mail_view.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/personal.rs",
+    "crates/ui-egui/src/personal_tests.rs",
+    "crates/ui-egui/src/reading.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/theme.rs",
+    "crates/ui-egui/src/widgets.rs",
+    "docs/log.d/ROADMAP/progress/mac-interface.md",
+    "docs/log.d/ROADMAP/progress/mac-reference-layout.md",
+    "packaging/release-notes.d/new/mac-interface.md",
+    "packaging/release-notes.d/new/mac-reference-layout.md"
+   ]
+  },
+  {
+   "fork": "OpenW4/SigmaMail",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:09Z"
+}

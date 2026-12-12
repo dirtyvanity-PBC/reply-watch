@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/Tencent/teamai-cli/issues/2374",
+ "repo": "Tencent/teamai-cli",
+ "number": 2374,
+ "title": "[bug] hooks inject leaves duplicate, unowned team-hook entries after a command template change",
+ "state": "open",
+ "author": "chengbot-ai",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Walternater"
+  }
+ ],
+ "assignees": [],
+ "body": "## Environment\n\n- teamai-cli 0.31.0\n- macOS (darwin), Node 24\n- Claude Code, user-scope install (`~/.claude/settings.json`)\n- Team hooks defined in a team repo's `hooks/hooks.yaml` and injected with `teamai hooks inject`\n\n## What happens\n\nAfter a team hook's command template changed, `teamai hooks inject` leaves the previous entry in `~/.claude/settings.json` and appends the new one. Both entries run the same script on every event. In our case a `SessionStart` context block was injected twice into every session, `UserPromptSubmit` ran the tracker twice, and `SubagentStart` injected the ruleset twice into every subagent.\n\nThe leftover entries have no `description` (so no `[teamai...]` marker) and do not contain any command from `TEAMAI_COMMAND_MARKERS`. They are treated as user-owned entries and are never removed or adopted, even though they were written by an older teamai install / mirrored config for the same team hook.\n\n## Why\n\n`reconcileClaudeFormat` decides ownership with `isBuiltinClaudeEntry`:\n\n- `description.startsWith(TEAMAI_HOOK_DESCRIPTION_PREFIX)` (e.g. `[teamai:hook:...]`), or\n- `command.includes(marker)` for `TEAMAI_COMMAND_MARKERS` (`teamai hook-dispatch`, `teamai pull`, ...).\n\nAn unmarked entry that runs a team-hook script directly satisfies neither, so it goes into `untouched` and survives every inject.\n\nThere is a mechanism for unrecorded entries (`judgeUnrecordedTeamEntries`) that could compare an existing entry against historical renders from `teamHookHistory`, but it returns early for the affected case:\n\n```js\nif (!opts.teamHookHistory || format4 === \"claude\" && !opts.teamOnly && !opts.teamHookProjectRoot) return result;\n```\n\nSo a user-scope Claude install never adopts or cleans such entries. Even when it runs, the loop also skips entries without a `[teamai:hook:<id>]` description (`if (format4 === \"claude\" && marker === null) continue;`).\n\n## Reproduce\n\n1. In `~/.claude/settings.json`, add an unmarked entry that runs a team hook script in a way that matches a team hook definition but has no `[teamai...]` description, for example an entry copied from another machine or written by an older installer:\n\n   ```json\n   {\n     \"hooks\": {\n       \"SessionStart\": [\n         {\n           \"matcher\": \"*\",\n           \"hooks\": [\n             { \"type\": \"command\", \"command\": \"sh -c '... exec node .../my-team-hook.js'\", \"timeout\": 15 }\n           ]\n         }\n       ]\n     }\n   }\n   ```\n\n2. Change that hook's command in the team repo (e.g. add a fallback path) and run `teamai hooks inject` (or `teamai pull`).\n\n3. The old group stays in the array and the new one is appended. The hook fires twice per event. `teamai hooks list` still shows the hook once, because it reads the team definitions, not the actual duplicates.\n\nRunning `teamai hooks inject` again is idempotent only with respect to the new entry; the orphan stays forever. Removing it manually is the only workaround we found.\n\n## Suggested fix\n\nExtend adoption/cleanup to the user-scope Claude case:\n\n- Let `judgeUnrecordedTeamEntries` run for `format === \"claude\"` even without `teamOnly` / `teamHookProjectRoot`, and match unmarked entries against historical renders from `teamHookHistory` (`sameAnyVersion` already exists for this), so an entry that matches a previous render of a known team hook is adopted and then replaced/removed by the normal reconcile; or\n- Add a one-time sweep in `reconcileClaudeFormat` for unmarked entries whose command equals a historical render of a current team hook.\n\nEither way, `hooks inject` should end with exactly one entry per (event, team hook) after a command-template change, including entries written before the `[teamai:hook:...]` description convention existed.\n\n## Expected behavior\n\n`teamai hooks inject` is idempotent across team-hook command changes: stale entries produced by an earlier version of the same team hook are replaced, not duplicated.\n",
+ "comments": [
+  {
+   "author": "Walternater",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "## Triage\n\n**Kind:** bug · **Label applied:** `bug`\n\n**Report completeness:** complete. It gives the version (0.31.0), platform (macOS/darwin, Node 24), install scope (user-scope Claude Code), the team-hook setup, the exact ownership predicates involved (`isBuiltinClaudeEntry`, `TEAMAI_HOOK_DESCRIPTION_PREFIX`, `TEAMAI_COMMAND_MARKERS`), the early return that skips unrecorded-entry adoption, a minimal reproduction, expected vs actual, and two concrete fixes. Nothing further needs asking.\n\n**Suspected duplicate:** none found. Other open `hooks inject` reports cover different defects: #2258 (the Pi extension source written into OMP's hook file), #2259 (a stale tool home from `PI_CODING_AGENT_DIR` persisted by `init`), #2371 (CodeBuddy hooks skipped on Windows with Git for Windows in a custom path), #1273 (WorkBuddy hook location). None is about duplicate entries surviving a command-template change.\n\n**Maintainer note:** the two conditions quoted in the report also mean the gap is persistent rather than transient — an entry with no `[teamai:hook:<id>]` description is classified as user-owned on every subsequent `inject`, so the only user-visible signal is the hook firing twice while `teamai hooks list` still shows it once. It would be worth checking whether the same blind spot applies to the Codex and Pi hook formats, where entries are identified by different means than the Claude description prefix.\n\n_Triaged as an automated assistant; asked by Walternater via GitHub 议题分诊._\n"
+  },
+  {
+   "author": "gouyu-hou",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "I’m working on this. I can reproduce the old and new Claude entries coexisting after the command changes. I’m testing the migration against the full entry, including its matcher and timeout, so a member’s customized copy is preserved."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/Tencent/teamai-cli/pull/2376",
+   "title": "fix(hooks): replace legacy team entries in Claude user settings",
+   "state": "open",
+   "author": "gouyu-hou",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "gouyu-hou"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:07Z"
+}

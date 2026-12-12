@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/TencentBlueKing/bk-ci/issues/14011",
+ "repo": "TencentBlueKing/bk-ci",
+ "number": 14011,
+ "title": "bug: 通过 OpenAPI 更新模板编排会重置模板基础设置（标签 / 并发配置等）",
+ "state": "open",
+ "author": "fcfang123",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "fcfang123"
+  }
+ ],
+ "assignees": [],
+ "body": "### 问题描述\n\n通过 API 网关 `PUT /v4/apigw-user/projects/{projectId}/templates`（operationId: `v4_user_template_update`）更新模板编排后，模板「基础配置」里的标签、并发设置（最大可并发数、排队超时时间）、自定义构建号格式、流水线变量超长策略、取消构建策略等会被重置为默认值。用户反馈每次更新编排都会发生。\n\n该接口的入参只有 `templateId`、`versionName` 和 `template: Model`（编排模型），没有 setting 相关字段，也没有「保留设置」开关，调用侧无法规避。\n\n### 原因分析\n\n调用链：`ApigwTemplateResourceV4Impl.updateTemplate` → `UserPTemplateResourceImpl.updateTemplate` → `PipelineTemplateCompatibilityAdapter.updateTemplate`。\n\n`src/backend/ci/core/process/biz-process/.../template/v2/PipelineTemplateCompatibilityAdapter.kt` 构造 `PipelineTemplateCompatibilityCreateReq` 时，`setting` 是一个全新的 `PipelineSetting` 对象，只填了 7 个字段，其余全部取默认值，没有读取模板当前生效的 setting：\n\n```kotlin\nval request = PipelineTemplateCompatibilityCreateReq(\n    model = template,\n    setting = PipelineSetting(\n        projectId = projectId,\n        pipelineId = templateId,\n        pipelineName = templateInfo.name,\n        desc = template.desc ?: \"\",\n        pipelineAsCodeSettings = null,\n        creator = userId,\n        updater = userId\n    ),\n    v1VersionName = versionName, ...\n)\n```\n\n这份 setting 经 `PipelineTemplateCompatibilityCreateReqConverter`（transfer 原样透传）→ `PipelineTemplateReleaseCreateHandler.createReleaseVersion` → `PipelineTemplatePersistenceService.createReleaseVersion` 落成新的 setting 版本，并更新 `releasedSettingVersion`。此外 `PTemplateViewGroupVersionPostProcessor.postProcessAfterVersionCreate` 在 `isCreateReleaseVersion()` 时用其中的空 `labels` 调用 `pipelineGroupService.updatePipelineLabel(...)`，代码上会清空标签分组关系。\n\n被重置成的默认值（`common-pipeline/.../utils/Constants.kt`、`PipelineSetting.kt`）：`maxConRunningQueueSize=200`、`waitQueueTimeMinute=10`、`maxQueueSize=10`、`runLockType=SINGLE_LOCK`、`labels=emptyList()`、`buildNumRule=null`、`failIfVariableInvalid=false`、`buildCancelPolicy=EXECUTE_PERMISSION`。\n\n`TemplateFacadeService.updateTemplate` 中也存在同样的 `setting = PipelineSetting(...)` 构造，建议一并排查。\n\n### 修复方案\n\n在兼容适配器的更新链路中读取当前生效 setting，而不是构造默认对象。例如注入 `PipelineTemplateSettingService`，用 `getWithLabels(userId, projectId, templateId, templateInfo.releasedSettingVersion)` 取回当前配置后 `copy(desc = template.desc ?: \"\", updater = userId)` 传入 `PipelineTemplateCompatibilityCreateReq`，保留标签 / 并发 / 构建号 / 取消策略；注意 `pipelineName` 仍以 `templateInfo.name` 为准，避免被 Model 中的旧名称覆盖。同时检查 `TemplateFacadeService` 的同款构造。\n\n### 预期效果\n\n更新模板编排只产生编排版本变更，模板基础配置与标签保持不变。\n\n### 补充说明\n\n- 影响范围：V2 版本化模板，所有走 `v4_user_template_update`（用户态 / 应用态）更新编排的调用方。\n- 代码定位基于当前 master。\n- 临时规避：更新后用模板设置接口回填 setting，或改走 v2 `saveDraft`（`PipelineTemplateDraftSaveReq` 支持携带 `templateSetting`）+ `releaseDraftVersion` 绕开兼容适配器；两者都会额外产生一次 setting 版本 / 实例同步。",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:08Z"
+}
