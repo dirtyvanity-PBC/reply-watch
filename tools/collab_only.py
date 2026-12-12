@@ -198,7 +198,7 @@ REPLIES_FILE = ROOT / "tracking" / "human-replies.txt"
 # reads "a human reviews" as met, so these are looked for apart from AI_BAN. Our diffs are read by Claude and Fable,
 # not John, so they bar a repo (verdict HUMAN-REQUIRED) unless John does that step there and it is listed in
 # tracking/human-replies.txt, the same list as the human-answers rule.
-_EVERY_LINE = r"(?:every|each|all(?: of the)?) (?:single )?(?:lines?|changes?)(?: of (?:the )?code)?"
+_EVERY_LINE = r"(?:every|each|all(?: of the)?) (?:single |changed |modified )?(?:lines?|changes?)(?: of (?:the )?code)?"
 HUMAN_AUTHOR = re.compile(
     r"\ba (?:human|person) (?:must|needs? to|has to|should|is required to)\b[^.]{0,40}?\b(?:read|review|understand)"
     rf"\w*\b[^.]{{0,60}}?\b{_EVERY_LINE}"
@@ -212,7 +212,15 @@ HUMAN_AUTHOR = re.compile(
     r"posts?|messages?|reviews?)\b"
     r"|\b(?:each|every|all|any) (?:\w+ )?(?:comments?|repl(?:y|ies)|push(?:es)?|posts?|messages?)\b[^.]{0,60}?\bmust be "
     r"(?:\w+ (?:and )?){0,2}?approved by (?:a |the )?(?:humans?|person|people|operator|maintainer)\b"
-    r"|\bdo not (?:act on|comment on|reply to|push to) (?:a |any )?(?:pull requests?|prs?|issues?)(?: or (?:issues?|pull requests?|prs?))? unattended\b",
+    r"|\bdo not (?:act on|comment on|reply to|push to) (?:a |any )?(?:pull requests?|prs?|issues?)(?: or (?:issues?|pull requests?|prs?))? unattended\b"
+    # "The human submitter must understand and defend the change end-to-end, review every changed line" (vllm AGENTS.md,
+    # peft .ai/AGENTS.md, 12-12): the human named by role rather than "a human".
+    rf"|\b(?:the |a )?(?:human|submitting human|human (?:submitter|contributor|author)|submitter)\b[^.]{{0,20}}?\b(?:must|has to|needs? to|"
+    rf"is responsible for)\b[^.]{{0,80}}?\b(?:review|read|understand)\w*\b[^.]{{0,40}}?\b{_EVERY_LINE}"
+    # "Ask the user for confirmation before each of these actions: git commit, git push, gh pr create, gh pr comment"
+    # (llama.cpp AGENTS.md, 12-12): John would have to approve every write.
+    r"|\bask (?:the |your )?(?:user|human|operator|person) (?:for )?(?:confirmation|approval|permission) before (?:each|every|any)\b"
+    r"[^.]{0,120}?\b(?:push|commit|pr create|pr comment|issue comment|comment)",
     re.I)
 # "Only a human may sign off" rules (Nextcloud's AI policy, 2026-12-11): agents must not add Signed-off-by, because only
 # a person can certify the DCO. Our commits are made by the agent, so these bar a repo unless John signs off there himself
@@ -232,6 +240,8 @@ POLICY_LINK = re.compile(r"\[([^\]\n]{0,200})\]\(<?([^)\s>]{1,500})>?\)|^[ \t]{0
                          re.M)  # bounded: a 400 KB file of newlines took 117 s with unbounded classes (Fable, 12-11)
 POLICY_WORDS = re.compile(r"(?:\b(?:ai|llm)s?[-_ ]?(?:usage[-_ ]?)?polic|ai_policy|llm[-_]usage)", re.I)
 MAX_LINKS = 3
+# A file that is only a pointer to another one (".ai/AGENTS.md", "@AGENTS.md"): read the file it names.
+POINTER = re.compile(r"@?((?:[\w-]+/|\.[\w-]+/)*[\w.-]+\.md)")
 # An org's policy in its <org>/.github repo binds every repo in the org (nextcloud/.github AI_POLICY.md, 12-11: the
 # gate passed nextcloud/serverinfo, whose own files don't restate it). Read after the repo's own files.
 ORG_PATHS = ("AI_POLICY.md", ".github/AI_POLICY.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md",
@@ -358,6 +368,12 @@ def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
         found = bar(text, where)
         if found:
             return found
+        pointer = POINTER.fullmatch((text or "").strip())  # peft AGENTS.md is just ".ai/AGENTS.md" (12-12)
+        if pointer:
+            rel = posixpath.normpath(posixpath.join(posixpath.dirname(p), pointer.group(1)))
+            url = f"https://raw.githubusercontent.com/{where_repo}/HEAD/{rel}"
+            if not rel.startswith("..") and url not in links and rel not in AI_PATHS:
+                links.insert(0, url)
         links += [u for u in policy_links(where_repo, p, text) if u not in links]
     for url in links[:MAX_LINKS]:
         found = bar(get(url), f"links an AI policy ({url}) that")
