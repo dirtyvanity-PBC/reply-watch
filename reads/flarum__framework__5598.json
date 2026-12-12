@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/flarum/framework/issues/5598",
+ "repo": "flarum/framework",
+ "number": 5598,
+ "title": "Image uploads report success when the file couldn't be written",
+ "state": "open",
+ "author": "imorland",
+ "assoc": "MEMBER",
+ "created": "2026-11-24",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "imorland"
+  }
+ ],
+ "assignees": [],
+ "body": "### Current Behavior\n\nWhen the assets disk can't write a file, uploading a logo, favicon or app icon still succeeds. The API returns 200 and the setting is saved with the new file name. The file doesn't exist, so the forum links a broken image. Nothing is logged.\n\nThe asset disks don't set Flysystem's `throw` option, so `put()` returns `false` on a failed write instead of throwing. The callers save the setting without checking that result:\n- `Api\\Controller\\UploadImageController`, for the logo and its siblings: `put()`, then `$settings->set()`.\n- `Forum\\Branding\\StoredFiles::replace()` and `replaceSet()`, used for the app icon and the files drawn from it.\n\n### Steps to Reproduce\n\n1. Make `public/assets` read-only for the PHP user (`chmod 555 public/assets`).\n2. As an admin, upload a logo under Appearance, or `POST /api/logo` with a `logo` file.\n3. The request returns 200 and `logoUrl` points to a new file, for example `assets/logo-im7k9qrt.webp`.\n4. That file doesn't exist and its URL returns 404. `logo_path` names it anyway.\n\n### Expected Behavior\n\nThe upload fails with an error the admin sees. The setting, and the file it pointed to before, stay unchanged.\n\n### Environment\n\n- Flarum 2.x-dev (2.1.0-beta.1), PHP 8.5, local assets disk.\n- 2.0.2's `UploadImageController` has the same pattern. That's from reading its code; I haven't run it.\n\n### Possible Solution\n\nCheck `put()`'s result in `StoredFiles` and `UploadImageController`, and throw when it fails. Only change the setting once the write succeeded, and remove any files already written in a set that fails partway. Setting `throw => true` on the asset disks would also fix it, but that changes behaviour for every extension that writes to those disks.\n",
+ "comments": [
+  {
+   "author": "Sharawey74",
+   "assoc": "NONE",
+   "date": "2026-11-29",
+   "body": "Hi @imorland, I'd like to take this. I'll open a PR with tests."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "Sharawey74"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:34Z"
+}

@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/frangoteam/FUXA/issues/2772",
+ "repo": "frangoteam/FUXA",
+ "number": 2772,
+ "title": "Home view renders wrong/blank view when a nameless view exists (find(name === undefined) false-match)",
+ "state": "open",
+ "author": "jingshui127",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "unocelli"
+  },
+  {
+   "name": "fixed",
+   "by": "unocelli"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug description\n\nIn `client/src/app/home/home.component.ts`, `loadHmi()`:\n\n```ts\nlet startView = this.hmi.views.find(x => x.name === this.route.snapshot.queryParamMap.get('viewName')?.trim());\nif (startView) {\n    viewToShow = startView;\n}\n```\n\nWhen the URL has **no** `viewName` query param (e.g. the root path `/`), `queryParamMap.get('viewName')` returns `null`, so `null?.trim()` is `undefined`. The `find` then becomes:\n\n```ts\nthis.hmi.views.find(x => x.name === undefined)\n```\n\nwhich matches **any view that has no `name` field** (e.g. an empty/corrupted view `{ \"id\": \"...\" }`). That view silently overrides the correctly-resolved `layout.start` view, and the home page renders blank — the console shows `View '...' has no SVG content. Render skipped.`\n\n### Reproduction\n\n1. Have a project whose `views` array contains a view with only an `id` and no `name` (e.g. `{\"id\":\"NOPE_TEST\"}`). This can happen because `setView()` in `server/runtime/project/index.js` does not validate `name` and simply does `data.hmi.views.push(view)` for any non-duplicate id.\n2. Open the client root URL **without** a `viewName` query param.\n3. The home view renders that nameless view instead of `layout.start` → blank screen.\n\nClicking a navigation item works fine (it loads by `id`), which is why the symptom is \"root page blank, but nav items work\".\n\n### Root cause\n\nThe `viewName` lookup runs unconditionally. When the param is absent it degenerates into `find(x => x.name === undefined)`, a false match against nameless views.\n\n### Suggested fix\n\nOnly perform the name lookup when the parameter is actually present and non-empty:\n\n```ts\nconst viewName = this.route.snapshot.queryParamMap.get('viewName')?.trim();\nlet startView = viewName ? this.hmi.views.find(x => x.name === viewName) : null;\nif (startView) {\n    viewToShow = startView;\n}\n```\n\nNote: the sibling logic in the login/`onGoToPage` handler already uses the safer `queryView || projectStart` pattern, so this is only about `loadHmi()`.\n\n### Environment\n\n- Observed on FUXA `1.3.6-2918`.\n- The same code is still present on `master` (`home.component.ts`, the `loadHmi()` method).\n",
+ "comments": [
+  {
+   "author": "unocelli",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "Hi @jingshui127 Thanks for the report and suggestions"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "65321898303f8ab0d167de30ffbe61e77810091e",
+   "repo": "frangoteam/FUXA",
+   "by": "unocelli",
+   "date": "2026-11-17"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:34Z"
+}

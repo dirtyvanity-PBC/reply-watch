@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/flameshot-org/flameshot/issues/5058",
+ "repo": "flameshot-org/flameshot",
+ "number": 5058,
+ "title": "[Feature Request] Automatically select active monitor based on mouse cursor position on Wayland",
+ "state": "open",
+ "author": "fredsco",
+ "assoc": "NONE",
+ "created": "2026-11-15",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "Enhancement",
+   "by": "fredsco"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\n### Feature Description\nOn multi-monitor setups running Ubuntu Wayland, launching `flameshot gui` currently prompts the user to manually choose which monitor to capture before allowing region selection. \n\nRequest: an option (either a CLI flag like `--active-monitor` / `--cursor` or a configuration toggle) that automatically detects which monitor the mouse cursor is currently on and immediately opens the capture overlay on that specific screen.\n\n### Environment\n* **OS:** Ubuntu (e.g., 24.04 / 25.10 / 26.04)\n* **Desktop Environment / Compositor:** GNOME (Wayland)\n* **Flameshot Version:**  Flameshot v14.0.0 (Debian-14.0.0-4)\nCompiled with Qt 6.10.2\n* **Installation Type:** apt\n",
+ "comments": [
+  {
+   "author": "m4ush3r",
+   "assoc": "NONE",
+   "date": "2026-11-15",
+   "body": "Same here, recently updated my distro to 26.04.1 LTS and now on my 2nd monitor shows my first screen and doesnt allow me to select monitor or so\n\n<img width=\"5973\" height=\"1350\" alt=\"Pasted image\" src=\"https://github.com/user-attachments/assets/50d35194-3e31-44d4-9005-a8ddb7399d06\" />"
+  },
+  {
+   "author": "tigregalis",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "Related: https://github.com/flameshot-org/flameshot/issues/4894 https://github.com/flameshot-org/flameshot/pull/4875"
+  },
+  {
+   "author": "m4ush3r",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "Data point for anyone who wants the v13 \"one canvas across all monitors\" behaviour on GNOME Wayland:\n\nFlameshot 13.3 (Ubuntu apt package) opened the capture on one monitor only, showing the wrong content, when run as a native Wayland client (QT_QPA_PLATFORM=wayland, as the Wayland help page suggests). Running both the daemon and the trigger under XWayland (QT_QPA_PLATFORM=xcb) gives a single capture window spanning all monitors (4480x1200 at 0,0 on a 1920x1200 + 2560x1080 layout) and it works as before.\n\nCaveat: all monitors must use the same scale. With mixed scaling (133% + 100%) the portal image is rendered at the higher scale and the crop is offset, which matches why v14 moved to per-monitor capture.\n\nProblem solved, thanks guys."
+  },
+  {
+   "author": "mmahmoudian",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "This is implemented in #4965. Let's wait for #4875 or #4965 to be merged."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/flameshot-org/flameshot/pull/4965",
+   "title": "Multi-display capture that follows the mouse cursor (Wayland, Windows)",
+   "state": "open",
+   "author": "panpuchkov",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:34Z"
+}

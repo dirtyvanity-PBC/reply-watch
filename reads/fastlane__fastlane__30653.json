@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/fastlane/fastlane/issues/30653",
+ "repo": "fastlane/fastlane",
+ "number": 30653,
+ "title": "[match] nuke revokes certificates by its own type list, but deletes every certificate file in storage",
+ "state": "open",
+ "author": "lacostej",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-27",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "lacostej"
+  },
+  {
+   "name": "tool: match",
+   "by": "lacostej"
+  }
+ ],
+ "assignees": [],
+ "body": "`match nuke` builds two lists independently (`match/lib/match/nuke.rb`, `prepare_list`):\n\n- **On the portal**, it revokes the certificates whose types are listed in `Nuke#certificate_type`, for example `MAC_APP_DISTRIBUTION`, `IOS_DISTRIBUTION` and `DISTRIBUTION` for `distribution`.\n- **In storage**, it deletes every `.cer` and `.p12` in the type's folder (`certs/distribution/…`), whatever kind of certificate it holds.\n\ncert decides which types it creates in its own list (`Cert::Runner#certificate_types`). When cert starts creating a type that nuke's list doesn't have, a nuke deletes that certificate's files from storage but leaves the certificate valid on the portal. It still counts towards Apple's limit for that type, and match no longer has its key, so the user has to revoke it in the developer portal.\n\nThis is already the case for `developer_id_application`: cert creates `DEVELOPER_ID_APPLICATION_G2` certificates, and #29586 (which makes nuke handle `developer_id` at all) has to add G2 to nuke's list by hand. Types nuke doesn't know at all (`developer_id_installer`, `developer_id_kext`) fail with \"Unknown type\" before anything is deleted, which is safe.\n\n### Why it matters now\n\nApple's original Developer ID authority expires on February 1, 2027; after that, Developer ID certificates must come from the G2 authority, and G2 certificates are valid for one year ([Apple](https://developer.apple.com/help/account/certificates/replace-developer-id-certificates/)). So every Developer ID user will soon have G2 certificates, renewed yearly, and a full `developer_id` nuke would leave all of them valid on the portal.\n\n### Possible fixes\n\n**A. Delete only the files of the certificates it revokes.** nuke already does this when the user narrows the selection (`certificate_id`, or the interactive choice): `filter_profiles_and_files_by_selected_certificates` keeps the `.cer`/`.p12` files whose names are the selected certificates' IDs. Applying it to a full nuke as well would make the two lists agree whatever types Apple adds. Files with no matching certificate on the portal (already revoked or expired) would then stay in storage; nuke could list them and delete them after a confirmation.\n\n**B. Share one type list between cert and nuke.** Fixes the drift at its source, but cert picks some types from its runtime config (in-house account, platform, `generate_apple_certs`), which nuke doesn't have.\n\nA looks smaller and covers future types without anyone having to remember nuke.\n\n### Not verified\n\n- What Apple's API returns for a G2 certificate when filtering on `DEVELOPER_ID_APPLICATION` (from the reports in #29588 and spaceship's client-side filter in #29784). The team we checked has no Developer ID certificates.\n- Whether `filter[certificateType]=DEVELOPER_ID_APPLICATION_G2` works again: #29588 reported Apple rejecting it as \"not a valid value\", but on 2026-11-27 it returned an empty list without error for our team. That can't tell whether G2 certificates come back under it.\n\nIf yours has a G2 one, these two read-only requests show it; please post the counts:\n\n```sh\nfastlane spaceship api GET \"/v1/certificates?filter[certificateType]=DEVELOPER_ID_APPLICATION&fields[certificates]=certificateType\" --paginate --api_key_path key.json\nfastlane spaceship api GET \"/v1/certificates?filter[certificateType]=DEVELOPER_ID_APPLICATION_G2&fields[certificates]=certificateType\" --paginate --api_key_path key.json\n```\n\n",
+ "comments": [
+  {
+   "author": "lacostej",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-27",
+   "body": "Updated the description: why this matters before February 2027 (Apple's original Developer ID authority expires then, and G2 certificates last a year), and that the `DEVELOPER_ID_APPLICATION_G2` filter was accepted without error today, unlike in #29588."
+  },
+  {
+   "author": "harshbhx",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Hi, I'd like to take this one. I went with option A: after the certificates are chosen, `.cer`/`.p12` files whose name isn't one of the listed certificate IDs get their own table and are kept by default. nuke asks a second question before deleting them, and with `skip_confirmation` they're kept. Profiles and the matching cert files behave as before. A fix with specs is ready on a fork branch if you want to look: https://github.com/harshbhx/fastlane/tree/fix/30653-nuke-delete-only-revoked-files\n\nOne thing to flag: files of certificates that no longer exist on the portal (already revoked or expired) also stay unless you answer yes to that second question. I couldn't tell those apart from a still-valid cert without extra API lookups per file. Is that trade-off OK, or would you rather have it another way? I'll open the PR once you've had a say.\n"
+  },
+  {
+   "author": "lacostej",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-05",
+   "body": "Thanks, that's option A as described, and the trade-off is fine: files of certificates that are already gone stay unless the user says yes, which is the safe side. Please open the PR.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/fastlane/fastlane/pull/29586",
+   "title": "Fix developer_id_application erroring in match nuke",
+   "state": "closed",
+   "author": "TCROC",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "harshbhx"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:34Z"
+}
