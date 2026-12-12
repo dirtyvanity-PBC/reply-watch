@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/PHPCSStandards/PHPCSExtra/issues/474",
+ "repo": "PHPCSStandards/PHPCSExtra",
+ "number": 474,
+ "title": "[FR] Add a sniff to forbid using non-base 10 integers in declare statements",
+ "state": "open",
+ "author": "costdev",
+ "assoc": "NONE",
+ "created": "2026-10-16",
+ "updated": "2026-10-16",
+ "labels": [
+  {
+   "name": "Type: enhancement",
+   "by": "jrfnl"
+  },
+  {
+   "name": "Feature: Universal",
+   "by": "jrfnl"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a problem?\nWhen declaring `strict_types` or `ticks`, for example, non-base 10 integers are supported by PHP.\n\nThere is currently no sniff to enforce the use of base 10 integers when declaring `strict_types` or `ticks`.\n\n**Examples**\n- Base 2 (binary): https://3v4l.org/KAn4F#veol\n- Base 8 (octal - implicit notation): https://3v4l.org/WaS9l#veol\n- Base 8 (octal - PHP 8.1+ explicit notation): https://3v4l.org/W7mDC#veol\n- Base 16 (hexadecimal): https://3v4l.org/MFn6B#veol\n\n## Describe the solution you'd like\nI think it would be worth having a sniff which prevents any integer which is not base 10.\n\nThis would include:\n```php\n// Hexadecimal\ndeclare(strict_types=0x0);   // Unpadded\ndeclare(strict_types=0x00);  // Padded\ndeclare(strict_types=0x0_0); // PHP 7.4 underscore support\ndeclare(strict_types=0x1);   // Unpadded\ndeclare(strict_types=0x01);  // Padded\ndeclare(ticks=0x24);\n\n// Octal (implicit notation)\ndeclare(strict_types=00);\ndeclare(strict_types=0_0); // PHP 7.4 underscore support\ndeclare(strict_types=01);\ndeclare(ticks=012);\n\n// Octal (PHP 8.1+ explicit notation)\ndeclare(strict_types=0o0);   // Unpadded\ndeclare(strict_types=0o00);  // Padded\ndeclare(strict_types=0o0_0); // PHP 7.4 underscore support\ndeclare(strict_types=0o1);   // Unpadded\ndeclare(strict_types=0o01);  // Padded\ndeclare(ticks=0o012);\n\n// Binary\ndeclare(strict_types=0b0);   // Unpadded\ndeclare(strict_types=0b00);  // Padded\ndeclare(strict_types=0b0_0); // PHP 7.4 underscore support\ndeclare(strict_types=0b1);   // Unpadded\ndeclare(strict_types=0b01);  // Padded\ndeclare(ticks=0b01010);\n```\n\nNote that padding can include many leading `0`s, and the prefix letters `b`, `o`, `x` can also be uppercase (e.g. `0X01`).\n\nA `declare` statement can have multiple directives. A sniff would need to parse this, and there is already [an issue in PHPCSUtils](https://github.com/PHPCSStandards/PHPCSUtils/issues/378) to add `declare` statement parsing.\n\n## Additional context\n\nPHP tokenizes integers as `T_LNUMBER`, which includes integers in base 2 (binary), base 8 (octal), and base 16 (hexadecimal), for example.\n\nI'm aware that PHPCSUtils has a [Numbers class](https://github.com/PHPCSStandards/PHPCSUtils/blob/develop/PHPCSUtils/Utils/Numbers.php) ([Docs](https://phpcsutils.com/phpdoc/classes/PHPCSUtils-Utils-Numbers.html)) which can help to determine the base of a number and its decimal value, which in turn will allow for an auto-fix sniff to be added.\n\n- [ ] I intend to create a pull request to implement this feature.\n",
+ "comments": [
+  {
+   "author": "jrfnl",
+   "assoc": "MEMBER",
+   "date": "2026-10-16",
+   "body": "Sounds like a good idea. I suspect that it would be exceedingly rare to come across this, but that doesn't make it any less valid to have a sniff forbidding it.\nLow priority as far as I'm concerned, but welcome.\n\nMight also be worth checking in with the people of the [PER CS rules](https://github.com/php-fig/per-coding-style) to see if they want to make this explicit."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:19Z"
+}

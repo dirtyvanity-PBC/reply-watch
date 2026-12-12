@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues/9866",
+ "repo": "PHP-CS-Fixer/PHP-CS-Fixer",
+ "number": 9866,
+ "title": "Add support for fully multiline control structure conditions",
+ "state": "open",
+ "author": "smares",
+ "assoc": "NONE",
+ "created": "2026-09-26",
+ "updated": "2026-09-26",
+ "labels": [
+  {
+   "name": "status/to verify",
+   "by": "smares"
+  },
+  {
+   "name": "kind/feature request",
+   "by": "smares"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature request\n\nAdd a fixer option for control-structure conditions that ensures multiline conditions are fully multiline.\n\nFor example, both of these:\n\n```php\nif ($firstCondition\n    && $secondCondition\n) {\n    // ...\n}\n```\n\n```php\nif ($firstCondition\n    && $secondCondition) {\n    // ...\n}\n```\n\nshould be formatted as:\n\n```php\nif (\n    $firstCondition\n    && $secondCondition\n) {\n    // ...\n}\n```\n\nThe same behavior could apply to other control structures with parenthesized conditions, such as `while`.\n\n## Motivation\n\nPHP-CS-Fixer already supports a similar concept for multiline method arguments via `method_argument_space` with:\n\n```php\n'on_multiline' => 'ensure_fully_multiline'\n```\n\nIt would be useful to have equivalent formatting for control-structure conditions.\n\nOnce a condition spans multiple lines, having both the opening and closing parenthesis on their own lines makes the structure clearer and keeps multiline boolean expressions consistently formatted.\n\nFor example, combined with `operator_linebreak`:\n\n```php\nif (\n    $firstCondition\n    && $secondCondition\n    && $thirdCondition\n) {\n    // ...\n}\n```\n\nSingle-line conditions should remain unchanged:\n\n```php\nif ($condition) {\n    // ...\n}\n```\n\nIn other words, the fixer should ensure that whenever the expression between the control-structure parentheses contains a line break:\n\n- the first expression starts on the line after `(`\n- the closing `)` appears on its own line\n\nPossible implementations could either extend an existing control-structure-related fixer or introduce a dedicated option/fixer analogous to `ensure_fully_multiline` for method arguments.\n\n### Link to Discussion where feature request was formed\n\n_No response_\n\n### Contribution Checks\n\n- [x] I have verified if this feature request was already discussed\n- [x] I am familiar with [\"Feature or bug?\"](https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/blob/master/feature-or-bug.rst)",
+ "comments": [
+  {
+   "author": "smares",
+   "assoc": "NONE",
+   "date": "2026-09-26",
+   "body": "Hmm, covered by https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues/4502?\n\nThat one explicitly mentions moving the first condition to the next line and indentation, but I don't see it explicitly requiring the closing parenthesis to be on its own line."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "live627/PHP-CS-Fixer",
+   "pushed": "2026-12-12",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "src/Tokenizer/Tokens.php",
+    "src/Tokenizer/Transformer/ClassConstantTransformer.php",
+    "src/Tokenizer/Transformer/ImportTransformer.php"
+   ]
+  },
+  {
+   "fork": "squinky86/PHP-CS-Fixer",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/Console/ConfigurationResolver.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:19Z"
+}

@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/PrismorSec/prismor/issues/489",
+ "repo": "PrismorSec/prismor",
+ "number": 489,
+ "title": "prismor status reports hooks as installed without checking they can run: add a hook self-test (doctor)",
+ "state": "open",
+ "author": "Ar9av",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-24",
+ "updated": "2026-09-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Ar9av"
+  },
+  {
+   "name": "area:runtime",
+   "by": "Ar9av"
+  },
+  {
+   "name": "area:integrations",
+   "by": "Ar9av"
+  }
+ ],
+ "assignees": [],
+ "body": "## Why this makes sense\n\n- **\"Installed\" and \"working\" are different things, and we only check the first.** Every agent treats a failing hook as non-blocking, so a deleted venv, a Python upgrade or a rejected config means zero enforcement while `prismor status` reports the agent as protected. Users and org admins make decisions on that status.\n- **These breakages are routine**: venv rebuilds, pyenv/Homebrew upgrades, agent schema changes and new trust prompts happen on normal developer machines all the time. A test that actually runs the hook (a benign call is allowed, a canary call is blocked) is the only reliable signal, and it takes about a second.\n- **Detecting unhooked sessions from transcripts closes the loop.** Even when the hook never fires, the transcript shows tool calls happened, so we can tell the user and the console that a session went unscreened instead of showing an empty timeline.\n- **It turns support tickets into self-service.** `prismor doctor` names the broken piece.\n\n## Summary\n\n`prismor status` reports an agent as protected when its hook config file **contains the string `hook-dispatch`**. It never checks that the command in that config can actually run. Hook failures are non-blocking in every agent we support, so a broken hook means **zero enforcement while status says everything is fine**.\n\n## Where (main @ c0923d5)\n\n`cli.py` `_hooks_by_scope` (~L4576):\n\n```python\nif \"hook-dispatch\" not in content: continue\nout[scope_name][agent_name] = (\"enforce\" if \"--mode enforce\" in content else ...)\n```\n\nIt also iterates a hardcoded list of 9 agents (`claude, cursor, windsurf, openclaw, hermes, codex, copilot, grok, kiro`), so crush, openhands, qwen, continue, goose, gemini and opencode are never reported at all.\n\n## Ways a hook silently stops working\n\n- The interpreter embedded in the command is gone: the venv was deleted/recreated, Homebrew/pyenv upgraded Python, or `pipx reinstall` ran. The hook exits 127 on every call.\n- The shim at `~/.prismor/hook-dispatch.py` is missing or points at a moved `repo_root`.\n- The agent rejects the whole config file after a schema change and runs unhooked (seen with Copilot CLI; see #481).\n- A dependency import fails after an upgrade (exit 1, non-blocking).\n- The agent needs a per-project trust/approval step that hasn't happened (Codex hook trust, newer Pi project-local trust).\n\n## Suggestions\n\n1. **`prismor doctor` (and a fast subset in `status`) actually runs each installed hook command** with two synthetic payloads in a temp workspace: a benign read (expect allow) and a canary that must be blocked in enforce mode (expect the agent's deny shape). Report pass/fail per agent and scope, with the failing stderr.\n2. **Parse the command and check its parts**: the interpreter exists and is executable, the shim exists, `import prismor` works under the *hook's* environment (agents often strip user site-packages), and the config validates against the schema that agent currently accepts.\n3. **Derive the agent list from `integrations/registry.yaml`** instead of hardcoding it.\n4. **Detect unhooked sessions after the fact.** We already read agent transcripts (`prismor/runtime/transcripts/`). A session transcript with tool calls but no matching hook events for that session id means the hook didn't fire. Surface it in the dashboard and send it to the console as a health event.\n5. Have `prismor setup` run the doctor check at the end, and have the setup wizard refuse to report success until the canary is blocked.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/PrismorSec/prismor/pull/618",
+   "title": "fix(doctor): distinguish configured hooks from working dispatchers",
+   "state": "closed",
+   "author": "asamassekou10",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/PrismorSec/prismor/pull/621",
+   "title": "fix(doctor): distinguish configured hooks from working dispatchers (#618)",
+   "state": "closed",
+   "author": "Ar9av",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/PrismorSec/prismor/pull/821",
+   "title": "fix(doctor): test the configured agent hook protocol",
+   "state": "open",
+   "author": "qipchip31",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "c553dceae09e5a661bcb29432094495ba377ba90",
+   "repo": "PrismorSec/prismor",
+   "by": "Ar9av",
+   "date": "2026-10-13"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:22Z"
+}

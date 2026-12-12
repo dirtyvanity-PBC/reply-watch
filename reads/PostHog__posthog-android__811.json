@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/PostHog/posthog-android/issues/811",
+ "repo": "PostHog/posthog-android",
+ "number": 811,
+ "title": "Port granular session replay text masking to Android",
+ "state": "open",
+ "author": "marandaneto",
+ "assoc": "MEMBER",
+ "created": "2026-09-22",
+ "updated": "2026-09-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "turnipdabeets"
+  },
+  {
+   "name": "feature/replay",
+   "by": ""
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nTrack porting Flutter's granular session replay text masking to the Android SDK after the API and implementation land.\n\nReference: https://github.com/PostHog/posthog-flutter/pull/581\n\n## Proposed scope\n\n- Add an idiomatic per-text-node policy that receives the rendered text and relevant platform UI context, and chooses to mask all, none, selected character ranges, or everything except selected ranges.\n- Consider equivalents of the `digits()`, `redact(pattern)`, and `reveal(pattern)` presets.\n- Preserve explicit mask/unmask behavior and the sensitive-input masking floor; leave existing behavior unchanged when no policy is configured.\n- Fail closed when a policy fails or safe partial masking is not possible. Account for grapheme boundaries, inherited text shadows/painted effects, and embedded content as applicable to the platform.\n- Add regression tests, public API documentation, and release notes. Document platform limitations and conservative whole-node fallbacks.\n\nUse the Flutter PR as a behavioral reference, not a requirement to copy Dart types or widget-tree implementation details. Confirm platform feasibility and public API ergonomics before implementation.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "romtsn/posthog-android",
+   "pushed": "2026-12-07",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Jaltaire/posthog-android",
+   "pushed": "2026-11-04",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "posthog-android/api/posthog-android.api",
+    "posthog-android/src/main/java/com/posthog/android/internal/PostHogAndroidUtils.kt",
+    "posthog-android/src/main/java/com/posthog/android/replay/PostHogReplayIntegration.kt",
+    "posthog-android/src/main/java/com/posthog/android/replay/PostHogSessionReplayConfig.kt",
+    "posthog-android/src/main/java/com/posthog/android/replay/internal/ReusableBitmap.kt",
+    "posthog-android/src/test/java/com/posthog/android/internal/PostHogEncodedImageCapacityTest.kt",
+    "posthog-android/src/test/java/com/posthog/android/replay/PostHogReplayIntegrationTest.kt",
+    "posthog-android/src/test/java/com/posthog/android/replay/PostHogSessionReplayConfigTest.kt",
+    "posthog-android/src/test/java/com/posthog/android/replay/internal/ReusableBitmapTest.kt",
+    "posthog/src/main/java/com/posthog/PostHog.kt",
+    "posthog/src/test/java/com/posthog/PostHogTest.kt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:21Z"
+}

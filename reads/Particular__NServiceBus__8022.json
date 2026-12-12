@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Particular/NServiceBus/issues/8022",
+ "repo": "Particular/NServiceBus",
+ "number": 8022,
+ "title": "Add option to register the endpoint during the resolving phase",
+ "state": "open",
+ "author": "afprtclr",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-29",
+ "updated": "2026-10-29",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "afprtclr"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature.\n\n#### Is your feature related to a problem? Please describe.\n\nWhen registering an endpoint in the Dependency Injection (DI) mechanism, the system may need to extract dynamic values. That could be values from external services, remote APIs, or other parts of the code in general. Microsoft hosting logic separates registration phase from the resolving phase. The NServiceBus API supports configuring an endpoint during the registration phase.\n\nWhen the endpoint configuration requires extracting dynamic values, this may pose a problem due to how a typical codebase is structured. Services capable of extracting dynamic values are registered in the DI and then resolved. Therefore, to obtain the values, one needs to resolve the services from the DI container.\n\n#### Describe the requested feature\n\nAdd ability to configure the endpoint in the resolving phase. This could be achieved via a method accepting lambda just like one below:\n\n```\npublic static IServiceCollection AddNServiceBusEndpoint(\n  this IServiceCollection services,\n  Func<IServiceProvider, EndpointConfiguration> endpointFactory\n)\n```\n        \n#### Describe alternatives you've considered\n\nFirst alternative is to move the code from the resolving phase to the registration phase. That could be e.g., creating a custom `ConfigurationProvider` that would extract the dynamic values. This may result in code duplication.\n\nSecond alternative is to resolve the services explicitly via `BuildServiceProvider`. This results in two DI containers created which may create redundant objects (e.g., too many singletons).\n\n### Additional Context\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:20Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/PrismorSec/prismor/issues/491",
+ "repo": "PrismorSec/prismor",
+ "number": 491,
+ "title": "Programmable workspace policies (.prismor/policies/*.py) and shareable policy packs",
+ "state": "open",
+ "author": "Ar9av",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-24",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Ar9av"
+  },
+  {
+   "name": "area:runtime",
+   "by": "Ar9av"
+  },
+  {
+   "name": "roadmap",
+   "by": "Ar9av"
+  }
+ ],
+ "assignees": [],
+ "body": "## Why this makes sense\n\n- **Regex rules can't express the policies teams actually want.** Rules like \"only in this cluster context\", \"only if a test changed too\" or \"respect CODEOWNERS\" need logic and context. Without an extension point, teams either can't express them or fork our default policy.\n- **Policies committed with the repo scale with the team.** A file in `.prismor/policies/` is reviewed like code, versioned with the code it protects, and applies to everyone on their next pull, with no per-machine setup.\n- **Declared scope makes failure safe.** Because each policy declares the events and tools it covers, a policy that fails to load can deny exactly those and nothing else, never the user's prompt. That's the difference between \"a typo disabled our guardrail silently\" and \"a typo was caught immediately without locking anyone out\".\n- **Packs create reuse.** Security teams, compliance frameworks and vendors can publish vetted, pinned rule sets instead of every org re-deriving the same rules.\n\n## Summary\n\nEverything a team can express today is **YAML regex rules** plus the built-in engines. There is no supported way to write a policy that needs logic (\"block writes under `migrations/` unless a matching test file changed in this session\", \"only allow `kubectl` when the current context is `kind-*`\", \"deny `Edit` on files owned by another team per CODEOWNERS\"). There is also no way to **share** a policy set across repos other than copy-pasting `policy.yaml`.\n\n## Proposal\n\n### 1. Programmable policies in the workspace\n\nFiles dropped into `.prismor/policies/*.py` are discovered automatically and committed with the repo:\n\n```python\nfrom prismor.policy import policy, allow, block, warn, instruct\n\n@policy(name=\"no-prod-writes\", events=[\"file_write\"], tools=[\"Edit\", \"Write\"],\n        params={\"paths\": {\"type\": \"pattern[]\", \"default\": [\"**/production/**\"]}})\ndef no_prod_writes(ctx):\n    if ctx.matches(ctx.params[\"paths\"], ctx.event[\"path\"]):\n        return block(\"Writes to production paths need a human.\")\n    return allow()\n```\n\n- **Explicit `match`** (events and tools) so the dispatcher only calls a policy when it can matter, and so a failure has a known blast radius.\n- **Typed params**, with overrides in `policy.yaml` or org policy, validated against the declared schema.\n- **Per-policy timeout** (for example 2s by default) with timeouts and exceptions recorded per policy (see the per-rule observability issue).\n- **Load-failure semantics:** a declared policy that fails to import is *not* silently skipped. In enforce mode it denies exactly the events and tools it declared, with a clear \"policy X failed to load\" reason, and never denies `UserPromptSubmit` (which would lock the user out). A workspace with no policy files is fine; one that declared a policy that isn't running is not.\n- Floor and self-protection rules still run first and can't be overridden by workspace code.\n- Trust: workspace policy code is code execution in the hook. Gate it behind the existing workspace trust/approval flow and record the file hash in the signed audit trail.\n\n### 2. Shareable policy packs\n\n`prismor policy add <owner>/<repo>[@ref]` installs a pack (YAML rules + optional programmable policies + a manifest with name, version, declared events and tools, and param schema) into `~/.prismor/packs/`, pinned by commit hash. `prismor policy show <pack>` lets you read it before installing. Org policy can require or ban packs, and `installed.json` records what's expected, so a pack that's expected but fails to load is a health failure rather than silence.\n\n### 3. Tests for policies\n\n`prismor policy test` already exists for declarative tests. Extend it so a pack or workspace policy can ship fixture events with expected verdicts, and run them in CI.\n",
+ "comments": [
+  {
+   "author": "akkki007",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "@Ar9av Is this issue resolved ?\n\nWould be happy to take it"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:22Z"
+}

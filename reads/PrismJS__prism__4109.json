@@ -1,0 +1,115 @@
+{
+ "url": "https://github.com/PrismJS/prism/issues/4109",
+ "repo": "PrismJS/prism",
+ "number": 4109,
+ "title": "Changed lines in `diff:<lang>` blocks are visually unmarked",
+ "state": "open",
+ "author": "DmitrySharabin",
+ "assoc": "MEMBER",
+ "created": "2026-09-15",
+ "updated": "2026-09-15",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DmitrySharabin"
+  },
+  {
+   "name": "themes",
+   "by": "DmitrySharabin"
+  }
+ ],
+ "assignees": [],
+ "body": "- `diff:<lang>` blocks have no way to mark changed lines beyond the one-character prefix.\n- Cause: themes color `.token.deleted`/`.token.inserted` in the foreground, and inner-language tokens override it.\n- Was covered by `diff-highlight`'s opt-in `class=\"diff-highlight\"`, removed in #4105.\n- Blocking a fix: a companion plugin is not the solution we want (per #4105 review), and a CSS-only plugin is not buildable today.\n\n## Repro\n\n```js\nPrism.highlight('-let a = 1;\\n+const a = 1;\\n', 'diff:javascript');\n```\n\n```html\n<span class=\"token deleted-sign deleted\">\n  <span class=\"token prefix deleted\">-</span>\n  <span class=\"token keyword\">let</span> a <span class=\"token operator\">=</span> <span class=\"token number\">1</span>\n</span>\n```\n\n`let`, `=` and `1` carry their own JavaScript colors, so the `deleted` foreground color set by every theme reaches only the spaces between them. Plain `diff` is unaffected — there are no inner tokens to override it.\n\n## What was removed\n\n`src/plugins/diff-highlight/diff-highlight.css` painted translucent line backgrounds behind changed lines, leaving inner syntax colors intact:\n\n```css\npre.diff-highlight > code .token.deleted:not(.prefix),\npre > code.diff-highlight .token.deleted:not(.prefix) {\n\tbackground-color: rgba(255, 0, 0, 0.1);\n\tcolor: inherit;\n\tdisplay: block;\n}\n```\n\nDefault rendering never used it, so only users who opted in lost anything.\n\n## Notes for whoever fixes this\n\n- The selector still matches the new output unchanged: `diff.js:38` derives the `deleted`/`inserted` alias from the token name, so `deleted-sign` and `deleted-arrow` both carry it and `:not(.prefix)` still excludes the markers.\n- `color: inherit` is load-bearing — without it the inner language's colors are lost.\n- Consecutive changed lines are a single token, so `display: block` paints one block per run, not per line.\n- A CSS-only plugin is not possible today: `scripts/build.js:150` and `:414` both require `plugins/<id>/<id>.js`.\n- `diff:diff:<lang>` nests the wrappers, so any background stacks.\n- If this moves into the default theme, `funky.css` previously overrode it with a stronger background and `display: inline`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/PrismJS/prism/pull/4131",
+   "title": "Mark changed lines in diff blocks with a background",
+   "state": "open",
+   "author": "akashchamp",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "124657d6020378d529da08d50120bf9336651410",
+   "repo": "akashchamp/prism",
+   "by": "akashchamp",
+   "date": "2026-09-25"
+  },
+  {
+   "sha": "1c63dbe0cebbebb01402745b7a76276b0d3dcf14",
+   "repo": "akashchamp/prism",
+   "by": "akashchamp",
+   "date": "2026-10-24"
+  },
+  {
+   "sha": "f14d6e6f67f73ceb63f85d23d10bc779b53a4b84",
+   "repo": "akashchamp/prism",
+   "by": "akashchamp",
+   "date": "2026-10-24"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "ortus-boxlang/prism",
+   "pushed": "2026-12-11",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    "src/components.json",
+    "src/languages/boxlang-template.js",
+    "src/languages/boxlang.js",
+    "tests/languages/boxlang-template/attribute-interpolation_feature.test",
+    "tests/languages/boxlang-template/comment_feature.test",
+    "tests/languages/boxlang-template/expression-tag_feature.test",
+    "tests/languages/boxlang-template/interpolation_feature.test",
+    "tests/languages/boxlang-template/markup_feature.test",
+    "tests/languages/boxlang-template/output-embedded_feature.test",
+    "tests/languages/boxlang-template/output-html_feature.test",
+    "tests/languages/boxlang-template/output_feature.test",
+    "tests/languages/boxlang-template/query-sql_feature.test",
+    "tests/languages/boxlang-template/query_feature.test",
+    "tests/languages/boxlang-template/return-format_feature.test",
+    "tests/languages/boxlang-template/scope_feature.test",
+    "tests/languages/boxlang-template/script-island_feature.test",
+    "tests/languages/boxlang-template/setting-tag_feature.test",
+    "tests/languages/boxlang-template/tag_feature.test",
+    "tests/languages/boxlang/annotation-arguments_feature.test",
+    "tests/languages/boxlang/annotation_feature.test",
+    "tests/languages/boxlang/attributes_feature.test",
+    "tests/languages/boxlang/boolean_feature.test",
+    "tests/languages/boxlang/builtin-type_feature.test",
+    "tests/languages/boxlang/class-name_feature.test",
+    "tests/languages/boxlang/comment_feature.test",
+    "tests/languages/boxlang/component-island_feature.test",
+    "tests/languages/boxlang/component_feature.test",
+    "tests/languages/boxlang/constant_feature.test",
+    "tests/languages/boxlang/doc-comment_feature.test",
+    "tests/languages/boxlang/function-definition_feature.test",
+    "tests/languages/boxlang/function_feature.test",
+    "tests/languages/boxlang/hash-escape_feature.test",
+    "tests/languages/boxlang/keyword_feature.test",
+    "tests/languages/boxlang/modifier_feature.test",
+    "tests/languages/boxlang/number_feature.test",
+    "tests/languages/boxlang/operator_feature.test",
+    "tests/languages/boxlang/punctuation_feature.test",
+    "tests/languages/boxlang/return-format_feature.test",
+    "tests/languages/boxlang/scope_feature.test",
+    "tests/languages/boxlang/set-literal_feature.test",
+    "tests/languages/boxlang/sql-interpolation_feature.test",
+    "tests/languages/boxlang/sql_feature.test",
+    "tests/languages/boxlang/string-interpolation_feature.test",
+    "tests/languages/boxlang/string_feature.test",
+    "tests/languages/boxlang/switch-default_feature.test",
+    "tests/languages/boxlang/type_feature.test"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:21Z"
+}

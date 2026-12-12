@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/PRQL/prql/issues/6396",
+ "repo": "PRQL/prql",
+ "number": 6396,
+ "title": "Error labels inside f-strings and s-strings shift left after escape sequences or triple quotes",
+ "state": "open",
+ "author": "prql-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-02",
+ "updated": "2026-10-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "prql-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "Error labels inside an f-string or s-string point at the wrong column when the string has escape sequences or uses triple quotes before the `{expr}`. Each escape sequence moves the label one column left. Triple quotes move it two columns left.\n\n```prql\nfrom t\nselect {x}\nderive {y = f\"\\t\\t\\t\\t{foo}\"}\n```\n\nOn `main` (`556b1458`) the error points at column 20, which is the first `\\t`. `foo` actually starts at column 24:\n\n```\n 3 │ derive {y = f\"\\t\\t\\t\\t{foo}\"}\n   │                    ─┬─\n   │                     ╰─── Unknown name `foo`\n```\n\nThe same query written as `f\"aaaa{foo}\"` labels column 20, which is correct. `f\"\"\"aaaa{foo}\"\"\"` also labels column 20, but there `foo` starts at column 22. `s\"…\"` behaves the same way.\n\n**Cause.** [`expr.rs#L223`](https://github.com/PRQL/prql/blob/556b145841b7a1c9183d2fc559fa6400b4124f8a/prqlc/prqlc-parser/src/parser/expr.rs#L223) calls `interpolation::parse(string, span + 2)`. That assumes the string's content starts two characters after the token: one for the `f`/`s` prefix and one for the quote. It also assumes each character of `string` maps to one character of the source. Both assumptions break:\n\n- `TokenKind::Interpolation(char, String)` holds the string after the lexer has decoded escapes, so `\\t` (two source characters) becomes a single character.\n- A triple-quoted string has two more opening quotes than the `+ 2` allows for.\n\nA fix would need the lexer to keep enough information to map positions in the decoded content back to source positions: at least the opening quote count, plus an offset table for escapes or the raw slice. `TokenKind::Interpolation` is the natural place to carry it. Changing that token is a design choice, so this is filed as an issue rather than a direct PR.\n\nThe nightly run [36975211955](https://github.com/PRQL/prql/actions/runs/36975211955) found this but was stopped by a usage limit before it could act. The repro above was re-run on `main` at `556b1458`. #6383 changes how malformed escapes are decoded but not the span offset, so it doesn't overlap.\n",
+ "comments": [
+  {
+   "author": "prql-bot",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-02",
+   "body": "I reproduced this on `main` at `556b1458`. In both `f\"\\t\\t\\t\\t{foo}\"` and `s\"\"\"aaaa{foo}\"\"\"` the label lands at column 24, while `foo` starts at column 28 and column 26. #6397 records both cases in `bad_error_messages.rs` as snapshots of the current wrong output. Its CI is green. The fix is still open because it means changing `TokenKind::Interpolation` so it carries the source mapping (a raw slice, or a quote count plus escape offsets), and choosing between those is a design decision for a maintainer. When the fix lands, the snapshots will update and the test can move to `error_messages.rs`.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/PRQL/prql/pull/6397",
+   "title": "test: record f-string error labels that land left of the name after escapes or triple quotes",
+   "state": "closed",
+   "author": "prql-bot",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "gosupersimple/prql",
+   "pushed": "2026-10-14",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:19Z"
+}

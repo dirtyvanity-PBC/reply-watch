@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues/9896",
+ "repo": "PHP-CS-Fixer/PHP-CS-Fixer",
+ "number": 9896,
+ "title": "Set mbstring encoding always explicitly",
+ "state": "open",
+ "author": "mvorisek",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-19",
+ "updated": "2026-10-20",
+ "labels": [
+  {
+   "name": "status/to verify",
+   "by": "mvorisek"
+  },
+  {
+   "name": "kind/feature request",
+   "by": "mvorisek"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature request\n\n`mbstring` functions have optional encoding parameter.\n\nIt defaults to `UTF-8` and a lot of developers rely on that. However, if any bad behaving library sets it to something else and do not restore it properly, it stays different for the remaining request and the `mb_*` functions results are wrong/unexpected.\n\nProof: https://3v4l.org/vrdBN#v8.5.11\n\nThis is a feature request to add PHP-CS-Fixer rule to explicitly require the encoding parameter to be set for all `mb_*` functions.\n\nFixer example:\n\n```diff\n-mb_strlen('ß');\n+mb_strlen('ß', 'UTF-8');\n```",
+ "comments": [
+  {
+   "author": "keradus",
+   "assoc": "MEMBER",
+   "date": "2026-10-19",
+   "body": "Hey, thanks for your request.\nI hear on your use-case. What i wonder is if there is any adoption/recommendation of it across any existing groups (eg PHP FIG, some of the framework recommendations, etc) ?\n\nthis will help to understand if any existing demand in open network"
+  },
+  {
+   "author": "mvorisek",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-19",
+   "body": "I am not aware of any PSR for this, but in a lot of code, there is no encoding specified, leading the code to be unexpectedly dependent on global settings."
+  },
+  {
+   "author": "keradus",
+   "assoc": "MEMBER",
+   "date": "2026-10-20",
+   "body": "Then, let me wait for popularity votes if ppl like to have it as part of core package - whoever in favor, please +1 the ticket.\nOtherwise, the custom rule is the way to go"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "live627/PHP-CS-Fixer",
+   "pushed": "2026-12-12",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "src/Tokenizer/Tokens.php",
+    "src/Tokenizer/Transformer/ClassConstantTransformer.php",
+    "src/Tokenizer/Transformer/ImportTransformer.php"
+   ]
+  },
+  {
+   "fork": "squinky86/PHP-CS-Fixer",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/Console/ConfigurationResolver.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:18Z"
+}

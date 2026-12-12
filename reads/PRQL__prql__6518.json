@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/PRQL/prql/issues/6518",
+ "repo": "PRQL/prql",
+ "number": 6518,
+ "title": "Underscore does not work as expected",
+ "state": "open",
+ "author": "vanillajonathan",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-01",
+ "updated": "2026-11-01",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "vanillajonathan"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nI can do `0b11110000` and `0b_11110000` but not `0b1111_0000`.\n\n### PRQL input\n\n```elm\nfilter foo == 0b11110000  # Works\nfilter foo == 0b_11110000  # Works\nfilter foo == 0b1111_0000  # Does not work\nfilter foo == 0b1111_0000_1111_0000  # Does not work\n```\n\n### SQL output\n\n```SQL\n-\n```\n\n### Expected SQL output\n\n```SQL\n\n```\n\n### MVCE confirmation\n\n- [x] Minimal example\n- [x] New issue\n\n### Anything else?\n\nI expect it to work like Python and Rust.\n\n```rust\nfn main() {\n    println!(\"Hello, world! {}\", 0x1111_0000);\n}\n```",
+ "comments": [
+  {
+   "author": "prql-bot",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-01",
+   "body": "Reproduced on `main`: `0b1111_0000` lexes as `0b1111` followed by the identifier `_0000`, so compilation fails with `Unknown name _0000`. The same happens with `0x` and `0o` (e.g. `0xdead_beef`). The prefixed-number lexer accepted one optional `_` right after the prefix and then digits only ([lexer/mod.rs](https://github.com/PRQL/prql/blob/4ba8e8afb6d9b65af87639a8976fe7fe7ba330d4/prqlc/prqlc-parser/src/lexer/mod.rs#L445-L469)), unlike decimal literals, which allow `_` anywhere after the first digit.\n\nA fix is on branch [`fix/issue-6518`](https://github.com/PRQL/prql/compare/main...fix/issue-6518) (commit 1a4d9191860f35d0cd56320a484b379232a8889f). After the first digit it accepts digits or `_`, and it strips underscores before parsing, so `0b1111_0000_1111_0000` compiles to `61680`. The new cases in `lexer::test::numbers` fail without the change and pass with it. I couldn't open the PR because the bot's PR/issue creation allowance is exhausted until 2026-11-02T06:45Z (tracked in #6519). A maintainer can open a PR from the branch, or a later run can open it once the allowance resets.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/PRQL/prql/pull/6520",
+   "title": "fix: allow underscores between digits in binary, hex and octal literals",
+   "state": "open",
+   "author": "prql-bot",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:19Z"
+}
