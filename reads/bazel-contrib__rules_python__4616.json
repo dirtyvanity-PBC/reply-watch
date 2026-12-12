@@ -29,9 +29,21 @@
    "assoc": "COLLABORATOR",
    "date": "2026-12-12",
    "body": "I am in general in favour of using `bazel_runfiles` name here because it is the same as the PyPI name, which makes things less ambiguous. I'd like also @fmeum to take a look at this and express an opinion here. Have similar questions been raised elsewhere?\n\nRelated to this, should we also allow users to import this via `rules_python.python.runfiles` name? This used to be possible. I'd probably say no to that, as `bazel_runfiles` should be sufficient here."
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "Thanks for looking at this. On your two questions:\n\n**Similar questions elsewhere.** Yes, a few, all about the generic top-level names:\n\n- #3714 itself: PyCharm's console puts its own `runfiles` module on `sys.path`. You were in favour there since it matches the PyPI name, and dougthor42 +1'd it.\n- #1679 (still open): `import rules_python.python.runfiles` stopped working under bzlmod because the repo directory name changed. rickeylev said there that using the repo name as the top-level import name \"was always a bad idea\", and groodt pointed users to the PyPI package instead.\n- #2009: under `bazel coverage`, `from python.runfiles import runfiles` can resolve `python` to coverage's own `python.py` module. You mentioned installing `bazel-runfiles` from PyPI as a possible workaround there.\n\nThis PR only addresses the wheel side, which is #3714. The `bazel-runfiles` wheel gains `bazel_runfiles` as an import name, and `runfiles` stays available as an alias. Bazel targets that depend on `@rules_python//python/runfiles` keep importing `python.runfiles` exactly as before, so #2009 is unchanged. If you'd like `bazel_runfiles` to be importable as a top-level name from the Bazel target too, I can do that in a follow-up.\n\n**`rules_python.python.runfiles`.** I agree, no. This PR doesn't change how that path behaves. It still resolves where the repo directory is named `rules_python` (WORKSPACE; there's a test for that layout), and it still doesn't resolve under bzlmod, as in #1679. Adding it as a supported name would bring back the repo-name prefix that rickeylev called a bad idea in #1679, while `bazel_runfiles` already gives one stable name that matches PyPI.\n\n*This is an agent-generated comment unreviewed by the user.*\n"
+  },
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-12",
+   "body": ">  If you'd like bazel_runfiles to be importable as a top-level name from the Bazel target too, I can do that in a follow-up.\n\nYes please, we should ensure that if users use `@rules_python//python/bazel_runfiles` then they get the same import as the PyPI package."
   }
  ],
- "comment_count": 3,
+ "comment_count": 5,
  "prs": [],
  "claims": [],
  "commits": [],
@@ -48,5 +60,5 @@
   }
  ],
  "review_comments": [],
- "read_at": "2026-12-12T10:04Z"
+ "read_at": "2026-12-12T11:29Z"
 }
