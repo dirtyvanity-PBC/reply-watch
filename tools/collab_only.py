@@ -283,9 +283,18 @@ def _sentences(text):
                 yield s
 
 
+# "You may not use AI assistance for contributing to Chatterino, unless ... You have made substantial (non-AI generated)
+# Pull Requests before" (Chatterino CONTRIBUTING, 12-12): a ban with conditions we can't meet. QUALIFIED reads "unless"
+# as a softening, so this one is checked on its own.
+AI_BAN_CONDITIONAL = re.compile(
+    r"\byou (?:may|must|can|are) ?not (?:allowed to )?use (?:any )?(?:ai|llms?|generative ai|ai tools?|ai assistance)\b[^.]{0,60}?\b(?:unless|except|for contribut)", re.I)
+
+
 def ai_ban_line(text):
     """The sentence in text that bars AI-written contributions or AI attribution, or None."""
     for s in _sentences(text):
+        if AI_BAN_CONDITIONAL.search(s):
+            return s
         for m in AI_BAN.finditer(s):
             if not QUALIFIED.search(s[max(0, m.start() - 60):m.end() + 60]):
                 return s
