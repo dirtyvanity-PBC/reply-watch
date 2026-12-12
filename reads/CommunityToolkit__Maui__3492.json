@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/CommunityToolkit/Maui/issues/3492",
+ "repo": "CommunityToolkit/Maui",
+ "number": 3492,
+ "title": "[BUG] Android: An Exception Thrown by a MediaFailed, MediaEnded or StateChanged Handler Ends the App",
+ "state": "open",
+ "author": "ne0rrmatrix",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ne0rrmatrix"
+  },
+  {
+   "name": "unverified",
+   "by": "ne0rrmatrix"
+  },
+  {
+   "name": "📽️ MediaElement",
+   "by": "ne0rrmatrix"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [x] I have searched the existing issues\n\n### Did you read the \"Reporting a bug\" section on Contributing file?\n\n- [x] I have read the \"Reporting a bug\" section on Contributing file: https://github.com/CommunityToolkit/Maui/blob/main/CONTRIBUTING.md#reporting-a-bug\n\n### Current Behavior\n\nOn Android, an exception thrown by a handler of `MediaFailed`, `MediaEnded` or `StateChanged` ends the app when the player raises the event.\n\nExoPlayer calls `MediaManager`'s `IPlayerListener` methods from its looper:\n\n- `OnPlayerError` raises `MediaFailed` ([L274](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L274));\n- `OnPlaybackStateChanged` raises `MediaEnded` and `StateChanged` ([L213-L236](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L213-L236));\n- `OnPlayerStateChanged` raises `StateChanged` ([L100-L142](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L100-L142)).\n\nA managed exception that escapes them unwinds through Java and terminates the process. Only the events raised while `Source` changes are caught, and are then reported once through `MediaFailed`. #3475 also catches and logs `MediaOpened`, as iOS and Mac Catalyst do.\n\n### Expected Behavior\n\nOne policy for exceptions thrown by handlers of the events the player raises, the same on every platform. For example, they would be caught and logged like `MediaOpened`'s, so a bug in app code doesn't end the app from inside the player.\n\n### Steps To Reproduce\n\n1. Add `mediaElement.MediaEnded += (_, _) => throw new InvalidOperationException();`.\n2. Play a short source to its end on Android.\n3. The app terminates.\n\nThe same happens with a throwing `MediaFailed` handler and a source that fails to load, and with a throwing `StateChanged` handler.\n\n### Link to public reproduction project repository\n\nhttps://github.com/CommunityToolkit/Maui\n\nThere is no separate repository. `ExceptionOfAMediaOpenedHandlerIsLoggedAndTheMediaStaysOpen` in #3475 shows the test shape for each event.\n\n### Environment\n\n```markdown\n- .NET MAUI CommunityToolkit: main (ad41a507)\n- OS: Android (Media3 1.11.1)\n- .NET SDK: 11.0.100\n```\n\n### Anything else?\n\nRaised in TheCodeTraveler's review of #3475 as a pre-existing issue on `main`. It's traced in the code and not yet run on a device for each event. It's worth deciding the policy for iOS, Mac Catalyst and Windows at the same time, since each raises these events from the player's callbacks.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/CommunityToolkit/Maui/pull/3475",
+   "title": "Raise Android MediaElement.MediaOpened Once the Media Is Ready, as on iOS",
+   "state": "closed",
+   "author": "ne0rrmatrix",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MoienTajik/Maui",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:43Z"
+}

@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/CommunityToolkit/Maui/issues/3490",
+ "repo": "CommunityToolkit/Maui",
+ "number": 3490,
+ "title": "[BUG] Android: A SeekTo Made Before a Failed Load Waits Two Minutes, Then Raises SeekCompleted",
+ "state": "open",
+ "author": "ne0rrmatrix",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ne0rrmatrix"
+  },
+  {
+   "name": "unverified",
+   "by": "ne0rrmatrix"
+  },
+  {
+   "name": "📽️ MediaElement",
+   "by": "ne0rrmatrix"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [x] I have searched the existing issues\n\n### Did you read the \"Reporting a bug\" section on Contributing file?\n\n- [x] I have read the \"Reporting a bug\" section on Contributing file: https://github.com/CommunityToolkit/Maui/blob/main/CONTRIBUTING.md#reporting-a-bug\n\n### Current Behavior\n\nOn Android, a `SeekTo` made while the media loads waits two minutes when the load then fails, and then raises `SeekCompleted` for a seek that never happened.\n\n`PlatformSeek` waits for `seekToTaskCompletionSource`, with a 2-minute timeout ([L470-L495](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L470-L495)). Only the ready state ([L230-L232](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L230-L232)) and `PlatformStop` ([L520](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L520)) complete it. `OnPlayerError` ([L246-L280](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L246-L280)) doesn't, so after a failed load:\n\n- the `Task` that `SeekTo` returned stays pending for two minutes;\n- `SeekCompleted` is then raised although the player never reached the position;\n- `seekToSemaphoreSlim` is held for those two minutes, so every later `SeekTo` waits behind it.\n\nA related case is a seek made before the media opens on a source with artwork: the update empties the player while the artwork downloads, so the seek lands on an empty player and is lost when the media is handed over.\n\n### Expected Behavior\n\nA failed load ends a pending seek straight away, as `Stop()` does, so the `Task` completes and later seeks don't wait. A seek made while the media loads is kept for the media, or ends at once.\n\n### Steps To Reproduce\n\n1. Set `Source` to a URI that the server answers with 404.\n2. In the same main-thread turn, call `await mediaElement.SeekTo(TimeSpan.FromSeconds(1))`.\n3. `MediaFailed` is raised, but the `await` only returns after two minutes, and `SeekCompleted` is raised then.\n\n### Link to public reproduction project repository\n\nhttps://github.com/CommunityToolkit/Maui\n\nThere is no separate repository. The fix would come with a device test in `MediaManagerSourceAndroidTests`, which already serves a 404 from its `LoopbackHttpServer`.\n\n### Environment\n\n```markdown\n- .NET MAUI CommunityToolkit: main (ad41a507)\n- OS: Android (Media3 1.11.1)\n- .NET SDK: 11.0.100\n```\n\n### Anything else?\n\nFound by TheCodeTraveler's review of #3475 (pre-existing on `main`, left out of that PR to keep it on `MediaOpened`). It's traced in the code and not yet run on a device. The suggested fix is one line in `OnPlayerError`: `seekToTaskCompletionSource?.TrySetResult();`, as `PlatformStop` does.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/CommunityToolkit/Maui/pull/3475",
+   "title": "Raise Android MediaElement.MediaOpened Once the Media Is Ready, as on iOS",
+   "state": "closed",
+   "author": "ne0rrmatrix",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MoienTajik/Maui",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:43Z"
+}

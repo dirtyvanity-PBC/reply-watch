@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/CommunityToolkit/Maui/issues/3534",
+ "repo": "CommunityToolkit/Maui",
+ "number": 3534,
+ "title": "[BUG] SpeechToText offline recognition of the .m4a test clip sometimes returns only its first phrase on Windows",
+ "state": "open",
+ "author": "TheCodeTraveler",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "TheCodeTraveler"
+  },
+  {
+   "name": "unverified",
+   "by": "TheCodeTraveler"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [X] I have searched the existing issues\n\n### Did you read the \"Reporting a bug\" section on Contributing file?\n\n- [X] I have read the \"Reporting a bug\" section on Contributing file: https://github.com/CommunityToolkit/Maui/blob/main/CONTRIBUTING.md#reporting-a-bug\n\n### Current Behavior\n\nA Windows device test failed on #3532, whose change touches only unit-test files:\n\n    SpeechToTextFromStreamTests.RecognizeAsyncDeletesItsTemporaryFiles(assetName: \"speech/short-speech-aac.m4a\", isOffline: True):\n    speech/short-speech-aac.m4a (seekable: True) was transcribed as 'Walden by Henry David Thoreau'\n\n- Job: [Device Tests (Windows packaged)](https://github.com/CommunityToolkit/Maui/actions/runs/48186105319/job/147901449266), run 48186105319, head 9cb43258.\n- The clip is a LibriVox recording of Walden (\"Walden by Henry David Thoreau… This is a LibriVox recording…\"). The test expects the transcript to contain \"recording\".\n- The offline recognizer returned only the first phrase, so the test failed before its temporary-files check ran.\n\n### Expected Behavior\n\nOffline recognition of the clip returns the whole transcript, including \"recording\", on every run.\n\nIf the offline Windows recognizer is simply not deterministic, the test should still pass reliably, with no weaker check.\n\n### Steps To Reproduce\n\nIt doesn't reproduce on demand yet.\n\n1. Run the Windows packaged device tests (`Device Tests (Windows packaged)` in `.github/workflows/device-tests.yml`).\n2. Look at `SpeechToTextFromStreamTests.RecognizeAsyncDeletesItsTemporaryFiles` with the `.m4a` asset and `isOffline: True`.\n\n### Link to public reproduction project repository\n\nhttps://github.com/CommunityToolkit/Maui/blob/9cb43258c25cd1950624e4a94ca82840cefd3af4/src/CommunityToolkit.Maui.DeviceTests/Essentials/SpeechToText/SpeechToTextFromStreamTests.windows.cs (the failing test is in this repo's own device tests)\n\n### Environment\n\n```markdown\n- .NET MAUI CommunityToolkit: main 0597a826 plus #3532 (unit-test files only), head 9cb43258\n- OS: GitHub-hosted Windows runner, image windows-2025-vs2026, packaged app\n- .NET MAUI: 11.0.10 (MauiPackageVersion), .NET SDK 11.0.100\n```\n\n### Anything else?\n\nIt's not yet known whether this is a flaky test or a real bug.\n- **Flaky test:** the offline System.Speech recognizer varies from run to run.\n- **Real bug:** offline recognition of a file sometimes returns after the first phrase, which would give apps truncated transcripts.\n\nTelling them apart needs repeated Windows runs of this row, comparing the `.m4a` asset with the `.wav` and `.mp3` assets.\n\n> [!NOTE]\n> Drafted and posted by Brandon's Claude (AI) on Brandon's behalf.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:42Z"
+}

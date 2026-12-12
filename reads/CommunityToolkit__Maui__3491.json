@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/CommunityToolkit/Maui/issues/3491",
+ "repo": "CommunityToolkit/Maui",
+ "number": 3491,
+ "title": "[BUG] Android: A MediaEnded Handler That Sets the Next Source Leaves the MediaElement Stopped Instead of Opening",
+ "state": "open",
+ "author": "ne0rrmatrix",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ne0rrmatrix"
+  },
+  {
+   "name": "unverified",
+   "by": "ne0rrmatrix"
+  },
+  {
+   "name": "📽️ MediaElement",
+   "by": "ne0rrmatrix"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [x] I have searched the existing issues\n\n### Did you read the \"Reporting a bug\" section on Contributing file?\n\n- [x] I have read the \"Reporting a bug\" section on Contributing file: https://github.com/CommunityToolkit/Maui/blob/main/CONTRIBUTING.md#reporting-a-bug\n\n### Current Behavior\n\nOn Android, a `MediaEnded` handler that sets the next `Source` (a playlist, as in #1130) leaves `CurrentState` at `Stopped` while the next source loads.\n\nWhen the media ends, `OnPlaybackStateChanged` raises `MediaEnded` and only afterwards applies `Stopped` ([L226-L235](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L226-L235)). A handler that sets `Source` runs the update inside `MediaEnded()`, and the update sets `Opening` ([L562](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L562)). Then `Stopped` overwrites it.\n\nWith `ShouldAutoPlay` off and `MetadataArtworkUrl` set, a `Play()` while the artwork downloads is then ignored. `PlatformPlay` only remembers a play for a player with no media while the state is `Opening` ([L437-L446](https://github.com/CommunityToolkit/Maui/blob/ad41a50722be842d2e97037d2b907db4926ce495/src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.android.cs#L437-L446)), and the state is `Stopped`.\n\n### Expected Behavior\n\nThe next source's states win: `CurrentState` stays `Opening` while it loads, and a `Play()` during the artwork download plays it once it's loaded. The ended media still reports `Stopped` and `MediaEnded` when no handler replaced the source.\n\n### Steps To Reproduce\n\n1. Set `ShouldAutoPlay = false` and `MetadataArtworkUrl` to an image that takes a moment to download.\n2. Add `mediaElement.MediaEnded += (_, _) => mediaElement.Source = MediaSource.FromResource(\"next.mp3\");`.\n3. Play a short source to its end.\n4. While the artwork downloads, `CurrentState` is `Stopped` instead of `Opening`, and `mediaElement.Play()` does nothing: the next media loads paused.\n\n### Link to public reproduction project repository\n\nhttps://github.com/CommunityToolkit/Maui\n\nThere is no separate repository. #3475 adds `SourceSetByAMediaEndedHandlerOpensOnceThePlayerIsReadyWithItsMedia`, which covers the same playlist without artwork; a fix would add the artwork and `Play()` case.\n\n### Environment\n\n```markdown\n- .NET MAUI CommunityToolkit: main (ad41a507)\n- OS: Android (Media3 1.11.1)\n- .NET SDK: 11.0.100\n```\n\n### Anything else?\n\nFound by TheCodeTraveler's review of #3475 (pre-existing on `main`, left out of that PR). It's traced in the code and not yet run on a device. One fix is to apply `Stopped` before raising `MediaEnded`, or to skip it when the handler set another source (its update cancelled the previous source's token).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/CommunityToolkit/Maui/pull/3475",
+   "title": "Raise Android MediaElement.MediaOpened Once the Media Is Ready, as on iOS",
+   "state": "closed",
+   "author": "ne0rrmatrix",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MoienTajik/Maui",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:43Z"
+}

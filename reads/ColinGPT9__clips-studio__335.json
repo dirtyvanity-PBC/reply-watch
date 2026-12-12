@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/ColinGPT9/clips-studio/issues/335",
+ "repo": "ColinGPT9/clips-studio",
+ "number": 335,
+ "title": "[Bug] Two Twitch GTA 6 streams finished with status \"done\" but 0 clips. On the first, the app said: \"No clips from this video,",
+ "state": "open",
+ "author": "ColinGPT9",
+ "assoc": "OWNER",
+ "created": "2026-12-01",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ColinGPT9"
+  },
+  {
+   "name": "high-priority",
+   "by": "ColinGPT9"
+  },
+  {
+   "name": "from-app",
+   "by": "ColinGPT9"
+  }
+ ],
+ "assignees": [],
+ "body": "### Which video were you processing?\n🔴 GTA 6 FINALE LAST MISSION 90% RIGHT NOW GET IN HERE 🔴 EARLY ACCESS GAMEPLAY 🔴 63M ON YOUTUBE 🔴 (tw_2934967396)\n\n### What were you trying to do?\nExport clips from Twich stream\n\n### What happened?\nTwo Twitch GTA 6 streams finished with status \"done\" but 0 clips. On the first, the app said: \"No clips from this video, and nothing went wrong. 327 moments were considered; the best scored 88 against a threshold of 55.\" Since 88 is above 55, I think the clips may be failing to render without an error showing. Dashboard shows CPU-only, model gemma:7b. Gaming / Reaction was ticked.\n\n### What did you expect to happen?\nDownload the clips that I expected to get\n\n**Reproducible:** Always\n\n**Severity:** high\n\n<details><summary>Diagnostics (auto-collected, secrets redacted)</summary>\n\n```json\n{\n  \"version\": {\n    \"app\": \"2.1.0\"\n  },\n  \"os\": \"Windows-10-10.0.26200-SP0\",\n  \"cpu\": {\n    \"name\": \"Intel64 Family 6 Model 183 Stepping 1, GenuineIntel\",\n    \"cores\": 24\n  },\n  \"gpu\": {\n    \"name\": \"NVIDIA GeForce RTX 5060 Laptop GPU\",\n    \"vram\": \"8151 MiB\",\n    \"driver\": \"610.88\"\n  },\n  \"cuda\": {\n    \"usable\": true,\n    \"reason\": \"NVIDIA GeForce RTX 5060 Laptop GPU\",\n    \"torch\": \"2.13.0+cu130\",\n    \"built_for\": [\n      \"sm_75\",\n      \"sm_80\",\n      \"sm_86\",\n      \"sm_90\",\n      \"sm_100\",\n      \"sm_120\"\n    ],\n    \"device_capability\": \"sm_120\"\n  },\n  \"ram_gb\": 15.6,\n  \"ai\": {\n    \"model\": \"gemma:7b\",\n    \"backend\": \"ollama\",\n    \"ollama_version\": \"0.32.6\",\n    \"parameter_size\": \"9B\",\n    \"quantization\": \"Q4_0\",\n    \"family\": \"gemma\",\n    \"model_disk_size\": \"5.0 GB\"\n  },\n  \"versions\": {\n    \"python\": \"3.11.0\",\n    \"ffmpeg\": \"8.1.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers\",\n    \"opencv\": \"4.13.0\",\n    \"faster_whisper\": \"1.2.1\",\n    \"yt_dlp\": \"2026.08.19\",\n    \"ultralytics\": \"8.4.115\"\n  },\n  \"whisper\": {\n    \"model\": \"auto\",\n    \"device\": \"auto\"\n  },\n  \"settings\": {\n    \"clips\": {\n      \"min_score\": 55,\n      \"max_clips_per_video\": 0,\n      \"min_duration\": 10,\n      \"max_duration\": 60,\n      \"vertical\": true,\n      \"captions\": true,\n      \"outro\": false\n    },\n    \"scoring\": {\n      \"weights\": {\n        \"text\": 0.3,\n        \"visual\": 0.2,\n        \"reaction\": 0.2,\n        \"audio\": 0.2,\n        \"engagement\": 0.1\n      },\n      \"signal_peak_percentile\": 85,\n      \"creator_context_max\": 6,\n      \"action_bonus\": 10,\n      \"audience_bonus\": 8,\n      \"rerank_pool\": 8,\n      \"reaction_top_k\": 8\n    },\n    \"video\": {\n      \"encoder\": \"auto\",\n      \"parallel_renders\": 3\n    },\n    \"tracking\": {\n      \"detector\": \"yolov8n-pose.pt\",\n      \"sample_fps\": 8\n    },\n    \"analysis\": {\n      \"max_overlap\": 0.4,\n      \"max_text_similarity\": 0.7,\n      \"max_segment_reuse\": 0.4,\n      \"chunk_seconds\": 300,\n      \"chunk_overlap_seconds\": 45,\n      \"long_video_threshold_seconds\": 420\n    }\n  },\n  \"video\": {\n    \"platform\": \"youtube\",\n    \"channel\": \"Лучшее с T2x2\",\n    \"status\": \"downloaded\",\n    \"source_codec_name\": \"h264\",\n    \"source_width\": \"1920\",\n    \"source_height\": \"1080\",\n    \"source_pix_fmt\": \"yuv420p\"\n  },\n  \"log_excerpt\": \"\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56070 - \\\"\\u001b[1mGET /models HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56074 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56078 - \\\"\\u001b[1mGET /automation HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56077 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56078 - \\\"\\u001b[1mGET /models HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56077 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n  Transcribed up to   164.2s\\n  Transcribed up to   165.7s\\n  Transcribed up to   167.2s\\n  Transcribed up to   176.6s\\n  Transcribed up to   177.8s\\n  Transcribed up to   181.0s\\n  Transcribed up to   184.3s\\n  Transcribed up to   184.9s\\n  Transcribed up to   190.3s\\n  Transcribed up to   191.2s\\n  Transcribed up to   197.2s\\n  Transcribed up to   198.5s\\n  Transcribed up to   203.0s\\n  Transcribed up to   205.2s\\n  Transcribed up to   208.0s\\n  Transcribed up to   210.2s\\n  Transcribed up to   212.0s\\n  Transcribed up to   215.4s\\n  Transcribed up to   216.6s\\n  Transcribed up to   218.9s\\n  Transcribed up to   220.7s\\n  Transcribed up to   221.3s\\n  Transcribed up to   222.6s\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56093 - \\\"\\u001b[1mGET /automation HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56094 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56094 - \\\"\\u001b[1mGET /models HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:56093 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n  Transcribed up to   224.0s\\n  Transcribed up to   225.7s\\n  Transcribed up to   227.2s\\n  Transcribed up to   228.7s\\n  Transcribed up to   233.0s\\n  Transcribed up to   236.1s\\n  Transcribed up to   241.9s\\n  Transcribed up to   245.4s\\n  Transcribed up to   251.4s\\n  Transcribed up to   254.6s\\n  Transcribed up to   259.1s\\n  Transcribed up to   264.4s\\n  Transcribed up to   266.9s\\n  Transcribed up to   269.8s\\n  Transcribed up to   273.6s\\n  Transcribed up to   275.6s\\n  Transcribed up to   279.1s\\n  Transcribed up to   283.3s\\n  Transcribed up to   284.1s\\n  Transcribed up to   285.4s\\n  Transcribed up to   286.4s\\n  Transcribed up to   289.3s\\n  Transcribed up to   290.9s\\n  Transcribed up to   293.7s\\n  Transcribed up to   295.1s\\n  Transcribed up to   296.5s\\n  Transcribed up to   297.8s\\n  Transcribed up to   299.2s\\n  Transcribed up to   304.0s\\n  Transcribed up to   307.2s\\n  Transcribed up to   312.1s\\n  Transcribed up to   316.4s\\n  Transcribed up to   316.9s\\n  Transcribed up to   320.1s\\n  Transcribed up to   323.1s\\n  Transcribed up to   324.6s\\n  Transcribed up to   327.1s\\n  Transcribed up to   328.0s\\n  Transcribed up to   329.7s\\n  Transcribed up to   332.8s\\n  Transcribed up to   335.1s\\n  Transcribed up to   336.3s\\n  Transcribed up to   338.9s\\n  Transcribed up to   340.1s\\n  Transcribed up to   344.1s\\n  Transcribed up to   346.3s\\n  Transcribed up to   347.3s\\n  Transcribed up to   349.1s\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:55163 - \\\"\\u001b[1mGET /automation HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:55164 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:55164 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:55163 - \\\"\\u001b[1mGET /models HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n  Transcribed up to   351.8s\\n  Transcribed up to   354.8s\\n  Transcribed up to   359.0s\\n  Transcribed up to   364.7s\\n  Transcribed up to   366.6s\\n  Transcribed up to   368.5s\\n  Transcribed up to   371.1s\\n  Transcribed up to   371.9s\\n  Transcribed up to   376.4s\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61117 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61118 - \\\"\\u001b[1mGET /automation HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61119 - \\\"\\u001b[1mGET /models HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61117 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n  Transcribed up to   384.9s\\n  Transcribed up to   394.1s\\n  Transcribed up to   398.3s\\n  Transcribed up to   400.4s\\n  Transcribed up to   403.2s\\n  Transcribed up to   408.3s\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61124 - \\\"\\u001b[1mGET /automation HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61123 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61123 - \\\"\\u001b[1mGET /models HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n\\u001b[32mINFO\\u001b[0m:     127.0.0.1:61124 - \\\"\\u001b[1mGET /ai HTTP/1.1\\u001b[0m\\\" \\u001b[32m200 OK\\u001b[0m\\n  Transcribed up to   410.1s\\n  Transcribed up to   418.9s\\n  Transcribed up to   420.4s\\n  Transcribed up to   421.5s\\n  Transcribed up to   426.0s\\n  Transcribed up to   430.1s\\n  Transcribed up to   432.4s\\n  Transcribed up to   433.7s\\n  Transcribed up to   435.8s\\n  Transcribed up to   438.3s\\n  Transcribed up to   441.2s\\n  Transcribed up to   444.0s\"\n}\n```\n</details>\n\n_Sent from the in-app Feedback Hub._\n\n### Screenshots\n\n![screenshot 1](https://raw.githubusercontent.com/ColinGPT9/clips-studio/feedback-assets/assets/1796161174909-0.png)\n![screenshot 2](https://raw.githubusercontent.com/ColinGPT9/clips-studio/feedback-assets/assets/1796161176360-1.png)",
+ "comments": [
+  {
+   "author": "ColinGPT9",
+   "assoc": "OWNER",
+   "date": "2026-12-02",
+   "body": "I will look at it if it is downloaded from source there was an issue with the source code since stuff went out of date"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Mob1OO/clips-studio",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "server/uploadpost_api.py",
+    "tests/test_uploadpost_api.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T01:42Z"
+}
