@@ -1,0 +1,90 @@
+{
+ "url": "https://github.com/OSGeo/gdal/issues/15642",
+ "repo": "OSGeo/gdal",
+ "number": 15642,
+ "title": "Support of Base64 encoded datasources",
+ "state": "open",
+ "author": "cxcandid",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "cxcandid"
+  },
+  {
+   "name": "not for AI lovers",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature description\n\n@rouault I'm thinking loud. Wouldn't it be nice if Base64-encoded data sources were supported as well, or am I missing something here?\n\nBackground: I want to save zipped VRT Files in Base64-encoded format as metadata in GeoTIFFs and GeoPDFs.\nI already have a FastAPI Service that automatically retrieves VRTs from GeoTIFFs/GeoPDFs and creates a temporary QGIS project in which the VRTs are directly embedded (inline datasources). My goal is to generate a WMS service for each image. It works very well without ZIP compression and Base64-encoding, but that would drastically reduce the file size of my GeoTIFFs /GeoPDFs.\n\nYes, I could do the decoding within the FastAPI service, but I also like the idea of having small QGIS project files.\n\n`gdalinfo \"/vsizip/base64:UEsDBBQAAAAIANZCg10CUuL...AQB3AAAAKQcAAAAA\"`\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "rouault",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "The content of a VRT file can be used as a valid GDAL dataset name\n\n```\n$ gdal info '<VRTDataset rasterXSize=\"20\" rasterYSize=\"20\">\n  <SRS dataAxisToSRSAxisMapping=\"1,2\">PROJCS[\"NAD27 / UTM zone 11N\",GEOGCS[\"NAD27\",DATUM[\"North_American_Datum_1927\",SPHEROID[\"Clarke 1866\",6378206.4,294.978698213898,AUTHORITY[\"EPSG\",\"7008\"]],AUTHORITY[\"EPSG\",\"6267\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4267\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-117],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"26711\"]]</SRS>\n  <GeoTransform>  4.4072000000000000e+05,  6.0000000000000000e+01,  0.0000000000000000e+00,  3.7513200000000000e+06,  0.0000000000000000e+00, -6.0000000000000000e+01</GeoTransform>\n  <Metadata>\n    <MDI key=\"AREA_OR_POINT\">Area</MDI>\n  </Metadata>\n  <Metadata domain=\"IMAGE_STRUCTURE\">\n    <MDI key=\"INTERLEAVE\">BAND</MDI>\n  </Metadata>\n  <VRTRasterBand dataType=\"Byte\" band=\"1\">\n    <ColorInterp>Gray</ColorInterp>\n    <SimpleSource>\n      <SourceFilename relativeToVRT=\"1\">autotest/gcore/data/byte.tif</SourceFilename>\n      <SourceBand>1</SourceBand>\n      <SourceProperties RasterXSize=\"20\" RasterYSize=\"20\" DataType=\"Byte\" BlockXSize=\"20\" BlockYSize=\"20\" />\n      <SrcRect xOff=\"0\" yOff=\"0\" xSize=\"20\" ySize=\"20\" />\n      <DstRect xOff=\"0\" yOff=\"0\" xSize=\"20\" ySize=\"20\" />\n    </SimpleSource>\n  </VRTRasterBand>\n</VRTDataset>'\nDriver: VRT/Virtual Raster\nFiles: autotest/gcore/data/byte.tif\nSize is 20, 20\nCoordinate Reference System:\n  - name: NAD27 / UTM zone 11N\n  - ID: EPSG:26711\n  - type: Projected\n  - projection type: UTM zone 11N, Transverse Mercator\n  - units: metre\nData axis to CRS axis mapping: 1,2\nOrigin = (440720.000000000000000,3751320.000000000000000)\nPixel Size = (60.000000000000000,-60.000000000000000)\nMetadata:\n  AREA_OR_POINT=Area\nImage Structure Metadata:\n  INTERLEAVE=BAND\nCorner Coordinates:\nUpper Left  (  440720.000, 3751320.000) (117d38'28.21\"W, 33d54' 8.47\"N)\nLower Left  (  440720.000, 3750120.000) (117d38'27.92\"W, 33d53'29.51\"N)\nUpper Right (  441920.000, 3751320.000) (117d37'41.48\"W, 33d54' 8.71\"N)\nLower Right (  441920.000, 3750120.000) (117d37'41.20\"W, 33d53'29.75\"N)\nCenter      (  441320.000, 3750720.000) (117d38' 4.70\"W, 33d53'49.11\"N)\nBand 1 Block=20x20 Type=Byte, ColorInterp=Gray\n```"
+  },
+  {
+   "author": "jratike80",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "And it seems to work fine to zip the vrt and do\n`gdalinfo /vsizip/sharp2.zip`"
+  },
+  {
+   "author": "cxcandid",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "> The content of a VRT file can be used as a valid GDAL dataset name\n\n@rouault that's exactly what I'm using at the moment, but I wanted to reduce the file size with zipping and base64 encoding."
+  },
+  {
+   "author": "cxcandid",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "> And it seems to work fine to zip the vrt and do\n`gdalinfo /vsizip/sharp2.zip`\n\n@jratike80 that's correct, but I'm using inline VRTs in my temporary QGIS projects."
+  },
+  {
+   "author": "jratike80",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "> that's correct, but I'm using inline VRTs in my temporary QGIS projects.\n\nIsn't this then a feature request for QGIS, to support vrt.zip as an inline datasource? I apologize but I do not know anything about the QGIS inline datasources.\n>  that would drastically reduce the file size of my GeoTIFFs /GeoPDFs.\n\nWhat do you mean by that? How VRT affects the size of GeoTIFFs?\nPlease try to read your question like you were a stranger and improve the description so we do not need to ask very many more questions.\n\n**EDIT**\nSo you have been using something similar for 5 years, right? https://gis.stackexchange.com/questions/383421/storing-gdal-vrt-sources-inside-qgis-project-files-qgs-qgz-gpkg\nI feel even stronger that the missing feature is rather in QGIS. And perhaps not very many users have that need."
+  },
+  {
+   "author": "cxcandid",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "@jratike80 I apologize if I didn't describe the problem clearly enough.\n\n> I want to save zipped VRT Files in Base64-encoded format as metadata in GeoTIFFs and GeoPDFs.\n\nIt is possible to store XML or base64 encoded text in the metadata section of a TIFF or a PDF file. If I base64 encode and zip the VRT XMLs before storing as metadata, I can reduce the size of the TIF/PDF file. I'm doing this because we have multiple cropped areas in each TIF/PDF file, and we store the TIFs/PDFs in a document library in Microsoft Sharepoint Online. This gives me the option to save just a single file, which is also tagged with additional information.\n\n> Isn't this then a feature request for QGIS\n\nIn my opinion, no, since QGIS uses GDAL as its foundation.\n\n> So you have been using something similar for 5 years, right?\n\n👍 😊 Yes, but now it's a different issue. It's something about inline datasources being base64 encoded."
+  },
+  {
+   "author": "jratike80",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "You want to save VRT metadata about a GeoTIFF inside a GeoTIFF. I am a stranger but I believe you have some good reason for that.\nI made a simple test and if a VRT is 2927 bytes, and as zipped it shrinks into 884 bytes, your aim is to save those 2043 bytes?\n\nHave you considered JPEG2000, it has a native support for including XML boxes?"
+  },
+  {
+   "author": "cxcandid",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "> Have you considered JPEG2000, it has a native support for including XML boxes?\n\nNo, I have polygonal clipping boundaries and can do much more in the VRT files (i.e. set transparencies, remove PDF layers, etc.)\n\nIt's not a “must-have,” but I thought it might be easy to support base64-encoded inline datasets."
+  }
+ ],
+ "comment_count": 8,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SaifuddinM23/gdal",
+   "pushed": "2026-12-05",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:21Z"
+}

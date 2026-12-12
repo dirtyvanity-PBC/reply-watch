@@ -1,0 +1,79 @@
+{
+ "url": "https://github.com/OpenAPITools/openapi-generator/issues/25969",
+ "repo": "OpenAPITools/openapi-generator",
+ "number": 25969,
+ "title": "[REQ] [java-microprofile] RegisterClientHeaders annotation on client API interfaces",
+ "state": "open",
+ "author": "ondrakucera",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "Enhancement: Feature",
+   "by": "ondrakucera"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nI have several microservices calling each other. Let's imagine that a request comes from the front end, arrives at microservice A, which in turn calls microservices B and C. I'd like to propagate several HTTP headers (e.g. Accept-Language) as received by A to B and C.\n\nMy setup is that all three microservices are described by OpenAPI and both server and client interfaces are generated from the descriptions. In this example, A contains client classes generated from OpenAPI of B and C.\n\nIf the client interfaces contained the `@org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders` annotation, I could use something like `org.eclipse.microprofile.rest.client.propagateHeaders=Accept-Language` in my `application.properties` (at least in Quarkus, which is what I'm using).\n\nOf course, this annotation would have to be made as opt-in, behind a new configuration parameter, similarly to the existing `microprofileRegisterExceptionMapper`.\n\n## Describe the solution you'd like\n\nIntroduce a new configuration parameter for the generator: false (default) meaning no change to the current behavior, true adding the annotation.\n\n## Describe alternatives you've considered\n\nMy current solution is a custom class implementing jakarta.ws.rs.client.ClientRequestFilter, injecting io.vertx.ext.web.RoutingContext and manually putting the headers I need to the client request context.",
+ "comments": [
+  {
+   "author": "rajeshvasa",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "Hi, I'd like to work on this. My plan is to add an opt-in `microprofileRegisterClientHeaders` option (default `false`) to the Java client generator, next to `microprofileRegisterExceptionMapper`. When it's `true`, the microprofile `api.mustache` would add `@org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders` to the generated client interfaces. I'd add tests in `JavaClientCodegenTest` checking that the annotation is there when the option is on and absent by default, and update the generator docs. Does that approach work for you? If so, I'll open a PR."
+  },
+  {
+   "author": "ondrakucera",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "> Hi, I'd like to work on this. My plan is to add an opt-in `microprofileRegisterClientHeaders` option (default `false`) to the Java client generator, next to `microprofileRegisterExceptionMapper`. When it's `true`, the microprofile `api.mustache` would add `@org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders` to the generated client interfaces. I'd add tests in `JavaClientCodegenTest` checking that the annotation is there when the option is on and absent by default, and update the generator docs. Does that approach work for you? If so, I'll open a PR.\n\nHi, thanks for the offer. Yes, for me, this would absolutely work. I hope it gets accepted!"
+  },
+  {
+   "author": "rajeshvasa",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "Thanks @ondrakucera! I've opened #25977 with this approach: the opt-in `microprofileRegisterClientHeaders` option (default `false`), the annotation in the microprofile `api.mustache`, tests in `JavaClientCodegenTest`, and updated docs. Feedback is welcome if you get a chance to try it."
+  },
+  {
+   "author": "ondrakucera",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "> Thanks [@ondrakucera](https://github.com/ondrakucera)! I've opened [#25977](https://github.com/OpenAPITools/openapi-generator/pull/25977) with this approach: the opt-in `microprofileRegisterClientHeaders` option (default `false`), the annotation in the microprofile `api.mustache`, tests in `JavaClientCodegenTest`, and updated docs. Feedback is welcome if you get a chance to try it.\n\nI tried to \"eject\" the api.mustache template in my project and then apply your change, only without the condition. With that, everything seems to work."
+  },
+  {
+   "author": "rajeshvasa",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "Thanks for testing it, @ondrakucera! Good to know the annotation works in a real project. The PR keeps it behind the `microprofileRegisterClientHeaders` option (default `false`) so existing generated clients don't change, so once it's released you can set `microprofileRegisterClientHeaders=true` instead of maintaining a custom template."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/OpenAPITools/openapi-generator/pull/25977",
+   "title": "[java][microprofile] Add option to annotate API clients with @RegisterClientHeaders",
+   "state": "open",
+   "author": "rajeshvasa",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "rajeshvasa",
+  "ondrakucera"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "carloshl-poli/openapi-generator",
+   "pushed": "2026-12-09",
+   "commits": 52,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:23Z"
+}

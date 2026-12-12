@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/OSGeo/gdal/issues/15596",
+ "repo": "OSGeo/gdal",
+ "number": 15596,
+ "title": "csv.html: define IF_NEEDED",
+ "state": "open",
+ "author": "jidanni",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jidanni"
+  },
+  {
+   "name": "not for AI lovers",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature description\n\ndrivers/vector/csv.html says:\n\n> STRING_QUOTING=[IF_NEEDED/IF_AMBIGUOUS/ALWAYS]: Defaults to\n> IF_AMBIGUOUS. whether to double-quote strings. IF_AMBIGUOUS means that\n> string values that look like numbers will be quoted (it also implies\n> IF_NEEDED). Defaults to IF_AMBIGUOUS (behavior in older versions was\n> IF_NEEDED)\n\nOK, but also mention e.g.,\n\n> IF_NEEDED means if the SEPARATOR appears in the string.\n\nBut apparently that isn't exactly true, so please do be sure to mention\njust what IF_NEEDED implies.\n\nI didn't look at the source, but I get the funny feeling that\neven though\n> SEPARATOR=[COMMA/SEMICOLON/TAB/SPACE]: Defaults to COMMA\n\nIF_NEEDED perhaps looks for more than just the one one has picked.\n\n\nPerhaps also consider adding \"NEVER, which might produce invalid CSV\".\nAt least it would avoid any debate on what should be IF_NEEDED.\n(Note that NEVER would be different than just piping the output through\n`tr -d \\\"`, as that would zap quotes in the data itself too.)\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "devesht-ML",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "Hi @jidanni \nI am interested to solve this issue. Could you please assign it to me?"
+  },
+  {
+   "author": "devesht-ML",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "I checked the current CSV writer implementation and reproduced the quoting behavior locally.\n\nThis is what I found:\n1. `IF_NEEDED` is not only dependent on the separator that was selected.\n\n`CPLES_CSV` used by `IF_NEEDED` for regular feature values in `CPLEscapeString()`.\n\nThe current implementation tests for:, Comma\n- Semicolon ( `;\n- Tab - `\\t`\n\n- Double quote ( \" )\n\n- Line feed (LF)\n\n- Carriage return (`\\r`)\n\nThese characters will force quoting to happen regardless of what SEPARATOR is chosen.\n\nThere is a special case in `ogrcsvlayer.cpp` where values with spaces are quoted when `SEPARATOR=SPACE`.\n\n2. Local reproduction.\n\nI tried SEPARATOR=SEMICOLON with STRING_QUOTING=IF_NEEDED for values Hello, World and Hello World.\n\nThe output was:\n\nid;name\n1;\"Hello, World\" \n2;Hello World\n\nThis shows that quoting is triggered by a comma even when the chosen separator is a semicolon.\n\n3. IF_AMBIGUOUS behaviour\n\nThe implementation additionally quotes values that look numeric, as well as values with leading zeros. It also retains the IF_NEEDED behaviour."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "devesht-ML"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SaifuddinM23/gdal",
+   "pushed": "2026-12-05",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:21Z"
+}

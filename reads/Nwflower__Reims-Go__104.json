@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/Nwflower/Reims-Go/issues/104",
+ "repo": "Nwflower/Reims-Go",
+ "number": 104,
+ "title": "[Feature]: 测试联动真机验收、命令行入口与残留副本清理",
+ "state": "open",
+ "author": "Nwflower",
+ "assoc": "OWNER",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Nwflower"
+  },
+  {
+   "name": "help wanted",
+   "by": "Nwflower"
+  },
+  {
+   "name": "roadmap",
+   "by": "Nwflower"
+  },
+  {
+   "name": "official",
+   "by": "Nwflower"
+  }
+ ],
+ "assignees": [],
+ "body": "#70 阶段 D 的测试联动工具（`session_*`、`snapshot_*`、`test_*`）已经在 `reims.agent` 中实现，但还没有真机验收记录。另外，命令行入口和测试配置文件也还没有落地。本 issue 负责补齐这三项，并在真机上跑通。\n\n> 状态：待实现，欢迎认领。基线 `main @ 61c358b`，插件为 `reims.agent@0.1.0`。从 #70 §7 和阶段 D 拆出。工具效率的验证基准见 #102，本 issue 只管测试联动是否正确。\n\n## 1. 现状（已核实）\n\n| 事实 | 位置 | 影响 |\n| :--- | :--- | :--- |\n| 宿主已提供 `host/vm.clone`、`host/vm.delete`、`host/vm.snapshot.*`。插件创建的副本在 VM 目录中写入属主标记，桌面进程启动时会重新同步属主关系 | `internal/app/computer_use_host.go` | 是否会**清理**崩溃后残留的副本，还没有核实 |\n| 插件的 `session_create` 说明写着「Restore-point bases are unavailable on the current host」 | `reims.agent` 工具定义 | 从恢复点派生副本的路径目前不可用，需要查明原因 |\n| 没有 `reims-go test` 之类的命令行入口 | `internal/cli/` | 只能通过 MCP 发起测试 |\n| 测试配置的文件名和位置还没定 | #70 待决事项 | — |\n\n## 2. 范围\n\n**要做**\n\n- 在真机上跑通完整流程：创建 CoW 临时副本，启动，同步工作区，执行 `swift test`，取回 JUnit 和产物，最后销毁副本。\n- 检查三种异常路径都不留残留：取消、测试失败、桌面进程崩溃。如果没有实现，补上「下次启动时清理插件遗留的副本」。\n- 查明恢复点无法作为副本基础的原因：要么修好，要么在文档和工具说明中写明限制。\n- 确认并发测试受提交内存预检约束：内存不足时拒绝启动新副本，并给出明确错误。\n- 命令行入口：在不经过 MCP 客户端的情况下发起同样的测试，输出与 `test_result` 相同的结构化结果。具体形式（宿主子命令，还是经 `plugin connect` 调用插件）在实现前决定。\n- 定下测试配置文件的名称和位置，写入插件 README。\n\n**不做**\n\n- 不做运行中的内存热快照（`savevm`）。\n- 不做跨主机分发或并行调度（#70 阶段 E）。\n\n## 3. 验收\n\n- 在一个干净的临时副本上跑完 `swift test`，返回用例总数、失败用例列表和 JUnit 路径。\n- 取消测试、测试失败、在运行中强制结束桌面进程，这三种情况下，下次启动后都没有残留的临时副本和磁盘文件。\n- 两个测试同时运行、内存不足时，第二个测试收到明确的内存不足错误，不会把主机拖入换页。\n- 命令行入口的输出与 MCP `test_result` 的字段一致。\n\n## 4. 待决事项\n\n- [ ] 测试配置用单个文件，还是支持多份\n- [ ] 命令行入口放在宿主（`reims-go test`），还是由插件提供\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "couai/Reims-Go",
+   "pushed": "2026-12-11",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:21Z"
+}

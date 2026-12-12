@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/OpenAPITools/openapi-generator/issues/25856",
+ "repo": "OpenAPITools/openapi-generator",
+ "number": 25856,
+ "title": "[REQ][Python] handle null types in pydantic type mapping",
+ "state": "open",
+ "author": "KDFizzle",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "Enhancement: Feature",
+   "by": "KDFizzle"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nAttempting to generate a python client from an openapi spec that is not mine and it is failing with a RuntimeException because of a null type (example and replication provided below)\n\n## Describe the solution you'd like\n\nFor this scenario to not throw an Exception:\n\nException in thread \"main\" java.lang.RuntimeException: Error! Codegen Property not yet supported in getPydanticType: CodegenProperty{openApiType='null', baseName='purpose', complexType='null', getter='getPurpose', setter='setPurpose', description='null', dataType='none_type', datatypeWithEnum='none_type', dataFormat='null', name='purpose', min='null', max='null', defaultValue='null', defaultValueWithParam=' = data.purpose;', baseType='none_type', containerType='null', containerTypeMapped='null', title='null', unescapedDescription='null', maxLength=null, minLength=null, pattern='null', example='null', jsonSchema='{ }', minimum='null', maximum='null', exclusiveMinimum=false, exclusiveMaximum=false, required=false, deprecated=false, isPrimitiveType=true, isModel=false, isContainer=false, isString=false, isNumeric=false, isInteger=false, isShort=false, isLong=false, isUnboundedInteger=false, isNumber=false, isFloat=false, isDouble=false, isDecimal=false, isByteArray=false, isBinary=false, isFile=false, isBoolean=false, isDate=false, isDateTime=false, isUuid=false, isUri=false, isEmail=false, isPassword=false, isFreeFormObject=false, isArray=false, isMap=false, isOptional=false, isEnum=false, isInnerEnum=false, isEnumRef=false, isAnyType=false, isReadOnly=false, isWriteOnly=false, isNullable=false, isSelfReference=false, isCircularReference=false, isDiscriminator=false, isNew=false, isOverridden=null, _enum=null, allowableValues=null, items=null, additionalProperties=null, vars=[], requiredVars=[], mostInnerItems=null, vendorExtensions={x-py-wire-name-literal=\"purpose\"}, hasValidation=false, isInherited=false, discriminatorValue='null', nameInCamelCase='purpose', nameInPascalCase='Purpose', nameInSnakeCase='PURPOSE', enumName='null', maxItems=null, minItems=null, maxProperties=null, minProperties=null, uniqueItems=false, uniqueItemsBoolean=null, multipleOf=null, isXmlAttribute=false, xmlPrefix='null', xmlName='null', xmlNamespace='null', isXmlWrapped=false, isNull=true, isVoid=false, getAdditionalPropertiesIsAnyType=false, getHasVars=false, getHasRequired=false, getHasDiscriminatorWithNonEmptyMapping=false, composedSchemas=null, hasMultipleTypes=false, hasSanitizedName=false, requiredVarsMap=null, ref=null, schemaIsFromAdditionalProperties=false, isBooleanSchemaTrue=false, isBooleanSchemaFalse=false, format=null, dependentRequired=null, contains=null}\n        at org.openapitools.codegen.languages.AbstractPythonCodegen$PydanticType.getType(AbstractPythonCodegen.java:2333)\n        at org.openapitools.codegen.languages.AbstractPythonCodegen$PydanticType.generatePythonType(AbstractPythonCodegen.java:2272)\n        at org.openapitools.codegen.languages.AbstractPythonCodegen.postProcessModelsMap(AbstractPythonCodegen.java:1138)\n        at org.openapitools.codegen.languages.AbstractPythonCodegen.postProcessAllModels(AbstractPythonCodegen.java:1018)\n        at org.openapitools.codegen.languages.PythonClientCodegen.postProcessAllModels(PythonClientCodegen.java:801)\n        at org.openapitools.codegen.DefaultGenerator.generateModels(DefaultGenerator.java:532)\n        at org.openapitools.codegen.DefaultGenerator.generateModels(DefaultGenerator.java:449)\n        at org.openapitools.codegen.DefaultGenerator.generate(DefaultGenerator.java:1310)\n        at org.openapitools.codegen.cmd.Generate.execute(Generate.java:626)\n        at org.openapitools.codegen.cmd.OpenApiGeneratorCommand.run(OpenApiGeneratorCommand.java:32)\n        at org.openapitools.codegen.OpenAPIGenerator.main(OpenAPIGenerator.java:66)\n## Describe alternatives you've considered\n\nOnly way around this is to remove this particular property on every generation but I want to know when it updates.\n\n## Additional context\n\nReplication of issue:\n\n1) Copy exmaple json schema (below)\n2) Run python generation to see error: \n```console\nuvx --from 'openapi-generator-cli[jdk4py]@latest' openapi-generator-cli generate -i python-null-bug.json -g python --library asyncio -o /some_output\n```\n\n```\n{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"Nullable purpose generator test\",\n    \"version\": \"1.0.0\"\n  },\n  \"paths\": {\n    \"/transition\": {\n      \"get\": {\n        \"responses\": {\n          \"200\": {\n            \"description\": \"Transition\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"$ref\": \"#/components/schemas/Transition\"\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n  },\n  \"components\": {\n    \"schemas\": {\n      \"Transition\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"target\": {\n            \"type\": \"string\"\n          },\n          \"action\": {\n            \"type\": \"string\"\n          },\n          \"purpose\": {\n            \"oneOf\": [\n              {\n                \"type\": \"string\",\n                \"enum\": [\"login\", \"register\"]\n              },\n              {\n                \"type\": \"null\"\n              }\n            ]\n          }\n        },\n        \"not\": {\n          \"anyOf\": [\n            {\n              \"required\": [\"purpose\", \"action\"],\n              \"properties\": {\n                \"purpose\": {\n                  \"type\": \"string\"\n                },\n                \"action\": {\n                  \"type\": \"string\"\n                }\n              }\n            },\n            {\n              \"not\": {\n                \"required\": [\"target\"]\n              },\n              \"properties\": {\n                \"purpose\": {\n                  \"type\": \"null\"\n                }\n              }\n            }\n          ]\n        }\n      }\n    }\n  }\n}\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "carloshl-poli/openapi-generator",
+   "pushed": "2026-12-09",
+   "commits": 52,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:23Z"
+}
