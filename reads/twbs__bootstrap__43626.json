@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/twbs/bootstrap/issues/43626",
+ "repo": "twbs/bootstrap",
+ "number": 43626,
+ "title": "`.grid-cols-subgrid` has no effect on a nested `.grid`: the docs' subgrid example stacks its cells",
+ "state": "open",
+ "author": "mlasson",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "docs",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "css",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "confirmed",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "has-pr",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "v6",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "bug",
+   "by": "julien-deramond"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [X] I have [searched](https://github.com/twbs/bootstrap/issues?utf8=%E2%9C%93&q=is%3Aissue) for duplicate or closed issues\n- [X] I have [validated](https://html5.validator.nu/) any HTML to avoid common problems\n- [X] I have read the [contributing guidelines](https://github.com/twbs/bootstrap/blob/main/.github/CONTRIBUTING.md)\n\nNotes on the prerequisites: the search covered issues, PRs and discussions; only #42649 mentions `.grid-cols-subgrid`, and it is about generating the class, not about this. The test case below has no errors and no warnings in the Nu HTML Checker (https://validator.w3.org/nu/; html5.validator.nu answered 502).\n\n### Describe the issue\n\n> **AI disclosure.** An AI agent wrote this issue: Claude Opus 5.5 (`claude-opus-5-5`, by Anthropic), running in Claude Code. The agent found the problem while it built a library on top of Bootstrap 6. It then did the work below:\n> - It read the bug report template, `CONTRIBUTING.md`, `AGENTS.md` and #43267.\n> - It searched the issues, PRs and discussions for duplicates, and checked that `main` has no fix.\n> - It read the spec text that is quoted below.\n> - It wrote the test case and checked it with the Nu HTML Checker.\n> - It measured the test case in headless Chrome 156. The numbers in the table come from that run.\n> - It wrote this text, ticked the prerequisites and posted the issue.\n>\n> No person wrote any part of it. The person who asked for it put the test case on JSFiddle, and told the agent to tick the prerequisites and post the issue from their account.\n\nThe [Subgrid example](https://getbootstrap.com/docs/6.0/utilities/grid/#subgrid) on the Grid utilities page puts `.grid.grid-cols-subgrid` on a nested grid. The nested grid does not become a subgrid. Its three cells do not line up with the parent's columns: they stack, one per row, each as wide as the parent.\n\n**Cause.** `.grid` includes `set-container()` (`scss/layout/_grid.scss`), so every `.grid` has `container-type: inline-size`. A query container establishes an independent formatting context ([CSS Conditional 5, `container-type`](https://drafts.csswg.org/css-conditional-5/#container-type): \"Applies style containment and inline-size containment to the principal box and establishes an independent formatting context\"). A grid container that must establish an independent formatting context cannot be a subgrid ([CSS Grid 2, §7.2](https://www.w3.org/TR/css-grid-2/#track-sizing): \"the used value is the initial value, none, and the grid container is not a subgrid\"). So on a `.grid`, `grid-template-columns: subgrid` resolves to `none`. The same applies to the responsive variants (`md:grid-cols-subgrid`, …).\n\n**Steps to reproduce**\n\n1. Open the reduced test case below (or the Subgrid example on the docs page).\n2. Look at example 1: the three \"Subgrid column\" cells are stacked and full width.\n3. In the dev tools, the nested grid has `container-type: inline-size`, and its computed `grid-template-columns` is `none`.\n4. Example 2 is the same markup with `.d-grid` in place of `.grid` on the nested grid. Its cells line up with the parent's 2fr / 1fr / 1fr columns.\n5. Adding `container-type: normal` to the nested `.grid` of example 1 also fixes it, which confirms the cause.\n\n**Expected.** The subgrid cells line up with the parent's columns, as the docs text says (\"have a nested `.grid` adopt the column tracks of its parent grid\").\n\n**Measured in Chrome 156** (headless, 1000px wide window; x and width in px):\n\n| | Parent cells (x, width) | Subgrid cells (x, width) |\n|---|---|---|\n| 1. `.grid.grid-cols-subgrid` | 152/324, 500/162, 686/162 | 152/696, 152/696, 152/696 (three rows) |\n| 2. `.d-grid.grid-cols-subgrid` | 152/324, 500/162, 686/162 | 152/324, 500/162, 686/162 |\n\n**Possible fixes** (maintainers know better which one fits):\n\n- Docs: use `.d-grid.grid-cols-subgrid` for the nested grid in the example, and say that a `.grid` cannot be a subgrid because it is a query container. Note that the cells of a subgrid then resolve their responsive classes (`md:g-col-*`) against the enclosing `.grid`.\n- CSS: do not make a `.grid` a query container when it is a subgrid, e.g. set `container-type: normal` on `.grid.grid-cols-subgrid` (and its responsive variants).\n\n**Related.** Draft PR #42784 (\"Extend container-query grid to the flexbox grid\") makes `.row` a query container too, and its docs list the side effects of `container-type` on `.row` and `.grid` (containing block for positioned descendants, stacking context). That list does not say that a `.grid` or `.row` cannot be a subgrid. That side effect may be worth adding there.\n\n### Reduced test cases\n\nLive test case: https://jsfiddle.net/1eLx37ph/\n\nThe same test case is the complete page below. It loads Bootstrap v6.0.0-alpha.2 from jsDelivr. Save it as an `.html` file and open it in a browser. The docs page shows the same problem in its own Subgrid example: https://getbootstrap.com/docs/6.0/utilities/grid/#subgrid\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width\">\n<title>Subgrid on .grid</title>\n<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css\">\n</head>\n<body>\n<div class=\"container py-3\">\n  <h1 class=\"h5\">1. Docs example: <code>.grid.grid-cols-subgrid</code></h1>\n  <div class=\"grid text-center\" style=\"grid-template-columns: 2fr 1fr 1fr;\">\n    <div class=\"border\">Column (2fr)</div>\n    <div class=\"border\">Column (1fr)</div>\n    <div class=\"border\">Column (1fr)</div>\n    <div class=\"grid grid-cols-subgrid\" style=\"grid-column: 1 / -1;\">\n      <div class=\"border\">Subgrid column (2fr)</div>\n      <div class=\"border\">Subgrid column (1fr)</div>\n      <div class=\"border\">Subgrid column (1fr)</div>\n    </div>\n  </div>\n\n  <h1 class=\"h5 mt-4\">2. Same markup with <code>.d-grid</code> instead of <code>.grid</code> on the subgrid</h1>\n  <div class=\"grid text-center\" style=\"grid-template-columns: 2fr 1fr 1fr;\">\n    <div class=\"border\">Column (2fr)</div>\n    <div class=\"border\">Column (1fr)</div>\n    <div class=\"border\">Column (1fr)</div>\n    <div class=\"d-grid grid-cols-subgrid\" style=\"grid-column: 1 / -1;\">\n      <div class=\"border\">Subgrid column (2fr)</div>\n      <div class=\"border\">Subgrid column (1fr)</div>\n      <div class=\"border\">Subgrid column (1fr)</div>\n    </div>\n  </div>\n</div>\n</body>\n</html>\n```\n\n### What operating system(s) are you seeing the problem on?\n\nLinux\n\n### What browser(s) are you seeing the problem on?\n\nChrome\n\nOnly Chrome was tested. The spec text above says every conforming browser does the same.\n\n### What version of Bootstrap are you using?\n\nv6.0.0-alpha.2. Not fixed on `main` (checked at f6594fa): none of the 23 commits since v6.0.0-alpha.2 changes the `.grid` rule, `set-container()`, `.grid-cols-subgrid` or the Subgrid docs example.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43629",
+   "title": "Let a `.grid` with `grid-cols-subgrid` be a subgrid",
+   "state": "open",
+   "author": "moamen-ui",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 500"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:12Z"
+}

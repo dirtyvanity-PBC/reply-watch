@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/twbs/bootstrap/issues/43543",
+ "repo": "twbs/bootstrap",
+ "number": 43543,
+ "title": "Datepicker: Disabled years look near identical to non-disabled years",
+ "state": "open",
+ "author": "coliff",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "css",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "confirmed",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "has-pr",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "v6",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "bug",
+   "by": "coliff"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I have [searched](https://github.com/twbs/bootstrap/issues?utf8=%E2%9C%93&q=is%3Aissue) for duplicate or closed issues\n- [x] I have [validated](https://html5.validator.nu/) any HTML to avoid common problems\n- [x] I have read the [contributing guidelines](https://github.com/twbs/bootstrap/blob/main/.github/CONTRIBUTING.md)\n\n### Describe the issue\n\nDisabled years look near identical to non-disabled years.\n\nBasically, `var(--bs-datepicker-day-disabled-color)` (which uses `var(--bs-fg-4)`) is too similar to body text I think.\n\n### Reduced test cases\n\nSee screenshot:\n\nThe max-year is 2027, so 2027 is clickable but 2028 is not - but they look nearly the same.\nPerhaps disabled could have opacity: 0.7 or something? or a lighter gray (in light mode).\n\n<img width=\"1290\" height=\"625\" alt=\"image\" src=\"https://github.com/user-attachments/assets/5c7eb430-657f-4fe9-9bee-098dd8725601\" />\n\n### What operating system(s) are you seeing the problem on?\n\nWindows\n\n### What browser(s) are you seeing the problem on?\n\nMicrosoft Edge\n\n### What version of Bootstrap are you using?\n\n6 alpha 2",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43556",
+   "title": "Make disabled datepicker dates, months and years more distinct",
+   "state": "open",
+   "author": "bercedev",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 500"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:08Z"
+}

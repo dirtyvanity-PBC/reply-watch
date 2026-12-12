@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/twbs/bootstrap/issues/43572",
+ "repo": "twbs/bootstrap",
+ "number": 43572,
+ "title": "v6: `nav-overflow` hides `.nav` permanently when JavaScript is disabled",
+ "state": "open",
+ "author": "willfaught",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "css",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "confirmed",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "has-pr",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "v6",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "bug",
+   "by": "willfaught"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I have [searched](https://github.com/twbs/bootstrap/issues?utf8=%E2%9C%93&q=is%3Aissue) for duplicate or closed issues\n- [x] I have [validated](https://html5.validator.nu/) any HTML to avoid common problems\n- [x] I have read the [contributing guidelines](https://github.com/twbs/bootstrap/blob/main/.github/CONTRIBUTING.md)\n\n### Describe the issue\n\n### Description\n\nIn [`scss/_nav-overflow.scss`](https://github.com/twbs/bootstrap/blob/main/scss/_nav-overflow.scss), `.nav-overflow:not(.nav-overflow-initialized) > .nav` sets `visibility: hidden` (and `overflow: clip` on `.nav-overflow:not(.nav-overflow-initialized)`) to prevent a flash of unstyled/wrapping items before `NavOverflow` initializes.\n\nHowever, there is no `@media (scripting: none)` fallback. When JavaScript is disabled (or fails to load), `.nav-overflow-initialized` is never added and the entire navigation bar remains invisible.\n\n### Suggested fix\n\nIn `scss/_nav-overflow.scss`:\n\n```scss\n@media (scripting: none) {\n  .nav-overflow:not(.nav-overflow-initialized) {\n    overflow: visible;\n\n    > .nav {\n      flex-wrap: wrap;\n      visibility: visible;\n    }\n  }\n}\n```\n\n### Reduced test cases\n\n### Minimal reproduction\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>nav-overflow without JS</title>\n    <link href=\"bootstrap.css\" rel=\"stylesheet\">\n</head>\n<body>\n    <nav class=\"nav-overflow\" data-bs-toggle=\"nav-overflow\">\n        <ul class=\"nav\">\n            <li class=\"nav-item\"><a class=\"nav-link\" href=\"#\">Home</a></li>\n            <li class=\"nav-item\"><a class=\"nav-link\" href=\"#\">About</a></li>\n            <li class=\"nav-item\"><a class=\"nav-link\" href=\"#\">Contact</a></li>\n        </ul>\n    </nav>\n</body>\n</html>\n```\n\n1. Open the page above with JavaScript disabled (or omit `bootstrap.bundle.js`).\n2. Observe that `.nav` is invisible (`visibility: hidden`).\n\n### Expected behavior\n\nWhen scripting is unavailable (`@media (scripting: none)`), `.nav-overflow` should fall back to `overflow: visible` and `.nav` should render visibly (wrapping normally if needed) instead of staying hidden.\n\n### What operating system(s) are you seeing the problem on?\n\nmacOS\n\n### What browser(s) are you seeing the problem on?\n\nSafari\n\n### What version of Bootstrap are you using?\n\n6.0.0-alpha.2",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43573",
+   "title": "Show and wrap .nav-overflow when JavaScript is disabled",
+   "state": "open",
+   "author": "ElNeMeR70",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 500"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:10Z"
+}

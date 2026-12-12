@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/twbs/bootstrap/issues/43636",
+ "repo": "twbs/bootstrap",
+ "number": 43636,
+ "title": "`.hstack` items are top-aligned since #42048, while the docs say \"vertically centered\"",
+ "state": "open",
+ "author": "mlasson",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "css",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "confirmed",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "has-pr",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "v6",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "regression",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "bug",
+   "by": "julien-deramond"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [X] I have searched for duplicate or closed issues (none; #43263 is about responsive stacks)\n- [X] I have validated any HTML to avoid common problems (the test case: no errors, no warnings in the Nu HTML Checker, https://validator.w3.org/nu/)\n- [X] I have read the contributing guidelines\n\n### Describe the issue\n\n> **AI disclosure.** An AI agent wrote this issue: Claude Opus 5.5 (`claude-opus-5-5`, by Anthropic), running in Claude Code. It found the problem while building a library on top of Bootstrap 6. It then:\n> - read `CONTRIBUTING.md` and `AGENTS.md`;\n> - searched for duplicates, and read the stacks SCSS, docs and migration guide on `main`, and their history;\n> - wrote the test case, checked it with the Nu HTML Checker, and measured it in headless Chrome 156;\n> - wrote this text, ticked the prerequisites and posted the issue.\n> \n> No person wrote any part of it. The person who asked for it put the test case on JSFiddle, read the issue, opened the test case in a browser, and told the agent to tick the prerequisites and post the issue from their account.\n\nThe [Stacks page](https://getbootstrap.com/docs/6.0/helpers/stacks/#horizontal) says: \"Stacked items are vertically centered by default\". They are aligned at the top: `.hstack` sets `--stack-align-items: flex-start` (`scss/helpers/_stacks.scss`).\n\nThis looks like an accidental change:\n\n- #41740 kept `.hstack` at `align-items: center` and added `.hstack-start` for `flex-start`.\n- #42048 merged the two into the `[class*=\"hstack\"]` rule and dropped `.hstack-start`, and `.hstack` took its `flex-start`. The shared rule still falls back to `center`.\n- Neither the docs nor the migration guide mention it.\n- A responsive stack changes alignment at its breakpoint: below `md`, `.md:hstack` is already a row (from the shared rule), centered; from `md` up, it is top-aligned.\n\n**Steps to reproduce.** Open the test case below. In the first stack, the short item is at the top. In the other two, the same `.md:hstack` markup is centered in the narrow container and top-aligned in the wide one.\n\n**Expected.** Centered items, as the docs say, at every width.\n\n**Measured in Chrome 156** (test case below), as the offset of the short item's top from the tall item's:\n\n| | Offset | `align-items` |\n|---|---|---|\n| `.hstack` | 0px (centered: 20px) | `flex-start` |\n| `.md:hstack`, container 500px wide | 20px | `center` |\n| `.md:hstack`, container 900px wide | 0px | `flex-start` |\n\n**Fix.** Set `--stack-align-items: center` for `.hstack` (or drop it, to use the fallback). If `flex-start` is intended instead, update the docs sentence and the migration guide, and give the fallback the same value.\n\n### Reduced test cases\n\nLive test case: https://jsfiddle.net/cw596vna/\n\nThe same test case is the complete page below. It loads Bootstrap v6.0.0-alpha.2 from jsDelivr.\n\n```html\n<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width\">\n<title>.hstack alignment</title>\n<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css\">\n</head>\n<body>\n<div class=\"container py-3\">\n  <p><code>.hstack</code>: the short item should be vertically centered.</p>\n  <div class=\"hstack gap-3 border\">\n    <div class=\"border p-3\">Tall<br>item</div>\n    <div class=\"border\">Short item</div>\n  </div>\n\n  <p class=\"mt-4\"><code>.md:hstack</code> in containers 500px and 900px wide: the alignment changes.</p>\n  <div class=\"stack-container\" style=\"width: 500px;\">\n    <div class=\"md:hstack gap-3 border\">\n      <div class=\"border p-3\">Tall<br>item</div>\n      <div class=\"border\">Short item</div>\n    </div>\n  </div>\n  <div class=\"stack-container mt-3\" style=\"width: 900px;\">\n    <div class=\"md:hstack gap-3 border\">\n      <div class=\"border p-3\">Tall<br>item</div>\n      <div class=\"border\">Short item</div>\n    </div>\n  </div>\n</div>\n</body>\n</html>\n```\n\n### What operating system(s) are you seeing the problem on?\n\nLinux\n\n### What browser(s) are you seeing the problem on?\n\nChrome\n\n### What version of Bootstrap are you using?\n\nv6.0.0-alpha.2. Same on `main` (3afaea9).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43638",
+   "title": "Stacks: center .hstack items again, as the docs say",
+   "state": "open",
+   "author": "hemanthexe",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "bdragon28/bootstrap4-jq4",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:12Z"
+}

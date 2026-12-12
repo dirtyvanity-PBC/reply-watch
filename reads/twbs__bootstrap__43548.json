@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/twbs/bootstrap/issues/43548",
+ "repo": "twbs/bootstrap",
+ "number": 43548,
+ "title": "v6: menu position and z-index bug",
+ "state": "open",
+ "author": "sindyko",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "css",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "confirmed",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "has-pr",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "v6",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "bug",
+   "by": "sindyko"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I have [searched](https://github.com/twbs/bootstrap/issues?utf8=%E2%9C%93&q=is%3Aissue) for duplicate or closed issues\n- [x] I have [validated](https://html5.validator.nu/) any HTML to avoid common problems\n- [x] I have read the [contributing guidelines](https://github.com/twbs/bootstrap/blob/main/.github/CONTRIBUTING.md)\n\n### Describe the issue\n\nIf we insert a card (or cards), the menu will always end up underneath the card. If we remove `position: relative` from the card, it displays exactly as intended.\nPerhaps this isn't a bug. If it's not a bug, please close the issue.\n\n\n### Reduced test cases\n\n<img width=\"717\" height=\"248\" alt=\"image\" src=\"https://github.com/user-attachments/assets/f70ddbf3-a8e8-4795-95a4-f443733c2df1\" />\n\n```html\n<body style=\"\">\n        <nav class=\"navbar md:navbar-expand bg-1 navbar-translucent\">\n    <div class=\"container-fluid\">\n        <a class=\"navbar-brand fw-bold\" href=\"#\" data-current=\"\">LOGO</a>\n        <button class=\"btn-icon navbar-toggler\" type=\"button\" data-bs-toggle=\"drawer\" data-bs-target=\"#navbarDrawer\" aria-controls=\"navbarDrawer\" aria-expanded=\"false\" aria-label=\"Toggle navigation\">\n            <span class=\"navbar-toggler-icon\" aria-hidden=\"true\"></span>\n        </button>\n        <dialog class=\"drawer drawer-end drawer-translucent\" tabindex=\"-1\" id=\"navbarDrawer\" aria-labelledby=\"navbarDrawerLabel\">\n            <div class=\"drawer-header\">\n                <h5 class=\"drawer-title\" id=\"navbarDrawerLabel\">Menu</h5>\n                <button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"drawer\" aria-label=\"Close\"></button>\n            </div>\n            <div class=\"drawer-body mb-2 md:mb-0\">\n                <ul class=\"nav navbar-nav me-auto\">\n                    <li class=\"nav-item\">\n                        <button href=\"/dictionaries\" class=\"nav-link gap-1\" type=\"button\" data-bs-toggle=\"menu\" aria-expanded=\"true\">\n                            Dictionari\n                            <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                                <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"></path>\n                                <path d=\"M8 9l4 -4l4 4\"></path>\n                                <path d=\"M16 15l-4 4l-4 -4\"></path>\n                            </svg>\n                        </button>\n                        <div class=\"menu menu-translucent\">\n                            <a class=\"menu-item\">menu Item link 1</a>\n                            <a class=\"menu-item\">menu Item link 1</a>\n                            <a class=\"menu-item\">menu Item link 1</a>\n                            <a class=\"menu-item\">menu Item link 1</a>\n                            <a class=\"menu-item\">menu Item link 1</a>\n                            <a class=\"menu-item\">menu Item link 1</a>\n                        </div>\n                    </li>\n                    <li class=\"nav-item\">\n                        <a class=\"nav-link\" aria-current=\"page\">Item</a>\n                    </li>\n                </ul>\n            </div>\n        </dialog>\n    </div>\n</nav>\n<main class=\"container mt-5\" style=\"max-width: 640px;\">\n <div>\n    Home\n    <br>\n    <div>\n        <div class=\"card theme-primary\">\n            <div class=\"card-header\">Primary</div>\n            <div class=\"card-body\">\n                <h4 class=\"card-title\">Card title</h4>\n                <p class=\"card-text\">Card text…</p>\n            </div>\n        </div>\n    </div>\n  </div>\n </main>\n</body>\n```\n\n### What operating system(s) are you seeing the problem on?\n\nWindows\n\n### What browser(s) are you seeing the problem on?\n\nChrome\n\n### What version of Bootstrap are you using?\n\nv6.0.0-alpha.2",
+ "comments": [
+  {
+   "author": "willfaught",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "@sindyko Missing issue title"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43578",
+   "title": "Clear the drawer backdrop filter in an expanded navbar",
+   "state": "open",
+   "author": "aliassar",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 500"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:08Z"
+}

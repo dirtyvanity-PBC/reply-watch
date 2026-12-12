@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/twbs/bootstrap/issues/43540",
+ "repo": "twbs/bootstrap",
+ "number": 43540,
+ "title": "v6: `.prose` heading negative `margin-bottom` applies inside nested containers (`blockquote`, `details`, `li`, `dd`, `figure`, `div`)",
+ "state": "open",
+ "author": "willfaught",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "css",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "confirmed",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "has-pr",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "v6",
+   "by": "julien-deramond"
+  },
+  {
+   "name": "bug",
+   "by": "willfaught"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I have [searched](https://github.com/twbs/bootstrap/issues?utf8=%E2%9C%93&q=is%3Aissue) for duplicate or closed issues\n- [x] I have [validated](https://html5.validator.nu/) any HTML to avoid common problems\n- [x] I have read the [contributing guidelines](https://github.com/twbs/bootstrap/blob/main/.github/CONTRIBUTING.md)\n\n### Describe the issue\n\n### Description\n\nIn Bootstrap v6.0.0-alpha.2, `.prose` uses `display: flex; flex-direction: column; gap: var(--bs-content-gap)` for top-level spacing, and gives headings a negative `margin-bottom` to tighten the gap to the next sibling (`1 * --bs-content-gap` flex gap + `-0.5 * --bs-content-gap` bottom margin = `0.5 * --bs-content-gap`):\n\n```css\n.prose :where(h1, h2, h3, h4, h5, h6):not([class], :where(.not-prose, .not-prose *)) {\n  margin-top: 0;\n  margin-bottom: calc(var(--bs-content-gap) / -2);\n  font-weight: var(--bs-font-weight-medium);\n  line-height: 1.25;\n}\n```\n\nBecause this selector matches **all** descendant headings rather than only direct children (`.prose > ...`), the negative `margin-bottom` is applied inside nested containers that do **not** have `gap: var(--bs-content-gap)`:\n\n1. **`blockquote` and `details`**: `.prose :where(blockquote, details) > :not(:first-child)` sets `margin-block-start: calc(var(--bs-content-gap) / 2)`. The `-0.5` and `+0.5` margins cancel out to **`0`**, leaving no vertical gap between a heading and the element below it.\n2. **`li`, `dd`, `figure`, `div` (and other flow containers)**: `.prose :where(p, ul, ol, dl, pre, table, blockquote)` sets `margin-block: 0`. The heading's `-0.5 * --bs-content-gap` bottom margin is unopposed, pulling the following sibling **upward into the heading** (`-0.5 * --bs-content-gap`, or `-0.25 * --bs-content-gap` for `li ul` / `li ol`).\n3. **Trailing headings inside nested containers**: A heading as `:last-child` inside any of these containers also gets `-0.5 * --bs-content-gap` bottom margin, shrinking the container's bottom edge.\n\n### Suggested Fix\n\nScope `margin-bottom: calc(var(--bs-content-gap) / -2)` to direct children of `.prose` (where `gap: var(--bs-content-gap)` applies), while keeping `margin-top: 0`, `font-weight`, and `line-height` on all descendant headings:\n\n```css\n.prose > :where(h1, h2, h3, h4, h5, h6):not([class], :where(.not-prose, .not-prose *)) {\n  margin-bottom: calc(var(--bs-content-gap) / -2);\n}\n```\n\n*(Optionally also exclude `:last-child` if a `.prose` container ends with a heading, or add explicit spacing after headings inside `blockquote`/`details`/`li`/`dd`.)*\n\n### Reduced test cases\n\n### Minimal Reproduction\n\n```html\n<div class=\"prose\">\n  <blockquote>\n    <h2>Heading in blockquote</h2>\n    <p>0px gap below heading (-0.5 + 0.5 = 0).</p>\n  </blockquote>\n\n  <details open>\n    <summary>Details</summary>\n    <h2>Heading in details</h2>\n    <p>0px gap below heading (-0.5 + 0.5 = 0).</p>\n  </details>\n\n  <ul>\n    <li>\n      <h2>Heading in li</h2>\n      <p>Overlaps heading (-0.5 * --bs-content-gap).</p>\n      <ul>\n        <li>Nested list item</li>\n      </ul>\n    </li>\n  </ul>\n\n  <dl>\n    <dt>Term</dt>\n    <dd>\n      <h2>Heading in dd</h2>\n      <p>Overlaps heading (-0.5 * --bs-content-gap).</p>\n    </dd>\n  </dl>\n\n  <figure>\n    <h2>Heading in figure</h2>\n    <p>Overlaps heading (-0.5 * --bs-content-gap).</p>\n  </figure>\n\n  <div>\n    <h2>Heading in div</h2>\n    <p>Overlaps heading (-0.5 * --bs-content-gap).</p>\n  </div>\n</div>\n```\n\nScreenshot:\n\n<img width=\"378\" height=\"579\" alt=\"Screenshot 2026-12-02 at 4 38 52 PM\" src=\"https://github.com/user-attachments/assets/b7820005-bf6e-435d-af5e-1b358f779f78\" />\n\n### Expected Behavior\n\nHeadings inside nested containers should not inherit `.prose`'s flex-gap compensation (`margin-bottom: calc(var(--bs-content-gap) / -2)`).\n\n\n### What operating system(s) are you seeing the problem on?\n\nmacOS\n\n### What browser(s) are you seeing the problem on?\n\nSafari\n\n### What version of Bootstrap are you using?\n\nv6-alpha.2",
+ "comments": [
+  {
+   "author": "o-gojayev",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Same here on main. In Brave the paragraph sits 12px over the heading inside li, dd, figure and div. I'll take this one.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43542",
+   "title": "Keep the prose heading margin on direct children",
+   "state": "closed",
+   "author": "o-gojayev",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/twbs/bootstrap/pull/43641",
+   "title": "Prose: scope negative heading margin-bottom to direct children",
+   "state": "open",
+   "author": "shivanirai911-png",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "o-gojayev"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 500"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:08Z"
+}
