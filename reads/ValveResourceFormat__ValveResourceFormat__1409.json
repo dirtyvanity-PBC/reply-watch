@@ -1,0 +1,126 @@
+{
+ "url": "https://github.com/ValveResourceFormat/ValveResourceFormat/issues/1409",
+ "repo": "ValveResourceFormat/ValveResourceFormat",
+ "number": 1409,
+ "title": "PanGui requests & missing features for the new UI",
+ "state": "open",
+ "author": "w1tcherrr",
+ "assoc": "MEMBER",
+ "created": "2026-10-13",
+ "updated": "2026-10-14",
+ "labels": [
+  {
+   "name": "Enhancement",
+   "by": "w1tcherrr"
+  }
+ ],
+ "assignees": [],
+ "body": "# PanGui requests & missing features for the new UI\n\nThis issue collects everything the GUI is missing, so it can be planned together with the move away from WinForms (#1165). \n\nWe can split some individual items into their own issues when they're being implemented.\n\n## Existing requests\n\nUI framework and platform:\n- #1165 GUI Linux support\n- #1293 Code cleanup, refactoring and tech debt removal (tech debt removal will help us implement new UI)\n\nShell and navigation:\n- #1405 Upgrade the Explorer page\n- #808 Improved tab experience\n- #807 Single search window\n- #952 Pop out the entity list into a separate window\n- #1272 Nested \"Recent Files\" in Explorer\n- #1273 Bookmarking files inside of VPKs\n- #1387 File not found dialog\n- #930 Localization support\n- #1107 Multiple search terms\n- #810 Folder search improvements\n\nVPK and export:\n- #656 File selection UI for VPK creation (remaining part: add dependencies of compiled files)\n- #1139 Persist file type selection for the multi-export panel\n- #938 Default export option in settings\n- #937 Export multiple models at once\n- #967 Export the 3D skybox together with the map\n- #1152 Option to also decompile referenced files (materials) when exporting\n- #818 Export or decompile the resources a map uses\n- #535 Optional LOD export to glTF\n- #778 Keep the directory structure for decompiled materials\n- #541 Explain when decompile is just a Resource Data dump\n\nViewers:\n- #1271 New particle viewer GUI\n- #1138 AG2 clip viewer: show animations not referenced by the graph\n\n## Localization\n\nWe should add proper Localization!\n\n## VPK editing\n\nCurrently editing only exists for a new package: File > \"Create VPK from folder\" opens an empty VPK, and the only save is \"Save VPK to disk\". Existing VPKs cannot be edited.\n\nA proper edit mode for existing VPKs:\n- An \"Edit package\" toggle on any opened single-file VPK. Maybe warn for `_dir` (chunked) packages, VPKs nested inside other VPKs, and VPKs inside a game install.\n- Add files and folders (also by drag and drop into the tree), remove, replace a file's contents, rename and move (drag and drop between folders).\n- Ctrl+S to save in place, Save As, and a prompt before closing a tab or the app with unsaved changes.\n- Undo and redo.\n- Keep the normal read-only actions (export, copy path, open, asset info) available while editing, in the list view as well as the tree.\n- Warn that saving drops the signature of a signed VPK.\n- Add the dependencies of compiled files when adding them (#656).\n\nThis would need work in ValvePak library.\n\n## Package browsing and search\n\n- Tab key moving the focus properly in order instead of not really working.\n- General Keyboard support in the tree and list: Enter to open, Delete, F2, Ctrl+C to copy the path.\n- Package properties: version, signature, chunk count, file count, tree size.\n- Generally improve search and search dialogues.\n- Explorer: add custom folders and non-Steam installs, refresh, open a loose folder as a tree, Enter to open, track files opened inside VPKs in recent files, bookmark `vpk:` links.\n- File associations for compiled `_c` files, and a way to unregister them.\n-The order of tabs should not be in the order of creation (but fixed / designed by us).\n\n## Export\n\n- glTF options in the GUI like the CLI: materials, animations, mesh and animation filters, texture adaptation, extras, additive composition, LODs (#535), and including the 3D skybox with a map (#967).\n- Also decompile referenced files such as materials (#1152), and keep their directory structure (#778).\n- Export or decompile everything a map uses (#818).\n- Name the output type properly when decompile is only a DATA dump (#541).\n- `--skip_softbody_reconstruction` and texture decode flags for export.\n- Remember the chosen output type per extension (#1139, #938).\n- Overwrite policy (ask, skip existing, overwrite) and incremental export like CLI `--vpk_cache`.\n- Export relative to the selected folder (#1406).\n- List failed files in the dialog? \n- \"Open output folder\" button when done.\n- \"Don't show again\" for the map decompile disclaimer (saved in settings).\n\n## Viewers\n\nTypes that only get the raw DATA text today: animations and animation groups, sequences, `vnmvar`, `vnmikrig`, `valst`, `vsndevts`, `vmix`, `vdsp`, `vsndstck`, `vsurf`, `vcompmat`, `vrr`, `vpdi`, `vrmap`, `vwrlt`, `vwenvmap`, most `vdata`. \n\nWe could add at least:\n`vsndevts`, `vmix`, a general `vdata` viewer (since vdata files have a general structure, so list the entries and have to resolve _base and _multibase inheritance).\n\nModel viewer:\n- Flex/morph sliders, pose parameter sliders, animation layers and weights.\n- Search in the animation list (please!!!), bone tree with selection and names, animation events (and float curves, but this is niche).\n- Physics joints.\n\nAnimation clip and skeleton viewer:\n- Preview a clip on a model instead of bones only.\n- Show clip events and float curves, bone list for skeletons.\n\nParticle viewer (#1271): per-operator data, per-function toggles, control points shown and movable, live particle count, frame stepping, partial reset. Maybe particle debugger. \n\nMaterial viewer: list bound textures with links to open them (besides references tab), choose a preview model.\n\nSmart prop viewer (#590): nested smart props, transforms, choices and variables.\n\nShader viewer: filter combos by value, jump to a variant by combo values like CLI `--shader_combo`, show the bytecode.\n\nChoreo: a timeline with audio and flex playback instead of a list and text.\n\n## Shell and UX\n\nTabs:\n- Drag to reorder, pop out into a window (#808), pin, close others, reopen closed tab (Ctrl+Shift+T).\n- Show in folder / vpk option (that opens the containing vpk and select that file)\n- Reload in the menu (Ctrl+R and F5 work but are not listed anywhere).\n- Let the console be closedinstead of being fixed at the first tab.\n- A Help menu with a link to the docs.\n\nSettings:\n- Switch the theme without a restart, follow the OS theme while running, high contrast support.\n- Reset to defaults, portable mode, log level (how much to show in console, #1026).\n- Two running instances overwrite each other's settings on close.\n\n",
+ "comments": [
+  {
+   "author": "dirtkiller23",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-14",
+   "body": "vrr / response rules viewer \naccurate ag2 node layouting + openable SMs / generally close to esoterica \nag1 layout into groups/subgraphs based on compiled file\naccurate pulse node layouting?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hy1ex/ValveResourceFormat",
+   "pushed": "2026-12-04",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    "GUI.Avalonia/App.axaml",
+    "GUI.Avalonia/App.axaml.cs",
+    "GUI.Avalonia/Controls/ControlsBoxPanel.cs",
+    "GUI.Avalonia/Controls/ViewportControl.cs",
+    "GUI.Avalonia/Dialogs/AboutWindow.axaml",
+    "GUI.Avalonia/Dialogs/AboutWindow.axaml.cs",
+    "GUI.Avalonia/Dialogs/SettingsWindow.axaml",
+    "GUI.Avalonia/Dialogs/SettingsWindow.axaml.cs",
+    "GUI.Avalonia/GUI.Avalonia.csproj",
+    "GUI.Avalonia/MainWindow.axaml",
+    "GUI.Avalonia/MainWindow.axaml.cs",
+    "GUI.Avalonia/Platform/DisplayServer.cs",
+    "GUI.Avalonia/Program.cs",
+    "GUI.Avalonia/Rendering/GraphicsBackend.cs",
+    "GUI.Avalonia/Rendering/Viewport/Egl.cs",
+    "GUI.Avalonia/Rendering/Viewport/OffscreenViewportHost.cs",
+    "GUI.Avalonia/Rendering/Viewport/OpenGlContext.cs",
+    "GUI.Avalonia/Rendering/Viewport/ViewportHost.cs",
+    "GUI.Avalonia/Rendering/Viewport/ViewportHostFactory.cs",
+    "GUI.Avalonia/Rendering/Viewport/ViewportScene.cs",
+    "GUI.Avalonia/Rendering/Viewport/X11.cs",
+    "GUI.Avalonia/Rendering/Viewport/X11ViewportHost.cs",
+    "GUI.Avalonia/StartupOptions.cs",
+    "GUI.Avalonia/Theme/Icons.axaml",
+    "GUI.Avalonia/Theme/ThemeColors.cs",
+    "GUI.Core/GUI.Core.csproj",
+    "GUI.Core/Types/PackageViewer/ThumbnailRenderers/ThumbnailSizes.cs",
+    "GUI.Core/Types/Viewport/PreviewGeometry.cs",
+    "GUI.Core/Utils/AppInfo.cs",
+    "GUI.Core/Utils/Settings.cs",
+    "GUI/GUI.csproj",
+    "GUI/Program.cs",
+    "GUI/Types/PackageViewer/ThumbnailRenderers/ThumbnailRenderer.cs",
+    "ValveResourceFormat.slnx"
+   ]
+  },
+  {
+   "fork": "ShahnawazAhmed26/ValveResourceFormat",
+   "pushed": "2026-11-16",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "GUI/Types/Exporter/PackageExporter.cs",
+    "ValveResourceFormat/IO/Extract/ModelExtract.Sequences.cs",
+    "ValveResourceFormat/Resource/Blocks/ResourceVersionUpdate.cs",
+    "ValveResourceFormat/Resource/Blocks/UnknownBlock.cs",
+    "ValveResourceFormat/Resource/Enums/BlockType.cs",
+    "ValveResourceFormat/Resource/Resource.cs",
+    "ValveResourceFormat/Resource/ResourceTypes/Model.cs",
+    "global.json"
+   ]
+  },
+  {
+   "fork": "hellold6/CS2Lineups",
+   "pushed": "2026-11-08",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "papesgit/ValveResourceFormat",
+   "pushed": "2026-11-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "necuk/ValveResourceFormat",
+   "pushed": "2026-11-01",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml"
+   ]
+  },
+  {
+   "fork": "Sicdex/ValveResourceFormat",
+   "pushed": "2026-10-17",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:28Z"
+}

@@ -1,0 +1,76 @@
+{
+ "url": "https://github.com/UNIkeEN/SJMCL/issues/2120",
+ "repo": "UNIkeEN/SJMCL",
+ "number": 2120,
+ "title": "[Bug] 下载代理设置生效范围超出文字描述，影响账户登录",
+ "state": "open",
+ "author": "zaixiZaixiSJTU",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-31",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "🐛 BUG",
+   "by": "UNIkeEN"
+  },
+  {
+   "name": "🟠 P1",
+   "by": "UNIkeEN"
+  },
+  {
+   "name": "🤖 Agent Generated",
+   "by": "zaixiZaixiSJTU"
+  }
+ ],
+ "assignees": [],
+ "body": ">[!NOTE]\r\n>\r\n> 此 issue 由 AI 基于 QQ 群聊天记录总结生成\r\n\r\n## 标题\r\n[Bug] 下载代理设置生效范围超出文字描述，影响账户登录\r\n\r\n## 问题描述\r\n设置中代理开关的文字描述为 \"Enable Proxy for Downloads\"（仅为下载启用代理），但实际启用后该代理设置同样会影响账户登录，生效范围与设置项的文字描述不符。理论上该代理应只作用于下载请求。\r\n\r\n## 操作系统\r\n未知\r\n\r\n## 复现步骤\r\n1. 打开 SJMCL，进入设置中的代理（Proxy）配置页；\r\n2. 启用 \"Enable Proxy for Downloads\" 并配置代理地址；\r\n3. 按设置旁提示重启启动器使配置生效；\r\n4. 进行账户登录操作；\r\n5. 观察到登录请求同样经过所配置的代理，即下载代理设置影响了登录流程。\r\n\r\n## 预期行为\r\n代理设置仅对资源下载请求生效，账户登录等其他网络请求不受其影响，实际行为与设置项 \"Enable Proxy for Downloads\" 的文字描述保持一致。\r\n\r\n## 补充信息（可选）\r\n- 设置界面截图，可见代理开关的描述文字为 \"Enable Proxy for Downloads\"：\r\n![代理设置界面截图](https://github.com/user-attachments/assets/37f5ac6a-a696-42d9-8c39-8bf2775edd3e)\r\n- 附带 UI 建议：代理设置旁\"需要重启\"的提示文字当前为灰色，不够醒目，建议改为红色字，以免用户忽略该提示。",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/UNIkeEN/SJMCL/pull/2121",
+   "title": "fix: `general_client` will also have the proxy enabled.",
+   "state": "closed",
+   "author": "NoirHare",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Supaio/SAUMCL",
+   "pushed": "2026-12-10",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Quiet-of-far/SJMCL",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/components/common/menu-selector.tsx"
+   ]
+  },
+  {
+   "fork": "Pengpung/SJMCL",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JLUCraft/FollyLauncher",
+   "pushed": "2026-11-14",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:27Z"
+}

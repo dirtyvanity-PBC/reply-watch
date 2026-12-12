@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/REditorSupport/vscode-R/issues/1763",
+ "repo": "REditorSupport/vscode-R",
+ "number": 1763,
+ "title": "Support cross-host R sessions with sess",
+ "state": "open",
+ "author": "eitsupi",
+ "assoc": "MEMBER",
+ "created": "2026-09-23",
+ "updated": "2026-10-06",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "eitsupi"
+  }
+ ],
+ "assignees": [],
+ "body": "There have been repeated requests to attach vscode-R to an R session running on a different host from the VS Code extension host, particularly in HPC environments where VS Code runs on a login node while R runs on a scheduler-allocated compute node.\n\nRelated issues include #469, #1019, #1047, #1276, #1359, #1391, #1506, and #1541.\n\nHistorically this was difficult because the session watcher depended on shared files, file watchers, and local process IDs.\n\nWith the new sess architecture, communication is now bidirectional JSON-RPC over a stream socket.\nThis should make cross-host sessions feasible in the future, for example through SSH socket forwarding or an additional TCP transport, without changing the higher-level session protocol.\n\nI don't think vscode-R needs to manage SSH, Slurm, or other schedulers itself.\nThe useful boundary would be simply allowing sess to connect when the R process and the extension host are on different machines.",
+ "comments": [
+  {
+   "author": "renkun-ken",
+   "assoc": "MEMBER",
+   "date": "2026-10-06",
+   "body": "#1764 establishes useful prerequisites: stable session IDs, explicit endpoint/discovery metadata, and the public session API. It still uses local Unix sockets / Windows named pipes and does not establish supported cross-host attachment.\n\nCross-host identity/discovery and forwarding or another transport still need implementation and validation, including the case where the extension host runs on a login node and R runs on a compute node. Persistent Interactive sessions on the same remote host do not cover that separation.\n\nKeeping this open for the cross-host functionality.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/REditorSupport/vscode-R/pull/1394",
+   "title": "Support R session requests by hosting a tcp server",
+   "state": "closed",
+   "author": "Tal500",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/REditorSupport/vscode-R/pull/1764",
+   "title": "feat(sess)!: stabilize attach identity and endpoint contract",
+   "state": "closed",
+   "author": "eitsupi",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "a1ab3d6c2aa3f29246b2394432b5880d1552a1fa",
+   "repo": "REditorSupport/vscode-R",
+   "by": "eitsupi",
+   "date": "2026-09-26"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "ThomasSoeiro/vscode-R",
+   "pushed": "2026-09-26",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "package.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:23Z"
+}

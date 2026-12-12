@@ -1,0 +1,382 @@
+{
+ "url": "https://github.com/UCSLabs/mailcraft/issues/720",
+ "repo": "UCSLabs/mailcraft",
+ "number": 720,
+ "title": "Exchange server accounts: calendar and contacts",
+ "state": "open",
+ "author": "benandez",
+ "assoc": "MEMBER",
+ "created": "2026-11-01",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benandez"
+  },
+  {
+   "name": "claimed",
+   "by": "benandez"
+  }
+ ],
+ "assignees": [],
+ "body": "Exchange server accounts (an organisation's own Exchange Server, Grommunio or SmarterMail) carry mail since #252, as a preview. Their calendar and contacts aren't kept in step yet.\n\n**Wanted:**\n- The account's calendars, kept in step both ways: appointments, repeating series, meetings, and answers to invitations.\n- The account's contacts, read and, later, written.\n\nBuilt the way the mail slice was: from Microsoft's Exchange Web Services specifications, and tried on a test server with made-up items only.\n\nFollows #252.",
+ "comments": [
+  {
+   "author": "SetsuaD",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "I'd like to take this, or help with it if you're already on it.\n\nWe run our own Exchange Server 2019 for our mail and at client sites, and we're now developing on MailCraft for Exchange Server 2019, so this is the part we need most. We agree to the CLA and will contribute the fixes we make back here, starting with the two problems reported in #747 and #748. Two things we can offer straight away:\n\n- **Testing on a real Exchange Server 2019.** Release 0.10.0's Exchange server account worked on ours, for mail: one Send/Receive of a mailbox of about 24,500 messages in about 83 seconds, Basic over TLS with a publicly trusted certificate, and every mail folder's count equal to what the server's own `FindFolder` says. The details are in #746, which may be useful for `docs/exchange-servers.md` (it lists Exchange Server 2019 as not yet tried).\n- **A plan in small pull requests**, each building on the one before and following the shape the Graph calendar already has (the engine's `sync.applyCalendars` / `sync.applyEvents` / `sync.applyContacts` take the same model types):\n  1. calendar folders → `CalendarsDownload`\n  2. `FindItem` with `CalendarView` + batched `GetItem` → `RemoteEvent`s in an `EventsDownload`\n  3. recurrence and series (master, exceptions, occurrences, `gone`)\n  4. host and UI wiring (an Exchange calendar job beside the mail one; the calendar scheduler includes Exchange accounts)\n  5. contacts, read\n  6. free/busy through `GetUserAvailability`\n  7. appointments: create, change, delete (create through `call_once`, with a marker)\n  8. meetings with attendees, only with the owner's yes to send, and cancellation\n  9. answers to invitations, proposed times, forwarding\n  10. one occurrence of a series\n  11. contacts, write\n\nOne question before starting, about the clean-room rule in `AGENTS.md`. We wrote a small Exchange client of our own earlier (closed source, ours). The MailCraft code would be written fresh from Microsoft's published Exchange Web Services documentation, in this crate's style and with the stand-in server for tests. What would carry over is only what our server taught us, for example that `GetUserAvailability` refuses a UTC time zone whose two transitions fall in the same month. Is that within the rule, or would you rather we stick to testing and reporting?\n"
+  },
+  {
+   "author": "benandez",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "@SetsuaD welcome, and thanks for #746: a real Exchange 2019 to test on is valuable. Yes, please take this. Post the plan as small PRs (later parts as drafts, each saying 'Builds on #n'), and tell me before the first starts so we agree the shape (EWS CalendarItem and Contact, read first, writes after)."
+  },
+  {
+   "author": "SetsuaD",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "Thanks @benandez. Here is the shape I'd propose. Nothing is started; tell me what to change.\n\n**Read first, then writes, each part a small PR.** Part 1 is a normal PR. The parts after it are drafts that say \"Builds on #n\", and each one is ready for review once the one before it is merged.\n\n**Reads**\n\n1. **Calendar folders.** The hierarchy skips `CalendarFolder` today. This part lists the account's calendars into `CalendarsDownload`. That is the default Calendar plus any made under it, and calendars shared with the owner are not included yet.\n2. **Events in a window.** `FindItem` with a `CalendarView` for the window, then `GetItem` in batches for the whole `CalendarItem`: body, attendees, the owner's response, UID, time zones and organizer. The result goes into `RemoteEvent` and `EventsDownload`, matching \"the events of a stretch of one calendar\". Read-only, with tests against the stand-in, which gains calendar items.\n3. **Repeating series.** The master's `Recurrence` goes into `Recurrence`, with `series`, `series_day` and `original` for occurrences and exceptions, and deleted occurrences reported as gone.\n4. **The host and the window.** An Exchange calendar job in `ews_runner.rs`, then `sync.applyCalendars` and `sync.applyEvents`, so an Exchange account's calendar shows in the Calendar view. It stays read-only.\n5. **Contacts, read.** `FindItem` and `GetItem` on the contacts folders into `RemoteContact` and `ContactsDownload`, paged.\n6. **Free/busy.** `GetUserAvailability` for `FreeBusyAsk` into `FreeBusy`. Exchange 2019 refuses a window longer than 42 days, so a longer ask is split. It also refuses a UTC time zone whose two transitions fall in the same month, so the zone is sent the way the server accepts it.\n\n**Writes, once the reads are merged** (I'll bring the exact shape back here first):\n\n7. Appointments: create, change and delete. A create goes through `call_once` with a marker, as sending mail does.\n8. Meetings: invitations sent only when the owner says send, and cancellations for meetings the owner organizes.\n9. Answers to invitations: accept, tentative, decline, and proposing a new time.\n10. One occurrence of a series.\n11. Contacts, write.\n\n**Two questions before part 1:**\n\n- **Window or sync state for events?** `CalendarView` expands a series into its occurrences inside a window but has no sync state. `SyncFolderItems` on a calendar has a sync state but gives masters and exceptions, not occurrences. I've planned on windows because `EventsDownload` is a stretch of one calendar. If you'd rather have sync states (as mail has), I'll plan around those instead.\n- **Is part 4 better folded into part 2,** so the first calendar PR already shows something in the window?\n\n**Testing:** every part is written from Microsoft's published EWS specifications and tested against the stand-in with made-up items, as the mail part was. Each part is also run against our own Exchange Server 2019 before it's marked ready: read-only for the reads, and on a test mailbox with made-up items for the writes. We run that server ourselves, so we can check both sides: what MailCraft asked, and what the server did with it (the item as Outlook on the web shows it, and the server's own logs). What we learn there comes back as test cases for the stand-in and lines in `docs/exchange-servers.md`, never as server names or real mail. If a part needs something tried on a real Exchange server, ask and we'll run it.\n"
+  },
+  {
+   "author": "Alex0176",
+   "assoc": "NONE",
+   "date": "2026-11-14",
+   "body": "On Exchange 2016 calender, contact and shared mailboxes missing too. Edit rulesets is not supported right now too. "
+  },
+  {
+   "author": "benandez",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "Added from #1517 (closed as a duplicate of this): Exchange 2016 on-premises, Windows 11, MailCraft 0.13.0 shows no calendar, no shared mailboxes and no contacts, and no error message.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n"
+  },
+  {
+   "author": "benandez",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "Thanks for the Exchange 2016 detail. Calendars and contacts for Exchange server accounts are being built here, in small parts (#962 and others linked above). Opening a shared mailbox by hand is #932; having the server list shared mailboxes automatically is held for now (#930). Rules kept on an Exchange server are not built yet: MailCraft's own rules run on this computer. If a version of Exchange 2016 behaves differently from 2019 for you, tell us which request fails.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n"
+  },
+  {
+   "author": "Heisenberg61",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "Not a claim: @SetsuaD has this, and #962 is open. I'm offering what I have in case it helps.\n\nI've been running MailCraft against a grommunio-type (gromox) server over EWS, and built calendar support for Exchange server accounts on a local branch so I could use it day to day. It is on top of 0.14.0 and works end to end against that server. It has **not** been tried against Microsoft Exchange itself, so I can't say how it behaves on 2016/2019.\n\nWhat it does:\n\n- Lists the mailbox's calendars, and opens another person's calendar by address (shown under the owner's name)\n- Reads events (singles and series, with categories and reminder) and writes them back: create, change, delete\n- Sends a series with the time zone it repeats in, and keeps the server's zone\n- Accepts, tentatively accepts, declines and forwards meeting requests\n- Calendar Permissions: shows who a calendar is shared with, and adds people from the address book\n- The Global Address List through ResolveNames, used by Select Names and an Address Book dialog\n\nTwo things gromox does that may also matter on other servers:\n\n- `GetItem` with `AllProperties` leaves out Categories and the reminder. Without asking for them by name, every event came down without its categories, and the engine sent the same update again on each sync (it doubled appointments for me).\n- An empty `UnresolvedEntry` in `ResolveNames` returns the whole address list. That is how the GAL is listed here.\n\nThe code is in `crates/ews` (`calendar.rs`, `calendar_write.rs`, `calendar_respond.rs`, `directory.rs`, `permissions.rs`, with tests in their own files), plus the engine and UI wiring. It is about 3,100 lines in `crates/ews`. The source and a patch set against 0.14.0 are at https://kalretro.au/mailcraft/ (unofficial build, labelled as such). I can also push it as a branch to a fork if that is easier to read.\n\nNote: the code was written with an AI coding agent (Claude Code), and I've tested it on my own server.\n\nIf it's useful:\n1. Use any of it as reference for #962 or the later parts, or tell me which pieces you'd like as separate pull requests on current main once the parts they depend on are in. I'd sign the CLA for those.\n2. I can test #962 and the later parts against a gromox server and report what I find, since that's a second kind of EWS server beside Exchange 2016/2019.\n\nMichael Slater\n"
+  },
+  {
+   "author": "linuxrrze",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-29",
+   "body": "Not a claim on anything here: an offer of tested additions on top of #962, and a field report from a real on-premises Exchange Server.\n\n**What I have.** Four branches on my fork that build on #962's current head (`1ca344854`), each on the previous one, each passing `cargo xtask ci` on its own (heads `60272c2b9`, `8b175a064`, `d1bd701e2`, `4e4511af4`):\n\n1. `linuxrrze:ews-cal/1-fixes`: fixes on top of #962. Calendar items are written in the order the EWS schema requires (Exchange refuses them otherwise), with the recurrence fixes. A calendar the account can't read no longer fails the whole read. One day of a series is looked up on the server before it is changed. Events go up with Windows time-zone names. A deleted to-do isn't deleted again on every run. Hidden calendar folders and those in Deleted Items are left out, as in Outlook. A SOAP fault without a response code is reported with its own code.\n2. `linuxrrze:ews-cal/2-scheduling`: Find a Time asks the server when people are busy (`GetUserAvailability`). A calendar shared for free/busy alone is drawn from those times. The mailbox's working hours and its category list, with colours, come down. Propose New Time reaches the server.\n3. `linuxrrze:ews-cal/3-rooms`: Room Finder (`GetRoomLists`, `GetRooms`), with rooms booked as `Resources`, and AutoPick in Find a Time.\n4. `linuxrrze:ews-cal/4-shared`: writing to a calendar opened by address. The calendars Outlook lists as shared with the owner are found from its navigation shortcuts ([MS-OXOCFG] 2.2.9) and added to the list. A shared calendar that can't be read no longer blocks the account's own list.\n\n**Tried on a real server.** I've run these on a on-premises Exchange Server, in daily use. That turned up things the stand-in couldn't:\n- `GetUserAvailability` was refused with \"The specified time zone isn't valid\", because the UTC zone had both changes on one day. With that fixed, free/busy requests go through.\n- Exchange answers `ErrorItemNotFound`, not `ErrorAccessDenied`, for a colleague's calendar folder the account may not open. Both now fall back to free/busy.\n- Outlook listed 42 calendars shared with me. 36 of those people were found in the directory, and their calendars now show in MailCraft.\n\nThis should also help #987, #1866 and #1636 (on-premises calendar empty), together with #962.\n\n@tizbac, these only make sense on top of #962, so I'll open them as stacked PRs (\"Builds on #962\") once you're happy with that, or I can wait until #962 is in. Glad to help with anything on #962 if that's useful. It conflicts with `main` at the moment, and I can send a merge of `main` to your branch if that saves you time. From your last review round, the open points look like the contact side; the calendar side has held up on a real server here.\n"
+  },
+  {
+   "author": "SetsuaD",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "Stepping back from the calendar and contacts parts of this: #962 and @linuxrrze's branches on top of it are further along than anything I have, and I don't want my earlier claim to hold anyone up. Please treat those parts as free.\n\nWhat I can still do is test. I have an on-premises Exchange Server 2019 with test mailboxes (a shared mailbox, a room, Send As and Send on Behalf grants, and a mailbox shared for Reviewer alone). Once #962 and the stacked branches are ready for it, I'm glad to run them against that server and report what each request does, in the same way as #932.\n\nMy own open pieces stay as they are: opening a shared mailbox by hand (#2153, which replaces #932) and the Outlook on the web signature (#931, its replacement comes shortly).\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n"
+  },
+  {
+   "author": "linuxrrze",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "Thank you, @SetsuaD, that's generous. And yes, please: a second on-premises Exchange 2019 is exactly what these branches need. My own testing is on one university server, in daily use. It covers my mailbox, about 40 calendars shared with me and the organisation's address book, but not your setup:\n\n- **The room** (Room Finder and booking, `GetRoomLists`/`GetRooms`; the \"Rooms…\" dialog). My exchange server publishes no room lists, so there it falls back to the address book's rooms.\n- **The mailbox shared for Reviewer alone:** it should open as a calendar we can read but not write. A calendar shared for free/busy only should be drawn from `GetUserAvailability`.\n- **Send on Behalf / Send As:** meeting invitations sent from a calendar opened by address.\n- **The shared mailbox,** together with #2153: its calendar isn't read in these branches, as #2153 says. It would be useful to confirm that nothing breaks when both are there.\n\n**On timing:** the four parts are built on #962's head, which conflicts with `main` at the moment. #2109 (thekk1) carries #962's review fixes on current `main`. I'll open the stacked PRs on whichever base the maintainers prefer, and ping you here when they're up.\n\n**What would help most in your report:** for each request, the response code it got. Field values and names aren't needed. That's how the time-zone and `ErrorItemNotFound` fixes came about.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n"
+  },
+  {
+   "author": "mmueller-lang",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Another data point for the shared calendars, from Grommunio instead of Exchange 2019, in case it helps the branches:\n\n- MailCraft 0.15 with an **Exchange server account** on Grommunio (gromox 3.13), with the EWS URL typed by hand: mail is in step (about 230 items), sending works, and the account's own calendar shows. **Open Shared Calendar…** is greyed out, as expected before this issue lands.\n- The setup I'd like to see work: one mailbox holds the company calendar and contacts, and every colleague has Editor rights on those two folders (Grommunio folder permissions, no full mailbox access).\n- Over CalDAV/CardDAV the same folders already work in Thunderbird with each user's own sign-in. I opened #2648 for reaching them by URL on the DAV side.\n\nI can test a branch against this Grommunio server (made-up data only) when shared calendars for Exchange server accounts are ready.\n"
+  },
+  {
+   "author": "SetsuaD",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "\nA heads-up for the free/busy part, before it's opened. I'm not raising it as a blocker; it's for the maintainers to\nweigh, as #594 was for ActiveSync.\n\nMicrosoft's Open Specifications patent map ([PatentMapList.xml](https://officeprotocoldoc.z19.web.core.windows.net/files/public-patents-export/PatentMapList.xml)) lists two patents against\n**MS-OXWAVLS**, the availability web service, which is where `GetUserAvailability` comes from:\n\n| Patent | Estimated expiry (patent record, not the map) |\n|---|---|\n| US8572495 | 2027-06-16 |\n| US10613714 | 2026-12-22 |\n\nThey are one family. As we read them, claim 1 of each is written for the side that *answers* calendar requests: the\nserver that gathers the free/busy times. A client that only sends `GetUserAvailability` and shows the answer may be\noutside them, but that's a reading, not legal advice. The other EWS specs the calendar work uses (core items MS-OXWSCORE, calendaring MS-OXWSMTGS, folders MS-OXWSFOLD, room lists MS-OXWSGTRM) list none.\n\nThe free/busy fallback in the `ews-cal/2-scheduling` branch uses `GetUserAvailability` when a calendar can't be\nopened. So whoever builds it, and the maintainers, can decide with this in view. The later patent's estimated expiry\nis mid-2027.\n\nHuman-reviewed, AI-assisted, nobody's mailbox harmed.\n"
+  }
+ ],
+ "comment_count": 12,
+ "prs": [
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/776",
+   "title": "#631: each account's contacts apart in People",
+   "state": "closed",
+   "author": "kartas39",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/962",
+   "title": "ews: keep an Exchange server account's own calendars in step (preview)",
+   "state": "closed",
+   "author": "tizbac",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/932",
+   "title": "An Exchange server account can open a shared mailbox by hand (step 1 of #482)",
+   "state": "closed",
+   "author": "SetsuaD",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/2109",
+   "title": "#962: contact changes ride the queue — the review's five points, on main",
+   "state": "closed",
+   "author": "thekk1",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/2298",
+   "title": "Exchange server account: the address books speak too",
+   "state": "closed",
+   "author": "thekk1",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/2124",
+   "title": "#775 part 2: what an account can do, one check for each thing (new code only)",
+   "state": "closed",
+   "author": "kartas39",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/1270",
+   "title": "#1263: calendars and address books of an Exchange server account's public folders (read-only)",
+   "state": "open",
+   "author": "thekk1",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/UCSLabs/mailcraft/pull/1365",
+   "title": "#1275: agents see the account's contacts folders, and people.list names one",
+   "state": "open",
+   "author": "thekk1",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "SetsuaD"
+ ],
+ "commits": [
+  {
+   "sha": "1da665aefeec6d7dfe22134e7cadb8845b450914",
+   "repo": "E-T-I-Srl-Terni/mailcraft",
+   "by": "tizbac",
+   "date": "2026-11-23"
+  },
+  {
+   "sha": "db9eacd23bc44f47fa7624452be79a1b310d0120",
+   "repo": "E-T-I-Srl-Terni/mailcraft",
+   "by": "tizbac",
+   "date": "2026-11-23"
+  },
+  {
+   "sha": "f5fcfbc3410995e11a58f981e086b2bf2ade74f7",
+   "repo": "E-T-I-Srl-Terni/mailcraft",
+   "by": "tizbac",
+   "date": "2026-11-23"
+  },
+  {
+   "sha": "34326eaa16938467f596f433816eac6035a1d04e",
+   "repo": "E-T-I-Srl-Terni/mailcraft",
+   "by": "tizbac",
+   "date": "2026-11-25"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "VenimK/mailcraft",
+   "pushed": "2026-12-12",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".gitignore"
+   ]
+  },
+  {
+   "fork": "Proddyt-Labs/mail-labs",
+   "pushed": "2026-12-11",
+   "commits": 24,
+   "mentions": [],
+   "files": [
+    ".github/workflows/audit.yml",
+    ".github/workflows/bench.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/cla.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/coverage.yml",
+    ".github/workflows/freebsd.yml",
+    ".github/workflows/fuzz.yml",
+    ".github/workflows/labs-release.yml",
+    ".github/workflows/labs-sync.yml",
+    ".github/workflows/package.yml",
+    ".github/workflows/packaging-lint.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/reproducible.yml",
+    ".github/workflows/scorecard.yml",
+    ".github/workflows/tester-welcome.yml",
+    ".github/workflows/windows-arm64.yml",
+    ".github/workflows/zizmor.yml",
+    "Cargo.lock",
+    "Cargo.toml",
+    "apps/mailcraft/src/approval_flow.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/engine/src/agent/bind.rs",
+    "crates/engine/src/cmd/calendar.rs",
+    "crates/engine/src/cmd/calendar_feed.rs",
+    "crates/engine/src/cmd/calendar_feed_tests.rs",
+    "crates/engine/src/cmd/calendar_settings.rs",
+    "crates/engine/src/cmd/google_tasks_tests.rs",
+    "crates/engine/src/cmd/keep.rs",
+    "crates/engine/src/cmd/keep_tests.rs",
+    "crates/engine/src/cmd/mod.rs",
+    "crates/engine/src/cmd/notes.rs",
+    "crates/engine/src/cmd/tasks.rs",
+    "crates/engine/src/cmd/tasks_board_tests.rs",
+    "crates/engine/src/cmd/tasks_remote.rs",
+    "crates/engine/src/cmd/view.rs",
+    "crates/engine/src/session.rs",
+    "crates/host/Cargo.toml",
+    "crates/host/src/google_tasks_tests.rs",
+    "crates/host/src/keep.rs",
+    "crates/host/src/keep_tests.rs",
+    "crates/host/src/lib.rs",
+    "crates/host/src/tasks.rs",
+    "crates/host/src/tasks_tests.rs",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/ro.po",
+    "crates/model/Cargo.toml",
+    "crates/model/src/calendar.rs",
+    "crates/model/src/feed.rs",
+    "crates/model/src/feed_tests.rs",
+    "crates/model/src/keep.rs",
+    "crates/model/src/keep_tests.rs",
+    "crates/model/src/lib.rs",
+    "crates/model/src/mailbox.rs",
+    "crates/model/src/note.rs",
+    "crates/model/src/remote_tasks.rs",
+    "crates/model/src/task.rs",
+    "crates/net/Cargo.toml",
+    "crates/net/src/calendar_feed.rs",
+    "crates/net/src/calendar_feed_tests.rs",
+    "crates/net/src/google_keep.rs",
+    "crates/net/src/google_keep_tests.rs",
+    "crates/net/src/google_tasks.rs",
+    "crates/net/src/google_tasks_tests.rs",
+    "crates/net/src/graph/tasks_tests.rs",
+    "crates/net/src/http.rs",
+    "crates/net/src/keep_auth.rs",
+    "crates/net/src/keep_auth_tests.rs",
+    "crates/net/src/lib.rs",
+    "crates/net/src/oauth.rs",
+    "crates/net/src/oauth/google.rs",
+    "crates/net/src/update.rs",
+    "crates/net/testdata/google-tasks.json",
+    "crates/ui-egui/src/agent_gate_binding_tests.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/calendar_view.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/feed_sync.rs",
+    "crates/ui-egui/src/feed_sync_tests.rs",
+    "crates/ui-egui/src/google_tasks_sync_tests.rs",
+    "crates/ui-egui/src/keep_sync.rs",
+    "crates/ui-egui/src/keep_sync_tests.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/notes_view.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/ribbon/view_menus.rs",
+    "crates/ui-egui/src/secret_read.rs",
+    "crates/ui-egui/src/shared_mailboxes_tests.rs",
+    "crates/ui-egui/src/task_sync.rs",
+    "crates/ui-egui/src/tasks_board.rs",
+    "crates/ui-egui/src/tasks_board_tests.rs",
+    "crates/ui-egui/src/tasks_view.rs",
+    "crates/ui-egui/src/widgets.rs"
+   ]
+  },
+  {
+   "fork": "Darkaxt/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "E-T-I-Srl-Terni/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kojalytics/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaydayAlaska/mailcraft-mac-reskin",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "apps/mailcraft/src/file_dialogs.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/i18n/po/cs.po",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/he.po",
+    "crates/i18n/po/hu.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/ja.po",
+    "crates/i18n/po/ka.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/pl.po",
+    "crates/i18n/po/pt_BR.po",
+    "crates/i18n/po/pt_PT.po",
+    "crates/i18n/po/ro.po",
+    "crates/i18n/po/sl.po",
+    "crates/i18n/po/tr.po",
+    "crates/i18n/po/zh_CN.po",
+    "crates/ui-egui/examples/ui_shot.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/compose.rs",
+    "crates/ui-egui/src/compose_window.rs",
+    "crates/ui-egui/src/dates.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/icons.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/mac.rs",
+    "crates/ui-egui/src/mac_tests.rs",
+    "crates/ui-egui/src/mail_view.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/personal.rs",
+    "crates/ui-egui/src/personal_tests.rs",
+    "crates/ui-egui/src/reading.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/theme.rs",
+    "crates/ui-egui/src/widgets.rs",
+    "docs/log.d/ROADMAP/progress/mac-interface.md",
+    "docs/log.d/ROADMAP/progress/mac-reference-layout.md",
+    "packaging/release-notes.d/new/mac-interface.md",
+    "packaging/release-notes.d/new/mac-reference-layout.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:27Z"
+}

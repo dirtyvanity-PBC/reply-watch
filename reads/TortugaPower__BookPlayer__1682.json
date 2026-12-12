@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/TortugaPower/BookPlayer/issues/1682",
+ "repo": "TortugaPower/BookPlayer",
+ "number": 1682,
+ "title": "Keep the media-server link on books downloaded from the Jellyfin / Audiobookshelf browser",
+ "state": "open",
+ "author": "elric667",
+ "assoc": "NONE",
+ "created": "2026-11-01",
+ "updated": "2026-11-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "elric667"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature request\n\n- Books downloaded with the **Download** button in the Jellyfin / Audiobookshelf browser should keep their link to the server item, the same way streamed books do, so their progress (and finished state) is pushed back to the server.\n\n## Narrative\n\nThe Download button in both browsers builds plain `URLRequest`s and hands them to `SingleFileDownloadService` ([JellyfinLibraryViewModel.swift#L436](https://github.com/TortugaPower/BookPlayer/blob/889fa97d36c30ac503c81147aaa5cd48315ca8da/BookPlayer/Jellyfin/Library%20Screen/JellyfinLibraryViewModel.swift#L436), [AudiobookShelfLibraryViewModel.swift#L331](https://github.com/TortugaPower/BookPlayer/blob/889fa97d36c30ac503c81147aaa5cd48315ca8da/BookPlayer/AudiobookShelf/Library%20Screen/AudiobookShelfLibraryViewModel.swift#L331)). The imported file gets no `ExternalResource`, so it behaves like a local import: listening to it offline never updates the server. The only way to get a downloaded book that still syncs today is to Stream it first and then download it from the library.\n\n**GIVEN:**\n- A Jellyfin or Audiobookshelf server is connected\n**WHEN:**\n- The user downloads a book from the server browser and listens to it (online or offline)\n**THEN:**\n- The imported book carries the same `ExternalResource` (provider, item id, `hostId`) a streamed import would\n- Position and finished-state changes are queued as `externalUpdate` tasks and pushed to the server, like a streamed book's\n\n## Design\n\n- No new UI. The download path attaches the external resource at import time, reusing the `hostId` / `IntegrationHostResolver` contract from #1586.\n- Open question for maintainers: should this need the streaming entitlement? The pushes go to the user's own server and `externalUpdate` already runs on every tier.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "BeckyK102125/BookPlayer",
+   "pushed": "2026-12-11",
+   "commits": 167,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Randomizer-Gamer/BookPlayer",
+   "pushed": "2026-11-27",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-ipa.yml",
+    "Shared/Constants.swift",
+    "Shared/CoreData/DataManager.swift",
+    "Shared/Services/Account/AccountService.swift"
+   ]
+  },
+  {
+   "fork": "lucascantor/BookPlayer",
+   "pushed": "2026-11-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "BookPlayer/Library/ItemList/ItemListView.swift",
+    "BookPlayer/MediaServerIntegration/Library Screen/IntegrationLibraryView.swift"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:26Z"
+}

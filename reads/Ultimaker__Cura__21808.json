@@ -1,0 +1,110 @@
+{
+ "url": "https://github.com/Ultimaker/Cura/issues/21808",
+ "repo": "Ultimaker/Cura",
+ "number": 21808,
+ "title": "Use equation with replaceable words in the GUI",
+ "state": "open",
+ "author": "gbarbehenn",
+ "assoc": "NONE",
+ "created": "2026-09-16",
+ "updated": "2026-09-16",
+ "labels": [
+  {
+   "name": "Type: New Feature",
+   "by": "gbarbehenn"
+  },
+  {
+   "name": "Status: Triage",
+   "by": "gbarbehenn"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem?\n\nThe GUI will not allow equations, with replaceable text, in values, i.e. Adaptive Layers Maximum Variation = =layer_height * 0.75.  The workaround is to edit the configuration files, but this isn't really practical as they are spread across several directories, these locations are documented, and the file format, particularly the XML keys, aren't documented.\n\n### Describe the solution you'd like\n\nWhile generally very useful, my particular case is that, if Use Adaptive Layers = True, & Adaptive Layers Maximum Variation is equal or *nearly* equal to layer_height, then the model may not slice, or it will be missing the Top layers.\nWhat does \"nearly\" equal mean?  Don't know, but if I could use equations I could find out.  And ensure that I don't cross the range boundary.\n\n### Describe alternatives you've considered\n\nCould edit configurations files, but no dox.  Also, there is no documentation on how to add configuration files to the printer selection dialogue within Cura.  That means editing original files, not copy and edit a surrogate file, so, mistakes will be painful to undo.\nIn general there is very little documentation on configuration, nozzle, material files structure, format, keywords and location.  This means a tragic mistake is easy, and recovery hard.  So, editing configurations files is an act of desperation.\n\n### Affected users and/or printers\n\nEverybody and all printers.  Hardcoded values require constant intervention and attention to detail.  On top of thingi creation, *appropriate* material selection, environmental issues (can't make the print environment 30C if the ambient is 40C), etc.\n\n### Additional information & file uploads\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "FELIXroboticsBV/FELIX-FILO",
+   "pushed": "2026-12-05",
+   "commits": 43,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "burni2001/Cura",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "resources/definitions/anycubic_i3_mega_x.def.json"
+   ]
+  },
+  {
+   "fork": "Jojo09092007/Cura-with-Kodak-Portrait-3D",
+   "pushed": "2026-11-14",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JCntrrsR/Cura",
+   "pushed": "2026-10-23",
+   "commits": 23,
+   "mentions": [],
+   "files": [
+    ".github/workflows/conan-package-resources.yml",
+    ".github/workflows/conan-package.yml",
+    ".github/workflows/find-packages.yml",
+    ".github/workflows/installers.yml",
+    ".github/workflows/linux.yml",
+    ".github/workflows/macos.yml",
+    ".github/workflows/nightly-stable.yml",
+    ".github/workflows/nightly-testing.yml",
+    ".github/workflows/nightly.yml",
+    ".github/workflows/no-response.yml",
+    ".github/workflows/printer-linter-format.yml",
+    ".github/workflows/printer-linter-pr-diagnose.yml",
+    ".github/workflows/printer-linter-pr-post.yml",
+    ".github/workflows/process-pull-request.yml",
+    ".github/workflows/release-process_feature-freeze.yml",
+    ".github/workflows/release-process_release-candidate.yml",
+    ".github/workflows/security_badge.yml",
+    ".github/workflows/slicing-error-check.yml",
+    ".github/workflows/stale.yml",
+    ".github/workflows/unit-test-post.yml",
+    ".github/workflows/unit-test.yml",
+    ".github/workflows/update-translation.yml",
+    ".github/workflows/windows.yml"
+   ]
+  },
+  {
+   "fork": "ziocampo/Cura",
+   "pushed": "2026-10-19",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    "plugins/USBPrinting/.agents/memory-2026-10-13.md",
+    "plugins/USBPrinting/.agents/pr-2026-10-16.md",
+    "plugins/USBPrinting/README.md",
+    "plugins/USBPrinting/USBMaintenance.py",
+    "plugins/USBPrinting/USBPrinterOutputDevice.py",
+    "plugins/USBPrinting/USBPrinterOutputDeviceManager.py",
+    "plugins/USBPrinting/USBPrintingExtension.py",
+    "plugins/USBPrinting/USBPrintingSettingsDialog.qml",
+    "plugins/USBPrinting/__init__.py",
+    "plugins/USBPrinting/tests/TestUSBMaintenance.py",
+    "plugins/USBPrinting/tests/TestUSBPrintingManualSettings.py",
+    "plugins/USBPrinting/tests/TestUSBPrintingRobustness.py",
+    "plugins/USBPrinting/tests/__init__.py",
+    "resources/definitions/geeetech_M1.def.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:28Z"
+}

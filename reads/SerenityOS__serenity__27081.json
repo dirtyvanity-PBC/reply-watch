@@ -1,0 +1,102 @@
+{
+ "url": "https://github.com/SerenityOS/serenity/issues/27081",
+ "repo": "SerenityOS/serenity",
+ "number": 27081,
+ "title": "DeviceMapper: No device nodes (files) are created for partitions",
+ "state": "open",
+ "author": "spholz",
+ "assoc": "MEMBER",
+ "created": "2026-09-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "spholz"
+  }
+ ],
+ "assignees": [],
+ "body": "DeviceMapper currently only creates device nodes for entire storage devices (so /dev/hda etc.).\nIf you want to mount a partition, you need to manually create a device file with `mknod /dev/hdXpY b 100 Y` first.\n\nThe DeviceMapper.ini configuration file format will probably need to be extended to support multiple placeholders per path (one for the storage device letter and one for the partition number).\nAdditionally, I don't think the kernel currently exposes information about which partition block device corresponds to which storage block device. SysFS only contains a list of all block devices.",
+ "comments": [
+  {
+   "author": "katepallewarprathmesh-sketch",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "Hi, @spholz ! I'd like to work on this issue.\n\nI plan to investigate the DeviceMapper configuration, partition-to-device mapping, and the required SysFS integration to implement automatic device node creation for partitions.\n\nPlease let me know if I can proceed. Thanks!"
+  },
+  {
+   "author": "spholz",
+   "assoc": "MEMBER",
+   "date": "2026-11-30",
+   "body": "We don't assign issues, anyone is free to work on any issue they want to work on."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "katepallewarprathmesh-sketch"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lingyicute/serenity",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "Tests/LibSemVer/TestSemVer.cpp",
+    "Userland/Libraries/LibSemVer/SemVer.cpp",
+    "Userland/Libraries/LibSemVer/SemVer.h"
+   ]
+  },
+  {
+   "fork": "jmalcolm137/serenity",
+   "pushed": "2026-11-29",
+   "commits": 13,
+   "mentions": [],
+   "files": [
+    "Base/res/apps/Sudoku.af",
+    "Base/res/icons/16x16/app-sudoku.png",
+    "Base/res/icons/32x32/app-sudoku.png",
+    "Base/res/wallpapers/blue-grid.png",
+    "Base/usr/share/man/man6/Sudoku.md",
+    "Userland/Games/CMakeLists.txt",
+    "Userland/Games/Sudoku/BoardWidget.cpp",
+    "Userland/Games/Sudoku/BoardWidget.h",
+    "Userland/Games/Sudoku/CMakeLists.txt",
+    "Userland/Games/Sudoku/Game.cpp",
+    "Userland/Games/Sudoku/Game.h",
+    "Userland/Games/Sudoku/main.cpp",
+    "Userland/Libraries/LibGUI/Window.cpp",
+    "Userland/Libraries/LibVT/Attribute.h",
+    "Userland/Libraries/LibVT/Terminal.cpp",
+    "Userland/Libraries/LibVT/Terminal.h",
+    "Userland/Libraries/LibVT/TerminalWidget.cpp",
+    "Userland/Libraries/LibVT/TerminalWidget.h"
+   ]
+  },
+  {
+   "fork": "NTLDR2/serenity",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  },
+  {
+   "fork": "bluekevin2007-ui/NestOS",
+   "pushed": "2026-11-15",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "LICENSE",
+    "README.md",
+    "SECURITY.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:25Z"
+}

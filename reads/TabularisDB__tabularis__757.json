@@ -1,0 +1,147 @@
+{
+ "url": "https://github.com/TabularisDB/tabularis/issues/757",
+ "repo": "TabularisDB/tabularis",
+ "number": 757,
+ "title": "[Feat]: Support encrypted SQLite (SQLCipher)",
+ "state": "open",
+ "author": "sunny-chung",
+ "assoc": "NONE",
+ "created": "2026-09-13",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "sunny-chung"
+  }
+ ],
+ "assignees": [
+  "aaravmaloo"
+ ],
+ "body": "### Prerequisites\n\n- [x] I have written a descriptive issue title\n- [x] I have searched existing issues to ensure the feature has not already been requested\n\n### 🚀 Feature Proposal\n\nTo support encrypted SQLite read/write/queries.\n\n### Motivation\n\nSQLite files are often encrypted using SQLCipher. Currently, you have already supported SQLite. Please also consider supporting passphrase-encrypted SQLite.\n\n### Example\n\n_No response_",
+ "comments": [
+  {
+   "author": "aaravmaloo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hey @debba, I'd like to take a look at this one if it's on the roadmap.\n\nBefore writing code, one architectural question: `src-tauri/vendor/sqlx-sqlite` currently pins `libsqlite3-sys` 0.39.1 (`bundled`, SQLite 3.54.1) for the `if()` and `end of` regressions in `src-tauri/src/drivers/sqlite/tests.rs`. Switching core SQLite to `bundled-sqlcipher` would add OpenSSL/SQLCipher to the core binary and would likely downgrade the bundled SQLite version below 3.54.\n\nWould you prefer SQLCipher as:\n1. A standalone driver plugin (similar to the PostgreSQL/libSQL plugins, linking `bundled-sqlcipher-vendored-openssl` and keeping core SQLite on 3.54.1), or\n2. Built into core SQLite (passphrase stored in the keychain, optional cipher settings like KDF iterations / page size)?"
+  },
+  {
+   "author": "debba",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thanks for flagging the SQLite dependency question, @aaravmaloo. I've assigned this to you. A standalone SQLCipher driver looks worth exploring first. Could you outline how it would open a passphrase-protected database and handle the passphrase? That would give us enough to discuss the driver choice before you start the implementation.\n"
+  },
+  {
+   "author": "aaravmaloo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Here is how a standalone SQLCipher driver plugin (e.g. `tabularis-sqlcipher-plugin`) would handle opening and passphrase storage:\n\n### 1. Opening and verifying the database\n- Built as a standalone Rust JSON-RPC plugin linking `rusqlite` with `bundled-sqlcipher-vendored-openssl`, leaving core `sqlx-sqlite` on SQLite 3.54.1 and keeping OpenSSL out of the core binary.\n- Manifest declares `capabilities.file_based = true` (reusing the existing file picker in `NewConnectionModal.tsx`).\n- On open (respecting `params.read_only` via `SQLITE_OPEN_READ_ONLY`):\n  1. Apply the key as the first statement: `PRAGMA key = '...'` for normal passphrases (properly quoted), or `PRAGMA key = \"x'...'\"` when raw hex key mode is selected.\n  2. Apply optional cipher compatibility settings immediately after `PRAGMA key` when configured (defaulting to SQLCipher 4, with an optional SQLCipher 3 preset via `PRAGMA cipher_compatibility = 3` plus optional `cipher_page_size` / `kdf_iter`).\n  3. Run `SELECT count(*) FROM sqlite_master;` immediately to force header decryption. Because `PRAGMA key` alone does not verify the key, catching `SQLITE_NOTADB` here lets us close the handle and return a clear wrong-passphrase / incompatible-cipher error instead of caching a broken handle.\n- Key any cached handles by `(path, read_only, sha256(key + cipher_options))` so rotating a passphrase or changing cipher settings misses stale handles, and never log the passphrase or `PRAGMA key` statement.\n\n### 2. Passphrase storage and UI\n- **Saved passphrases (works with current host):** A small `connection-modal.extra_fields` UI extension collects the passphrase (and optional cipher version / raw-key toggle) and saves the passphrase via `setSecretField(\"passphrase\", value)`. Tabularis's existing `src-tauri/src/plugin_secrets.rs` already keeps the value in the OS keychain (`<connection_id>:plugin:<driver>:passphrase`), strips it from `connections.json`, and injects it into `params.extra` in memory right before each driver RPC.\n- **Prompt-on-connect / memory-only option:** Right now `setSecretField` always persists to the keychain, and the prompt-on-connect flow from #821 uses `params.password` (which `NewConnectionModal.tsx` hides when `file_based` is true). For v1, we can rely on `setSecretField` (keychain-backed) and return a clear error when the passphrase is missing or wrong. If you also want \"ask every time without saving\" for encrypted files, we could add a small host capability (or reuse the #821 prompt for `file_based` drivers that opt in) as a follow-up.\n\nDoes this approach look good to you, and do you want this as a new standalone plugin repo (following the `tabularis-*-plugin` layout) with `setSecretField` for v1?"
+  },
+  {
+   "author": "debba",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thanks for looking into this, @aaravmaloo. Yes, let's go ahead with a standalone `tabularis-sqlcipher-plugin` and use `setSecretField(\"passphrase\", value)` for v1.\n\nWould you like us to create the repo under the TabularisDB organization? If so, I can set it up and give you the maintainer role.\n\nFor v1, I'd focus on opening an existing SQLCipher 4 database with a passphrase, supporting reads and writes, and respecting read-only mode. Checking the key with a schema read before caching the connection sounds good. If the file can't be decrypted, the error should mention both the passphrase and the cipher settings as possible causes.\n\nRaw keys, SQLCipher 3 compatibility, and custom cipher settings can wait until someone needs them. Let's keep “ask every time” as a separate follow-up since it needs host support.\n"
+  },
+  {
+   "author": "aaravmaloo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "@debba Yes, please create it under TabularisDB, and I'm happy to take the maintainer role. `tabularis-sqlcipher-plugin` works as the name.\n\nOnce the repo is up, I'll start on v1 with the scope you described.\n"
+  },
+  {
+   "author": "debba",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "@aaravmaloo, the repository is ready, and I’ve sent you a GitHub invitation with the **Maintain** role. You’re listed as the maintainer in the README. [TabularisDB/tabularis-sqlcipher-plugin](https://github.com/TabularisDB/tabularis-sqlcipher-plugin)\n\nThe Rust scaffold handles `initialize` and `shutdown` and includes tests, CI and release packaging. A good first PR is `test_connection` for an existing SQLCipher 4 file. Use the keychain-backed passphrase field, honor read-only mode, and verify the key with a schema read before caching the connection. The plan includes the read/write checks for v1. [Implementation plan](https://github.com/TabularisDB/tabularis-sqlcipher-plugin/blob/main/docs/IMPLEMENTATION_PLAN.md)\n"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [
+  {
+   "url": "https://github.com/TabularisDB/tabularis-sqlcipher-plugin/pull/1",
+   "title": "feat(connection): open an encrypted file",
+   "state": "open",
+   "author": "aaravmaloo",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "aaravmaloo"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "noone-silent/tabularis",
+   "pushed": "2026-12-12",
+   "commits": 17,
+   "mentions": [],
+   "files": [
+    "packages/web-ui/src/components/modals/ModifyColumnModal.tsx",
+    "packages/web-ui/src/components/ui/DataGrid.tsx",
+    "packages/web-ui/src/components/ui/DataGridCell.tsx",
+    "packages/web-ui/src/components/ui/DataGridRow.tsx",
+    "packages/web-ui/src/components/ui/DataGridTransposedRow.tsx",
+    "packages/web-ui/src/i18n/locales/ar.json",
+    "packages/web-ui/src/i18n/locales/de.json",
+    "packages/web-ui/src/i18n/locales/en.json",
+    "packages/web-ui/src/i18n/locales/es.json",
+    "packages/web-ui/src/i18n/locales/fr.json",
+    "packages/web-ui/src/i18n/locales/it.json",
+    "packages/web-ui/src/i18n/locales/ja.json",
+    "packages/web-ui/src/i18n/locales/ko.json",
+    "packages/web-ui/src/i18n/locales/pt-BR.json",
+    "packages/web-ui/src/i18n/locales/ru.json",
+    "packages/web-ui/src/i18n/locales/tl.json",
+    "packages/web-ui/src/i18n/locales/vi.json",
+    "packages/web-ui/src/i18n/locales/zh-TW.json",
+    "packages/web-ui/src/i18n/locales/zh.json",
+    "packages/web-ui/src/utils/bulkCellEdit.ts",
+    "packages/web-ui/src/utils/columnTypes.ts",
+    "packages/web-ui/src/utils/dataGrid.ts",
+    "packages/web-ui/src/utils/geometry.ts",
+    "packages/web-ui/src/utils/wkt.ts",
+    "packages/web-ui/tests/components/modals/ModifyColumnModal.test.tsx",
+    "packages/web-ui/tests/components/ui/DataGrid.test.tsx",
+    "packages/web-ui/tests/components/ui/DataGrid.typeEdit.test.tsx",
+    "packages/web-ui/tests/components/ui/DataGrid.typeEditFrozen.test.tsx",
+    "packages/web-ui/tests/i18n/modifyColumn.test.ts",
+    "packages/web-ui/tests/i18n/typedEdit.test.ts",
+    "packages/web-ui/tests/utils/bulkCellEdit.test.ts",
+    "packages/web-ui/tests/utils/columnTypes.test.ts",
+    "packages/web-ui/tests/utils/dataGrid.test.ts",
+    "packages/web-ui/tests/utils/geometry.test.ts",
+    "packages/web-ui/tests/utils/wkt.test.ts",
+    "src-tauri/src/application/database_objects.rs",
+    "src-tauri/src/application/database_objects_tests.rs",
+    "src-tauri/src/application/table_transfers.rs",
+    "src-tauri/src/application/table_transfers_tests.rs",
+    "src-tauri/src/drivers/common.rs",
+    "src-tauri/src/drivers/common/column_type.rs",
+    "src-tauri/src/drivers/common/tests.rs",
+    "src-tauri/src/drivers/mysql/helpers.rs",
+    "src-tauri/src/drivers/mysql/mod.rs",
+    "src-tauri/src/drivers/mysql/tests.rs",
+    "src-tauri/src/table_transfer/mapping.rs",
+    "src-tauri/src/table_transfer/tests.rs"
+   ]
+  },
+  {
+   "fork": "saudademjj/tabularis",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/labeler.yml",
+    ".github/labels.yml",
+    ".github/workflows/pr-labeler.yml",
+    ".github/workflows/sync-labels.yml",
+    "CONTRIBUTING.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:26Z"
+}

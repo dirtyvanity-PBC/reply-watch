@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/SigNoz/signoz/issues/13211",
+ "repo": "SigNoz/signoz",
+ "number": 13211,
+ "title": "[install] make the OpAMP websocket server listen address configurable",
+ "state": "open",
+ "author": "sjortiz",
+ "assoc": "NONE",
+ "created": "2026-10-20",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Nageshbansal"
+  },
+  {
+   "name": "install",
+   "by": "Nageshbansal"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a problem?\n\nThe OpAMP websocket server always binds `0.0.0.0:4320`. The address is a constant (`OpAmpWsEndpoint` in `pkg/query-service/constants/constants.go`, used by `pkg/query-service/app/server.go` and `ee/query-service/app/server.go`) and nothing in the config file or environment can change it.\n\n- Running SigNoz as a native binary on a workstation or a shared host exposes the OpAMP endpoint on every interface, with no way to restrict it to loopback. The Docker Compose install simply does not publish the port, but binary installs have no equivalent knob.\n- IPv6-only hosts cannot be served (the motivation behind #6726).\n- Two instances on one host (the \"run more than one instance\" flow in `docs/contributing/development.md`) cannot coexist: the second one fails at startup because `net.Listen` on `0.0.0.0:4320` errors.\n\nThe other listeners are already configurable through the standardized config (`apiserver.address` / `SIGNOZ_APISERVER_ADDRESS`, `pprof.address` / `SIGNOZ_PPROF_ADDRESS`, the Prometheus exporter host/port). OpAMP is the remaining hardcoded one.\n\n## Describe the solution you'd like\n\nAn `opamp` config section following the same pattern as `pprof`:\n\n```yaml\nopamp:\n  # The TCP address the OpAMP websocket server listens on, in the form \"host:port\".\n  address: 0.0.0.0:4320\n```\n\n- Settable as `opamp.address` in the config file and `SIGNOZ_OPAMP_ADDRESS` in the environment.\n- Default stays `0.0.0.0:4320`, so existing deployments are unaffected.\n- Validation rejects values that are not `host:port`.\n- Both the community and enterprise servers read it from `signoz.Config`; the constant goes away.\n\nI have a patch ready and will open a PR.\n\n## Describe alternatives you've considered\n\n- CLI flags, as in #6726. That PR was closed in favour of waiting for the config standardization in #6805, which has since landed, so the config file / env route is the consistent one.\n- Keeping the constant and relying on firewalls or container port mapping. Works for containers, not for binary installs.\n\n## Additional context\n\n- #6726 (closed): earlier attempt adding flags for this and other listen addresses.\n- #6805 (closed): config standardization this request builds on.\n- Verified on v0.146.0 and current `main`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/SigNoz/signoz/pull/13212",
+   "title": "feat(opamp): make the opamp server address configurable",
+   "state": "open",
+   "author": "sjortiz",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ob-labs/signoz",
+   "pushed": "2026-12-12",
+   "commits": 56,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nikhilmantri0902/signoz",
+   "pushed": "2026-12-08",
+   "commits": 6,
+   "mentions": [],
+   "files": [
+    "pkg/statsreporter/aggregator.go",
+    "pkg/types/querybuildertypes/querybuildertypesv5/functions.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:25Z"
+}

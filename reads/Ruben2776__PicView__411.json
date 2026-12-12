@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/Ruben2776/PicView/issues/411",
+ "repo": "Ruben2776/PicView",
+ "number": 411,
+ "title": "[Bug]: Print stuck in infinite loading state on Windows 11",
+ "state": "open",
+ "author": "DARKBOYJYOTI",
+ "assoc": "NONE",
+ "created": "2026-10-13",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Ruben2776"
+  },
+  {
+   "name": "help wanted",
+   "by": "Ruben2776"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nWhen trying to print an image on Windows 11, PicView gets stuck in an infinite loading state (the loading spinner keeps spinning indefinitely) and no print job is executed.\n\n**To Reproduce**\nSteps to reproduce the behavior:\n1. Open an image in PicView (v5.1.4).\n2. Press `Ctrl + P` (or open the Print dialog).\n3. Select a printer (e.g., default Windows printer or \"Microsoft Print to PDF\") and click the \"Print\" button.\n4. The loading indicator (`SpinWaiter`) appears and keeps spinning indefinitely. Nothing prints, and no error message is displayed.\n\n**Expected behavior**\nThe print job should complete and be sent to the selected printer (or display an error notification if it fails), and the loading overlay should dismiss.\n\n**Additional context & Technical details**\n- **OS**: Windows 11 (64-bit)\n- **PicView Version**: 5.1.4\n\nTechnical findings from examining the printing implementation in `PicView.Avalonia.Win32/Printing` and `PicView.Core.WindowsNT/Printing`:\n1. **Thread blocking in GDI `StartDocW`**: In `Win32PrintEngine.cs` -> `Win32Print.Print()`, GDI calls are used (`CreateDCW`, `StartDocW`, etc.). For virtual printers or printers that use `PORTPROMPT:` (such as `Microsoft Print to PDF`), calling `StartDocW` with a `DOCINFO` where `lpszOutput` is null can block indefinitely waiting for user prompt/spooler response. Because `RunPrintJob` is awaited while `PrintPreview.IsProcessing.Value` is set to `true`, the UI remains permanently in the loading state.\n2. **Logic flaw in `StartDocW` return check**: In `Win32Print.cs`:\n   ```csharp\n   if (NativeMethods.StartDocW(hdc, ref di) <= 0)\n   {\n       return true; // StartDocW failure (<= 0) returns true and skips the print loop\n   }\n   ```\n   If `StartDocW` fails (returning `<= 0`), it returns `true` and bypasses the page print loop entirely.\n3. **Error suppression in Release builds**: Any exceptions caught in `RunPrintAsync` or `UpdatePreviewAsync` are forwarded to `DebugHelper.LogDebug`, which is conditionally compiled only in `DEBUG` builds (`[Conditional(\"DEBUG\")]`). In release binaries, exceptions are swallowed silently without user-facing feedback.\n",
+ "comments": [
+  {
+   "author": "DARKBOYJYOTI",
+   "assoc": "NONE",
+   "date": "2026-10-13",
+   "body": "Closing this issue as it was opened in error. Apologies for the noise!"
+  },
+  {
+   "author": "DARKBOYJYOTI",
+   "assoc": "NONE",
+   "date": "2026-10-13",
+   "body": "Reopening: Apologies, this issue was closed by mistake during workspace sync. The reported bug is valid and actively reproducible on Windows 11."
+  },
+  {
+   "author": "Ruben2776",
+   "assoc": "OWNER",
+   "date": "2026-11-26",
+   "body": "@vurumalla92 Any help is appreciated. I cannot reproduce it. \n\n@DARKBOYJYOTI I do not have any plans on having error logging in release builds. "
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mgoldste1/PicView",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:24Z"
+}

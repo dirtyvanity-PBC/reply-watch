@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/TortugaPower/BookPlayer/issues/1683",
+ "repo": "TortugaPower/BookPlayer",
+ "number": 1683,
+ "title": "Option to download streamed books while playing, and remove those copies when finished",
+ "state": "open",
+ "author": "elric667",
+ "assoc": "NONE",
+ "created": "2026-11-01",
+ "updated": "2026-11-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "elric667"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature request\n\nTwo related settings for streamed (Jellyfin / Audiobookshelf) books:\n\n1. **Download while streaming:** when playback starts on a streamed book that isn't on the device yet, also download it in the background. Listening keeps going if the connection to the server drops (out of the house, LAN-only server).\n2. **Remove when finished:** when a book that was downloaded this way finishes, delete the local file and keep the library entry and its server link, so it can still be streamed again. Books the user downloaded manually, and local imports, are never touched.\n\n## Narrative\n\nToday a streamed book can be downloaded by tapping its cover in the library (works for anyone with streaming access) or from the item menu. The menu option only appears when `syncService.isActive` (Lite/Pro), even though `getDownloadState` already treats streamed books as downloadable without sync ([ItemListView.swift#L866](https://github.com/TortugaPower/BookPlayer/blob/889fa97d36c30ac503c81147aaa5cd48315ca8da/BookPlayer/Library/ItemList/ItemListView.swift#L866)). Nothing downloads automatically, and finished downloads stay on the device until removed by hand.\n\n**GIVEN:**\n- A Jellyfin or Audiobookshelf server is connected and \"Download streamed books while playing\" is on\n**WHEN:**\n- The user starts playing a streamed book that has no local file\n**THEN:**\n- A background download of that book starts (same path as the library Download action), and the book is flagged as auto-downloaded\n- Playback continues from the stream and switches to the local file once it's there\n\n**GIVEN:**\n- \"Remove downloads when finished\" is on\n**WHEN:**\n- An auto-downloaded streamed book finishes (end of book or \"Mark as Finished\")\n**THEN:**\n- The local file is removed after the player has moved on from it, and the library entry and server link stay so it can still be streamed\n- If a cloud upload for that book is still queued (`hasUploadTask`), the file is kept\n- Manually downloaded books and local imports are never removed\n\n## Design\n\nTwo toggles, e.g. in Settings › Integrations (media servers):\n- \"Download streamed books while playing\" (default off)\n- \"Remove downloads when finished\": only removes copies made by the option above (default off)\n\nOptionally, show the library item menu's Download / Remove download for streamed books without needing Lite/Pro, to match `getDownloadState`.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "BeckyK102125/BookPlayer",
+   "pushed": "2026-12-11",
+   "commits": 167,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Randomizer-Gamer/BookPlayer",
+   "pushed": "2026-11-27",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-ipa.yml",
+    "Shared/Constants.swift",
+    "Shared/CoreData/DataManager.swift",
+    "Shared/Services/Account/AccountService.swift"
+   ]
+  },
+  {
+   "fork": "lucascantor/BookPlayer",
+   "pushed": "2026-11-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "BookPlayer/Library/ItemList/ItemListView.swift",
+    "BookPlayer/MediaServerIntegration/Library Screen/IntegrationLibraryView.swift"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:26Z"
+}

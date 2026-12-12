@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/Ruben2776/PicView/issues/402",
+ "repo": "Ruben2776/PicView",
+ "number": 402,
+ "title": "Incorrect characters in the print dialog’s paper size list",
+ "state": "open",
+ "author": "OlGi1",
+ "assoc": "NONE",
+ "created": "2026-09-29",
+ "updated": "2026-10-19",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Ruben2776"
+  },
+  {
+   "name": "Can't reproduce",
+   "by": "Ruben2776"
+  }
+ ],
+ "assignees": [],
+ "body": "Some paper size names in the print dialog are displayed with incorrect characters.\n\nWhen theres is an image displayed and you to print it, the print dialog shows up and the Paper Size section displays wrong information.\n\n<img width=\"504\" height=\"277\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/81b3e226-6ff0-4cf3-9bce-787ce7cbd61a\" />\n\nWe should see A0 or A4...\nUsing other software to preview or edit an image using the same printer queue displays the right paper sizes.\n\nThe bug is present at least from version 5.0.2. It's on Windows.\n\nThank you for your work.\nBest regards.",
+ "comments": [
+  {
+   "author": "Ruben2776",
+   "assoc": "OWNER",
+   "date": "2026-10-15",
+   "body": "I've had this tested on two MacBooks and one Windows 10 PC, where I couldn't reproduce this. I can't fix this without knowing how it is caused or why it was caused. "
+  },
+  {
+   "author": "OlGi1",
+   "assoc": "NONE",
+   "date": "2026-10-19",
+   "body": "Hello,\n\nThank you for looking into this bug.\n\nIt is quite possible that the application is not correctly handling the driver information associated with the print queue used in my example (this print queue is deployed to several thousand users).\n\nThe current driver is **\"KONICA MINOLTA Universal PCL\"**, version **3.9.1310.0** (UPDPCL6Win_3913100MU.zip).\n\nCould you please install this driver and create a print queue to check whether the issue is indeed caused by the driver?\n\nHere is the download URL for the driver: https://dl.konicaminolta.eu/en/?tx_kmdownloadproxy_downloadproxy[fileId]=8a93a4c150b75ca58746c47ed8078221&tx_kmdownloadproxy_downloadproxy[documentId]=149546&tx_kmdownloadproxy_downloadproxy[system]=KonicaMinolta&tx_kmdownloadproxy_downloadproxy[language]=EN&type=1558521685\nIf the link does not work properly, use this one and look for the model \"bizhub c751i\" : https://www.konicaminolta.eu/eu-en/support/download-centre\n\nThank you so much.\nBest regards."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mgoldste1/PicView",
+   "pushed": "2026-12-02",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:24Z"
+}

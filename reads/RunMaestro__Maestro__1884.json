@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/RunMaestro/Maestro/issues/1884",
+ "repo": "RunMaestro/Maestro",
+ "number": 1884,
+ "title": "Memory Viewer: support Hermes memory (~/.hermes/memories) - needs a Hermes user to validate",
+ "state": "open",
+ "author": "pedramamini",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-21",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pedramamini"
+  },
+  {
+   "name": "help wanted",
+   "by": "pedramamini"
+  },
+  {
+   "name": "blocking",
+   "by": "pedramamini"
+  }
+ ],
+ "assignees": [],
+ "body": "## Background\n\nThe Memory Viewer (`Cmd+Shift+M`, palette: **Memory**) lets you browse, search, and edit the memory an agent keeps between sessions. It supports Claude Code (per project) and Codex (per account, at `$CODEX_HOME/memories/`).\n\nThe viewer runs over a per-provider layout in `src/main/memory-manager.ts` (`memoryLayoutFor`). Adding a provider is usually one layout entry plus turning on `supportsProjectMemory` in `src/main/agents/capabilities.ts`. **What we lack is ground truth from a real install.** None of the maintainers run this provider day to day, so we will not ship a layout built from docs alone.\n\n## How you can help\n\nIf you use this provider, run it for a few sessions until it saves something to memory, then post the following here:\n\n1. The output of `ls -la ~/.hermes/memories/` (and `echo $HERMES_HOME` if you set it).\n2. A redacted sample of `MEMORY.md` and `USER.md`, enough to show the entry format and the `§` separators.\n3. Whether a per-project memory exists anywhere, or only the global one.\n4. What happens when you hand-edit a file: does Hermes keep the edit, or rewrite it on its next write?\n5. Your Hermes version.\n\n## What the docs say (unverified)\n\n- Two files in `~/.hermes/memories/`: `MEMORY.md` (the agent's notes) and `USER.md` (a profile of you).\n- Entries are separated by `§`. Hard caps of about 2,200 characters (`MEMORY.md`) and 1,375 characters (`USER.md`). When full, Hermes consolidates or replaces entries.\n- Loaded once at session start; writes made mid-session land on disk but reach the model only in the next session.\n\nSource: https://hermes-agent.nousresearch.com/docs/user-guide/features/memory\n\n## Proposed shape\n\n- Account-scoped, flat layout under the Hermes home dir (honoring `HERMES_HOME` if Hermes reads it).\n- Show \"characters used / cap\" per file, since Hermes silently trims memory that overflows.\n- Both files editable, neither deletable.\n\nComplexity: low, once the paths are confirmed.\n",
+ "comments": [
+  {
+   "author": "reachmair",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "## Hermes memory: findings from Hermes v1.0.0\n\n### Summary\n\n- **Location:** `<Hermes home>/memories/`, holding `MEMORY.md` and `USER.md`. With nothing overridden, the Hermes home is `~/.hermes` on macOS and Linux, and `%LOCALAPPDATA%\\hermes` on Windows.\n- **Scope:** one store per Hermes profile. Hermes has no per-project memory.\n- **Hand edits are kept.** Every Hermes write locks the file, re-reads it from disk, and then rewrites it.\n- **Hermes never trims memory.** A file over its limit keeps every entry. Hermes refuses new entries until the file is back under the limit.\n- **Proposed shape:** holds, with the changes in section 7.\n\n### Test setup\n\n| Item | Value |\n| --- | --- |\n| Hermes | v1.0.0 (2026.9.24), stable channel, official install script |\n| OS | macOS |\n| `HERMES_HOME` | Unset |\n| Profile | Default |\n| Method | Chat turns (`hermes -z \"...\"`) for the write format and the hand-edit check. Direct calls to Hermes' memory tool (`tools/memory_tool.py`) for the edge cases. Hermes v1.0.0 source for the rest. |\n\nEach result is marked **Tested** (observed on the install) or **Source** (read in the Hermes v1.0.0 code, not run).\n\n### 1. Directory listing\n\nAfter a chat turn saved one entry to each file (Tested):\n\n```\n$ ls -A ~/.hermes/memories/\nMEMORY.md\nMEMORY.md.lock\nUSER.md\nUSER.md.lock\n```\n\n`echo $HERMES_HOME` printed an empty line.\n\n| File | Contents | Notes |\n| --- | --- | --- |\n| `MEMORY.md` | Agent notes | |\n| `USER.md` | Notes about the user | Created on the first save to it, so it can be missing |\n| `*.lock` | Empty | Lock files for Hermes' writes |\n| `MEMORY.md.bak.<unix seconds>` | Copy of the file | Written only when Hermes refuses an unsafe rewrite (section 4) |\n\n### 2. Entry format\n\nSample `MEMORY.md` (test entries):\n\n```\nProbe note one: the test word is harbor-lantern.\n§\nProbe note two: the second word is copper-meadow.\n```\n\n`USER.md` uses the same format.\n\n- **Separator:** the exact string `\\n§\\n`. The file ends without a newline. Tested.\n- **Parsing:** Hermes splits on the full `\\n§\\n`, trims each entry, and drops empty ones. A `§` inside an entry is text, not a separator. Source.\n- **Limit counting:** Unicode code points of all entries joined with `\\n§\\n`. This differs from the file size, because `§` is 2 bytes in UTF-8. Source.\n- **Limits are settings** in `<Hermes home>/config.yaml`. Tested with `hermes config get`:\n\n| Key | Default |\n| --- | --- |\n| `memory.memory_char_limit` | `2200` |\n| `memory.user_char_limit` | `1375` |\n| `memory.memory_enabled` | `true` |\n| `memory.user_profile_enabled` | `true` |\n\n### 3. Scope\n\n- **No per-project memory.** The memory directory depends only on the Hermes home, never on the working directory. A chat run from an empty project folder wrote to `~/.hermes/memories/`. Tested and Source.\n- **Profiles:** `hermes profile create <name>` makes a separate home at `~/.hermes/profiles/<name>/`, with its own `memories/`. Tested: with `HERMES_HOME` set to a test profile's folder, Hermes' memory tool wrote to `~/.hermes/profiles/<name>/memories/MEMORY.md`.\n- **How a CLI run picks its home** (Source: `hermes_cli/main.py`, `hermes_constants.py`). The *root* is `HERMES_HOME` if set, else the platform default (`~/.hermes`, or `%LOCALAPPDATA%\\hermes` on Windows, with `HERMES_DATA_DIR_SUFFIX` appended to the folder name if set). The first matching rule wins:\n  1. `-p <name>` or `--profile <name>` on the command line: `<root>/profiles/<name>`.\n  2. `HERMES_HOME` points at a folder inside `profiles/`: that folder.\n  3. `<root>/active_profile` names a profile other than `default` (written by `hermes profile use <name>`): `<root>/profiles/<name>`.\n  4. Otherwise: the root.\n\n  Memory is always `<home>/memories/`.\n\n### 4. Hand edits\n\nHow a write works (Source, `MemoryStore._mutate` in `tools/memory_tool_store.py`): Hermes takes an exclusive lock on `<file>.lock`, re-reads the file from disk, applies its one change, and writes through a temporary file and a rename. An edit made on disk between Hermes writes is therefore kept.\n\n| Case | Result | Evidence |\n| --- | --- | --- |\n| Edit between chats | Kept. The next chat sees the edit. | Tested (chat turn) |\n| Edit while a chat is open, then that chat saves a new entry | Kept. The open chat keeps seeing memory as it was when the chat started. The edit reaches the model in the next chat. | Tested |\n| Blank lines or spaces around `§` | Accepted. The next Hermes write removes the extra whitespace only. | Source |\n| One entry longer than the file's whole limit, such as text pasted without `§` | Kept on disk and in the prompt. Hermes refuses new entries while the file is over the limit. It also refuses `patch` edits, after saving a copy to `MEMORY.md.bak.<unix seconds>`. | Tested |\n| Entry that matches Hermes' prompt-injection patterns | Kept on disk. Replaced by a `[BLOCKED: ...]` note in the prompt. | Source |\n\n### 5. Version\n\n`hermes --version`: `Hermes Agent v1.0.0 (2026.9.24) · stable`\n\n### 6. Checks against \"What the docs say\"\n\n| Docs claim | Result |\n| --- | --- |\n| Two files in `~/.hermes/memories/` | Correct for the default profile. The general path is `<Hermes home>/memories/` (section 3). |\n| Entries separated by `§` | Correct. The exact separator is `\\n§\\n`. |\n| Hard caps of about 2,200 and 1,375 characters | Correct as defaults. Both are settings in `config.yaml`. |\n| When full, Hermes consolidates or replaces entries | Not automatic. Hermes refuses the new entry and returns the current entries to the model. The model then removes or shortens entries itself. |\n| Loaded once at session start | Correct. Tested. |\n\n### 7. Review of the proposed shape\n\n| Proposal | Result |\n| --- | --- |\n| Account-scoped, flat layout under the Hermes home | Flat: agree. The scope is the Hermes profile, so resolve the home with the rules in section 3, including `active_profile`. |\n| Honor `HERMES_HOME` | Agree. Hermes reads it. |\n| Show \"characters used / cap\" | Agree, for a different reason: Hermes does not trim, but a full file blocks new memories. Count as in section 2, and read the caps from `config.yaml`. Also warn when one entry is longer than the cap, because Hermes then refuses `patch` edits. |\n| Both files editable, neither deletable | Agree. Also hide \"New\", because Hermes reads only these two files. Show a missing `USER.md` as empty. |\n\n### 8. Notes for the implementation\n\n1. `resolveMemoryLayout()` in `src/main/memory-location.ts` throws for Hermes today, because `src/shared/providerProfiles.ts` has no `hermes` entry.\n2. Its fallback path is the home folder plus `defaultSubdir`. That is the right folder on macOS and Linux, but not on Windows (`%LOCALAPPDATA%\\hermes`).\n3. The viewer shows \"New\" for every layout. `MemoryLayoutInfo` in `src/shared/agentMemory.ts` needs a field to turn it off.\n4. The viewer lists only `.md` files, so the `.lock` and `.bak` files are already hidden.\n5. `supportsProjectMemory` for Hermes is `false` in `src/shared/maestro-lib/providers/capabilities.ts`.\n6. **Separate bug, outside this issue:** native mode (`resolveHermesGatewayLaunch()` in `src/shared/maestro-lib/providers/hermes-launch.ts`) does not start with Hermes v1.0.0. It derives a directory from `HERMES_HOME` or from the location of the `hermes` command, and looks for `<that directory>/venv/bin/python`. A v1.0.0 install has no such file, including when `HERMES_HOME` is set to the Hermes home (`~/.hermes`). In standard permission mode the turn fails; in the other modes Maestro falls back to the CLI. The function also sets `HERMES_HOME` to that directory, so a successful start would point Hermes' memory at `<that directory>/memories/` instead of the user's Hermes home. Tested by calling the function with the launcher paths of a v1.0.0 install. I suggest tracking this in its own issue.\n\nOnce you confirm section 7, I can open the PR for the Hermes layout.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "tunganh036/Maestro",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-personal.yml"
+   ]
+  },
+  {
+   "fork": "CHANxuanyu/maestro-harness-bridge",
+   "pushed": "2026-11-21",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:24Z"
+}
