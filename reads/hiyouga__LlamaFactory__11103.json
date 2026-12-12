@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/hiyouga/LlamaFactory/issues/11103",
+ "repo": "hiyouga/LlamaFactory",
+ "number": 11103,
+ "title": "SOLVED: v0.9.6 dev: CPU-only: SFT stops or gets stuck (hangs) at the end of the first step (i.e., 0/548 [00:00<?, ?it/s])",
+ "state": "open",
+ "author": "SINAPSA-IC",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SINAPSA-IC"
+  },
+  {
+   "name": "pending",
+   "by": "SINAPSA-IC"
+  }
+ ],
+ "assignees": [],
+ "body": "### Reminder\n\n- [x] I have read the above rules and searched the existing issues.\n\n### System Info\n\nRelated to:\nhttps://github.com/hiyouga/LlamaFactory/issues/8982\n\n\nWindows 11\nPython 3.12.9\nLLaMa Factory 0.9.6 (as downloaded from GitHib on 2026.Dec.10)\ntorch 2.5.0+cpu, torchaudio 2.5.0+cpu, torchvision 0.20.0+cpu\n\nLLM: Qwen3 1.7 Base, stored locally (local path)\nDataset: 4380 sequences, ShareGPT format\nLoRA\nCompute type fp32\nNo Thinking\n2 Epochs\nBatch size 2\nLearning Rate 5e-5\nLogging steps 1\nSave steps max (5000)\nLoRA rank 8, alpha 16\n\nThe Fine-Tuning (SFT) stops at the end (supposedly) of the first step, so the progress is shown as: \n\n[INFO|trainer.py:1572] 2026-12-10 10:26:00,723 >>   Number of trainable parameters = 8,716,288\n  0%|                | 0/548 [00:00<?, ?it/s]\n\nThe fans of the PC also slow down, as if the calculations have stopped.\n\nPLEASE, investigate and repair this; otherwise, the product is _useless for this setup_.\n\nThank you.\n\n\nRelated to:\nhttps://github.com/hiyouga/LlamaFactory/issues/8982\n\n\n### Reproduction\n\n```text\nPut your message here.\n```\n\n\n### Others\n\n_No response_",
+ "comments": [
+  {
+   "author": "SINAPSA-IC",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "2026.Dec.10\nSolved for CPU only, as per /ChatGPT.\n\nPDF attached.\n\n[20261210-chatgpt_solution_llamafactory_issues_8982_11103_etc.pdf](https://github.com/user-attachments/files/36160306/20261210-chatgpt_solution_llamafactory_issues_8982_11103_etc.pdf)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hxzd5568/LlamaFactory",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T00:53Z"
+}

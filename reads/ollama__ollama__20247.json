@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/ollama/ollama/issues/20247",
+ "repo": "ollama/ollama",
+ "number": 20247,
+ "title": "ollama launch deepseek-harness fails to configure",
+ "state": "open",
+ "author": "HariSekhon",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "HariSekhon"
+  }
+ ],
+ "assignees": [],
+ "body": "### What is the issue?\n\nWhen Ollama Launch triggers the browser opening of:\n\n<http://127.0.0.1:3080/?token=...>\n\naside from getting some superficial authentication errors to the web UI, it fails to configure the Ollama model.\n\nI have worked around this by configuring it manually under Models using the OpenAI-compatible API endpoint but all the other `ollama launch` agent integrations usually set up the right environment variables or config files for this to be more seamless so I can only conclude that this is a bug or a todo?\n\nIt also doesn't pick up the Homebrew installed cask of DeepSeek-Harness and reinstalls it via NPM before it launches it anyway.\n\nFYI the location of the DeepSeek Harness cask brew installed files are:\n\n```text\n/opt/homebrew/Caskroom/deepseek-harness/.metadata/INSTALL_RECEIPT.json\n/opt/homebrew/Caskroom/deepseek-harness/.metadata/config.json\n/opt/homebrew/Caskroom/deepseek-harness/.metadata/0.2.2-rc.5/20261207120244.210/Casks/deepseek-harness.json\n/opt/homebrew/Caskroom/deepseek-harness/0.2.2-rc.5/DeepSeek Harness.app\n```\n\nPerhaps this is a brew formula mistake for not symlinking the `/opt/homebrew/Caskroom/deepseek-harness/0.2.2-rc.5/DeepSeek Harness.app` from to `/Applications` to make it easier for Ollama to find...\n\n### Relevant log output\n\n```shell\n$ ollama\ndsh web: http://127.0.0.1:3080/?token=<omitted>\ndsh web: opening the default browser; pass --no-open to disable\n```\n\n### OS\n\nmacOS 27\n\n### GPU\n\nM3 Max\n\n### CPU\n\nM3 Max\n\n### Ollama version\n\n```shell\n$ ollama --version\nollama version is 0.40.21\n```",
+ "comments": [
+  {
+   "author": "pakgin",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "I can reproduce this and would like to work on a fix.\n\nThis is on Ollama 0.40.21 and `main` (aa7ddbc9b), with dsh 0.2.2-rc.5 and a fresh `DSH_HOME`. After `ollama launch dsh --model llama3.2:1b`, the web UI asks for a DeepSeek sign-in and the model picker says \"No models available.\"\n\n`ollama launch` writes its config to `~/.ollama/launch/dsh/settings.yaml` and passes a patch that sets `path` on the `settings` plugin. When #17733 added the integration, that plugin was `@deepseek-ai/dsh-settings-file`, which takes a `path`. Since at least dsh 0.2.1-rc.2 it has been `@deepseek-ai/dsh-settings`, which has no config fields, so dsh never reads the file. `dsh web --patch ~/.ollama/launch/dsh/ollama.cordis.yml --dump-config` shows `agent-default-model` still on `deepseek-official` and `llm-pi-ai` with no providers.\n\nWriting the same sections as patch entries works. With `- id: llm-pi-ai` carrying `config.providers.ollama`, plus `agent-default-model` and `web-search-deepseek`, the picker lists the Ollama models and the local model answers a prompt. I'd change `ConfigureWithModels` to write those entries and update the health check, tests, and docs.\n\nUpstream docs say a patch override replaces the whole entry config, so a user's own `llm-pi-ai` providers would be hidden in sessions started through `ollama launch`. I haven't tested that. Is it acceptable? I'd like to settle it before opening a PR.\n\nThe Homebrew cask part looks separate: the cask installs only the desktop app, while `ollama launch` looks for `dsh` on `PATH`. I'd leave it out of this fix.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T00:53Z"
+}
