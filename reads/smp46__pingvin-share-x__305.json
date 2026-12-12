@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/smp46/pingvin-share-x/issues/305",
+ "repo": "smp46/pingvin-share-x",
+ "number": 305,
+ "title": "Set display name from OIDC name claim on sign-up",
+ "state": "open",
+ "author": "prinz94",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "smp46"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? - NO\n\nWhen a user signs in via generic OIDC (tested with Microsoft Entra ID), the account is created with username and email only. The display name stays empty, so share notification emails show the username instead of the person's real name.\n\n\n\n### Describe the solution or new feature you'd like\n\nSuggestion: On OAuth/OIDC sign-up, populate displayName from the ID token's name claim (or a configurable claim, e.g. oidc-displayNameClaim). Optionally update it on subsequent logins if the user hasn't changed it manually.\n\nThe name claim is already requested via the default openid email profile scope and is used as a username fallback in genericOidc.provider.ts, so the data is available.\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "smp46",
+   "assoc": "OWNER",
+   "date": "2026-12-08",
+   "body": "This should be a simple fix, I'll look into it."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:42Z"
+}

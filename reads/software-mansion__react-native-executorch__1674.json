@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/software-mansion/react-native-executorch/issues/1674",
+ "repo": "software-mansion/react-native-executorch",
+ "number": 1674,
+ "title": "Request: Parakeet TDT 0.6B v3 for speech-to-text",
+ "state": "open",
+ "author": "kfaracik",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "model",
+   "by": "barhanc"
+  },
+  {
+   "name": "feature request",
+   "by": "barhanc"
+  }
+ ],
+ "assignees": [],
+ "body": "Private Mind would like to use [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (CC-BY-4.0) for dictation in European languages. Could you export it and add it to RNE's speech-to-text API?\n\n**Why:** on Polish it scores 8% WER, against 34% for `WHISPER.BASE`.\n\n**What we tested:** an XNNPACK int4 `.pte`, run on the CPU with our own runner, outside RNE. It ran faster than real time on Android phones with 5.5 GB of RAM or more, and on an iPhone 17. It needs about 1.6 GB of memory at peak.\n\n**Issues we hit:**\n- It crashes in XNNPACK on a Galaxy S24 (Exynos 2400).\n- Inputs longer than about 50 s fail.\n- It crashes with SIGILL on ARMv8.0 cores unless built without `custom_ops`.\n- There is no Core ML export for iOS. We'd want one, so the model can run on the Neural Engine alongside an LLM on the GPU.\n\nWe can share the logs and the test set.\n",
+ "comments": [
+  {
+   "author": "barhanc",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "For Polish language specifically there is also https://huggingface.co/shefowl/parakeet-tdt-0.6b-pl. In recipes repo we have experimental export of Fluid Speech Pro model which is essentially a finetune of the linked parakeet model https://github.com/software-mansion-labs/executorch-export-recipes/pull/14 (xnnpack only, however with agentic loop it shouldn't be too difficult to get other backends too). You can therefore check the performance and quality of that model there."
+  },
+  {
+   "author": "barhanc",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "See: https://github.com/software-mansion/react-native-executorch/issues/1558"
+  },
+  {
+   "author": "barhanc",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Please check how the https://github.com/software-mansion/react-native-executorch/pull/1691 model compares for your usecase so we know if this feature request is still relevant."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:42Z"
+}

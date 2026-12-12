@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/spring-projects/spring-boot/issues/53128",
+ "repo": "spring-projects/spring-boot",
+ "number": 53128,
+ "title": "Support configuring Reactor BoundedElastic Pool Size via Properties",
+ "state": "open",
+ "author": "ZIRAKrezovic",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "philwebb"
+  }
+ ],
+ "assignees": [
+  "kmsdevdata-sketch"
+ ],
+ "body": "Documentation for `Schedulers::boundedElastic` states\n\n> The maximum number of concurrent threads is bounded by a cap (by default ten times the number of available CPU cores, see `DEFAULT_BOUNDED_ELASTIC_SIZE`).\n> \n> Note: Consider increasing `DEFAULT_BOUNDED_ELASTIC_SIZE` with the thread-per-task implementation to run more concurrent VirtualThread instances underneath.\n\nSince `ReactorEnvironmentPostProcessor` sets `reactor.schedulers.defaultBoundedElasticOnVirtualThreads` to `true` when `spring.threads.virtual` is enabled, it would be great if an additional property is exposed that controls `reactor.schedulers.defaultBoundedElasticSize` as well.\n",
+ "comments": [
+  {
+   "author": "kmsdevdata-sketch",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'd like to work on this.\nI'm thinking of a `spring.reactor.schedulers.bounded-elastic.max-threads` property that sets `reactor.schedulers.defaultBoundedElasticSize` in `ReactorEnviromentPostProcessor`.\nDoes that sound ok?"
+  },
+  {
+   "author": "philwebb",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "@kmsdevdata-sketch We usually try to avoid `-` in everything but the last segment of the property name, although I see we used `spring.reactor.debug-agent.enabled` already.\n\nI think the property should probably be called `spring.reactor.schedules.boundelastic.max-size`. That aligns pretty well with `spring.task.execution.pool.max-size` which also configures the maximum number of threads."
+  },
+  {
+   "author": "kmsdevdata-sketch",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Thanks, I'll go with `spring.reactor.schedulers.boundedelastic.max-size` and open a PR."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/spring-projects/spring-boot/pull/53178",
+   "title": "Add property to configure Reactor's bounded elastic max size",
+   "state": "open",
+   "author": "kmsdevdata-sketch",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "kmsdevdata-sketch"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:42Z"
+}

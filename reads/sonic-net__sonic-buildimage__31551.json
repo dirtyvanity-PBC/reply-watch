@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/sonic-net/sonic-buildimage/issues/31551",
+ "repo": "sonic-net/sonic-buildimage",
+ "number": 31551,
+ "title": "Enhancement: Keep Bazel Python pins in sync with Renovate",
+ "state": "open",
+ "author": "Bojun-Feng",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Enhancement :heavy_plus_sign:",
+   "by": "Bojun-Feng"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is it platform specific\n\ngeneric\n\n### Importance or Severity\n\nLow\n\n### Description of the enhancement\n\nKeep the Python requirements in `BUILD.bazel` in sync with their `setup.py` copies.\n\n### Current Behavior\n\nSeveral packages under `src/` repeat their `setup.py` pins in `_SOURCE_REQUIRES` or `requires` lists in `BUILD.bazel`. Renovate updates `setup.py` but leaves the Bazel copy unchanged, so the wheel test fails when the pins differ.\n\nFor example, `sonic-config-engine` pins `bitarray==2.8.5` in [`setup.py`](https://github.com/sonic-net/sonic-buildimage/blob/a5805b16bacea5f73c304cbf287c242186d544b2/src/sonic-config-engine/setup.py#L15) and `bitarray==2.8.1` in [`BUILD.bazel`](https://github.com/sonic-net/sonic-buildimage/blob/a5805b16bacea5f73c304cbf287c242186d544b2/src/sonic-config-engine/BUILD.bazel#L118). See the [failing wheel test](https://github.com/sonic-net/sonic-buildimage/actions/runs/47908159474/job/146943599390).\n\nThis isn't covered by recent Renovate work:\n\n- #31381 lets Renovate regenerate the Bazel `requirements_lock.txt` files. `BUILD.bazel` isn't a lock file, so it isn't regenerated.\n- #31536 adds regex rules for `pip install x==N` pins in Dockerfile templates. It doesn't read `BUILD.bazel`.\n\n\n### Proposed Behavior\n\nWhen Renovate updates a requirement in `setup.py`, the `BUILD.bazel` copy changes the same way, in the same PR.",
+ "comments": [
+  {
+   "author": "Bojun-Feng",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I tried a custom regex rule in `renovate.json`, something like\n\n```json\n{\n  \"customType\": \"regex\",\n  \"managerFilePatterns\": [\"/^src/[^/]+/BUILD\\\\.bazel$/\"],\n  \"matchStringsStrategy\": \"recursive\",\n  \"matchStrings\": [\n    \"(?:^|\\\\s)(?:_SOURCE_REQUIRES|requires) = \\\\[[^\\\\]]*\\\\]\",\n    \"[\\\"'](?<depName>[A-Za-z0-9][A-Za-z0-9._-]*)==(?<currentValue>[0-9][A-Za-z0-9.!+_-]*)[\\\"']\"\n  ],\n  \"datasourceTemplate\": \"pypi\"\n}\n```\n\nPlus a few `packageRules` so these pins get the same branch and grouping as their `setup.py` copies.\n\nThis works for exact pins like `netaddr==0.8.0`, but not for ranges like `protobuf>=5.29.6,<8`.\n\nRenovate would write 2 different ranges:\n\n- `setup.py` is read by Renovate's built-in Python reader. It understands ranges, so when protobuf 8 comes out, it *widens* the range: `>=5.29.6,<8` becomes `>=5.29.6,<9`.\n- `BUILD.bazel` can only be read by a custom regex rule. Renovate can't widen ranges found that way. It replaces the whole range instead, so `>=5.29.6,<8` becomes `>=8.0.0,<9`.\n\nSo the same Renovate PR would write two different ranges, and the wheel test would still fail. Adding range support for regex rules to Renovate was tried before ([renovatebot/renovate#33800](https://redirect.github.com/renovatebot/renovate/pull/33800)) and reverted ([renovatebot/renovate#34083](https://redirect.github.com/renovatebot/renovate/pull/34083)) because it broke existing users.\n\nSince the regex rule fixes only part of the problem, it doesn't feel like the proper sustainable solution. I am happy to raise a PR if we think this is an acceptable short term patch."
+  },
+  {
+   "author": "Bojun-Feng",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I think there are several options for a more complete fix:\n\n1. **Keep one list as source of truth.** Put each package's requirements in one file, such as `requirements.txt`. `setup.py` reads it, and Bazel's wheel rule reads it too (`py_wheel` can take a `requires_file`). Renovate then updates one file with its built-in reader, ranges included, and nothing can drift.\n2. **Sync on Renovate PRs.** If a workflow runs on Renovate PRs to refresh the runtime locks, one more step could copy the requirements from `setup.py` into `BUILD.bazel`.\n3. **Fix Renovate.** Make regex rules use a `rangeStrategy` when it's set explicitly. This is a narrower version of the reverted change, but it needs the Renovate maintainers to agree first."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/sonic-net/SONiC/pull/2714",
+   "title": "[doc] HLD: one dependency lock for Make and Bazel (Python, Rust, Debian)",
+   "state": "open",
+   "author": "bhouse-nexthop",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:42Z"
+}

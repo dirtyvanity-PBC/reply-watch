@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/taiki-e/cargo-hack/issues/324",
+ "repo": "taiki-e/cargo-hack",
+ "number": 324,
+ "title": "Generate lockfile before executing commands with `--rust-version`",
+ "state": "open",
+ "author": "xtqqczze",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "C-enhancement",
+   "by": "taiki-e"
+  },
+  {
+   "name": "A-version",
+   "by": "taiki-e"
+  }
+ ],
+ "assignees": [],
+ "body": "`cargo-hack` should generate the lockfile before running commands with `--rust-version`, allowing Cargo's MSRV-aware dependency resolver to select compatible dependency versions.\n\nFor example, when no `Cargo.lock` exists:\n\n```console\n$ CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo hack check --rust-version\ninfo: running `rustup run 1.63 cargo check` on dns-lookup (1/1)\nerror: package `libc v0.2.191` cannot be built because it requires rustc 1.65 or newer, while the currently active r\n```\n\nThis would also allow users to configure `incompatible-rust-versions = \"fallback\"` in `.cargo/config.toml` without having to generate `Cargo.lock` manually beforehand.",
+ "comments": [
+  {
+   "author": "taiki-e",
+   "assoc": "OWNER",
+   "date": "2026-12-05",
+   "body": "I think it makes sense to do this when incompatible-rust-versions = \"fallback\" is configured and no existing lockfile is available. Otherwise, Cargo generates lockfiles in the latest lockfile version, which may breaks MSRV builds."
+  },
+  {
+   "author": "xtqqczze",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "I think it's worth considering unconditionally running `cargo fetch` before executing the commands to ensure the lockfile is generated or updated, allowing MSRV-aware dependency resolution to work as expected. It also has the added benefit of speeding up dependency resolution for older Rust versions that do not support the sparse registry protocol."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/taiki-e/cargo-hack/pull/327",
+   "title": "Generate an MSRV-aware lockfile before older Cargo runs",
+   "state": "open",
+   "author": "gavloz-dev",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:44Z"
+}

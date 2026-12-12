@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/submariner-io/submariner/issues/4329",
+ "repo": "submariner-io/submariner",
+ "number": 4329,
+ "title": "Pre-deployment check of the prerequisites on a Cilium cluster",
+ "state": "open",
+ "author": "kurtyoon",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kurtyoon"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please only use this template for submitting enhancement requests -->\n\n**What would you like to be added**:\n\nA check that a user can run on a Cilium cluster before installing Submariner, and\nthat reports which of the prerequisites from the Cilium support proposal\n(submariner-io/enhancements#279) the cluster does not meet. It could be a `subctl`\nsubcommand or a script in submariner-diagnostics; I have no strong preference.\n\nIt reads the cluster only and changes nothing. What it would look at:\n\n- Cilium version, kube-proxy replacement and BPF masquerading.\n- ip-masq-agent: enabled, with a ConfigMap whose `nonMasqueradeCIDRs` holds the\n  cluster's own pod and service CIDRs and `240.0.0.0/4`.\n- On cluster-pool IPAM, whether Cilium's pool differs from the pod CIDR that\n  kube-controller-manager reports. If it does, the user has to pass the pool with\n  `--clustercidr` at join.\n- Nodes labelled `submariner.io/gateway=true`: legacy host routing in effect, and\n  with Globalnet the identity mark off. Both are read from the agent, because a\n  `CiliumNodeConfig` applies only when the agent starts.\n- Cilium IPsec encryption together with the libreswan cable, which the proposal\n  lists as Not Supported.\n- Routing mode and network policy: in tunnel mode, a `CiliumNetworkPolicy`,\n  `CiliumClusterwideNetworkPolicy` or `NetworkPolicy` with a CIDR rule that covers\n  the CIDRs of the clusters to be connected. Such a rule cuts pods on non-gateway\n  nodes off from the other cluster (cilium/cilium#50366). The remote CIDRs are not\n  known before join, so they would be passed as an argument.\n- A `CiliumEgressGatewayPolicy` that covers a remote CIDR without listing it in\n  `excludedCIDRs`.\n\nEach finding should say what to change, with a link to the docs page.\n\n**Why is this needed**:\n\nThe prerequisites are Cilium settings that the user makes, most of them at Cilium\ninstall time, and Submariner does not set them. A cluster that misses one still\njoins and the connections come up, and the failure shows later as pod traffic that\ndoes not pass, on some nodes only. The proposal has a post-deployment diagnosis in\nits later steps, but that runs after the user has already hit the problem. As\n@yboaron noted in the review, users tend to deploy first and troubleshoot later, so\na check before the install would save that round.\n\nI can work on this after the Phase 1 handler.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/submariner-io/enhancements/pull/279",
+   "title": "Add SEP-0033: Cilium CNI support",
+   "state": "open",
+   "author": "kurtyoon",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:43Z"
+}

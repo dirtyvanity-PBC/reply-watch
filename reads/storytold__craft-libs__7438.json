@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/storytold/craft-libs/issues/7438",
+ "repo": "storytold/craft-libs",
+ "number": 7438,
+ "title": "Copy and paste of tables, charts and shapes between GridCraft, DeckCraft and WordCraft, in the desktop and web builds",
+ "state": "open",
+ "author": "alsterg",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "missing feature",
+   "by": "autocraft-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "- **Versions:** GridCraft v0.20.0, DeckCraft v0.20.0, WordCraft v0.19.1, FigCraft v0.18.1; read in each web build's source at its tag.\n- **What happens:** between two *different* Craft apps, only plain text crosses, plus a picture pasted into WordCraft or FigCraft:\n  - GridCraft copies a range as `text/html` (a table) and `text/plain` (tab-separated). A paste in DeckCraft or WordCraft's web build reads text only (eframe's paste handler reads text; WordCraft and FigCraft add their own listener for `image/*`), so the range arrives as tab-separated text, not a table.\n  - A chart copied in GridCraft (or DeckCraft) cannot be pasted into another app at all: it lives in the app's own clipboard.\n  - The same holds for DeckCraft's shapes and slides and FigCraft's layers.\n- **The ask:**\n  1. One shared clipboard form for office content, written on copy and read on paste by each office app, desktop and web:\n     - a table: the `text/html` `<table>` and the tab-separated text GridCraft already writes;\n     - a chart: its type, series and data, with a PNG (or SVG) picture as the fallback form;\n     - a shape: SVG, as craft-libs#58 proposes for vector art.\n  2. A paste in DeckCraft or WordCraft of a GridCraft range makes a native table; of a GridCraft chart, a native chart that carries its data (as other office suites embed a chart's data on paste), or at least its picture.\n  3. In the web builds, a paste reads `text/html` and `image/*` as well as text.\n- **Related:** craft-libs#58, wordcraft#10168 (§5.1), deckcraft#1924, deckcraft#2450, wordcraft#3146, gridcraft#1563, wordcraft#4537.\n- **Benefit:** the usual office workflow works across the suite: figures charted in a sheet go into a presentation or a report as a table or a chart, without retyping or a screenshot.",
+ "comments": [
+  {
+   "author": "alsterg",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "More detail from the web builds at the same versions. One run was live: each app's page called through its page API, in a browser with no clipboard permission. The rest is read in source.\n\n- **The shared web layer** (forked eframe, `crates/eframe/src/web/`):\n  - a copy writes `text/plain` (`writeText`), or `image/png` (`write`);\n  - a paste reads only `clipboardData` \"text\" from the `paste` event.\n  \n  So between apps, rich text and tables arrive as plain text. Handing the paste event's `text/html` and `image/*` to the app would fix this for every app at once.\n- **DeckCraft:**\n  - a selected table copies as empty text;\n  - a pasted table arrives as a text box (TSV) and its HTML is ignored;\n  - an image file in the paste event is not taken.\n  \n  Ask: a table copies as `text/html` plus TSV and pastes back as a table; a pasted image file arrives as a picture.\n- **WordCraft:**\n  - a copied table is written as text only;\n  - a pasted HTML table arrives as paragraphs by key, although `edit.pasteSpecial {as: \"html\"}` already builds a real table from the same HTML.\n  \n  Ask: the key path uses what the command already does.\n- **GridCraft:**\n  - copy already writes `text/html` and `text/plain` (`copy_html`);\n  - a paste reads only text, so formats are lost, and an `text/html`-only paste pastes nothing;\n  - images are not taken.\n  \n  Ask: a paste reads `text/html`; a pasted image file arrives as a picture; a chart copies as a PNG (see also gridcraft#5320).\n- **The same app in two windows** (two tabs of one app) shares nothing except plain text: shapes, slides, layers, ranges with formulas and FilmCraft clips stay in each instance's own clipboard.\n  \n  Ask: each app writes its own form to the system clipboard as well (a custom format, or `text/html` with an embedded payload, as some office suites do), so its own objects cross between two windows of the same app."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "arosl/craft-libs",
+   "pushed": "2026-12-11",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "OpenW4/W4Craft-Libs",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:43Z"
+}

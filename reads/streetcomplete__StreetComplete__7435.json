@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/streetcomplete/StreetComplete/issues/7435",
+ "repo": "streetcomplete/StreetComplete",
+ "number": 7435,
+ "title": "Resurvey invalid crossing combinations",
+ "state": "open",
+ "author": "paulklie",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "westnordost"
+  }
+ ],
+ "assignees": [],
+ "body": "Alternative solution to https://github.com/streetcomplete/StreetComplete/pull/7427.\n\nThese combination of crossings are tagging mistakes:\n\n- [crossing=no](https://wiki.openstreetmap.org/wiki/Tag:crossing%3Dno) and [highway=crossing](https://wiki.openstreetmap.org/wiki/Tag:highway%3Dcrossing)\n- [crossing=informal](https://wiki.openstreetmap.org/wiki/Tag:crossing%3Dinformal) and highway=crossing\n\nStreetComplete can use the AddCrossing quest here, to resurvey these cases. Depending on the users answer, it will resolve the conflict with:\n\n- If the user answers \"informal\", remove `highway=crossing`.\n- If the user answers \"no crossing\" remove `highway=crossing`.\n- If the user answers \"regular crossing\" remove `crossing=no` and `crossing=informal`.\n\n",
+ "comments": [
+  {
+   "author": "westnordost",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "Makes sense"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:43Z"
+}

@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/symfony/symfony/issues/68874",
+ "repo": "symfony/symfony",
+ "number": 68874,
+ "title": "[PHPUnit Bridge] Add an issue trigger resolver associating deprecations triggered in config loaders to the loaded config file",
+ "state": "open",
+ "author": "stof",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "stof"
+  },
+  {
+   "name": "PhpUnitBridge",
+   "by": "stof"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nCurrently, a deprecation triggered by a config loader is treated as indirect as PHPUnit sees it as triggered by the loader, called by framework code.\n\nHowever, those deprecations are caused by the features used in the config file being loaded. A better classification for them would be to treat the config as the caller of the loader, so that the deprecation becomes a direct one when the config is part of the project.\nConceptually, we would simulate a case where the project config file would do `$loader->load($myConfig)`.\n\nThis should verify that PHPUnit works file if we use a YAML file as location for the caller.\nThe recipe of PHPUnit should be updated to add the `config` directory as part of the project sources (but [excluding it from code coverage](https://docs.phpunit.de/en/13.5/xml-configuration-file.html#the-includeincodecoverage-attribute))\n\nThis should be done for DI config files, but also for routing files (and maybe also for translation resources).\n\n### Example\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "prateekbhujel/symfony",
+   "pushed": "2026-12-11",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "CHANGELOG-8.2.md",
+    "src/Symfony/Component/HttpKernel/Kernel.php",
+    "src/Symfony/Component/JsonSchema/DialectKeywords.php",
+    "src/Symfony/Component/JsonSchema/PropertySchemaEnricher/ValidatorPropertySchemaEnricher.php",
+    "src/Symfony/Component/JsonSchema/Tests/DialectKeywordsTest.php",
+    "src/Symfony/Component/JsonSchema/Tests/Fixtures/NormalizedNotBlank.php",
+    "src/Symfony/Component/JsonSchema/Tests/Fixtures/UnconstrainedConstraints.php",
+    "src/Symfony/Component/JsonSchema/Tests/Fixtures/schema/ContactWithFormatConstraints.schema.json",
+    "src/Symfony/Component/JsonSchema/Tests/Fixtures/schema/RepeatedConstraints.schema.json",
+    "src/Symfony/Component/JsonSchema/Tests/Fixtures/schema/ValidatedRegistration.schema.json",
+    "src/Symfony/Component/JsonSchema/Tests/SchemaGeneratorTest.php",
+    "src/Symfony/Component/Tui/Render/Renderer.php",
+    "src/Symfony/Component/Tui/Tests/Render/RendererTest.php"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:44Z"
+}
