@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/TomBursch/kitchenowl/issues/1283",
+ "repo": "TomBursch/kitchenowl",
+ "number": 1283,
+ "title": "Feature request: optional haptic feedback when checking off shopping list items",
+ "state": "open",
+ "author": "jjc-01",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jjc-01"
+  }
+ ],
+ "assignees": [],
+ "body": "### What's the feature 🧐\n\nTapping an item off the shopping list only changes how it looks. When I am shopping, hands full in a busy store, I cannot tell whether the tap registered.\n\nA short haptic confirmation when an item is checked off would make the list much easier to use one-handed.\n\nWhat I have in mind:\n- a \"Vibrate when checking off items\" toggle in Settings -> Shopping list, **off by default**\n- a Subtle / Standard strength control next to it\n- the tick fires when an item is cleared, and when a recent item is tapped to add it back\n\n### Extra information and references\n\nTwo levels rather than three. `HapticFeedback` exposes light/medium/heavy, but on Android those are `VIRTUAL_KEY`, `KEYBOARD_TAP` and `CONTEXT_CLICK`, and `PhoneWindowManager` maps the first two to the same `EFFECT_CLICK` while the third plays the *lighter* `EFFECT_TICK`. A Low/Medium/High control built on them is invisible on most phones. `CLOCK_TICK` and `VIRTUAL_KEY` are the two effects Android actually distinguishes for a tap, so those are the two options.\n\nBoth go through `HapticFeedback.selectionClick()` and `HapticFeedback.lightImpact()`, which keeps the feature inside the platform haptics API:\n- no new dependency, no `VIBRATE` permission, no manifest change\n- the pulse is defined by the device's vibrator hardware and scaled by the system \"Touch feedback\" setting\n- iOS behaves the same way, and the web build hides the setting because a browser has no vibrator\n\nAn earlier version of my patch used `VibrationEffect.createOneShot` with explicit durations; on a Pixel that reads as a buzzer rather than a click, and Google's own haptics guidance discourages it for UI feedback.\n\nI have been running this on my own self-hosted instance (Pixel 10) for a while: the two levels are clearly different - a short sharp tick, and the click the software keyboard produces - and the setting persists across restarts. `flutter analyze` is clean and the test suite passes.\n\nHappy to submit it as a PR if it is welcome.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "antebudimir/houseowl",
+   "pushed": "2026-12-08",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dervoeti/kitchenowl",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:33Z"
+}

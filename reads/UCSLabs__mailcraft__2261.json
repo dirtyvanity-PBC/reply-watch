@@ -1,0 +1,121 @@
+{
+ "url": "https://github.com/UCSLabs/mailcraft/issues/2261",
+ "repo": "UCSLabs/mailcraft",
+ "number": 2261,
+ "title": "Let the host start MailCraft with no sample mail but still save what the user adds",
+ "state": "open",
+ "author": "gheiler",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benandez"
+  },
+  {
+   "name": "help wanted",
+   "by": "benandez"
+  }
+ ],
+ "assignees": [],
+ "body": "When MailCraft runs inside another app (for example [artcraftCloud](https://github.com/gheiler/artcraft-cloud), which sets up the account through `window.mailcraftJmap`), it falls back to its built-in sample mailbox whenever no account is loaded yet (`apps/mailcraft-web/src/web.rs`, `first_mailbox`). The only way to start empty today is `?empty`, and that mode never saves anything, so it can't be used for real users.\n\n*Proposal:* add an option so the host can turn off the sample and still save normally, for example `window.mailcraftJmap = { accounts: [], sample: false }`, or a `?nosample` query parameter. With it set, MailCraft would:\n\n- start with an empty state, or an \"account is being set up\" state, instead of the sample mailbox;\n- save accounts and mail the user adds, the same as normal mode;\n- drop any sample data already saved in the browser.\n\n*Why:* in self-hosted setups the account is created on the server, and users shouldn't see a fake mailbox first. Right now artcraftCloud has to work around this with its own page in front of MailCraft.\n\nHappy to help with this is if you want!",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "VenimK/mailcraft",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Proddyt-Labs/mail-labs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Darkaxt/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 98,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "E-T-I-Srl-Terni/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kojalytics/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaydayAlaska/mailcraft-mac-reskin",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "apps/mailcraft/src/file_dialogs.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/i18n/po/cs.po",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/he.po",
+    "crates/i18n/po/hu.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/ja.po",
+    "crates/i18n/po/ka.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/pl.po",
+    "crates/i18n/po/pt_BR.po",
+    "crates/i18n/po/pt_PT.po",
+    "crates/i18n/po/ro.po",
+    "crates/i18n/po/sl.po",
+    "crates/i18n/po/tr.po",
+    "crates/i18n/po/zh_CN.po",
+    "crates/ui-egui/examples/ui_shot.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/compose.rs",
+    "crates/ui-egui/src/compose_window.rs",
+    "crates/ui-egui/src/dates.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/icons.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/mac.rs",
+    "crates/ui-egui/src/mac_tests.rs",
+    "crates/ui-egui/src/mail_view.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/personal.rs",
+    "crates/ui-egui/src/personal_tests.rs",
+    "crates/ui-egui/src/reading.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/theme.rs",
+    "crates/ui-egui/src/widgets.rs",
+    "docs/log.d/ROADMAP/progress/mac-interface.md",
+    "docs/log.d/ROADMAP/progress/mac-reference-layout.md",
+    "packaging/release-notes.d/new/mac-interface.md",
+    "packaging/release-notes.d/new/mac-reference-layout.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:35Z"
+}

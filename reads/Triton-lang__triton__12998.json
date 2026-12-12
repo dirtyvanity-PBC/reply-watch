@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Triton-lang/triton/issues/12998",
+ "repo": "Triton-lang/triton",
+ "number": 12998,
+ "title": "[Bug] `tl.dot` accumulator dtype check does not cover float16 operands",
+ "state": "open",
+ "author": "merlinsun",
+ "assoc": "NONE",
+ "created": "2026-11-29",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Jokeren"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\n#12442 made `tl.dot` reject an accumulator whose dtype differs from the dot result. For `float16` operands the check does not fire: an `int16` or `int32` accumulator is accepted, and the kernel is rejected later by a backend pass with an error that does not point to the cause.\n\n### Minimal reproducer\n\n```python\nimport torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef dot_k(a_ptr, b_ptr, acc_ptr, out_ptr):\n    m = tl.arange(0, 16)\n    a = tl.load(a_ptr + m[:, None] * 16 + m[None, :])\n    b = tl.load(b_ptr + m[:, None] * 16 + m[None, :])\n    acc = tl.load(acc_ptr + m[:, None] * 16 + m[None, :])\n    tl.store(out_ptr + m[:, None] * 16 + m[None, :], tl.dot(a, b, acc=acc))\n\n\nacc_dtype = torch.int16  # torch.int32 behaves the same; torch.float16 works\na = torch.ones(16, 16, dtype=torch.float16, device=\"cuda\")\nb = torch.ones(16, 16, dtype=torch.float16, device=\"cuda\")\nacc = torch.ones(16, 16, dtype=acc_dtype, device=\"cuda\")\nout = torch.zeros(16, 16, dtype=acc_dtype, device=\"cuda\")\ndot_k[(1,)](a, b, acc, out)\n```\n\n### Actual behavior\n\nThe front end emits this op, which also passes TTIR verification:\n\n```text\n%24 = tt.dot %9, %14, %19, inputPrecision = tf32 : tensor<16x16xf16> * tensor<16x16xf16> -> tensor<16x16xi16>\n```\n\nOn `sm_70`, `TritonGPUAccelerateMatmul` then builds an `arith.extf` to the integer type, and the verifier stops it:\n\n```text\nerror: 'arith.extf' op result #0 must be floating-point-like, but got 'tensor<16x16xi16, #ttg.dot_op<{opIdx = 0, parent = #ttg.blocked<...>}>>'\nerror: Failures have been detected while processing an MLIR pass pipeline\nnote: Pipeline failed while executing [`TritonGPUAccelerateMatmul` on 'builtin.module' operation]: reproducer generated at `std::errs, please share the reproducer above with Triton project.`\nRuntimeError: PassManager::run failed\n```\n\nCompiling for `sm_80` and `sm_90`, the MMA lowering rejects it:\n\n```text\nerror: unsupported MMA instruction for the given operand/result types\nerror: failed to legalize operation 'tt.dot' that was explicitly marked illegal: ...\nerror: Failures have been detected while processing an MLIR pass pipeline\nnote: Pipeline failed while executing [`ConvertTritonGPUToLLVM` on 'builtin.module' operation]: reproducer generated at `std::errs, please share the reproducer above with Triton project.`\nRuntimeError: PassManager::run failed\n```\n\nWith `TRITON_INTERPRET=1` the kernel fails with a NumPy `UFuncTypeError` from `matmul`.\n\n\n\n### Environment details\n\n- Triton at `d11dc0bed7`. \n- NVIDIA Tesla V100 (`sm_70`), driver 535.274.02; `sm_80` and `sm_90` checked by compiling only.\n- Python 3.12, PyTorch 2.5.1+cu121.\n",
+ "comments": [
+  {
+   "author": "hamzaqureshi5",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Hi @four1er, are you still working on this? If not, I'd be happy to take it — I have a fix ready locally."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "hamzaqureshi5"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Tianchen-ai/triton-weft",
+   "pushed": "2026-12-11",
+   "commits": 18,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:33Z"
+}

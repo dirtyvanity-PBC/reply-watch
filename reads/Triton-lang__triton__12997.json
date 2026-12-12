@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Triton-lang/triton/issues/12997",
+ "repo": "Triton-lang/triton",
+ "number": 12997,
+ "title": "[Bug] `tl.math.fma` accepts integer operands and fails MLIR verification",
+ "state": "open",
+ "author": "merlinsun",
+ "assoc": "NONE",
+ "created": "2026-11-29",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Jokeren"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\n\n`tl.math.fma` with integer operands behaves differently in the interpreter and the compiler:\n\n- with `TRITON_INTERPRET=1` the kernel runs and stores `a * b + c`;\n- compiled, it fails MLIR verification with a generic `RuntimeError`.\n\n`fma` has no dtype check in the front end, so the compiler's error comes from the verifier and not from the kernel's source line.\n\n### Minimal reproducer\n\n```python\nimport torch\nimport triton\nimport triton.language as tl\n\n\n@triton.jit\ndef fma_k(a_ptr, b_ptr, c_ptr, out_ptr):\n    tl.store(out_ptr, tl.math.fma(tl.load(a_ptr), tl.load(b_ptr), tl.load(c_ptr)))\n\n\ndtype = torch.int32  # torch.int64 behaves the same; torch.float32 works\nx, y, z = (torch.tensor([v], dtype=dtype, device=\"cuda\") for v in (2, 3, 4))\nout = torch.zeros(1, dtype=dtype, device=\"cuda\")\nfma_k[(1,)](x, y, z, out)\n```\n\n### Actual behavior\n\nCompiled (the same for `sm_70`, `sm_80` and `sm_90`):\n\n```text\nerror: 'math.fma' op operand #0 must be floating-point-like, but got 'i32'\nRuntimeError: error encountered during parsing\n```\n\nWith `TRITON_INTERPRET=1`: the kernel runs and stores `10`.\n\nWith `float32` operands both agree and store `10.0`.\n\n\n### Environment details\n\n- Triton at `d11dc0bed7`. \n- NVIDIA Tesla V100 (`sm_70`), driver 535.274.02; `sm_80` and `sm_90` checked by compiling only.\n- Python 3.12, PyTorch 2.5.1+cu121.",
+ "comments": [
+  {
+   "author": "hamzaqureshi5",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Hi @four1er, are you still working on this? If not, I'd be happy to take it — I have a fix ready locally."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "hamzaqureshi5"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Tianchen-ai/triton-weft",
+   "pushed": "2026-12-11",
+   "commits": 18,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:34Z"
+}

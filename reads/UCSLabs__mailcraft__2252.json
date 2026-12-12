@@ -1,0 +1,124 @@
+{
+ "url": "https://github.com/UCSLabs/mailcraft/issues/2252",
+ "repo": "UCSLabs/mailcraft",
+ "number": 2252,
+ "title": "mail.translate: the app splits a message into body / quote / signature, the agent translates it (Home › Actions › Translate)",
+ "state": "open",
+ "author": "Daniel-sunhui",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benandez"
+  }
+ ],
+ "assignees": [],
+ "body": "**The id is already reserved.** `docs/parity-checklist.md` lists `Home › Actions › Translate` → `mail.translate` (and `Review › Language › Translate` → `review.translate`) among the in-scope features that have no command yet. So this is not a request for a new name; it is a request for what that command should do, because Outlook's Translate is a cloud service and \"anything that sends something off the computer that isn't sent today\" is in the owners' decisions (CONTRIBUTING.md). The shape below sends nothing.\n\n**How I ran into it.** I read mail through `mailcraft-cli mcp --connect`. Most of my mailbox is English (suppliers and customers in the EU and Brazil) and I pass the important threads on in Chinese. The agent can translate. What it cannot do reliably is the part before the translation:\n\n- The body an agent gets is the message's own HTML: `&nbsp;`, zero-width and non-breaking spaces, `[cid:…]`, `<tel:…>` and `<mailto:…>` wrappers, and the quoted history inline with no boundary saying where the new text ends and the four questions being answered begin.\n- My workaround is to cut the quote myself with a regex over the localised \"original message\" lines (`On … wrote:`, `De:`, `Van:`, `Från:`, `发件人：`). It is brittle, and it throws away exactly the context a short reply needs (\"Yes, 26usd\" means nothing without the question above it).\n- Every agent re-invents this cleaning differently, so two translations of one thread disagree about what was even said.\n\nSplitting a body into message, quoted history and signature is a parser's job, and MailCraft already has that parser: quote handling for replies and forwards (R4.3), the localised \"original message\" line (gap 14), `mail.viewSource`. Translating is the model's job. `mail.translate` is the seam between the two.\n\n**Proposed shape (no network, no new dependency)**\n\nThe first call returns a plan, not a translation:\n\n```\nmail.translate { id, to, only?: \"new\" | \"whole\", glossary?: [string] }\n\n{\n  \"id\": 1332,\n  \"language\": \"en\",\n  \"to\": \"zh-CN\",\n  \"translateId\": \"…\",\n  \"segments\": [\n    {\"i\": 0, \"role\": \"body\",      \"language\": \"en\", \"text\": \"Hi Jean, …\"},\n    {\"i\": 1, \"role\": \"quoted\",    \"language\": \"en\", \"text\": \"On … Yang wrote: …\"},\n    {\"i\": 2, \"role\": \"signature\", \"language\": \"en\", \"text\": \"Dimas …\"}\n  ],\n  \"untrusted\": true\n}\n```\n\nThe second call hands the translated text back:\n\n```\nmail.translate { id, translateId, segments: [{i, text}] }\n```\n\nIt stores the translation beside the message (the app's own sidecar, same lifetime as the message) and returns a body the way `mail.get` does, so an agent reads a translated message exactly as it reads an original. A translated flag and a way back to the original; nothing is written to the mailbox file unless the owner asks for the translation as a note or a draft.\n\nPoints I would argue for:\n\n- **The marker stays.** Translated text is still what a stranger wrote. `untrusted` has to survive both calls and wrap the translated text too, not only the original.\n- **Roles, not a boolean.** `body` / `quoted` / `signature` (later `attachment-text`). An agent translates the new part by default and the quote only when asked, and a `RE:` thread stays readable as a thread.\n- **`translateId` ties the second call to the exact body that was split.** If the message changed meanwhile, the write fails instead of gluing a translation to the wrong text.\n- **Proper nouns come back untouched.** Part numbers, PO numbers, model names, addresses, dates and money must survive: `HX26B015`, `LYBR261019`, `PSU`, `COB` staying English is the difference between a usable translation and a wrong one. A `glossary` in options, of terms the owner never wants translated, saves every agent from guessing.\n- **Permission class.** `safe`, no `needs`: it reads one message and writes a sidecar in the app's own storage, never the mailbox, never the network. Nothing for the window to ask, nothing for `--allow` to open.\n\n**What I would leave out of a first part**\n\n- Any built-in translation provider. That is an owners' decision and the shape above needs none of it.\n- A macOS Translation framework backend could be a later part (on-device for downloaded languages) behind the same command surface; Windows has no equivalent, so the plan shape above stays the portable base.\n- Attachments, and `review.translate`, which is the same command under a second entry point.\n\n**Open questions for the owners**\n\n1. Sidecar or note? A note is visible in Outlook on the web and syncs; a sidecar stays local and is gone on another machine. Which one is right for \"translate once, read everywhere\"?\n2. Where does the translated body appear: reading pane behind a toggle, a window of its own, or only handed back to the agent in part one (no UI at all)?\n3. Is a heuristic language guess (script plus a stopword list) acceptable instead of a dependency, with `to` as the correction when it guesses wrong?\n\nMailCraft 0.15.0 on macOS 15 (Apple silicon); latest release at the time of writing is 0.16.0. Happy to trim this down to whatever part you would take a pull request for.",
+ "comments": [
+  {
+   "author": "Juergen7",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I use MailCraft on Windows 11. In Outlook, I can open an English email and translate it into German with one click. Could you add a “Translate to German” button in MailCraft’s reading pane, with an option to show the original again? I’d like to read the translation directly in MailCraft without copying the message into another app."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "VenimK/mailcraft",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Proddyt-Labs/mail-labs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Darkaxt/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 98,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "E-T-I-Srl-Terni/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kojalytics/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaydayAlaska/mailcraft-mac-reskin",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "apps/mailcraft/src/file_dialogs.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/i18n/po/cs.po",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/he.po",
+    "crates/i18n/po/hu.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/ja.po",
+    "crates/i18n/po/ka.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/pl.po",
+    "crates/i18n/po/pt_BR.po",
+    "crates/i18n/po/pt_PT.po",
+    "crates/i18n/po/ro.po",
+    "crates/i18n/po/sl.po",
+    "crates/i18n/po/tr.po",
+    "crates/i18n/po/zh_CN.po",
+    "crates/ui-egui/examples/ui_shot.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/compose.rs",
+    "crates/ui-egui/src/compose_window.rs",
+    "crates/ui-egui/src/dates.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/icons.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/mac.rs",
+    "crates/ui-egui/src/mac_tests.rs",
+    "crates/ui-egui/src/mail_view.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/personal.rs",
+    "crates/ui-egui/src/personal_tests.rs",
+    "crates/ui-egui/src/reading.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/theme.rs",
+    "crates/ui-egui/src/widgets.rs",
+    "docs/log.d/ROADMAP/progress/mac-interface.md",
+    "docs/log.d/ROADMAP/progress/mac-reference-layout.md",
+    "packaging/release-notes.d/new/mac-interface.md",
+    "packaging/release-notes.d/new/mac-reference-layout.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:35Z"
+}

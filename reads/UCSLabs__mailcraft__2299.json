@@ -1,0 +1,135 @@
+{
+ "url": "https://github.com/UCSLabs/mailcraft/issues/2299",
+ "repo": "UCSLabs/mailcraft",
+ "number": 2299,
+ "title": "Feature Request: Option to disable email security warning banners",
+ "state": "open",
+ "author": "jorgegarciaavila",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "benandez"
+  }
+ ],
+ "assignees": [],
+ "body": "### What kind of problem?\n\nSomething else doesn't work\n\n### MailCraft version\n\n0.15.0\n\n### Platform\n\nEndeavourOS - Gnome\n\n### Account\n\nPersonal Microsoft account\n\n### What happened, and what did you expect?\n\nWould it be possible to add an option under File → Options → Safety to disable security warning banners globally or configure which warnings are displayed?\n\nI've encountered two types of banners on legitimate emails:\n\nOrange banner – \"Be careful with this message\": Triggered by tracking URLs in newsletters, such as those from IEEE, and external sender addresses.\nRed banner – \"This message may not be what it seems\": Triggered by brand and domain mismatches, such as PayPal emails sent by Synchrony Bank.\n\nWhile I understand the security benefits of these warnings, they can become distracting when frequently displayed on legitimate emails. Currently, dismissing them individually is not particularly practical.\n\nIdeally, users could independently enable or disable:\n\n- Link mismatch warnings.\n- External sender warnings.\n- Brand and sender mismatch warnings.\n- All security warning banners.\n\nI've attached two screenshots for reference.\nThanks for the great work on MailCraft and the incredibly frequent updates!\n\n<img width=\"984\" height=\"126\" alt=\"red_banner\" src=\"https://github.com/user-attachments/assets/19697e4c-be86-4e08-9607-ea9deb215db0\" />\n<img width=\"1010\" height=\"150\" alt=\"link_banner\" src=\"https://github.com/user-attachments/assets/aa2432d5-32bc-408d-b082-b0a7c99983d2\" />\n\n### Diagnostics\n\n_No response_",
+ "comments": [
+  {
+   "author": "benandez",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "Thanks. We'll make each kind of warning switchable on its own, all on by default; failed sender-authentication warnings will stay on. Which banners bother you most? If any are firing wrongly, we'd like to fix those too."
+  },
+  {
+   "author": "jorgegarciaavila",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "thanks, I find warning banners in general can become a nuisance when they are not configurable, especially when dealing with automated emails, newsletters, etc. Having the ability to enable/disable each type should address my concerns, appreciate the quick response and your work on this. rgds"
+  },
+  {
+   "author": "BWFgit",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "A related request while the warnings are being made switchable: could the small box that shows a link's web address when the pointer is over it (reading pane) get its own on/off option too? It appears for every hyperlink, including ones whose text and destination match, and it gets in the way when reading mail with many links. Seen on 0.16.0, Linux AppImage."
+  },
+  {
+   "author": "FloGitFMSHub",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Still present in 0.17.0.\n\nThis is extremely frustrating. The banner fires on virtually every message from legitimate, well-known vendors — Veeam, Fujitsu, etc. — because their automated reports (backup alerts, system notifications) use slightly different URLs in the HTML vs. plain-text parts or rely on redirect/tracking links.\n\nThere is no way to disable this globally or per warning type. The only workaround is dismissing the banner on every single message individually, which completely defeats the purpose of a security feature when it's just noise.\n\nPlease add at least a setting to disable the banner per warning type (link mismatch, lookalike sender, brand mismatch). In its current form it's more of a nuisance than a security improvement.\n\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Proddyt-Labs/mail-labs",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Darkaxt/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 89,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "E-T-I-Srl-Terni/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Kojalytics/mailcraft",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaydayAlaska/mailcraft-mac-reskin",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "apps/mailcraft/src/file_dialogs.rs",
+    "apps/mailcraft/src/main.rs",
+    "crates/engine/src/agent.rs",
+    "crates/i18n/po/cs.po",
+    "crates/i18n/po/de.po",
+    "crates/i18n/po/es.po",
+    "crates/i18n/po/fr.po",
+    "crates/i18n/po/he.po",
+    "crates/i18n/po/hu.po",
+    "crates/i18n/po/it.po",
+    "crates/i18n/po/ja.po",
+    "crates/i18n/po/ka.po",
+    "crates/i18n/po/messages.pot",
+    "crates/i18n/po/nl.po",
+    "crates/i18n/po/pl.po",
+    "crates/i18n/po/pt_BR.po",
+    "crates/i18n/po/pt_PT.po",
+    "crates/i18n/po/ro.po",
+    "crates/i18n/po/sl.po",
+    "crates/i18n/po/tr.po",
+    "crates/i18n/po/zh_CN.po",
+    "crates/ui-egui/examples/ui_shot.rs",
+    "crates/ui-egui/src/backstage.rs",
+    "crates/ui-egui/src/chrome.rs",
+    "crates/ui-egui/src/compose.rs",
+    "crates/ui-egui/src/compose_window.rs",
+    "crates/ui-egui/src/dates.rs",
+    "crates/ui-egui/src/dialogs.rs",
+    "crates/ui-egui/src/icons.rs",
+    "crates/ui-egui/src/lib.rs",
+    "crates/ui-egui/src/mac.rs",
+    "crates/ui-egui/src/mac_tests.rs",
+    "crates/ui-egui/src/mail_view.rs",
+    "crates/ui-egui/src/nav.rs",
+    "crates/ui-egui/src/personal.rs",
+    "crates/ui-egui/src/personal_tests.rs",
+    "crates/ui-egui/src/reading.rs",
+    "crates/ui-egui/src/ribbon.rs",
+    "crates/ui-egui/src/theme.rs",
+    "crates/ui-egui/src/widgets.rs",
+    "docs/log.d/ROADMAP/progress/mac-interface.md",
+    "docs/log.d/ROADMAP/progress/mac-reference-layout.md",
+    "packaging/release-notes.d/new/mac-interface.md",
+    "packaging/release-notes.d/new/mac-reference-layout.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:34Z"
+}
