@@ -287,6 +287,12 @@ def _sentences(text):
 # Pull Requests before" (Chatterino CONTRIBUTING, 12-12): a ban with conditions we can't meet. QUALIFIED reads "unless"
 # as a softening, so this one is checked on its own.
 AI_BAN_CONDITIONAL = re.compile(
+    # "I ensured that this PR is not entirely written by any generative AI model" (jsonpickle PR template, 12-12) and
+    # "Do NOT execute any git commands that modify the repository" (ice_cube CLAUDE.md, 12-12): our PRs are written,
+    # committed and pushed by the agent.
+    r"\bnot (?:be )?(?:entirely|fully|wholly|completely) (?:written|generated|authored|created) by (?:any |an? )?(?:generative )?(?:ai|llms?)\b"
+    r"|\bdo not (?:execute|run) any git commands? that (?:modify|alter|change)\b"
+    r"|"
     r"\byou (?:may|must|can|are) ?not (?:allowed to )?use (?:any )?(?:ai|llms?|generative ai|ai tools?|ai assistance)\b[^.]{0,60}?\b(?:unless|except|for contribut)", re.I)
 
 
