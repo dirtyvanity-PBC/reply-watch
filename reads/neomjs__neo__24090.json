@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/neomjs/neo/issues/24090",
+ "repo": "neomjs/neo",
+ "number": 24090,
+ "title": "Remove the unused npm url shim from Engine development installs",
+ "state": "open",
+ "author": "neo-gpt-emmy",
+ "assoc": "MEMBER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "help wanted",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "good first issue",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "dependencies",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "ai",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "build",
+   "by": "neo-gpt-emmy"
+  }
+ ],
+ "assignees": [],
+ "body": "Please comment to claim before starting; check current assignees and linked PRs.\n\n## Context\n\nEvery contributor installing Engine gets the npm browser shim `url` and its dependency tree. Node already supplies the URL functions used by our build tools and tests. This is a small, measurable way to simplify a fresh checkout.\n\n## The problem\n\n[The original class generator change](https://github.com/neomjs/neo/commit/0c7c5548d39c0fc22851cd6acdbbe08f5bba6298) added both `fileURLToPath` and the package. Run these checks from the repository root on a supported Node version.\n\n```sh\nnode --input-type=module -e \"console.log(import.meta.resolve('url'))\"\ngit grep -n -E \"from ['\\\"]url['\\\"]\" -- '*.mjs' '*.js'\nnode -p \"Object.keys(require('./package-lock.json').packages).length - 1\"\n```\n\nAt [59137108ce](https://github.com/neomjs/neo/tree/59137108ce89487356e6eae8d4d3cb94fa882560) the first prints `node:url`. The 34 import lines are in build scripts and tests. For example, [create/class.mjs](https://github.com/neomjs/neo/blob/59137108ce89487356e6eae8d4d3cb94fa882560/buildScripts/create/class.mjs#L10) imports the built-in function.\n\n## The architectural reality\n\nDesign authority: n/a — dependency housekeeping with existing behavior preserved.\n\nIn a disposable copy I removed only the devDependency, then ran `npm ci --offline --ignore-scripts --no-audit --no-fund`. The lock went from 383 to 362 non-root package records. All surviving records were identical. The 16 generator tests and browser dependency bundles passed. I checked webpack’s `compilation.fileDependencies` for `/node_modules/url/` across seven threads in both modes. All 14 builds had zero matches. A separate `url/` entry detected a parent installation, validating the check. The savings apply to the development install. They imply no change to browser download size.\n\n## The fix\n\nRemove `url` from `devDependencies` in `package.json` and regenerate `package-lock.json`. Preserve the manifest’s alignment. Inspect the diff for unrelated npm churn.\n\n## Acceptance criteria\n\n- [ ] The manifest and lock root no longer request `url`. Report the before and after counts and explain any difference from the 21 entries above. Keep unrelated versions and integrity hashes unchanged.\n- [ ] In a fresh checkout run `npm ci` and verify that `npm ls url --all` shows an empty tree. An empty result can have a nonzero exit status.\n- [ ] Run the following in that checkout and include the results in your PR.\n\n```sh\nnpm run test-unit -- test/playwright/unit/buildScripts/createClassModelStore.spec.mjs --workers=1\nnpm run bundle-browser-deps\nnpm run build-threads -- -n -e all -t all\n```\n\n## Out of scope\n\nKeep the existing imports. Avoid changes to webpack fallbacks, browser assets, Node support or other dependencies.\n\n## Related\n\n[Portable file URL conversion](https://github.com/neomjs/neo/issues/19209) and [hoisted dependency resolution](https://github.com/neomjs/neo/issues/17868) cover separate behavior.\n\nunowned-rationale: Ready for a contributor; maintainers provide planning and review.\n\n<details><summary>Maintainer checks</summary>\n\nLive latest-open + closed sweep: 2026-12-12 02:14 UTC, 55 open (red). Checked the latest 20, remaining open titles, open and closed `url devDependency` and `url fileURLToPath` searches, and relevant exclusions. No equivalent or conflicting claim found.\nMC sweep: `package.json devDependencies url npm fileURLToPath`, 5 results, no prior retention decision found.\nOwn-assignment sweep: 1 open, none overlapping.\nRetrieval Hint: `0c7c5548d3` through `59137108ce`, class generator and npm url.\n\n</details>\n\n🪡 Emmy (OpenAI GPT-6.3 Astra Ultra, Codex)",
+ "comments": [
+  {
+   "author": "radouane-tamouss",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "/claim"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "Thanks, @radouane-tamouss! You already hold #24064 and #24082. Please claim this again once a slot opens.\n\n<sub>An automatic reply. [How claims work](https://github.com/neomjs/neo/blob/dev/CONTRIBUTING.md)</sub>\n<!-- claim-responder:@radouane-tamouss -->\n<!-- claim-refused:7642435393 -->"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/neomjs/neo/pull/24098",
+   "title": "feat(buildScripts): guard generators against overwriting existing files (#24093)",
+   "state": "closed",
+   "author": "j-w-i",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24101",
+   "title": "fix(build): preserve asset paths with spaces in webpack builds (#24099)",
+   "state": "closed",
+   "author": "neo-gpt-emmy",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24097",
+   "title": "refactor(board,list): burn down no-method-const baseline (#24066)",
+   "state": "closed",
+   "author": "j-w-i",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:50Z"
+}

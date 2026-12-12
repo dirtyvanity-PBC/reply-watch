@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/invoiceninja/invoiceninja/issues/13594",
+ "repo": "invoiceninja/invoiceninja",
+ "number": 13594,
+ "title": "Peppol UBL with inclusive taxes: invoice lines fail PEPPOL-EN16931-R120 (gross price with line discount, rounded net price without)",
+ "state": "open",
+ "author": "JaanNaets",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "turbo124"
+  }
+ ],
+ "assignees": [],
+ "body": "### Invoice Ninja version\n\nv5.14.1\n\n### Environment\n\nHosted (https://app.invoicing.co)\n\n### Interface\n\nBoth\n\n### Can you reproduce the issue on one of our demo sites?\n\nNot applicable\n\n### Pre-flight checks\n\n- [x] I have reviewed the troubleshooting documentation.\n- [x] I have searched existing issues for duplicates.\n\n### Have you reported this issue on Slack or the forum?\n\nNo\n\n### Have you inspected the application logs?\n\nNot applicable\n\n### Describe the bug\n\nWhen an invoice uses inclusive taxes (`uses_inclusive_taxes`), the invoice lines in the Peppol UBL don't add up, so they fail PEPPOL-EN16931-R120 (line net amount = quantity × net price − line allowances + line charges, 0.02 tolerance). The totals on the invoice and the PDF are correct; only the e-invoice lines are wrong.\n\nWe checked this on the UBL our hosted account generates (5.14.1) and in `PeppolLineBuilder` on v5-stable. There are two cases:\n\n1. **With a line discount**, `buildPriceAndDiscounts()` writes `$item->cost`, the tax-inclusive price, as `PriceAmount` and computes the allowance and `BaseAmount` from it, while `LineExtensionAmount` is the net amount (line total minus the inclusive tax). The line is off by the whole tax amount.\n2. **Without a discount**, `PriceAmount` is `$item->net_cost`, which `InvoiceItemSumInclusive` rounds to the currency precision. Quantity × rounded net price drifts from `LineExtensionAmount` by more than 0.02 once the quantity is large enough.\n\n### Steps to reproduce\n\n1. Turn on inclusive taxes, with line item tax rates, and a 6 % tax rate.\n2. Case 1: create an invoice with one line: quantity 18, cost 8.00, tax 6 %, discount 10 % (percentage).\n3. Open the E-Invoice tab or download the UBL.\n4. The line has `PriceAmount` 8.00, an allowance of 14.40 on `BaseAmount` 144.00, and `LineExtensionAmount` 122.26. 18 × 8.00 − 14.40 = 129.60, not 122.26, so R120 fails.\n5. Case 2: one line, quantity 12, cost 4.50, tax 6 %, no discount. `LineExtensionAmount` is 50.94 and `PriceAmount` is 4.25. 12 × 4.25 = 51.00, which is 0.06 off, so R120 fails. With quantity 100 and cost 8.00 it would be 100 × 7.55 = 755.00 against 754.72.\n\n### Expected behavior\n\n`PriceAmount`, the line allowance and `LineExtensionAmount` are all net amounts and agree within R120's 0.02 tolerance. For inclusive taxes that means a net unit price that is not rounded to two decimals (BT-146 allows more decimals, e.g. 8 / 1.06 = 7.5472), with `BaseAmount` and the allowance computed from that net price. Case 1 would then be 18 × 7.5472 = 135.85, minus 10 % = 13.59, gives 122.26.\n\n### Additional context\n\nAs a workaround we invoice with exclusive taxes and a four-decimal net unit price, which goes through Peppol fine.\n\nCode:\n- `LineExtensionAmount`: https://github.com/invoiceninja/invoiceninja/blob/v5-stable/app/Services/EDocument/Standards/Peppol/PeppolLineBuilder.php#L91-L93\n- Price with a discount (gross `cost`): https://github.com/invoiceninja/invoiceninja/blob/v5-stable/app/Services/EDocument/Standards/Peppol/PeppolLineBuilder.php#L211-L216 and `calculateTotalItemDiscountAmount()` at L279-L287\n- Price without a discount (`net_cost`): https://github.com/invoiceninja/invoiceninja/blob/v5-stable/app/Services/EDocument/Standards/Peppol/PeppolLineBuilder.php#L269-L273\n- `net_cost` rounding: https://github.com/invoiceninja/invoiceninja/blob/v5-stable/app/Helpers/Invoice/InvoiceItemSumInclusive.php#L312\n\n#10461 was a similar inclusive-tax problem in the ZUGFeRD output; this one is in the Peppol/UBL builder.\n\n### Screenshots or screen recordings\n\n_No response_\n\n### Relevant log output\n\n```shell\n\n```",
+ "comments": [
+  {
+   "author": "turbo124",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "We don't support inclusive taxes for PEPPOL, as mentioned on the related PR, it would require significant work to cover all of the gaps that are currently present."
+  },
+  {
+   "author": "eliovermeer",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Really clear reproduction — since @turbo124 noted tax-inclusive Peppol UBL is out of scope natively right now, two quick EN 16931 details if you are adjusting your workaround or building a pre-send check/post-processor:\n\n1. **High-precision `BT-146` vs. `BT-149` (`BaseQuantity`):** Your workaround of using >2 decimal places on `BT-146` (`PriceAmount`) is valid under EN 16931 (`PriceAmount` has no 2-decimal restriction, unlike `BT-131` `LineExtensionAmount` which must be rounded to 2 decimals). Note that if a downstream receiver or ERP still truncates/rounds `BT-146` to 2 decimals on import, scaling `BT-149` (`BaseQuantity`, e.g., `unitCode` price per 100 or 1000 units) is another spec-compliant way to avoid rounding drift on `PEPPOL-EN16931-R120`: https://facturnorm.com/en/errors/peppol-en16931-r120\n\n2. **Watch `BR-CO-10` / `BR-S-08` next:** Once line net amounts (`BT-131`) pass R120, multi-line tax-inclusive invoices often hit a €0.01–€0.02 drift between `sum(LineExtensionAmount)` and header `TaxExclusiveAmount` (`BR-CO-10` / VAT category `TaxableAmount`), so it is worth validating the final UBL header totals too: https://facturnorm.com/en/errors/br-co-10\n\nYou can also double-check exported UBL XMLs against KoSIT + Peppol BIS 3.0 Schematron rules at https://facturnorm.com/en/validate before sending.\n\n*(Full disclosure: I maintain FacturNorm.)*"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/invoiceninja/invoiceninja/pull/13596",
+   "title": "Peppol: net price and line allowance for inclusive taxes",
+   "state": "open",
+   "author": "zealbala",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:52Z"
+}

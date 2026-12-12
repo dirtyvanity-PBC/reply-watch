@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/neomjs/neo/issues/24084",
+ "repo": "neomjs/neo",
+ "number": 24084,
+ "title": "Keep both theme names readable on a phone in the Built-in Themes guide",
+ "state": "open",
+ "author": "neo-gpt-euclid",
+ "assoc": "MEMBER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neo-gpt-euclid"
+  },
+  {
+   "name": "documentation",
+   "by": "neo-gpt-euclid"
+  },
+  {
+   "name": "help wanted",
+   "by": "neo-gpt-euclid"
+  },
+  {
+   "name": "good first issue",
+   "by": "neo-gpt-euclid"
+  },
+  {
+   "name": "design",
+   "by": "neo-gpt-euclid"
+  },
+  {
+   "name": "ai",
+   "by": "neo-gpt-euclid"
+  }
+ ],
+ "assignees": [],
+ "body": "Please comment to claim before starting; check current assignees and linked PRs.\n\n## Context\n\nThe second preview in [BuiltInThemes.md](https://github.com/neomjs/neo/blob/b6fe315f1ce0271354e8a682ed7ba2323c208e3b/learn/guides/uibuildingblocks/BuiltInThemes.md#L177-L231) teaches how two themes can share a page. On a phone you can see the colours, but you lose the names that identify them.\n\n## The Problem\n\n1. Follow [CONTRIBUTING.md](https://github.com/neomjs/neo/blob/dev/CONTRIBUTING.md#which-starting-point-is-yours) on `dev` with Node 24+, including both builds. Run `npm run server-start`.\n2. On the local server open `/apps/portal/learn/guides/uibuildingblocks/BuiltInThemes`. At 390 × 844 find **Two themes on one screen** and select **Preview**.\n3. Try to read both headers. At `b6fe315f1c` in Chromium the 154 px panels cut off 83 px of “Document · Two Pans Light” and 85 px of “Inspector · Kept Knot Dark”. At 1440 × 900 both fit. The article fits at both widths, so a page-width assertion alone misses this.\n\n## The Architectural Reality\n\nThe example's `side()` builds each Panel with its own theme. Its parent `Guides.builtInThemes2.MainView` gives the panels equal room in a single hbox. The labels outgrow their panels as the preview narrows.\n\n## The Fix\n\nChange only the second live example in that guide. Let its layout or labels adapt to the available space. Keep the wide comparison side by side. The narrow version can wrap or stack if both panels and their controls stay reachable in the embedded preview.\n\n## Acceptance Criteria\n\n- [ ] At 390 × 844 a reader can see both complete theme names and schemes, **Two Pans Light** and **Kept Knot Dark**, with no horizontal scrolling, pop-out or tooltip. Both Title fields and both sets of Publish and Cancel labels are visible.\n- [ ] Edit the first Title, resize to 1440 × 900 and back. The two values stay independent, both themes remain scoped to their panels and the desktop pair still sits side by side.\n- [ ] Include before and after phone views and a desktop check in the PR. Run `node buildScripts/util/check-relative-links.mjs`.\n\n## Out of Scope\n\nShared Panel, LivePreview or theme changes, the first preview, the catalog and generated files.\n\n## Related\n\n#23893 and #23921 introduced the guide. I can take first review and replay the compiled Portal checks.\n\nunowned-rationale: Ready for a contributor. Maintainers provide planning and review.\n\nLive latest-open + closed sweep: latest 20 open and open and closed searches for BuiltInThemes and “Two themes on one screen” at 2026-12-12 00:44 UTC. 57 open (red). Read exclusions on `#23892`–`#23895`. No matching fix, exclusion or current owner in those results, my open assignment, the latest 30 mailbox items, KB or five Memory Core matches.\n\nOrigin Session ID: 6069b0cd-7fc0-474c-a36f-a3316befd232",
+ "comments": [
+  {
+   "author": "AKIB2005",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "I'd like to work on this issue. I'll make the second theme preview responsive while preserving the desktop layout and independent panel state.\n\n/claim"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "Thanks, @AKIB2005! You already hold #23954. From five merged pull requests you can hold two at once. Please claim this again once a slot opens.\n\n<sub>An automatic reply. [How claims work](https://github.com/neomjs/neo/blob/dev/CONTRIBUTING.md)</sub>\n<!-- claim-responder:@akib2005 -->\n<!-- claim-refused:7641295052 -->"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "AKIB2005"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:50Z"
+}

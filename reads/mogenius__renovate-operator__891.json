@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/mogenius/renovate-operator/issues/891",
+ "repo": "mogenius/renovate-operator",
+ "number": 891,
+ "title": "[Feature] Trigger a run when CI passes on a Renovate branch",
+ "state": "open",
+ "author": "fmauNeko",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "lukashankeln"
+  },
+  {
+   "name": "accepted",
+   "by": "janlepsky"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nRenovate only automerges during a run, once a branch's checks are green, and not in the run that just pushed to the branch, because its CI has not finished yet. Its docs also say it automerges \"one branch/PR, per target branch, per run\" ([automerge docs](https://docs.renovatebot.com/key-concepts/automerge/)). So an update whose CI passes a few minutes after a run waits for the next scheduled run, and when automerged PRs keep rebasing each other, updates land about every other run. With an hourly schedule we see roughly one automerge every two hours on an active repository.\n\nMerged PRs already trigger a run, which covers what happens after a merge. Nothing covers the moment CI finishes. With a GitHub App delivering to `/webhook/v1/github`, our 7.0.0 operator accepted 54 merge triggers in the last 24 hours and answered about 5,450 other deliveries with `event action is not edited or closed`.\n\n**Describe the solution you'd like**\nAn opt-in GitHub event in #863's `triggerOnEvent`, added the way #858 adds `push`, that schedules a run when CI finishes successfully on a Renovate branch:\n\n```yaml\nspec:\n  webhook:\n    enabled: true\n    triggerOnEvent:\n      checkSuite: [succeeded]\n```\n\n- Accept `check_suite` deliveries with action `completed` and `conclusion: success` whose `check_suite.head_branch` starts with the Renovate branch prefix (`renovate/` by default). Ignore other conclusions, other branches, and `check_run`, which repeats the same information once per check.\n- Keep it out of the default event set, so existing GitHub Apps and synced hooks don't start extra runs on upgrade. Webhook sync would subscribe managed hooks to `check_suite` only when the event is enabled, as #858 does for `push`.\n- The run still decides on its own whether every check is green, so a suite that completes while others are pending only costs a run that merges nothing. Scheduling already dedupes: a project that is already scheduled stays scheduled, and with #784 a trigger that arrives mid-run becomes a single follow-up.\n\nProvider: GitHub. GitLab pipeline events could map to the same event later.\n\n**Describe alternatives you've considered**\n- A `workflow_run` workflow in every repository that calls `/webhook/v1/schedule` with a bearer token after CI succeeds on a `renovate/*` branch. It works today, but it has to be copied into every repository, and each one needs the token as a secret.\n- GitHub's native auto-merge (`platformAutomerge`, on by default in Renovate). It needs \"Allow auto-merge\" and a ruleset with required checks in every repository, and required checks also gate direct pushes, so bots that push to the default branch need a bypass. It also covers only the merge: Renovate still needs a run to rebase the next PR, which the merge trigger already starts.\n- A shorter schedule: more runs and API calls for every repository, most of them doing nothing.\n\n**Additional context**\n- Mend's self-hosted Renovate server ignores `check_suite` and `check_run` on purpose, because running a job for every passing check would use up API limits (mend/renovate-ce-ee#160). Limiting the trigger to completed, successful check suites on Renovate branches, and keeping it opt-in, keeps that cost bounded.\n- Related: #863 (configurable trigger events), #857 and #858 (push to the default branch), #784 (follow-up run for a trigger that arrives mid-run).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mogenius/renovate-operator/pull/901",
+   "title": "feat(webhook): trigger a run when a check suite succeeds on a Renovate branch",
+   "state": "open",
+   "author": "ansonlam23",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e939e6ee0dc93251485e54974cadecf8316974d0",
+   "repo": "ansonlam23/renovate-operator",
+   "by": "ansonlam23",
+   "date": "2026-12-09"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:51Z"
+}

@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/stdlib-js/stdlib/issues/17375",
+ "repo": "stdlib-js/stdlib",
+ "number": 17375,
+ "title": "[BUG]: computing the incremental variance can return a negative variance after a large value leaves the window",
+ "state": "open",
+ "author": "Ryker-shi",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "kgryte"
+  },
+  {
+   "name": "Numerical Accuracy",
+   "by": "kgryte"
+  },
+  {
+   "name": "Accepted",
+   "by": "kgryte"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nIn @stdlib/stats-incr-mvariance 0.2.3, the result for a five-value window can depend on an earlier value that has already left the window. The same behavior affects @stdlib/stats-incr-mstdev 0.2.3.\n\n### Related Issues\n\nRelated issues # , # , and # .\n\n### Questions\n\nNo.\n\n### Demo\n\n_No response_\n\n### Reproduction\n\nnpm install @stdlib/stats-incr-mvariance@0.2.3 @stdlib/stats-incr-mstdev@0.2.3\nnode check.mjs\nimport mvariance from '@stdlib/stats-incr-mvariance';\nimport mstdev from '@stdlib/stats-incr-mstdev';\n\nfor (const x of [\n  [0, 1, 2, 3, 4, 5],\n  [1e9, 1, 2, 3, 4, 5],\n  [1e10, 1, 2, 3, 4, 5],\n]) {\n  const v = mvariance(5), s = mstdev(5);\n  let ov, os;\n\n  for (const xi of x) {\n    ov = v(xi);\n    os = s(xi);\n  }\n\n  console.log(JSON.stringify(x), ov, os);\n}\n\n### Expected Results\n\n```shell\nEach final window is [1, 2, 3, 4, 5], so I would expect a sample variance of 2.5 and a sample standard deviation close to 1.5811388300841898.\n```\n\n### Actual Results\n\n```shell\n[0,1,2,3,4,5] 2.5 1.5811388300841898\n[1000000000,1,2,3,4,5] 32 5.656854249492381\n[10000000000,1,2,3,4,5] -4096 NaN\n```\n\n### Version\n\n_No response_\n\n### Environments\n\nNode.js\n\n### Browser Version\n\n_No response_\n\n### Node.js / npm Version\n\n_No response_\n\n### Platform\n\n_No response_\n\n### Checklist\n\n- [x] Read and understood the [Code of Conduct](https://github.com/stdlib-js/stdlib/blob/develop/CODE_OF_CONDUCT.md).\n- [x] Searched for existing issues and pull requests.",
+ "comments": [
+  {
+   "author": "stdlib-bot",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": ":wave: Hi there! :wave:\n\nAnd thank you for opening your first issue! We will get back to you shortly. :runner: :dash:\n\nIf you have any further questions while waiting for a response, please join our [Zulip community][stdlib-zulip] to chat with project maintainers and other community members.\n\n[stdlib-zulip]: https://stdlib.zulipchat.com\n"
+  },
+  {
+   "author": "kgryte",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "Related:\n\n- https://github.com/pandas-dev/pandas/pull/68934/changes\n- https://github.com/pandas-dev/pandas/blob/7fecd82f416be57b25f7a32607fe214ab855b81c/pandas/_libs/window/aggregations.pyx"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/stdlib-js/stdlib/pull/17386",
+   "title": "fix: improve numerical stability of moving variance and stdev",
+   "state": "open",
+   "author": "Tanmaybuilds14",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:50Z"
+}

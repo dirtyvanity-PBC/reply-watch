@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/kanisterio/kanister/issues/4346",
+ "repo": "kanisterio/kanister",
+ "number": 4346,
+ "title": "Use a GitHub App instead of a PAT for release pipeline authentication",
+ "state": "open",
+ "author": "PrasadG193",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "PrasadG193"
+  },
+  {
+   "name": "accepted",
+   "by": "PrasadG193"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nThe release pipeline authenticates to GitHub with a personal access token (PAT), stored as the `KANISTER_BOT_GH_TOKEN` secret. It is used in:\n- `.github/workflows/pre-release.yml` (repo checkout and `gh` commands)\n- `.github/workflows/release.yaml` (passed as `GH_BOT_TOKEN`)\n\nThe triage workflows (`triage-prs.yaml`, `triage-issues.yaml`) use the same secret.\n\n**Describe the solution you'd like**\n\nSwitch the release pipeline to GitHub App based authentication:\n- Create a GitHub App and install it only on `kanisterio/kanister`, with the minimum permissions the release flow needs (likely `contents: write`, `pull-requests: write` and `issues: write`, to be confirmed).\n- Store the App ID and private key as secrets in place of `KANISTER_BOT_GH_TOKEN`.\n- In `pre-release.yml` and `release.yaml`, generate a short-lived installation token at the start of the job (for example with `actions/create-github-app-token`) and use it wherever the PAT is used today.\n- Once nothing uses it, revoke and remove the old PAT secret.\n\nThe triage workflows could move in the same change or in a follow-up.",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Thanks for opening this issue :+1:. The team will review it shortly.\n\nIf this is a bug report, make sure to include clear instructions how on to reproduce the problem with [minimal reproducible examples](https://stackoverflow.com/help/minimal-reproducible-example), where possible. If this is a security report, please review our security policy as outlined in [SECURITY.md](https://github.com/kanisterio/kanister/blob/master/SECURITY.md).\n\nIf you haven't already, please take a moment to review our project's [Code of Conduct](https://github.com/kanisterio/kanister/blob/master/CODE_OF_CONDUCT.md) document."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/kanisterio/kanister/pull/4331",
+   "title": "deps(github): Bump github/codeql-action/upload-sarif from 4.39.3 to 4.39.5",
+   "state": "closed",
+   "author": "dependabot[bot]",
+   "merged": true,
+   "updated": "2026-12-02",
+   "head": "kanisterio:dependabot/github_actions/github/codeql-action/upload-sarif-4.39.5"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:51Z"
+}

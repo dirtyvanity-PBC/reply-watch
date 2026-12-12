@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/stdlib-js/stdlib/issues/17379",
+ "repo": "stdlib-js/stdlib",
+ "number": 17379,
+ "title": "[BUG]: 64-bit array copyWithin corrupts values with fractional indices and skips copies with an undefined end",
+ "state": "open",
+ "author": "33GRIM33",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "kgryte"
+  },
+  {
+   "name": "Accepted",
+   "by": "kgryte"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nOn `develop`, `copyWithin()` has two edge cases in `@stdlib/array/int64` and `@stdlib/array/uint64`. A fractional index can copy part of a 64-bit value and corrupt the result. Passing `undefined` explicitly as the end can make the copy do nothing.\n\n### How to reproduce\n\nRun this from a stdlib checkout on `develop`.\n\n```js\nconst Int64Array = require('@stdlib/array/int64');\nconst Uint64Array = require('@stdlib/array/uint64');\n\nfor (const ArrayType of [Int64Array, Uint64Array]) {\n  const fractional = new ArrayType([0, 1, 2]);\n  fractional.copyWithin(0.5, 1, 2);\n  console.log(ArrayType.name, fractional.join(','));\n\n  const undefinedEnd = new ArrayType([1, 2, 3]);\n  undefinedEnd.copyWithin(0, 1, undefined);\n  console.log(ArrayType.name, undefinedEnd.join(','));\n}\n```\n\nBoth array types produce the same results on Node.js 24.19.0 on little-endian Windows.\n\n| Case                     | Actual           | Expected |\n| ------------------------ | ---------------- | -------- |\n| Fractional target        | `4294967296,0,2` | `1,1,2`  |\n| Explicit `undefined` end | `1,2,3`          | `2,3,3`  |\n\nThe expected results match JavaScript’s native `BigInt64Array` and `BigUint64Array`.\n\n### Proposed fix\n\nEach 64-bit element occupies two 32-bit words. The current implementation doubles the indices before the backing array truncates them, so a fractional index can land between those words. The local patch truncates indices toward zero before doubling them and treats an explicit `undefined` end the same as an omitted end.\n\nI added regression coverage for both array types. Both regressions passed locally, and a separate check compared the patched methods against native typed arrays across 7,200 index combinations.\n\n",
+ "comments": [
+  {
+   "author": "stdlib-bot",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": ":wave: Hi there! :wave:\n\nAnd thank you for opening your first issue! We will get back to you shortly. :runner: :dash:\n\nIf you have any further questions while waiting for a response, please join our [Zulip community][stdlib-zulip] to chat with project maintainers and other community members.\n\n[stdlib-zulip]: https://stdlib.zulipchat.com\n"
+  },
+  {
+   "author": "kgryte",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "Your proposed suggestions are arguably too lax. Instead, we should simply throw if not provided integer arguments. If a user is providing fractional values or explicitly `undefined`, that is likely a user bug."
+  },
+  {
+   "author": "33GRIM33",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "That makes sense. My initial approach was to mirror the behavior of native JavaScript typed arrays, but I agree that explicitly rejecting invalid arguments would help catch user errors early.\n\nI've updated #17380 to validate that `target`, `start`, and `end` (when provided) are integers, throwing a `TypeError` otherwise. I've also updated the regression tests for both array types to cover fractional indices, explicitly supplied `undefined`, and omitted `end` arguments.\n\nThanks for the feedback!"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/stdlib-js/stdlib/pull/17380",
+   "title": "fix: normalize 64-bit array copyWithin indices",
+   "state": "open",
+   "author": "33GRIM33",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:50Z"
+}

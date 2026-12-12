@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/freescout-help-desk/freescout/issues/5892",
+ "repo": "freescout-help-desk/freescout",
+ "number": 5892,
+ "title": "Move Empty Trash into the Deleted heading",
+ "state": "open",
+ "author": "sau7777",
+ "assoc": "NONE",
+ "created": "2026-12-05",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "freescout-help"
+  }
+ ],
+ "assignees": [],
+ "body": "**Problem**\n\nIn the new design the Deleted folder shows a separate white toolbar above the list with the blue `Empty Trash` button. It creates a second heading area on desktop, and on compact screens the full-width button takes a whole row and pushes the list down.\n\n**Proposal**\n\n- Desktop: move `Empty Trash` into the `Deleted` heading row, right-aligned next to the conversation count.\n- Compact (≤991px): turn it into an icon-only action placed left of the Mailbox Settings gear. Add `title` / `aria-label` \"Empty Trash\" and use a distinct icon (for example an eraser) so it does not look like the trash icon of the Deleted folder.\n- 992–1000px (sidebar visible, table caption hidden): show the same heading/action row as desktop, with normal page padding.\n- Keep the existing confirmation modal and the same action.\n\n**Dependency**\n\nThe compact icon relies on the compact action group fix in #5888. Without it, a second/third compact action gets squeezed to zero width when the mailbox also has New Conversation.\n\n**Screenshots**\n\nI have before/after screenshots at 1360, 1000, 768 and 390px and can attach them to this issue.\n\nI have a working local patch and can open a PR if this direction is acceptable.\n\n\n",
+ "comments": [
+  {
+   "author": "sau7777",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Screenshots at 1360, 1000, 768 and 390px (click to zoom):\n\n| Desktop / mid | Compact / mobile |\n|:--:|:--:|\n| **1360px**<br>[<img src=\"https://github.com/user-attachments/assets/49ab77af-5e3a-400d-ac1c-8cc8d7577055\" width=\"480\" alt=\"Deleted at 1360px\">](https://github.com/user-attachments/assets/49ab77af-5e3a-400d-ac1c-8cc8d7577055) | **768px**<br>[<img src=\"https://github.com/user-attachments/assets/d8ea7851-970c-4fcf-88c1-5e98fbe245fe\" width=\"280\" alt=\"Deleted at 768px\">](https://github.com/user-attachments/assets/d8ea7851-970c-4fcf-88c1-5e98fbe245fe) |\n| **1000px**<br>[<img src=\"https://github.com/user-attachments/assets/51ec5212-ad97-41d3-a044-efef819a6460\" width=\"480\" alt=\"Deleted at 1000px\">](https://github.com/user-attachments/assets/51ec5212-ad97-41d3-a044-efef819a6460) | **390px**<br>[<img src=\"https://github.com/user-attachments/assets/03d72ac8-dda7-409f-b713-8e18130704c7\" width=\"190\" alt=\"Deleted at 390px\">](https://github.com/user-attachments/assets/03d72ac8-dda7-409f-b713-8e18130704c7) |\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/freescout-help-desk/freescout/pull/5895",
+   "title": "Move folder clear actions into headings",
+   "state": "closed",
+   "author": "sau7777",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "khemrajrathore/freescout",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jdevalk/freescout",
+   "pushed": "2026-12-08",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:52Z"
+}

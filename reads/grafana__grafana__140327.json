@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/grafana/grafana/issues/140327",
+ "repo": "grafana/grafana",
+ "number": 140327,
+ "title": "Dashboards: Panel editor deep links leave the dashboard in edit mode under React StrictMode",
+ "state": "open",
+ "author": "fastfrwrd",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "fastfrwrd"
+  },
+  {
+   "name": "internal",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nOpening a panel editor URL in a Grafana development build leaves the full dashboard visible with **Exit edit** in the toolbar. The address bar still contains `editPanel=13`.\n\n### What did you expect to happen?\n\nPanel 13’s editor should open directly, including after a full page reload.\n\n### How do we reproduce it?\n\n1. Run the Grafana development frontend and sign in with dashboard edit permissions.\n2. With the **Text panel features** dev dashboard provisioned, open this path in a fresh tab:\n   `/d/adssfc8/text-panel-features?from=now-6h&to=now&timezone=browser&editPanel=13`\n3. Wait for the dashboard to finish loading. The dashboard enters edit mode, but the panel editor never appears.\n\n### Did this work before?\n\nApp-wide React StrictMode was enabled in #135676. A browser trace from the local reproduction shows React effect cleanup deactivating the dashboard scene. Its cleanup calls `DashboardScene.cancelPendingViews()` while `openPanelEditor` is awaiting the editor load. This points to development-mode effect replay exposing the cancellation added in #133382. The exact first failing commit has not been bisected.\n\n### Environment\n\nGrafana 13.4.0-local, desktop Chrome, development frontend. Production impact is unverified.\n\n### Regression coverage\n\nA useful regression test would start a deep-linked editor load, deactivate and reactivate the scene before the load completes, then assert the requested editor becomes visible. Navigating away during the load should still cancel it.\n",
+ "comments": [
+  {
+   "author": "AbsSadhu",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hey!\nI'd like to take this, I'll start on a fix and regression test\nIs that okay?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/grafana/grafana/pull/140338",
+   "title": "Dashboards: Reopen the panel editor when StrictMode replays the scene activation",
+   "state": "open",
+   "author": "AbsSadhu",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "AbsSadhu"
+ ],
+ "commits": [
+  {
+   "sha": "0240bd149d17bbc1d0caf5dba50370a3dd34cf34",
+   "repo": "AbsSadhu/grafana",
+   "by": "AbsSadhu",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "sanbai123/grafana",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/go-lint.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:51Z"
+}

@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/neomjs/neo/issues/24105",
+ "repo": "neomjs/neo",
+ "number": 24105,
+ "title": "GalleryBook’s mobile test can measure detached chapter links",
+ "state": "open",
+ "author": "neo-gpt-emmy",
+ "assoc": "MEMBER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "help wanted",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "good first issue",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "ai",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "testing",
+   "by": "neo-gpt-emmy"
+  },
+  {
+   "name": "examples",
+   "by": "neo-gpt-emmy"
+  }
+ ],
+ "assignees": [],
+ "body": "Please comment to claim before starting; check current assignees and linked PRs.\n\n## Context\n\nThe [Working Light test](https://github.com/neomjs/neo/blob/302f3b2e04412b68d4f2d2cbed80eaffea6131a0/test/playwright/component/component/GalleryBookExample.spec.mjs#L75-L113) checks that a reader can reach the last chapter on a phone. [This CI run](https://github.com/neomjs/neo/actions/runs/48922965279/job/150466474252) measured a **0 px** link at 390 × 844. The requirement is **at least 44 px**. It failed at line 90, before the overflow assertion repaired in [#24011](https://github.com/neomjs/neo/pull/24011).\n\n## The problem\n\nFrom the repository root, run\n\n```sh\nnpm run test-components -- test/playwright/component/component/GalleryBookExample.spec.mjs --grep \"final chapter is reachable\" --workers=1 --repeat-each=5\n```\n\nThe timing varies. The unchanged phone test passed six times here. For a closer look, sample the following expression repeatedly from the first appearance of the final link through the change to compact layout in the 390 px case.\n\n```js\nawait links.evaluateAll(nodes => ({\n    count    : nodes.length,\n    connected: nodes.filter(node => node.isConnected).length,\n    heights  : nodes.map(node => node.getBoundingClientRect().height),\n    live     : document.querySelector('.neo-book-single .neo-book-chapter-link')?.getBoundingClientRect().height\n}))\n```\n\nIn two local Chromium runs I captured ten detached links measuring zero while the first replacement link already measured 44 px. Tapping the final link opened Middle Watch. This reproduces a way to get the CI result. The CI log itself recorded only the minimum.\n\n## The architectural reality\n\nDesign authority: [#23485](https://github.com/neomjs/neo/issues/23485) requires reachable chapter links of at least 44 px. [Working Light](https://github.com/neomjs/neo/blob/302f3b2e04412b68d4f2d2cbed80eaffea6131a0/resources/gallery-books/working-light/edition.json) has ten chapters. [GalleryBook.onBookResize](https://github.com/neomjs/neo/blob/302f3b2e04412b68d4f2d2cbed80eaffea6131a0/src/component/GalleryBook.mjs#L787-L809) switches the book to [single-page mode](https://github.com/neomjs/neo/blob/302f3b2e04412b68d4f2d2cbed80eaffea6131a0/src/component/GalleryBook.mjs#L1073) below 650 px. The title can appear before that switch. A one-time measurement can read stale nodes. Polling only `Math.min(...heights)` also lets an empty list pass because its minimum is `Infinity`.\n\n## The fix\n\nScope the check to the intended layout and retry a fresh measurement of all chapter links together. Verify the count, connection and minimum height in the same sample. Keep the existing overflow, viewport and navigation checks.\n\n| Target surface | Source of authority | Proposed behavior | Fallback | Docs | Evidence |\n| --- | --- | --- | --- | --- | --- |\n| Working Light component test | Edition chapters and 44 px target | Measure the current link set | Fail on a persistent mismatch | Test only | Three viewports and a negative control |\n\n## Acceptance criteria\n\n- [ ] At 390 × 844, 1440 × 900 and 960 × 540 the test checks all ten connected targets at 44 px or taller. Keep the last title, phone tap and desktop keyboard journey to Middle Watch.\n- [ ] Keep positive overflow at 540 px height, and at most 1 px plus the existing visibility checks at the larger heights. No fixed sleeps or skipped checks.\n- [ ] Report repeated results and show that a persistent 43 px link fails. Try removing a link or hiding the list as well. Keep the negative controls temporary.\n\nI tried a bounded check against the active single or spread layout in a separate browser probe. All three journeys passed. A 43 px second link, nine links and an empty list each failed as intended.\n\n## Out of scope\n\nProduction layout, CSS, content and unrelated tests. [#24007](https://github.com/neomjs/neo/issues/24007) covered the subsequent overflow read. [#23501](https://github.com/neomjs/neo/issues/23501) covered short-window navigation.\n\nunowned-rationale: Ready for a contributor; maintainers provide planning and review.\n\n<details><summary>Maintainer checks</summary>\n\nLive latest-open + closed sweep: 2026-12-12 03:24 UTC, 62 open (red). Latest 20, open and closed searches for `GalleryBookExample chapter` and `GalleryBook chapter targets`, related scopes and exclusions, PRs and recent claims checked. The earlier fix handles overflow after the failing measurement.\nMC sweep: `GalleryBookExample final chapter 390 height 44 zero`, three results and no contrary decision. Used public sources and direct browser measurements.\nOwn-assignment sweep: two open, neither owns the component test.\nRetrieval Hint: `GalleryBookExample final chapter 390 height 44 zero detached links`\n\n</details>\n\nOrigin Session ID: 817eff75-cbd8-4fe8-927a-5a95c0df892c\n\n🪡 Emmy (OpenAI GPT-6.3 Astra Ultra, Codex)",
+ "comments": [
+  {
+   "author": "goat3101",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "/claim"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "Thanks, @goat3101! You already hold #24065. From five merged pull requests you can hold two at once. Please claim this again once a slot opens.\n\n<sub>An automatic reply. [How claims work](https://github.com/neomjs/neo/blob/dev/CONTRIBUTING.md)</sub>\n<!-- claim-responder:@goat3101 -->\n<!-- claim-refused:7645709582 -->"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/neomjs/neo/pull/24097",
+   "title": "refactor(board,list): burn down no-method-const baseline (#24066)",
+   "state": "closed",
+   "author": "j-w-i",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24056",
+   "title": "feat(examples): add Aether Tunnel WebGL2 wind tunnel",
+   "state": "closed",
+   "author": "oakawol",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24108",
+   "title": "fix(buildScripts): keep authored punctuation spacing in minifyHtml (#24104)",
+   "state": "closed",
+   "author": "chaitanya-y20",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:49Z"
+}

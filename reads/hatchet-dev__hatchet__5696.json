@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/hatchet-dev/hatchet/issues/5696",
+ "repo": "hatchet-dev/hatchet",
+ "number": 5696,
+ "title": "[BUG] hatchet runs list-children returns \"No child runs found.\" for tasks that have children (Since sent as zero time)",
+ "state": "open",
+ "author": "ingowonner",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "accepted",
+   "by": "mnafees"
+  },
+  {
+   "name": "bug",
+   "by": "grutt"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the issue**\n\n`hatchet runs list-children <task-run-id>` prints `No child runs found.` for a task that has spawned child runs (for example a durable task that spawned 4 children). For a task ID, the CLI calls `V1WorkflowRunList` with only `ParentTaskExternalId`, `Limit` and `Offset` and never sets `Since`. `V1WorkflowRunListParams.Since` is a required `time.Time`, not a pointer, so the request carries `since=0001-01-01T00:00:00Z`. On the server that zero time becomes SQL `NULL`, and the `inserted_at >= NULL` predicate matches no rows.\n\n**Environment**\n- CLI: `hatchet` v0.120.24\n- Engine: self-hosted v0.120.24 (hatchet-lite)\n\n**Steps to reproduce**\n1. Run a task (for example a durable task) that spawns one or more child workflow runs.\n2. Run `hatchet runs list-children <task-run-id>`. It prints `No child runs found.` (with `-o json`, `rows` is `[]`).\n3. Call the same endpoint directly:\n   - `GET /api/v1/stable/tenants/<tenant-id>/workflow-runs?parent_task_external_id=<task-run-id>&only_tasks=false&since=0001-01-01T00:00:00Z` returns `rows: []`\n   - the same request with `since=<a timestamp before the parent was created>` returns all child runs\n\n**Expected behavior**\n\n`list-children` lists the child runs spawned by the task.\n\n**Root cause**\n\nLinks are at tag `v0.120.24`:\n- The CLI omits `Since`: [`cmd/hatchet-cli/cli/runs.go#L671-L675`](https://github.com/hatchet-dev/hatchet/blob/v0.120.24/cmd/hatchet-cli/cli/runs.go#L671-L675)\n- The handler maps `Since` to `CreatedAfter`: [`api/v1/server/handlers/v1/workflow-runs/list.go#L125`](https://github.com/hatchet-dev/hatchet/blob/v0.120.24/api/v1/server/handlers/v1/workflow-runs/list.go#L125)\n- `CreatedAfter` goes through `sqlchelpers.TimestamptzFromTime`: [`pkg/repository/olap.go#L1246`](https://github.com/hatchet-dev/hatchet/blob/v0.120.24/pkg/repository/olap.go#L1246). That helper returns an invalid (NULL) `pgtype.Timestamptz` for a zero time: [`pkg/repository/sqlchelpers/timestamp.go#L34-L37`](https://github.com/hatchet-dev/hatchet/blob/v0.120.24/pkg/repository/sqlchelpers/timestamp.go#L34-L37)\n- `FetchWorkflowRunIds` filters with `AND inserted_at >= $4::timestamptz` and has no `IS NULL` guard (unlike `until`), so a NULL `since` matches nothing: [`pkg/repository/sqlcv1/olap-overwrite.go#L447`](https://github.com/hatchet-dev/hatchet/blob/v0.120.24/pkg/repository/sqlcv1/olap-overwrite.go#L447)\n\n`main` has the same code.\n\n**Workaround**\n\n```sh\nhatchet runs list --since 2d -o json \\\n  | jq --arg p <task-run-id> '.rows[] | select(.parentTaskExternalId == $p)'\n```\n\n**Suggested fix**\n\nIn `runsListChildrenCmd`, set `Since` from the parent task, which `V1TaskGet` already fetched in the same function. Children can't be inserted before their parent was created:\n\n```go\nsince := taskResp.JSON200.CreatedAt\nchildRunsResp, childErr := hatchetClient.API().V1WorkflowRunListWithResponse(ctx, tenantUUID, &rest.V1WorkflowRunListParams{\n    ParentTaskExternalId: &taskExternalID,\n    Since:                since,\n    Limit:                &limit,\n    Offset:               &offset,\n})\n```\n\nA `--since` flag would also work, defaulting to the parent's created time. Separately, the API could reject a zero `since` with a 400 instead of quietly returning nothing, so other clients that leave it unset don't run into the same thing.\n\n---\n\n<details id=\"ai-disclosure\">\n<summary><b>🤖 AI Disclosure</b></summary>\n\n- [x] _I acknowledge that an LLM was used in the creation of this Issue, in accordance with Hatchet's [AI_POLICY.md](./AI_POLICY.md)._\n\n- **Details**: Root-cause tracing through the source and drafting, by Claude. The bug and the API behavior were reproduced by hand against a self-hosted engine.\n\n</details>\n",
+ "comments": [
+  {
+   "author": "xonas1101",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Hi @mnafees! I'd like to work on this issue. Could you please assign it to me?\n\nI've found the root cause in `cmd/hatchet-cli/cli/runs.go`. `list-children` sends `Since` as Go's zero time, causing the API to return no results. The fix is to use the parent task's `createdAt`.\n\nI'll add a test and keep the PR small. I've also submitted my vouch request (#5737) and will wait for `!vouch` before opening a PR.\n\nI'll make sure to disclose any AI use as required by `AI_POLICY.md`.\n\nThanks!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "xonas1101"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "kriyanshii/hatchet",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "qiangyt/hatchet",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:51Z"
+}
