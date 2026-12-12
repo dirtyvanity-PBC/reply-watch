@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/microsoft/azure-pipelines-tasks/issues/22832",
+ "repo": "microsoft/azure-pipelines-tasks",
+ "number": 22832,
+ "title": "[BUG]: MSBuildV1/VSBuildV1 default msbuildArchitecture to x86; should follow the agent's architecture",
+ "state": "open",
+ "author": "ViktorHofer",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ViktorHofer"
+  },
+  {
+   "name": "Area: Build",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Area: ABTT",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### New issue checklist\n\n- [x] I searched for [existing GitHub issues](https://github.com/microsoft/azure-pipelines-tasks/issues)\n- [x] I read [pipeline troubleshooting guide](https://docs.microsoft.com/vsts/build-release/actions/troubleshooting)\n- [x] I checked [how to collect logs](https://learn.microsoft.com/azure/devops/pipelines/troubleshooting/review-logs?view=azure-devops)\n\n### Task name\n\nMSBuildV1 & VSBuildV1\n\n### Task version\n\nV1\n\n### Issue Description\n\n[`Tasks/MSBuildV1/task.json#L72`](https://github.com/microsoft/azure-pipelines-tasks/blob/05287be5a9b1b3da3c9fa4bd834ac2a3d07db6e7/Tasks/MSBuildV1/task.json#L72) sets `msbuildArchitecture` to `\"x86\"` by default. [`Tasks/VSBuildV1/task.json`](https://github.com/microsoft/azure-pipelines-tasks/blob/master/Tasks/VSBuildV1/task.json) does the same.\n\nSince the input is optional, every consumer who doesn't explicitly set it gets **32-bit MSBuild**, which means:\n\n- ~4 GB address space per node → OOM / `MSB3821`-style failures on large solutions that build fine with 64-bit MSBuild.\n- Measurably worse throughput (more GC pressure, worse scaling with `/m`) on hosted agents that are 64-bit.\n- On arm64 agents the x86 MSBuild runs under emulation, plus all child tool invocations inherit a 32-bit-flavored environment.\n\nx86 build machines are a rounding error today, so the default optimizes for the rarest case and silently leaves performance on the floor for everyone else.\n\n#### Proposed correct default\n\nFollow the agent's host architecture rather than hardcoding a value: x64 agent → x64 MSBuild, arm64 agent → arm64 MSBuild, x86 agent → x86 MSBuild. Ideally expressed as a new `auto` option that becomes the default, keeping the explicit values available as an escape hatch.\n\n#### Proposals\n\n**1. Change the default in place (MSBuildV1 / VSBuildV1).**\nLowest friction, fixes everyone at once. Unclear what the fallout actually is — presumably pipelines with 32-bit-only custom tasks, legacy COM/native dependencies, or x86-only MSBuild extensions that currently work by accident. Could be staged behind a feature flag / knob so affected pipelines can pin `msbuildArchitecture: x86`.\n\n**2. Ship MSBuildV2 (and VSBuildV2) with the new default.**\nZero risk to existing pipelines, but it only helps consumers who migrate — and there's no established migration driver for task major versions today (Dependabot doesn't bump task versions in YAML). Realistically this leaves the majority on the bad default indefinitely unless a migration story exists.\n\nMy preference is (1), optionally with (2) as a fallback if the fallout turns out to be broader than expected. Happy to help with the change — mainly looking for guidance on which route is acceptable and what known x86 dependencies exist.\n\n\n### Environment type (Please select at least one enviroment where you face this issue)\n\n- [ ] Self-Hosted\n- [x] Microsoft Hosted\n- [ ] VMSS Pool\n- [ ] Container\n\n### Azure DevOps Server type\n\ndev.azure.com (formerly visualstudio.com)\n\n### Azure DevOps Server Version (if applicable)\n\n_No response_\n\n### Agent version\n\n_No response_\n\n### Operation system\n\nWindows 11",
+ "comments": [
+  {
+   "author": "ViktorHofer",
+   "assoc": "MEMBER",
+   "date": "2026-11-12",
+   "body": "cc @baronfel @rainersigwald"
+  },
+  {
+   "author": "baronfel",
+   "assoc": "MEMBER",
+   "date": "2026-11-13",
+   "body": "I think the safest way to go would be:\n\n* MSBuild@2/VSBuild@2 get the better behavior\n* we add a notification of some kind to the build logs for MSBuild@1/VSBuild@1 so that users have a way to become _aware_ that they are on less-performant defaults and get a call to action to either set it and stay on V1 or move to V2.\n\nI'm not sure what kind of notifications/warning policies we have access to in AzDO though."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

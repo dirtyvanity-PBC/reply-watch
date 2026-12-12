@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/modelcontextprotocol/csharp-sdk/issues/2023",
+ "repo": "modelcontextprotocol/csharp-sdk",
+ "number": 2023,
+ "title": "Plans to take OTel integration out of \"experimental\"?",
+ "state": "open",
+ "author": "anthony-c-martin",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "anthony-c-martin"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nWe would like to leverage the OpenTelemetry trace propagation functionality, so that spans are initialized with the appropriate trace information via `_meta`.\n\nThis requires use to add the following to our ASP.NET startup logic:\n```csharp\nbuilder\n    .AddSource(\"Experimental.ModelContextProtocol\")\n```\n\nThe naming of this indicates we shouldn't take a production dependency on the functionality, whereas trace propagation conventions have been officially accepted: https://modelcontextprotocol.io/seps/414-request-meta.\n\n**Describe the solution you'd like**\nGuidance on whether this functionality can be used in production, and to rename the activity source if so.\n\n**Describe alternatives you've considered**\nN/A\n\n**Additional context**\nN/A\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

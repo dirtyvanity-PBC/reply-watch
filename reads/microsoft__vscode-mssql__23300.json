@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/microsoft/vscode-mssql/issues/23300",
+ "repo": "microsoft/vscode-mssql",
+ "number": 23300,
+ "title": "[Feature Request]: SQL formatter: expose option to keep short JOIN keywords (LEFT JOIN instead of LEFT OUTER JOIN)",
+ "state": "open",
+ "author": "wandoschneider",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "Enhancement",
+   "by": "wandoschneider"
+  },
+  {
+   "name": "Area - Formatter",
+   "by": "aasimkhan30"
+  },
+  {
+   "name": "Triage: Needed",
+   "by": "wandoschneider"
+  },
+  {
+   "name": "User-filed",
+   "by": "wandoschneider"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nThe built-in SQL formatter always rewrites join keywords to their long form: LEFT JOIN becomes LEFT OUTER JOIN, and JOIN becomes INNER JOIN. There’s currently no mssql.format.options.* setting to turn this off.\n\nTeams that use the short form get noisy diffs the first time they format existing scripts, and they can’t adopt the formatter without changing their coding standard.\n\nThis comes from ScriptDOM’s script generator, which hard-codes the long-form tokens. I’ve opened an upstream issue proposing a new generator option:\nhttps://github.com/microsoft/SqlScriptDOM/issues/243\n\nRequest: once ScriptDOM supports it, please pass the option through SQL Tools Service and expose it in VS Code, e.g. mssql.format.options.joinKeywordStyle (full | short, default full), next to the existing newLineBeforeJoinClause, newLineAfterJoinKeyword and newLineBeforeOnClause options.\n\nRepro:\n\nsql\nSELECT a.id\nFROM dbo.A a\nLEFT JOIN dbo.B b ON b.id = a.id;\n\nRun Format Document. The output contains LEFT OUTER JOIN.\n\nEnvironment: MSSQL extension v<versão>, VS Code <versão>, <SO>\n\n### Problem and Motivation\n\nTeams that use the short form get noisy diffs the first time they format existing scripts, and they can’t adopt the formatter without changing their coding standard.\n\n### Related Area\n\n- [ ] Connection dialog (SQL Server | Azure browse/Fabric browse)\n- [x] Query editor\n- [ ] Query results panel\n- [ ] Object Explorer\n- [ ] GitHub Copilot integration\n- [ ] Preview/Edit data\n- [ ] Table Designer\n- [ ] Schema Designer\n- [ ] Schema Compare\n- [ ] Local SQL Server Container provisioning\n- [ ] SQL database in Fabric provisioning\n- [ ] DACPAC/BACPAC export/import\n- [ ] SQL Database projects\n- [ ] Query Plan Visualizer\n- [ ] Other (please describe below)\n\n### If you selected \"Other\", please describe the area\n\n_No response_\n\n### Confirmation\n\n- [x] I have searched existing feature requests and couldn't find a match\n- [ ] I want to help implement this feature",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

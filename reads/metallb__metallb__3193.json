@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/metallb/metallb/issues/3193",
+ "repo": "metallb/metallb",
+ "number": 3193,
+ "title": "Add message attribute to log lines",
+ "state": "open",
+ "author": "bmeverett",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "bmeverett"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem?\n\nWhen ingesting logs into Datadog (and maybe other logging platforms), Datadog shows logs based on `message` or `msg` keys. Since not all logs log a message, Datadog shows the whole json log as the message. Some logs have `msg` like the [ service updates](https://github.com/metallb/metallb/blob/6be06621dd32170bb36cc0a6499d59bc0489fa6c/speaker/main.go#L419-L423) and others have [message](https://github.com/metallb/metallb/blob/6be06621dd32170bb36cc0a6499d59bc0489fa6c/internal/k8s/controllers/pool_controller.go#L68). It could be good to standardize and have ways to ensure this happens on every log line.\n\n### Describe the solution you'd like\n\nHave all log lines contain an appropriate `message` or `msg` field so that the lines can be easily parsed and glanced at once in Datadog or equivalent logging platform. \n\n### Additional context\n\n_No response_\n\n### I've read and agree with the following\n\n- [x] I've checked all open and closed issues and my request is not there.\n- [x] I've checked all open and closed pull requests and my request is not there.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

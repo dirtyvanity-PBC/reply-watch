@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/moesnow/March7thAssistant/issues/1360",
+ "repo": "moesnow/March7thAssistant",
+ "number": 1360,
+ "title": "[Bug]: [Android] 部分 Samsung Galaxy Z Fold 设备创建虚拟显示屏失败",
+ "state": "open",
+ "author": "moesnow",
+ "assoc": "OWNER",
+ "created": "2026-11-15",
+ "updated": "2026-11-15",
+ "labels": [
+  {
+   "name": "bug / 缺陷",
+   "by": "moesnow"
+  }
+ ],
+ "assignees": [],
+ "body": "## 环境信息\n\n- March7thAssistant：v2026.11.15\n- 平台：Android\n- 设备：Samsung Galaxy Z Fold 系列（具体型号待补充）\n- Android / One UI 版本：待补充\n- 后台运行方式：Shizuku\n\n## 问题描述\n\n在部分 Samsung Galaxy Z Fold 系列设备上运行安卓版时，任务可能在创建虚拟显示屏阶段失败，返回 `display_failed`，无法继续启动游戏。\n\n目前观察到该问题涉及不止一款折叠屏设备，但尚未获得可用于复现的测试设备，暂时无法确定是否与折叠屏的多显示屏机制或三星系统的特殊实现有关。\n\n## 重现步骤\n\n1. 在 Samsung Galaxy Z Fold 系列设备上安装 March7thAssistant。\n2. 配置并授权 Shizuku。\n3. 选择日常或其他支持的任务。\n4. 启动任务，等待设备端服务创建虚拟显示屏。\n\n## 期望结果\n\n正常创建虚拟显示屏，并继续启动游戏和执行自动化任务。\n\n## 实际结果\n\n设备端服务启动后，在创建虚拟显示屏阶段返回 `display_failed`，任务无法继续执行。\n\n## 初步排查\n\n当前实现通过 `VirtualScreen` 创建独立虚拟显示屏，主要涉及以下操作：\n\n1. 创建 `ImageReader`。\n2. 通过反射获取并初始化 `DisplayManager`。\n3. 调用 `createVirtualDisplay()` 创建虚拟显示屏。\n\n上述过程中的反射异常或运行时异常目前会统一转换为 `display_failed`，因此仅凭现有错误码还无法确认具体失败位置。\n\n怀疑可能与三星折叠屏设备的多显示屏环境、系统实现或虚拟显示屏创建参数兼容性有关，尚未确认根因。\n\n## 日志记录\n\n目前缺少可用于复现的完整底层异常堆栈。\n\n如果遇到相同问题，请尽可能提供：\n\n- Android 应用日志页面导出的完整运行日志。\n- 设备具体型号。\n- Android 和 One UI 版本。\n- 使用的后台权限方式。\n\n上传日志前请注意遮盖设备序列号、账号等个人信息。\n\n## 补充说明\n\n目前没有 Samsung Galaxy Z Fold 系列设备用于开发环境测试，因此暂时无法进行实机复现。\n\n希望有相同设备的用户提供反馈，以便进一步定位虚拟显示屏创建失败的具体原因。",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/microsoft/azure-pipelines-tasks/issues/22852",
+ "repo": "microsoft/azure-pipelines-tasks",
+ "number": 22852,
+ "title": "[enhancement]: VSTest@3: use average test durations from recent successful builds for batching",
+ "state": "open",
+ "author": "tcx4c70",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "tcx4c70"
+  },
+  {
+   "name": "Area: Test",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Task: VsTest",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Task name\n\nVSTest@3 - Visual Studio Test v3\n\n### Describe your feature request here\n\n#### Summary\n\n\nPlease add an opt-in execution-time batching policy that uses **each test’s average duration across the latest N completed successful builds**, with a configurable history window such as 5 or 10 builds.\n\n\n#### Problem\n\n\nPR validation pipelines frequently overlap and automatically cancel superseded builds after new commits are pushed.\n\n\nIn our observed runs, VSTest selected a still-running build as its timing-history source. Many results from that build had not yet been published, leaving their durations unknown—even though older successful builds contained usable timings.\n\n\nThe unknown-duration tests were distributed by count, creating uneven batches and leaving agents idle while longer batches finished.\n\n\nSmaller count-based batches provide a workaround, but can increase repeated discovery, initialization, and result-publication overhead.\n\n\n#### Requested behavior\n\n\n- Select the latest N **completed successful builds** from the same pipeline and compatible test configuration. Exclude in-progress, canceled, failed, and partially successful builds.\n- Calculate each test’s arithmetic mean using its valid passed duration samples from the relevant completed test runs. Do not mix unrelated suites or execution configurations.\n- Divide by the actual number of usable samples for that test, rather than N when some samples are absent. Missing timings must not be treated as zero.\n- Use these estimates to create time-balanced batches while retaining native dynamic batch assignment across agents.\n- Provide an explicit, bounded fallback for new tests or insufficient history, ensuring no tests are skipped.\n- Use a consistent history snapshot across participating agents and log the selected builds and timing coverage.\n- Preserve the existing behavior by default for backward compatibility.\n\n\n#### Related issues\n\n\n- [#11659](https://github.com/microsoft/azure-pipelines-tasks/issues/11659): historical timing-source selection and separation of PR/CI definitions.\n- [#11905](https://github.com/microsoft/azure-pipelines-tasks/issues/11905): unknown historical durations and uneven batching.\n- [#8058](https://github.com/microsoft/azure-pipelines-tasks/issues/8058): execution-time batching imbalance, with a fix reported for that older case.\n\n\nThese discussions describe related problems, but I did not find an existing request for averaging durations across the last N completed successful builds.\n\n\n#### Implementation scope\n\n\nI understand that the public task delegates distributed execution to `DTAExecutionHost.exe`. Please confirm whether this enhancement requires coordinated execution-host and/or Azure DevOps service changes, and whether an implementation PR in this repository would be appropriate.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

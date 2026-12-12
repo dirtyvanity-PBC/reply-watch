@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/microsoft/agent-governance-toolkit/issues/4655",
+ "repo": "microsoft/agent-governance-toolkit",
+ "number": 4655,
+ "title": "[Feature]: Durable SQLite reference implementation of the ADR-0030 ApprovalStore",
+ "state": "open",
+ "author": "JenisDusara",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "JenisDusara"
+  },
+  {
+   "name": "triage",
+   "by": "JenisDusara"
+  }
+ ],
+ "assignees": [],
+ "body": "\n## Background\n\nADR-0030 (`docs/adr/0030-action-bound-approval-protocol.md`) defines the action-bound approval protocol. Two of its guarantees depend on the store:\n\n- **Restart safety (§5).** \"The coordinator persists pending requests outside process memory. … A worker may resume a request after restart by loading its durable state.\"\n- **One-time use (§6).** An `ALLOWED` approval can be consumed exactly once, even when several workers race to use it.\n\nThe Consequences section also states: \"deployments seeking strong approval assurance must configure durable storage and verified approver identity.\"\n\n## Current state\n\n`agent-mesh/src/agentmesh/governance/approval_protocol/store.py` defines the `ApprovalStore` protocol, which has eight methods:\n\n- `save_request`, `get_request`, `set_status`\n- `append_entry`, `get_entries`\n- `save_resolution`, `get_resolution`\n- `consume`\n\nThe only implementation is `InMemoryApprovalStore`. Its module docstring describes it as \"a thread-safe reference implementation used by tests and single-process embedders\", and says that `ApprovalStore` is \"the protocol production deployments implement against a real backend\".\n\nThe .NET SDK likewise ships only `InMemoryApprovalStore` (`agent-governance-dotnet/src/AgentGovernance/Approvals/ApprovalStore.cs`).\n\nThere is no durable implementation anywhere in the repository. I searched issues and PRs for \"approval store\", \"ApprovalStore\", \"approval persistence\", \"SqliteApprovalStore\" and \"RedisApprovalStore\", and found no existing or rejected work on this.\n\n## Why this matters\n\nWith only the in-memory store, the ADR-0030 guarantees hold only while the process is alive.\n\n- **A restart loses everything.** After a crash or redeploy, every pending request, chain entry and resolution is gone. A human approval given before the restart can no longer be validated, and the agent has to request approval again.\n- **`consume()` is only atomic inside one process.** It relies on a `threading.Lock`, so two worker processes do not share the one-time-use guarantee.\n- **Every deployment has to write its own store, and two parts are easy to get subtly wrong:**\n  1. **Atomic cross-process `consume()`.** A read-then-write implementation reintroduces the double-use race that §6 is meant to prevent.\n  2. **Lossless round-tripping of `ApprovalChainEntry`.** `entry_digest` is a SHA-256/JCS digest over the canonical fields, including `decided_at.isoformat()` and the `.value` of the enums. If a store drops the timezone, truncates microseconds or normalises any string, `verify_digest()` fails after a reload. The chain then looks tampered with when it is not.\n\n#4617 shows this in practice. To reproduce a crash scenario, the reporter had to write their own SQLite `ApprovalStore`, because the in-memory store cannot survive a restart.\n\n### How does this feature impact your work and what are you trying to achieve?\n\nI'm building a self-hosted layer that puts human approval in front of risky agent actions (e.g. DB deletes, payments), and I'd like to use AGT's ADR-0030 approval protocol for it. Approvals can stay pending for a while and workers restart, so I need them to survive a restart. Today that means writing my own store. A built-in durable store would solve this for me and for other users.\n\n### Timeline\n\nNo hard deadline.\n\n### Proposed Solution\n\nAdd a `SQLiteApprovalStore` next to `InMemoryApprovalStore` in `approval_protocol/`, implementing the existing `ApprovalStore` protocol unchanged.\n\n```python\nstore = SQLiteApprovalStore(\"approvals.db\")\ncoordinator = ApprovalCoordinator(store, {chain.chain_id: chain})\n```\n\n**Design**\n- Standard library only (`sqlite3`), no new dependencies.\n- Three tables: requests, chain entries (insert-only), resolutions.\n- Atomic `consume()` with a single conditional update, returning `True` only when exactly one row changed. Safe across threads and processes:\n  `UPDATE approval_requests SET status='consumed' WHERE approval_request_id=? AND status='allowed'`\n- Lossless round-trip of datetimes (`isoformat`) and enums, so `verify_digest()` still passes after a reload.\n- WAL mode and a `busy_timeout` for concurrent access. Errors are raised, never swallowed (fail closed).\n\n**Tests**\n- Run the existing store tests against both stores.\n- Restart test: close and reopen from the same file, then resume the request.\n- Chain integrity after reload.\n- Multi-process `consume()` race: exactly one winner.\n\n**Scope**\n- Purely additive: no changes to the protocol, coordinator or models.\n- Out of scope: Postgres/Redis stores, the #4617 outcome semantics, and other-language SDKs.\n- If you'd prefer this outside core, I can put it in `agentmesh-integrations/` or `examples/` instead.\n\n\n### Alternatives Considered\n\n- **Leave it to users.**\n  - Every deployment reimplements atomic consume and lossless chain round-tripping.\n  - Mistakes are silent until a crash or a race happens in production.\n- **Build on the existing `agentmesh.storage` providers** (`memory_provider`, `redis_provider`, `postgres_provider`).\n  - These are async, generic key-value abstractions, while `ApprovalStore` is a synchronous protocol.\n  - An atomic conditional `consume()` and append-only entries would need extra locking on top of them.\n  - A dedicated store is simpler and easier to verify.\n- **Postgres first.**\n  - More useful for multi-host deployments, but it adds a driver dependency and needs a running server for tests.\n  - SQLite is a lower-risk first reference implementation, and a Postgres store could reuse its schema and tests.\n- **Pickle or JSON blobs in a key-value table.**\n  - Simpler, but it loses queryable `status`, which atomic consume relies on.\n  - Pickle is also unsafe to load from a file another process might write.\n\n### Priority\n\nImportant\n\n### Contribution\n\n- [x] I would be willing to submit a PR for this feature\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-24",
+   "body": "Welcome to the Agent Governance Toolkit! Thanks for opening your first issue.\nA maintainer will review this shortly. Check our [Contributing Guide](https://github.com/microsoft/agent-governance-toolkit/blob/main/CONTRIBUTING.md).\nFor security issues, use [private vulnerability reporting](https://github.com/microsoft/agent-governance-toolkit/security/advisories/new)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/microsoft/agent-governance-toolkit/pull/4656",
+   "title": "feat(agent-mesh): add durable SQLiteApprovalStore for ADR-0030 approvals",
+   "state": "open",
+   "author": "JenisDusara",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

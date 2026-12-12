@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/meshtastic/web/issues/1504",
+ "repo": "meshtastic/web",
+ "number": 1504,
+ "title": "[Feature Request]: add back Traffic Management Config pages and settings",
+ "state": "open",
+ "author": "shalberd",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "shalberd"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I have searched existing issues to ensure this feature hasn't already been requested\n- [x] I have checked the documentation to verify this feature doesn't already exist\n\n### Problem Statement\n\n@danditomaso For firmware 2.8.1, because there were too many changes in fields / protobufs for Traffic Management, the module was removed from the Web client in https://github.com/meshtastic/web/pull/1458\n\nSince Traffic Management module is here to stay and protobufs, fields etc are now stable in alpha / development, consider adding back Traffic Management module config to the Web client client.meshtastic.org.\n\n\n### Proposed Solution\n\nSo users can set the config for Module Traffic Management values not only via meshtastic cli, but also via Android app.\n\nhttps://github.com/meshtastic/firmware/blob/develop/src/modules/TrafficManagementModule.cpp#L137\n\nhttps://github.com/meshtastic/protobufs/blob/develop/meshtastic/module_config.proto#L316\n\nFields to be able to set are\n```\n   /*\n     * Minimum interval in seconds between position updates from the same node.\n     * A non-zero value implicitly enables the suppression window; 0 disables it.\n     */\n    uint32 position_min_interval_secs = 4;\n\n    /*\n     * Maximum hop distance from the requestor at which direct NodeInfo responses\n     * are served from the local cache. A non-zero value implicitly enables direct\n     * response; 0 disables it.\n     */\n    uint32 nodeinfo_direct_response_max_hops = 6;\n\n    /*\n     * Time window in seconds for per-node rate limiting.\n     * A non-zero value implicitly enables rate limiting; 0 disables it.\n     */\n    uint32 rate_limit_window_secs = 8;\n\n    /*\n     * Maximum packets allowed per node within the rate limit window.\n     * A non-zero value implicitly enables rate limiting; 0 disables it.\n     */\n    uint32 rate_limit_max_packets = 9;\n\n    /*\n     * Maximum unknown/undecryptable packets per rate window before the source\n     * is dropped. A non-zero value implicitly enables unknown-packet filtering;\n     * 0 disables it.\n     */\n    uint32 unknown_packet_threshold = 11;\n  }\n```\n\nIt'd probably be good to enfore some upper and lower limits, floor and ceiling, for rate_limit_window_secs.\n\n### Current Alternatives\n\nonly setting via Meshtastic python cli working as of now for the known fields.\n\n\n\n### Importance\n\nNice to have\n\n### Additional Context\n\n_No response_",
+ "comments": [
+  {
+   "author": "shalberd",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "for now, in firmware 2.8.3, I am using meshtastic cli to set the fields. I have found those settings to work well.\n\n```\nmeshtastic --set traffic_management.position_min_interval_secs 21600 --set traffic_management.rate_limit_window_secs 60 --set traffic_management.rate_limit_max_packets 4 --set traffic_management.unknown_packet_threshold 2\n```\n\nallowing forwarding of known and / or well-known channel 0 packets at a rate per origin node of 4 packets every 60 seconds\nand allowing forwarding per origin node and private channel of 2 packets every 60 seconds seems like a fair compromise.\n\nI think, in terms of heap memory usage, it is important not to set the traffic_management.rate_limit_window_secs to more than 60.\n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}

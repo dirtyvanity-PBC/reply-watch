@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/mhammond/pywin32/issues/2825",
+ "repo": "mhammond/pywin32",
+ "number": 2825,
+ "title": "win32job.QueryInformationJobObject(JobObjectBasicProcessIdList) can return a tuple with NULL slots (access violation)",
+ "state": "open",
+ "author": "Noirmiles",
+ "assoc": "NONE",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Avasam"
+  }
+ ],
+ "assignees": [],
+ "body": "`win32job.QueryInformationJobObject(job, JobObjectBasicProcessIdList)` can return a tuple that contains NULL slots. Touching such a tuple from Python (`list(t)`, `repr(t)`, iterating it) crashes the interpreter with an access violation (0xC0000005).\n\n### Cause\n\nIn `win32/src/win32job.i` the result tuple is sized from one field of `JOBOBJECT_BASIC_PROCESS_ID_LIST` and filled from another:\n\n```c\nret=PyTuple_New(pinfo->NumberOfAssignedProcesses);\n...\nfor (tuple_index=0; tuple_index<pinfo->NumberOfProcessIdsInList; tuple_index++){\n    ...\n    PyTuple_SET_ITEM(ret, tuple_index, tuple_item);\n}\n```\n\nWindows doesn't guarantee that the two counts are equal. While a process in the job is exiting, the call can succeed with `NumberOfProcessIdsInList < NumberOfAssignedProcesses`, so the last slots of the tuple are never set.\n\n### Suggested fix\n\nSize the tuple from the entries Windows actually wrote:\n\n```c\nret=PyTuple_New(pinfo->NumberOfProcessIdsInList);\n```\n\n### Repro\n\nThe script below puts a process in a job, and that process keeps starting short-lived children. The main thread polls the pid list and checks every slot with `PyTuple_GetItem` via ctypes, so it counts NULL slots instead of crashing. On pywin32 312 with Python 3.13.7 x64 on Windows 11, a 90 s run printed:\n\n```\ncall 40831: tuple of length 4 has 1 NULL slot(s)\ncall 65702: tuple of length 4 has 1 NULL slot(s)\ncall 77879: tuple of length 4 has 1 NULL slot(s)\npywin32 312, Python 3.13.7: 835 tuples with NULL slots in 14955982 calls (90 s)\n```\n\nWe first saw it as an intermittent access violation in a process-tree cleanup thread that iterated the result. Our workaround is to call `QueryInformationJobObject` through ctypes and read only `NumberOfProcessIdsInList` entries.\n\n<details><summary>repro.py</summary>\n\n```python\n\"\"\"pywin32 QueryInformationJobObject(JobObjectBasicProcessIdList) can return a tuple with NULL slots.\n\nA child process in a job keeps starting short-lived grandchildren (they inherit the job). The main thread\npolls the pid list and inspects every slot with PyTuple_GetItem through ctypes, so a NULL slot is counted\ninstead of crashing. Iterating such a tuple in Python (list(t), repr(t)) is an access violation.\n\"\"\"\nimport ctypes\nimport subprocess\nimport sys\nimport time\n\nimport win32api\nimport win32con\nimport win32job\n\nSECONDS = float(sys.argv[1]) if len(sys.argv) > 1 else 60\n\nget_item = ctypes.pythonapi.PyTuple_GetItem\nget_item.argtypes = [ctypes.py_object, ctypes.c_ssize_t]\nget_item.restype = ctypes.c_void_p\n\njob = win32job.CreateJobObject(None, \"\")\ninfo = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)\ninfo[\"BasicLimitInformation\"][\"LimitFlags\"] = win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE\nwin32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, info)\n\nchurn = \"import subprocess,sys\\nwhile True: subprocess.run([sys.executable, '-c', 'pass'])\"\nchild = subprocess.Popen([sys.executable, \"-c\", churn])\nh = win32api.OpenProcess(win32con.PROCESS_SET_QUOTA | win32con.PROCESS_TERMINATE, False, child.pid)\nwin32job.AssignProcessToJobObject(job, h)\n\ncalls = bad = 0\nend = time.time() + SECONDS\ntry:\n    while time.time() < end:\n        t = win32job.QueryInformationJobObject(job, win32job.JobObjectBasicProcessIdList)\n        calls += 1\n        nulls = sum(get_item(t, i) is None for i in range(len(t)))\n        if nulls:\n            bad += 1\n            if bad <= 3:\n                print(f\"call {calls}: tuple of length {len(t)} has {nulls} NULL slot(s)\")\nfinally:\n    win32job.TerminateJobObject(job, 0)\nprint(f\"pywin32 {win32api.GetFileVersionInfo(win32api.__file__, chr(92))['FileVersionLS'] >> 16}, \"\n      f\"Python {sys.version.split()[0]}: {bad} tuples with NULL slots in {calls} calls ({SECONDS:.0f} s)\")\n```\n\n</details>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:38Z"
+}
