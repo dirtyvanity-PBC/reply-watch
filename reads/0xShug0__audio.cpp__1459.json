@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/0xShug0/audio.cpp/issues/1459",
+ "repo": "0xShug0/audio.cpp",
+ "number": 1459,
+ "title": "Feature request: publish an image variant with eSpeak-ng installed (or add it to the full-* images)",
+ "state": "open",
+ "author": "ngoc-minh-do",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "0xShug0"
+  }
+ ],
+ "assignees": [],
+ "body": "### What\n\nThe published `full-cpu`, `full-cuda12`, `full-cuda13` and `full-vulkan` images do not contain eSpeak-ng, so every Kokoro (and `piper_tts`, `sanotts`, `inflect_v2`, `kale_tts`, `kitten_tts`, `zipvoice`) request fails until the user builds a derived image:\n\n```\nPOST /v1/audio/speech  {\"model\":\"kokoro\",\"input\":\"…\",\"voice\":\"af_heart\"}\nHTTP 500\n{\"error\":{\"message\":\"Could not load eSpeak-ng; install the shared library or provide its path\",\"type\":\"server_error\"}}\n```\n\nThe workaround is now documented (thanks for #1446), but it means every Docker user who wants TTS keeps a locally built image that is outside the daily published tags.\n\n### Request\n\nEither of these would remove that step:\n\n1. install `libespeak-ng1` + `espeak-ng-data` in the `full-*` images, **or**\n2. publish an additional tag variant, e.g. `full-cuda12-espeak` / `full-vulkan-espeak`, built from the same recipe plus those two packages.\n\nOption 2 keeps the default images unchanged (and keeps the GPL-3.0 obligations opt-in, which I assume is why eSpeak is a user-supplied dependency in the first place).\n\n### Why it seems reasonable\n\n- The packaging path is already proven in this repo: the **rockchip** image bundles eSpeak-ng and its data, and the `audio.cpp-server-frontends` image installs `libespeak-ng1`. So the mechanism and any licence handling already exist in the project.\n- Container users cannot persist a runtime `apt-get install`, and mounting host libraries is explicitly called insufficient in `docs/espeak_phonemizer.md` (missing transitive deps such as `libpcaudio.so.0`, plus ABI matching). The only supported route today is building an image.\n- Two of the most-used families for latency-sensitive assistants (Kokoro and Piper) are in the affected set, so this is the common path, not an edge case.\n\nHappy to be told \"no, keep it a user dependency\" — in that case it would help to state the reason in `docs/espeak_phonemizer.md` next to the Docker section, so the \"why\" is discoverable rather than inferred.\n",
+ "comments": [
+  {
+   "author": "0xShug0",
+   "assoc": "OWNER",
+   "date": "2026-11-30",
+   "body": "@ngoc-minh-do Yes, it's mostly about the viral nature of the GPL license. The Rockchip image is community-contributed, and the server frontend is a peripheral repo, so I have a bit more flexibility with those. They're also easier to take down if needed.\n\nWould you be interested in submitting a PR to add the new espeak Docker images (separate tags)?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "l0caldadmin/audio.cpp",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "AtomicBot-ai/audio.cpp",
+   "pushed": "2026-12-10",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "mjadu/audio.cpp",
+   "pushed": "2026-12-08",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-audiocpp-latest-main-cudnn-rtx50.yml"
+   ]
+  },
+  {
+   "fork": "nagelanping/audio.cpp",
+   "pushed": "2026-12-08",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:02Z"
+}

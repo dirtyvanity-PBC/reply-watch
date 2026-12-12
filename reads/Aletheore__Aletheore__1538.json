@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/Aletheore/Aletheore/issues/1538",
+ "repo": "Aletheore/Aletheore",
+ "number": 1538,
+ "title": "Coverage: ingest LCOV, Cobertura and coverage.py reports into the evidence",
+ "state": "open",
+ "author": "ArihantK15",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ArihantK15"
+  },
+  {
+   "name": "help wanted",
+   "by": "ArihantK15"
+  }
+ ],
+ "assignees": [],
+ "body": "Aletheore does not read any test-coverage report: the only trace of coverage in the code is the scanner ignoring `coverage/` and `htmlcov/` directories. A coverage report is the cheapest runtime evidence there is and would unlock measured (not guessed) test selection, patch coverage and untested-hotspot ranking. This is the first of three coverage issues; the others build on it.\n\n**Task**\n- Parse LCOV (`lcov.info`), Cobertura XML (the format coverage.py, Istanbul and many other tools emit) and coverage.py JSON into a normal form: per file, lines covered and missed, branch counts where present.\n- Add an optional `coverage` section to the evidence (read `docs/AIR-SCHEMA.md` and `src/aletheore/air_schema.py` first for how schema changes are versioned), a `--coverage PATH` option on `aletheore scan` (and automatic pickup of the usual default paths, clearly reported), and a `aletheore query coverage FILE` answer.\n- Map report paths to repository paths robustly: absolute paths from CI, paths relative to a subdirectory, Windows separators, and files the report names that do not exist.\n- Bound memory and time: reports can be hundreds of megabytes.\n- A malformed or truncated report must produce a clear message, never a crash or silent partial data.\n\n**Benchmark** (`benchmarks/coverage-ingest/`)\n- Ground truth: the totals the producing tool prints itself. For at least 5 pinned repos, run the tool (coverage.py, Istanbul/c8, lcov/gcov), save the report and its printed summary, and compare per-file and total line and branch percentages from Aletheore's parser. Required: exact match on lines, and a stated tolerance on branches with the reason for any difference.\n- A path-mapping corpus: at least 30 reports produced in different working directories and on Windows, scored for the share of files mapped to the right repository path.\n- A robustness corpus: truncated, empty, wrong-format and very large reports (at least one over 100 MB), scored for no crash, correct error, and peak memory and parse time.\n- Record all results in `RESULTS.md`.\n\n**Benchmark rule (applies to every issue in this series).** A pull request that adds the feature without the benchmark and its recorded results will not be merged. The benchmark must (1) score against ground truth that shares no code with the feature, (2) include repositories that were not looked at while building the feature (record them as held-out in the results file, scored once before reading any misses, as `benchmarks/call-edges/README.md` describes), (3) report the numbers before and after, and (4) land in `benchmarks/<name>/` with a `RESULTS.md` and a command that reproduces it. A result that does not beat the baseline is still welcome if it is recorded honestly.\n",
+ "comments": [
+  {
+   "author": "ArihantK15",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Thanks @hamids-ai-automations, the path-rebasing point (report paths mapped onto the repository's own paths) and a stated rule for duplicate LCOV entries are good additions for whoever picks this up."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/Aletheore/Aletheore/pull/1584",
+   "title": "feat(vscode): show dependents, tests, calls and findings for the open file",
+   "state": "closed",
+   "author": "tnalbant",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:04Z"
+}

@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/Aletheore/Aletheore/issues/1543",
+ "repo": "Aletheore/Aletheore",
+ "number": 1543,
+ "title": "Client calls: extract outbound HTTP calls as evidence, separate from endpoints",
+ "state": "open",
+ "author": "ArihantK15",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ArihantK15"
+  },
+  {
+   "name": "help wanted",
+   "by": "ArihantK15"
+  }
+ ],
+ "assignees": [],
+ "body": "The scanner extracts server endpoints framework by framework (`src/aletheore/endpoints.py`). It does not extract the other side: outbound HTTP calls. Recent fixes (for example [#1421](https://github.com/Aletheore/Aletheore/issues/1421)) only stop client calls like `axios.get('/api/users')` from being reported as routes. Extracting the calls themselves is the foundation for cross-repository service maps and for showing which UI code depends on which endpoint.\n\n**Task**\n- Extract outbound HTTP calls with method, URL (literal, template, or \"dynamic\" when it is built at run time) and call site, for: Python (`requests`, `httpx`, `aiohttp`), JavaScript and TypeScript (`fetch`, `axios`, `ky`, `got`), Go (`net/http`, `resty`), Java and Kotlin (`RestTemplate`, `WebClient`, `HttpClient`, `OkHttp`, Retrofit interfaces) and C# (`HttpClient`, `RestSharp`). One language per pull request is fine.\n- Resolve base URLs where visible (a constant, a config file, an environment variable name) and say when you could not.\n- Add a `client_calls` list to the evidence (read `docs/AIR-SCHEMA.md` first for how schema changes are versioned) and a `aletheore query client-calls` answer. Never mix client calls into the endpoint list.\n\n**Benchmark** (`benchmarks/client-calls/`)\n- Ground truth: hand-labelled client calls in at least 5 pinned repositories per language, labelled by two people on a sample of at least 100 files. Publish the labelling guide and the disagreement rate.\n- Metrics: precision and recall of calls found, accuracy of the extracted method and URL, and the share of calls honestly marked dynamic.\n- Also score the inverse: a set of at least 200 non-HTTP lookalikes (`map.get`, `dict.get`, `cache.get`, `Map.get('/key')`) with a required false-positive rate under 1%. The existing endpoint false-positive issues show how easy this is to get wrong.\n- Include held-out repositories not looked at while building the extractor.\n\n**Benchmark rule (applies to every issue in this series).**A pull request that adds the feature without the benchmark and its recorded results will not be merged. The benchmark must (1) score against ground truth that shares no code with the feature, (2) include repositories that were not looked at while building the feature (record them as held-out in the results file, scored once before reading any misses, as `benchmarks/call-edges/README.md` describes), (3) report the numbers before and after, and (4) land in `benchmarks/<name>/` with a `RESULTS.md` and a command that reproduces it. A result that does not beat the baseline is still welcome if it is recorded honestly.\n",
+ "comments": [
+  {
+   "author": "ArihantK15",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Thanks @hamids-ai-automations, recording an unresolved URL as `dynamic` with its literal segments, instead of dropping it, is a useful rule for this, and so is the test for `get()` on unrelated objects."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/Aletheore/Aletheore/pull/1584",
+   "title": "feat(vscode): show dependents, tests, calls and findings for the open file",
+   "state": "closed",
+   "author": "tnalbant",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:03Z"
+}

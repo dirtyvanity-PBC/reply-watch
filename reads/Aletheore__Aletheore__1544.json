@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/Aletheore/Aletheore/issues/1544",
+ "repo": "Aletheore/Aletheore",
+ "number": 1544,
+ "title": "Workspaces: map services across repositories from endpoints and client calls",
+ "state": "open",
+ "author": "ArihantK15",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ArihantK15"
+  },
+  {
+   "name": "help wanted",
+   "by": "ArihantK15"
+  }
+ ],
+ "assignees": [],
+ "body": "A scan sees one repository. Real systems are several repositories that call each other over HTTP. Matching one repository's outbound calls to another's endpoints would answer \"if this endpoint changes, which other repositories call it?\". This issue is the matching step. It depends on the client-call extraction issue, [#1543](https://github.com/Aletheore/Aletheore/issues/1543), because the scanner extracts server endpoints but not outbound HTTP calls today (recent fixes only stop client calls such as `axios.get('/x')` from being mistaken for routes). Coordinate with that issue before starting.\n\n**Task**\n- Add a workspace mode, for example `aletheore workspace scan REPO...`, that scans several repositories and matches each repository's extracted client calls (URL and method, including base-URL configuration and environment variables where visible) to the endpoints of the others. Also read OpenAPI files where present.\n- Output a service graph: repositories as nodes, matched calls as edges, each edge carrying the call sites, the matched endpoint and a confidence label (exact, parameterized, base-URL only). Unmatched calls must be listed, not dropped.\n- Never send anything over the network: matching works only on scanned evidence.\n\n**Benchmark** (`benchmarks/workspaces/`)\n- Ground truth: hand-labelled. Pick at least 3 multi-repository systems with at least 4 services each (open-source microservice demos split across repositories), and write `ground_truth.json` listing the true service-to-service calls, built from their `docker-compose`, Kubernetes manifests and READMEs, then cross-checked by a second person. Say in the PR who labelled what.\n- Metrics: precision and recall of repository-to-repository edges, and of endpoint-level matches on a sample of at least 100 calls, plus the share of calls left unmatched with a correct reason.\n- Include one system held out: not looked at while building the matcher.\n- Required outcome: edge-level precision at or above 0.9; report recall. Record the numbers whichever way they go.\n\n**Benchmark rule (applies to every issue in this series).**A pull request that adds the feature without the benchmark and its recorded results will not be merged. The benchmark must (1) score against ground truth that shares no code with the feature, (2) include repositories that were not looked at while building the feature (record them as held-out in the results file, scored once before reading any misses, as `benchmarks/call-edges/README.md` describes), (3) report the numbers before and after, and (4) land in `benchmarks/<name>/` with a `RESULTS.md` and a command that reproduces it. A result that does not beat the baseline is still welcome if it is recorded honestly.",
+ "comments": [],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/Aletheore/Aletheore/pull/1584",
+   "title": "feat(vscode): show dependents, tests, calls and findings for the open file",
+   "state": "closed",
+   "author": "tnalbant",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:04Z"
+}

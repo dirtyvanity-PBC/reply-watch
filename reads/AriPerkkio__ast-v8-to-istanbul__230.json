@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/AriPerkkio/ast-v8-to-istanbul/issues/230",
+ "repo": "AriPerkkio/ast-v8-to-istanbul",
+ "number": 230,
+ "title": "Report branch coverage for optional calls",
+ "state": "open",
+ "author": "zero-two-rafaeltab",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AriPerkkio"
+  }
+ ],
+ "assignees": [],
+ "body": "Could `ast-v8-to-istanbul` report the short-circuit and continuation of an optional call when V8 records enough information to distinguish them? An opt-in would work if reporting these branches by default conflicts with Istanbul compatibility.\n\n## Reproduction\n\n[Failing test in the converter's branch coverage suite](https://github.com/AriPerkkio/ast-v8-to-istanbul/pull/229).\n\n```js\nfunction call(handler) {\n  handler?.();\n}\n\ncall(() => {});\ncall(undefined);\n```\n\nOn upstream commit `5e45215` (1.1.0) with Node 22.22.3, V8 records two entries into `call` and one execution of the `?.()` continuation. The converter emits no branch counts for the optional call. The test expects one count for each path, `[[1, 1]]`, and receives `[]`.\n\nRun the focused test from the draft PR branch:\n\n```sh\npnpm install --frozen-lockfile\npnpm test --run test/branch-coverage.test.ts -t \"optional call\" --coverage.enabled=false\n```\n\nWe use the converted branch counts for CRAP scoring. A function whose only decision is an optional call can show branch coverage as unavailable even when its tests exercise both paths. In a function with an ordinary `if`, the reported branch percentage can look complete while the optional decision is missing.\n",
+ "comments": [
+  {
+   "author": "rafaeltab",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Hey! This was published by my agent under my supervision. \n\nI understood that you're trying to match istanbul's branch reporting so I am not 100% if this is something that you would actually fix in this package. That being said I am using the stock vitest v8 coverage provider, which uses this package, and that now seems to have the side effect that this syntax isn't being counted correctly, even though v8 can. Several other dependencies rely on the coverage format being istanbul JSON, so it would be a bit tough to switch to something else 🙈 \n\nIf you don't consider this in scope for this package, would you have a recommendation for what direction I should go in instead?\n\nAlso, I would be willing to publish an AI generated fix for this, but I figured you'd appreciate a simple reproduction more."
+  },
+  {
+   "author": "AriPerkkio",
+   "assoc": "OWNER",
+   "date": "2026-12-03",
+   "body": "Branch coverage for optional chaining is something I've been thinking about adding into Vitest. It would mean having support here in `ast-v8-to-istanbul` and in [vitest-dev/istanbuljs](https://github.com/vitest-dev/istanbuljs/) packages. To avoid changing current users' coverage reports, tracking optional chaining would be opt-in. Maybe in future Vitest majors we could flip it on by default.\n\nFeel free to send PR even if it's AI generated one. At minimum it can work as inspiration/reference for the final implementation."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:05Z"
+}

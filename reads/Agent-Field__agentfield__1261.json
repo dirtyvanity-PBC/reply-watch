@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/Agent-Field/agentfield/issues/1261",
+ "repo": "Agent-Field/agentfield",
+ "number": 1261,
+ "title": "[TypeScript SDK] Parity for outbound node link, live CodeAF relay & steering, and built-in HITL pause fields",
+ "state": "open",
+ "author": "santoshkumarradha",
+ "assoc": "MEMBER",
+ "created": "2026-12-01",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "santoshkumarradha"
+  },
+  {
+   "name": "sdk:typescript",
+   "by": "santoshkumarradha"
+  },
+  {
+   "name": "ai-friendly",
+   "by": "santoshkumarradha"
+  },
+  {
+   "name": "area:harness",
+   "by": "santoshkumarradha"
+  },
+  {
+   "name": "area:sdk",
+   "by": "santoshkumarradha"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nBring the Node.js / TypeScript SDK (`sdk/typescript`) to parity with the Go SDK (`v0.1.147`) and Python SDK across:\n1. Outbound node link (`AGENTFIELD_NODE_LINK_ONLY=1`), live execution transcript relay, and mid-run `codeaf` / custom loop steering (`docs/app-link-contract.md`).\n2. Built-in question/plan Human-in-the-Loop fields on `ctx.pause()` / `agent.pause()` (`kind`, `question`, `body`, `options`, optional control-plane-minted `approvalRequestId`, and fallback polling).\n\nTracked in [`docs/app-link-contract.md`](https://github.com/Agent-Field/agentfield/blob/main/docs/app-link-contract.md#follow-ups):\n> - Add Python and TypeScript SDK parity for the link, relay, and steering.\n\n---\n\n## Reference Implementation\n\n- **Outbound node link & link-only carrier**: `sdk/go/agent/link.go`, `control-plane/internal/nodelink/`\n- **Execution transcript relay**: `sdk/go/agent/relay.go`, `POST /api/v1/executions/:id/relay`\n- **Mid-run steering mailbox & `LiveRun` API**: `sdk/go/agent/harness_live.go`, `POST /api/v1/executions/:id/steer`\n- **Live CodeAF `v0.8.4` provider (`--events`, `--steer`, `--session`)**: `sdk/go/harness/codeaf_install.go`, `sdk/go/harness/codeaf_live.go`, `sdk/go/harness/codeaf.go`\n- **Built-in HITL `pause()` fields & fallback poll**: `sdk/go/agent/pause.go`, `sdk/python/agentfield/agent.py` (`pause`), `control-plane/internal/handlers/approval.go`\n\n---\n\n## Scope & Implementation Details\n\n### 1. Bump managed CodeAF binary to `v0.8.4` and wire live watched sessions\n- In `sdk/typescript/src/harness/codeafRelease.ts`, update `CODEAF_VERSION = 'v0.8.4'` and `CODEAF_SHA256` to match `sdk/go/harness/codeaf_install.go`:\n  - `codeaf-darwin-amd64`: `9a8db2d6cdb01affd5eab5d0259d2a8b773d2e7939ee3c519ee46eadff2b268d`\n  - `codeaf-darwin-arm64`: `5ba7992a61d1bcd4e222ba5de96b8221dc3e664ede78baf8524a2cbcafdacf64`\n  - `codeaf-linux-amd64`: `0af6241aa8822be7ed97c9cf14b302393ff0dbac481a74c213cceba94f2a4315`\n  - `codeaf-linux-arm64`: `bf4c485c77d98a40c7163e9ccdd452d3c06065491d9b045f4e83fad4df13a39e`\n  - `codeaf-windows-amd64.exe`: `e1701579bc0d26ba60bd4c11be9181592e85ed8071ef0ba3bff785f637b75b91`\n  - `codeaf-windows-arm64.exe`: `a54b3019e8bdd32894a3bf1ab956e592697299ed8ce10ea405cd9f74f0b6b83c`\n- In `sdk/typescript/src/harness/providers/codeaf.ts`, when the active execution carries `X-AgentField-Run-Watched: 1`:\n  - Create a fresh per-run temp directory containing `0600` `events.ndjson` and `steer.ndjson` files and pass `--events <events.ndjson> --steer <steer.ndjson> --session <dir>/transcript.jsonl` to `codeaf chat --once`.\n  - Tail `events.ndjson` (~250ms interval) into the execution relay and append incoming steer messages to `steer.ndjson`.\n  - **Legacy fallback**: if an explicit older `codeaf` binary rejects `--events` / `--steer`, mark it legacy and fall back cleanly to `codeaf exec --json` / `codeaf do --json` (`steerable: false`).\n\n### 2. Reliable per-execution relay\n- Implement per-execution monotonic sequence numbering (`seq = 1..N`) for `started` (`{harness, steerable}`), `line`, `person` (`{text}`), and `ended` (`{}`) entries.\n- Batch up to `200` entries over node-link `entries` frames when connected or `POST /api/v1/executions/:id/relay`, retrying unacked batches with exponential backoff (up to `5s`) and flushing before execution completion.\n\n### 3. Mid-run steering mailbox & `ctx.liveRun()` / `agent.liveRun()` API\n- Add per-execution steer mailbox + Express route `POST /executions/:id/steer` (and node-link `steer` delivery handler), returning `409` when the execution is not currently steerable and recording `person` relay receipts.\n- Expose `ctx.liveRun()` / `agent.liveRun()` (matching Go's `a.LiveRun(ctx)`) with `watched`, `emit(line)`, and `openSteer()` (`AsyncIterable<string>` / disposable mailbox) for custom TypeScript loops.\n\n### 4. Outbound node link & `AGENTFIELD_NODE_LINK_ONLY=1`\n- Open and maintain a persistent outbound WebSocket to `/api/v1/nodes/link` after registration (`AGENTFIELD_NODE_LINK=off` disables):\n  - Speak link protocol `v: 1` (`hello`, `deliver` for `http` / `steer` / `cancel`, and `ack`).\n  - Cache completed delivery `ack`s and ignore in-flight duplicate delivery IDs so reconnect redeliveries are idempotent.\n  - When `AGENTFIELD_NODE_LINK_ONLY=1`, register `base_url` as `http://<nodeId>.nodelink` and bind Express on loopback (`127.0.0.1`) only.\n  - Propagate `X-AgentField-Run-Owner`, `X-AgentField-Run-Owner-Proof`, and `X-AgentField-Run-Watched` headers across nested `ctx.call()` / `agent.call()` requests.\n\n### 5. Built-in HITL question & plan fields on `ctx.pause()` / `agent.pause()`\n- Update `sdk/typescript/src/agent/pause.ts` and `sdk/typescript/src/approval/ApprovalClient.ts` to match Python & Go:\n  - Make `approvalRequestId` optional (accepting the control-plane-minted `apr_<hex>` returned from `POST /api/v1/agents/:node/executions/:id/request-approval`).\n  - Support `kind?: 'plan_review' | 'question' | 'approval'`, `question?: string`, `body?: string`, and `options?: string[]` in `PauseOptions` and `RequestApprovalPayload`.\n  - Include `'request_changes'` in `ApprovalStatusResponse['status']` and run a background fallback poll (`pollIntervalMs`, default `5000ms`) against `GET /api/v1/agents/:node/executions/:id/approval-status` alongside `/webhooks/approval` so link-only or NAT'd Node.js agents resume reliably without inbound webhooks.\n\n---\n\n## Acceptance Criteria\n\n- [ ] Watched `ctx.harness(..., { provider: 'codeaf' })` runs stream live events to `/relay` and accept mid-run `/steer` notes (with legacy binary fallback).\n- [ ] `AGENTFIELD_NODE_LINK_ONLY=1` runs a TypeScript/Node agent with zero inbound ports while supporting dispatch, nested calls, `pause()` resume, `cancel`, and `steer`.\n- [ ] `await ctx.pause({ kind: 'plan_review', question, body, options })` works without a caller-supplied `approvalRequestId` and resolves `approved`, `request_changes` (with `feedback`), `rejected`, and `expired`.\n- [ ] Unit and integration tests in `sdk/typescript/tests/` covering relay batching/retry, steer mailbox, CodeAF `v0.8.4` live mode, node-link idempotency, and `ctx.pause()` built-in fields + fallback polling.",
+ "comments": [
+  {
+   "author": "Theda7136",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "Hi I'd like to contribute to the TypeScript SDK.\nI've reviewed the current approval flow and the Go implementation. I'd like to start with section 5, focusing on built-in HITL approval fields and fallback polling.\nI'll keep the PR focused, preserve backward compatibility, and add regression tests for the approval lifecycle.\nWould this scope work for you?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SaurabhCodes-16/agentfield",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "sdk/python/tests/test_decorator_metadata.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:03Z"
+}
