@@ -1,0 +1,153 @@
+{
+ "url": "https://github.com/joncampbell123/dosbox-x/issues/6926",
+ "repo": "joncampbell123/dosbox-x",
+ "number": 6926,
+ "title": "Inline checked stack PUSH writes in the dynamic x86-64 core",
+ "state": "open",
+ "author": "zhro",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "zhro"
+  }
+ ],
+ "assignees": [],
+ "body": "## Proposal\n\nThe dynamic x86 core currently calls a checked memory-write helper for every checked stack push, even when the destination is ordinary writable RAM.\n\nReuse the existing inline memory-access implementation in `dyn_push()` in [`src/cpu/core_dyn_x86/decoder.h`](https://github.com/joncampbell123/dosbox-x/blob/master/src/cpu/core_dyn_x86/decoder.h) when x86-64 inline memory access is enabled.\n\nThe generated code checks the page boundary and writable TLB mapping before writing directly to host memory. Cross-page writes and accesses without a direct writable mapping retain their checked memory-helper fallbacks. The stack pointer is committed only after a successful write. Both 16-bit and 32-bit operands are supported, and other configurations retain the original implementation.\n\nThis is a performance enhancement that reuses existing code-generation machinery without changing guest cycle scheduling or clock pacing.\n\n## Performance results\n\nA dedicated DOS benchmark executes 512 million PUSH instructions per test with `core=dynamic_x86`, isolating the optimized execution path. Results are measured in host CPU time (lower is better).\n\n| Workload | Original | Patched | CPU time reduction |\n|---|---:|---:|---:|\n| 16-bit PUSH | 1.635 s | 0.754 s | **53.90%** |\n| 32-bit PUSH | 1.532 s | 0.817 s | **46.69%** |\n| 4DOS compilation (Zen 3) | 20.57 s | 18.25 s | **11.30%** |\n\n**Test configuration:** AMD EPYC 9V74 (Zen 4) for the PUSH benchmark and EPYC 7763 (Zen 3) for the compilation result. Linux x86-64, SDL1, GCC 14.2.0, default `-O2`, generic CPU targeting. The 4DOS workload uses Microsoft C/C++ 1.52 and MASM 6.11d with Turbo disabled and unrestricted disk throughput.\n\nThe PUSH microbenchmark results are averages of three runs per variant and include emulator startup and shutdown. Ordinary `MOV` memory-write controls showed no comparable improvement.\n\nApplication-level gains vary with workload and CPU-core selection. With `core=auto`, portions of the workload may execute outside the dynamic recompiler.\n\n## Validation\n\n* All 24 baseline microbenchmark runs, including memory-write controls, passed verification.\n* Both builds passed the dynamic-x86 stack diagnostic.\n* Clean 4DOS compilations produced identical executables and passed relocation auditing, without future-dated artifacts.\n\n## Patch\n\n```diff\ndiff --git a/src/cpu/core_dyn_x86/decoder.h b/src/cpu/core_dyn_x86/decoder.h\nindex 8840a03..60d1172 100644\n--- a/src/cpu/core_dyn_x86/decoder.h\n+++ b/src/cpu/core_dyn_x86/decoder.h\n@@ -1343,6 +1343,9 @@ static void dyn_push(DynReg * dynreg) {\n \tgen_dop_word_var(DOP_AND,true,DREG(NEWESP),&cpu.stack.notmask);\n \tgen_dop_word(DOP_OR,true,DREG(NEWESP),DREG(STACK));\n \tgen_dop_word(DOP_ADD,true,DREG(STACK),DREG(SS));\n+#if defined(X86_INLINED_MEMACCESS) && C_TARGETCPU == X86_64\n+\tdyn_write_word_release(DREG(STACK),dynreg,decode.big_op);\n+#else\n \tif (decode.big_op) {\n \t\tdyn_call_function_pagefault_check((void *)&mem_writed_checked,\"%Drd%Dd\",DREG(STACK),dynreg);\n \t} else {\n@@ -1350,6 +1353,7 @@ static void dyn_push(DynReg * dynreg) {\n \t\tdyn_call_function_pagefault_check((void *)&mem_writew_checked,\"%Drd%Dd\",DREG(STACK),dynreg);\n \t}\n \tdyn_check_bool_exception_al();\n+#endif\n \t/* everything was ok, change register now */\n \tgen_dop_word(DOP_MOV,true,DREG(ESP),DREG(NEWESP));\n \tgen_releasereg(DREG(NEWESP));\n```\n\n[stack-push-inline-lf.patch](https://github.com/user-attachments/files/35651907/stack-push-inline-lf.patch)",
+ "comments": [
+  {
+   "author": "maron2000",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "Is this the only place that can be replaced?\nMaybe make it an experimental option to see if it has side-effects."
+  },
+  {
+   "author": "zhro",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "There are other opportunities for optimization in dyn_push_unchecked() and dyn_pop(). I can see about incorporating this as an experimental feature that can be toggled in the conf. Should I PR that to main-ai or master?"
+  },
+  {
+   "author": "maron2000",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "I think it would be acceptable to merge it into the master branch as an experimental option, disabled by default.\n"
+  },
+  {
+   "author": "zhro",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "I'll keep testing this and put together a draft."
+  },
+  {
+   "author": "zhro",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "I've been making progress on testing these improvements. Here are the preliminary testing results.\n\n<img width=\"808\" height=\"580\" alt=\"image\" src=\"https://github.com/user-attachments/assets/1ca9ae65-908d-4f7b-ac9f-f3ad74299b27\" />"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hellstromme/dosbox-x-kiosk",
+   "pushed": "2026-12-11",
+   "commits": 126,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "flourinee/dosbox-x",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "contrib/qa-mcp/README.md",
+    "contrib/qa-mcp/UPSTREAM-LICENSE.txt",
+    "contrib/qa-mcp/build.ps1",
+    "contrib/qa-mcp/build_server.py",
+    "contrib/qa-mcp/examples/ibm-dos/dosbox.conf",
+    "contrib/qa-mcp/examples/pc98-hdi/dosbox.conf",
+    "contrib/qa-mcp/requirements-build.txt",
+    "contrib/qa-mcp/server.py",
+    "include/dosbox.h",
+    "src/debug/Makefile.am",
+    "src/debug/debug_mcp.cpp",
+    "src/debug/debug_qa.cpp",
+    "src/debug/debug_qa.h",
+    "src/dos/dos_programs.cpp",
+    "src/gui/render.cpp",
+    "src/gui/sdlmain.cpp",
+    "src/ints/mouse.cpp",
+    "src/misc/savestates.cpp",
+    "vs/dosbox-x.vcxproj"
+   ]
+  },
+  {
+   "fork": "SavantEnvs/dosbox-x",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/mayhem.yml",
+    ".github/workflows/sync.yml",
+    "mayhem/.gitignore",
+    "mayhem/Dockerfile",
+    "mayhem/Dockerfile.dockerignore",
+    "mayhem/Mayhemfile_fuzz_agent_debugger_output",
+    "mayhem/Mayhemfile_fuzz_agent_json",
+    "mayhem/Mayhemfile_fuzz_chd",
+    "mayhem/Mayhemfile_fuzz_qcow2",
+    "mayhem/Mayhemfile_fuzz_zmbv",
+    "mayhem/build.sh",
+    "mayhem/config.json",
+    "mayhem/fuzz_agent_debugger_output/testsuite/full.txt",
+    "mayhem/fuzz_agent_debugger_output/testsuite/missing.txt",
+    "mayhem/fuzz_agent_json/testsuite/notif.json",
+    "mayhem/fuzz_agent_json/testsuite/rpc_caps.json",
+    "mayhem/fuzz_agent_json/testsuite/rpc_start.json",
+    "mayhem/fuzz_agent_json/testsuite/values.json",
+    "mayhem/fuzz_chd/testsuite/cd_cdfl.chd",
+    "mayhem/fuzz_chd/testsuite/cd_cdlz_cdzl_cdfl.chd",
+    "mayhem/fuzz_chd/testsuite/cd_cdzl.chd",
+    "mayhem/fuzz_chd/testsuite/cd_cdzs_cdfl.chd",
+    "mayhem/fuzz_chd/testsuite/hd_flac.chd",
+    "mayhem/fuzz_chd/testsuite/hd_huff.chd",
+    "mayhem/fuzz_chd/testsuite/hd_lzma.chd",
+    "mayhem/fuzz_chd/testsuite/hd_zlib.chd",
+    "mayhem/fuzz_chd/testsuite/hd_zstd.chd",
+    "mayhem/fuzz_chd/testsuite/raw_zlib_lzma.chd",
+    "mayhem/fuzz_chd/testsuite/uncomp_v5.chd",
+    "mayhem/fuzz_qcow2/testsuite/small_v2.qcow2",
+    "mayhem/fuzz_zmbv/testsuite/kf_delta.bin",
+    "mayhem/harnesses/fuzz_agent_debugger_output.cpp",
+    "mayhem/harnesses/fuzz_agent_json.cpp",
+    "mayhem/harnesses/fuzz_chd.cpp",
+    "mayhem/harnesses/fuzz_qcow2.cpp",
+    "mayhem/harnesses/fuzz_qcow2_env.cpp",
+    "mayhem/harnesses/fuzz_zmbv.cpp",
+    "mayhem/lsan_off.cc",
+    "mayhem/selftest/gtest_main.cpp",
+    "mayhem/selftest/known_answer.cpp",
+    "mayhem/shim-emu/config.h",
+    "mayhem/shim/config.h",
+    "mayhem/test.sh"
+   ]
+  },
+  {
+   "fork": "64kramsystem/dosbox-x",
+   "pushed": "2026-12-04",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:30Z"
+}

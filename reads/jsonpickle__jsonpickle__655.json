@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/jsonpickle/jsonpickle/issues/655",
+ "repo": "jsonpickle/jsonpickle",
+ "number": 655,
+ "title": "Zero-dimensional NumPy arrays lose shape or fail during round-trip",
+ "state": "open",
+ "author": "longint2",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Theelx"
+  },
+  {
+   "name": "has-MRE",
+   "by": "Theelx"
+  }
+ ],
+ "assignees": [],
+ "body": "Zero-dimensional NumPy arrays do not consistently round-trip through the registered NumPy handlers.\n\n```python\nimport numpy as np\nimport jsonpickle\nimport jsonpickle.ext.numpy\n\njsonpickle.ext.numpy.register_handlers()\n\nvalue = np.array(42)\nrestored = jsonpickle.decode(jsonpickle.encode(value))\nprint(value.shape, restored.shape)\n# Expected: () ()\n# Actual:   () (1,)\n```\n\nReplacing `42` with a string also takes the scalar value through the binary decoding path, which fails instead of restoring a scalar string array. The distinction is lost because `.tolist()` on a zero-dimensional array returns a scalar rather than a list.\n\nA proposed fix records a `zero_dimensional` marker on that text representation and restores it through the base ndarray handler, preserving shape, dtype, and the writable flag. It leaves ordinary multidimensional text/binary representations on their existing paths:\nhttps://github.com/longint2/jsonpickle/commit/27106e1131011a4ac3953e600e017b5ae0bbe2c1\n\nValidation on macOS / Python 3.13: 12 regression cases fail before the fix; 556 full-suite tests pass afterward, with 3 skips. Additional binary/text threshold checks, Ruff lint/format, and sdist/wheel builds pass.\n\nThe implementation, tests, and report were prepared with OpenAI Codex (GPT-6). No independent human-authored changes or human review are claimed. I have not opened a PR because the PR template requires confirming that the contribution is not entirely AI-written. The template mentions case-by-case exceptions: would maintainers be willing to consider this patch under that exception, or prefer a different approach?\n",
+ "comments": [
+  {
+   "author": "Theelx",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-06",
+   "body": "Hello, thank you for correctly identifying that the PR template requirements are not fulfilled here. I'd prefer to not proceed with this fix quite yet, at least not until I have more bandwidth to review code (especially since encoding a scalar zero-dimensional array seems like it would be very uncommon in production code)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:30Z"
+}

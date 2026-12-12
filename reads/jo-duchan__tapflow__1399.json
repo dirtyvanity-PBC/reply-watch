@@ -1,0 +1,82 @@
+{
+ "url": "https://github.com/jo-duchan/tapflow/issues/1399",
+ "repo": "jo-duchan/tapflow",
+ "number": 1399,
+ "title": "mcp-server: the first query_ui_tree after a launch can time out while the tree runner starts, and the message says to update the agent",
+ "state": "closed",
+ "author": "jo-duchan",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jo-duchan"
+  },
+  {
+   "name": "maintainers",
+   "by": "jo-duchan"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- standalone: the MCP read path right after launch, not part of Flow Capture; related to #1297 only in that both involve the tree runner starting -->\n\n## What happened?\n\nRight after an app launch on a freshly booted simulator, the first `query_ui_tree` can fail with:\n\n> UI tree query timed out — the agent may not support ui:tree:request (update the agent), or the screen never went idle\n\nThe next read, a few seconds later, succeeds. The agent does support `ui:tree:request`, so the message points an AI agent at the wrong fix (update the agent) when the real answer is \"read again\".\n\n## Steps to reproduce\n\nOver MCP with the repo's E2E harness, each trial starting from `shutdown_device`: `boot_device` → `install_app` (Sample SwiftUI) → `launch_app` → `query_ui_tree` at once.\n\n- Mac mini, Xcode 27.1, iPhone 18 Pro on iOS 27.0: the first read timed out in 3 of 6 trials.\n- Same Mac, iPhone 17 Pro on iOS 26.5: 2 of 3.\n\nThe Mac was loaded (8 GB, memory pressure \"warn\" with other services running), which likely lengthens the tree runner's start.\n\n## Expected behavior\n\nWhile the tree runner is still starting, either wait for it within the query, or answer that the screen is not readable yet and to read again. Keep \"update the agent\" for an agent that does not advertise the capability.\n\n## Notes for whoever picks this up\n\n- The capability is known from the agent's advertised list, so the \"may not support\" branch can be decided rather than guessed.\n- The server instructions already tell the AI agent to read the tree again after a launch, so a \"read again\" message fits what it is told.\n- Found during the v0.34.0 E2E. Not a release blocker: the next read succeeds.\n\n## Environment\n\n- tapflow main `6d13f898`\n- macOS 27.0, Apple silicon Mac mini (8 GB), Xcode 27.1\n- iPhone 18 Pro (iOS 27.0) and iPhone 17 Pro (iOS 26.5) simulators\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "#1414 links this issue. Under [CONTRIBUTING](https://github.com/jo-duchan/tapflow/blob/main/CONTRIBUTING.md#claiming-an-issue), opening a pull request is how an issue is claimed — check that one before starting your own.\n\n<!-- linked-pr: 1414 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/jo-duchan/tapflow/pull/1414",
+   "title": "fix(relay): a UI tree read that times out says to read again, not to update the agent (#1399)",
+   "state": "closed",
+   "author": "jo-duchan",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "6da38d6cae1821670cdb793dd4f62ceccde39970",
+   "repo": "jo-duchan/tapflow",
+   "by": "jo-duchan",
+   "date": "2026-12-10"
+  },
+  {
+   "sha": "45a3370526fb47a53462ea2fda991ce56d4cd5b3",
+   "repo": "moses-y/tapflow",
+   "by": "moses-y",
+   "date": "2026-12-11"
+  },
+  {
+   "sha": "7ccf5e8f4eb5a72cffac5cd3b5df043a1d6a25f8",
+   "repo": "moses-y/tapflow",
+   "by": "moses-y",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "antranapp/tapflow",
+   "pushed": "2026-12-10",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "remorser58/tapflow",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:29Z"
+}

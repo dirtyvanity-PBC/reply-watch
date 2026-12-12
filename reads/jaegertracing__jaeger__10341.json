@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/jaegertracing/jaeger/issues/10341",
+ "repo": "jaegertracing/jaeger",
+ "number": 10341,
+ "title": "[Feature]:Document the UI build step in the Goose quickstart",
+ "state": "open",
+ "author": "saurabh12nxf",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "saurabh12nxf"
+  }
+ ],
+ "assignees": [],
+ "body": "### Requirement\n\nI wanted to run the Goose demo from a local Jaeger checkout and try Ask Jaeger in the browser.\n\n\n\n### Problem\n\nI followed `scripts/ai-sidecar/goose/README.md` on Ubuntu 24.04 under WSL 2. I ran `./run.sh`, and the MCP check passed, but `http://localhost:16686` showed a placeholder page.\n\nI ran `make build-ui` from the repository root and then ran `./run.sh` again from the Goose directory. After refreshing, the Jaeger dashboard and the Ask Jaeger panel appeared.\n\n### Proposal\n\nAdd a short note before the startup commands in the Goose README telling users to run `make build-ui` from the repository root before starting the demo with `./run.sh` from a fresh checkout. The startup script already prints a warning when the assets are missing. Putting the step in the README would help users build them before starting the stack.\n\n### Open questions\n\nI'm happy to make the README change if this sounds useful.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:27Z"
+}

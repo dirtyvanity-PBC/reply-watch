@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/jellyfin/jellyfin-mpv-shim/issues/884",
+ "repo": "jellyfin/jellyfin-mpv-shim",
+ "number": 884,
+ "title": "Play a video on a loop or display an image when nothing is playing",
+ "state": "open",
+ "author": "zuavra",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "zuavra"
+  }
+ ],
+ "assignees": [],
+ "body": "Would it be possible to display an image or play a video when nothing is playing?\n\nI'm using jellyfin-mpv-shim as a cast-only target (headless=true and enabled_gui=false) on a server framebuffer and it shows nothing (black screen) when nothing else is playing. It makes it difficult to select the right output by sight when browsing the HDMI entries.\n\nIt would make the output instantly recognizable if it could show a picture. A video would be even better since I could have an animation that moves around to avoid burn-in (and I could play the bouncing DVD logo which would be extra cool).\n\nThank you.",
+ "comments": [
+  {
+   "author": "zuavra",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "FWIW, I've tried doing this with `conf.json` by setting select `_cmd` options to `mpv /path/dvd.mp4` and `killall -9 mpv` respectively (I'm using libmpv with `mpv_ext: false`). Unfortunately they don't seem to work as expected:\n\n* First of all, there's no `_cmd` option to start `dvd.mp4` when `jellyfin-mpv-shim` starts. (Not a huge issue, I can start it separately.)\n* `idle_cmd` never runs, no matter what `idle_cmd_timeout` is set to. I was expecting this to kick in when nothing else is playing? Possibly including after jellyfin-mpv-shim has started and nothing has been played? But it doesn't, so I'm probably not understanding it correctly.\n* Since `idle_cmd` doesn't run, `idle_ended_cmd` also doesn't trigger. This one makes sense.\n* `stop_cmd` works as expected, starts the dvd mpv when playback stops.\n* `pre_media_cmd` does not work as expected. I was expecting this to run before libmpv starts any attempt at playback. But it seems to run later, so libmpv cannot take over DRM master from the running dvd mpv. If I kill the mpv manually, **after** that I see \"killall: mpv: no process killed\" in the output.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:28Z"
+}

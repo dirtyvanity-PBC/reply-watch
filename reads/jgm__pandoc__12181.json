@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/jgm/pandoc/issues/12181",
+ "repo": "jgm/pandoc",
+ "number": 12181,
+ "title": "Combination of two list variables from two defaults files",
+ "state": "open",
+ "author": "karlw99",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "karlw99"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi,\n\nI do not file a bug report because pandoc's documentation is a little vague so I cannot really prove there is a bug. Therefore I suggest this as a feature request.\n\nThe manual explicitly specifies the following two cases:\n\nWhen a variable is given twice on the command line, their values are combines to a list. Example:\n\n`pandoc -V js=nav.js -V js=audio.js`\n\nPandoc will create a list with two entries (nav.js and audio.js) for the variable js. Good!\n\nWhen a variable is given one value in a defaults file and another one on the command line, they are also combined. Example:\n\n`defaults.yaml` contains\n\n```\nvariables:\n        js:\n                - nav.js\n\n```\nThen the command line\n\n`pandoc -ddefaults -V js=audio.js`\n\nalso results in a list with two entries (nav.js and audio.js) for the variable js. Good!\n\nHowever, when I have two defaults files and each file defines a variable js with one entry, then they are not combined. In fact, the definition from the defaults file given last on the command line wins. This behaviour is in contrast to the first two cases and from these two cases I would have expected that list from two defaults files are also combined. However, they are not.\n\nCould you enhance this?\n\nCombination also works, when two lists are given in the following way in two defaults files:\n\n```\ncss:\n        - file1.css\n        - file2.css\n```\n\nand in one defaults file and in another defaults file\n\n```\ncss:\n        - file3.css\n        - file4.css\n```\n\nThis will be combined and four css files will be included into an html file. However, this kind of specification does not work with js, here one has to use the form given above.\n\nSo, from my point of view, there is a lot of argument in favour of this feature. :) I am looking forward to your answer!\n\nBest regards\nKarl\n\n",
+ "comments": [
+  {
+   "author": "jgm",
+   "assoc": "OWNER",
+   "date": "2026-12-04",
+   "body": "Not sure. Changing this could easily break something that works now, where people are relying on the current \"override\" behavior.\n"
+  },
+  {
+   "author": "tevinch",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Karl, you can keep both defaults files and your existing `$for(js)$` template. In Pandoc 3.14 I get just `audio.js` with the two original files. A third defaults file can supply the combined list.\n\n```yaml\nvariables:\n  js: [nav.js, audio.js]\n```\n\nTo build that list from the profiles themselves, this [short Pandoc Lua script and HTML example](https://github.com/tevinch/helphub/tree/main/examples/pandoc-defaults-script-list) uses Pandoc’s own defaults parser. Here are the two commands for those files.\n\n```sh\npandoc lua script-list.lua navigation.yaml audio.yaml > combined-scripts.yaml &&\n  pandoc -d navigation.yaml -d audio.yaml -d combined-scripts.yaml \\\n    --standalone --template=page.html article.md -o article.html\n```\n\nI checked the generated HTML in both profile orders. The script tags followed that order, all four CSS links were present, and an unrelated template variable still took its value from the later original file. You can also put `-V js=extra.js` after the generated file to append one more script.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:29Z"
+}
