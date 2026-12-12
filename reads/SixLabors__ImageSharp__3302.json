@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/SixLabors/ImageSharp/issues/3302",
+ "repo": "SixLabors/ImageSharp",
+ "number": 3302,
+ "title": "ICO/CUR: the decoder keeps each decoded entry image alive until all frames are built",
+ "state": "open",
+ "author": "JimBobSquarePants",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "JimBobSquarePants"
+  },
+  {
+   "name": "area:allocators",
+   "by": "JimBobSquarePants"
+  },
+  {
+   "name": "format:ico",
+   "by": "JimBobSquarePants"
+  },
+  {
+   "name": "format:cur",
+   "by": "JimBobSquarePants"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nThe ICO and CUR decoders use about two times the pixel memory that the result needs. Each decoded entry image stays alive until all output frames are built.\n\n### Details\n\nIn `IconDecoderCore.Decode`:\n\n1. The first loop decodes each directory entry with the PNG or BMP decoder and stores the decoded `Image<TPixel>` in `decodedEntries`. The decoder needs the largest dimensions before it can allocate the common canvas.\n2. The second loop allocates one canvas-size `ImageFrame<TPixel>` for each entry and copies the pixels into it.\n3. The decoded entry images are disposed only in the outer `finally` block, after the result image is built.\n\nSo during the second loop, the decoder holds all decoded entry images and all output frames at the same time. For a file with N entries of the same size, the peak is 2 * N pixel buffers, while the result needs N.\n\n### Expected behavior\n\nThe peak pixel memory is near the size of the result. For example, dispose each decoded entry image immediately after its pixels are copied to the output frame, or read the entry dimensions first and decode directly into the output frames.\n\n### Affected versions\n\n`main` (c6708863a) and 4.1.4. 3.x has no ICO or CUR decoder.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:03Z"
+}

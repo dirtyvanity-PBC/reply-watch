@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/MrNeRF/LichtFeld-Studio/issues/4446",
+ "repo": "MrNeRF/LichtFeld-Studio",
+ "number": 4446,
+ "title": "Rescale a SLAM scene before the colmap export does not rescale all items in the scene",
+ "state": "closed",
+ "author": "kmeirlaen",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kmeirlaen"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nWhen using the \"scale\" tool to rescale the reconstructed scene, the camera trajectory is not rescaled properly and remains visible at the original size\n<img width=\"1913\" height=\"814\" alt=\"image\" src=\"https://github.com/user-attachments/assets/26b3948b-3e99-48d1-bdc8-371f15d454ec\" />\n\n### System and GPU\n\nwindows\n\n### Version or download (optional)\n\nmaster\n\n### How can we reproduce it? (optional)\n\n1. open LFS\n2. go to \"capture\"\n3. load a file or folder\n4. execute the SLAM\n5. after SLAM completed but before the \"Train 3DGS\", rescale the scene using the scale tool\n--> not all element are scaled properly\n\n### Anything else that might help? (optional)\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/MrNeRF/LichtFeld-Studio/pull/4480",
+   "title": "Fix SLAM trajectory overlay after scene scaling",
+   "state": "closed",
+   "author": "francescofugazzi",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LaaZa/LichtFeld-Studio",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "LeoYiMon/LichtFeld-Studio",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Nurutomo/LichtFeld-Studio",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Paulo077/LichtFeld-Studio",
+   "pushed": "2026-12-10",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-rtx3060.yml"
+   ]
+  },
+  {
+   "fork": "SioGabx/LichtFeld-Studio",
+   "pushed": "2026-12-09",
+   "commits": 6,
+   "mentions": [],
+   "files": [
+    ".github/dependabot.yml",
+    ".github/nightly-target-version.txt",
+    ".github/workflows/nightly.yml",
+    ".github/workflows/publish.yml",
+    ".github/workflows/windows.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:02Z"
+}

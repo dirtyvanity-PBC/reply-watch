@@ -1,0 +1,141 @@
+{
+ "url": "https://github.com/SuperTux/supertux/issues/3939",
+ "repo": "SuperTux/supertux",
+ "number": 3939,
+ "title": "[Crash]: Load Level gives an unrecoverable error every time it's used",
+ "state": "open",
+ "author": "8SecondRocket",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "type:crash",
+   "by": "8SecondRocket"
+  }
+ ],
+ "assignees": [],
+ "body": "### SuperTux Version\n\nv.0.7.0-rev.1 - fg2b5d2 (master)\n\n### System Information\n\nWindows 10 64 bit\n\n### Steps To Reproduce Crash\n\n1. Load any level\n2. Execute `load_level(string filename)`, either from console or a script\n\n\n### Debugging Information (Stacktrace)\n\n```shell\n\n```\n\n### Additional Information\n\n_No response_\n\n### Guidelines For Reporting Issues\n\n- [x] I have read <https://github.com/SuperTux/supertux/blob/master/CONTRIBUTING.md#bug-reports>.\n- [x] I have verified this isn't an issue that's already been reported.\n- [x] I have verified this isn't a [discussion](https://github.com/SuperTux/supertux/discussions), or an issue about unintended behavior or a feature request, but rather an actual crash ─ that is, the game closed unexpectedly.\n- [x] I have verified this issue is **not** about wrong translations (use Transifex for those), or anything unsupported (e.g. third-party add-ons).\n- [x] In this report, I have only included details about **one** (1) crash.\n- [x] If I make a mistake while submitting this report, I agree to use the \"Edit\" feature to correct it, instead of closing this issue and opening a new one.",
+ "comments": [
+  {
+   "author": "tobbi",
+   "assoc": "MEMBER",
+   "date": "2026-12-05",
+   "body": "```\n(lldb) bt\n* thread #1, queue = 'com.apple.main-thread', stop reason = EXC_BAD_ACCESS (code=1, address=0x0)\n  * frame #0: 0x00000001002402ac supertux2`Level::is_worldmap(this=0x0000000000000000) const at level.hpp:70:44\n    frame #1: 0x0000000100b9c3e2 supertux2`GameSession::get_status(this=0x00000001771c4d50) const at game_session.cpp:799:51\n    frame #2: 0x0000000100dc17ce supertux2`ScreenManager::loop_iter(this=0x00000001082ac8c0) at screen_manager.cpp:645:57\n    frame #3: 0x0000000100dc1ffa supertux2`ScreenManager::run(this=0x00000001082ac8c0) at screen_manager.cpp:727:5\n    frame #4: 0x0000000100bef236 supertux2`Main::launch_game(this=0x0000000106d1ecf0, args=0x00007ff7bfefee68) at main.cpp:736:21\n    frame #5: 0x0000000100bf0e28 supertux2`Main::run(this=0x0000000106d1ecf0, argc=1, argv=0x00007ff7bfeff118) at main.cpp:830:9\n    frame #6: 0x0000000100fa7ca3 supertux2`main(argc=1, argv=0x00007ff7bfeff118) at main.cpp:31:21\n    frame #7: 0x000000010545152e dyld`start + 462\n```"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "uncertainluei/supertux-milestone1",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "sunkythegamer21/supertux",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/supertux-apk.yml"
+   ]
+  },
+  {
+   "fork": "Raster96/supertux",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "data/levels/world1/pl.po",
+    "data/levels/world2/pl.po",
+    "data/locale/pl.po"
+   ]
+  },
+  {
+   "fork": "8SecondRocket/supertux8sr",
+   "pushed": "2026-12-08",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "webrogue-runtime/supertux",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitmodules",
+    "CMakeLists.txt",
+    "external/simplesquirrel",
+    "src/audio/openal_sound_source.cpp",
+    "src/audio/openal_sound_source.hpp",
+    "src/audio/sound_manager.cpp",
+    "src/audio/sound_manager.hpp",
+    "src/audio/stream_sound_source.cpp",
+    "src/audio/stream_sound_source.hpp",
+    "src/editor/editor.cpp",
+    "src/interface/control_scrollbar.cpp",
+    "src/supertux/error_handler.cpp",
+    "src/supertux/main.cpp",
+    "src/util/file_system.cpp"
+   ]
+  },
+  {
+   "fork": "Arcticascetic/supermathtux",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "EphemeraLtale/supertux",
+   "pushed": "2026-12-04",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    "README.md",
+    "data/levels/lantern-run/01-lamplighter.stl",
+    "data/levels/lantern-run/02-switchback.stl",
+    "data/levels/lantern-run/03-last-light.stl",
+    "data/levels/lantern-run/info",
+    "data/levels/lantern-run/zh_CN.po",
+    "tools/lantern-run/Lantern-Run-zh-CN.txt",
+    "tools/lantern-run/package_lantern_run.py",
+    "tools/lantern-run/preview.png"
+   ]
+  },
+  {
+   "fork": "LeoGoettlinger/supertux-pro",
+   "pushed": "2026-12-04",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JoelSaleem/supertux",
+   "pushed": "2026-12-03",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "mk/android/settings.gradle",
+    "src/control/mobile_controller.cpp",
+    "src/supertux/gameconfig.cpp",
+    "src/supertux/gameconfig.hpp",
+    "src/supertux/menu/options_menu.cpp",
+    "src/supertux/menu/options_menu.hpp",
+    "src/video/sdl/sdl_screen_renderer.cpp",
+    "src/video/sdl/sdl_screen_renderer.hpp"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:04Z"
+}

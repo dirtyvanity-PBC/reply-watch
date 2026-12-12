@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/LTSharpe/OblivionRemasteredPerformanceFix/issues/77",
+ "repo": "LTSharpe/OblivionRemasteredPerformanceFix",
+ "number": 77,
+ "title": "Known issue in 2.0.0: black screen after leaving a building with FSR frame generation — fixed for the next release",
+ "state": "open",
+ "author": "LTSharpe",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LTSharpe"
+  },
+  {
+   "name": "area: rendering",
+   "by": "LTSharpe"
+  }
+ ],
+ "assignees": [],
+ "body": "**Status: fixed in our lab build, ships in the next release.** This issue is here so you know the fix is coming: there is no need to report it again or to investigate it. If it has happened to you, a 👍 here is enough.\n\n### What you see\nWith FSR frame generation on, the game sometimes freezes on a black screen right after a loading screen, most often when you leave a building (the Imperial City Market District shops, Bruma, Cheydinhal) or use a door inside an Oblivion gate's plane. The music keeps playing, but the game doesn't recover.\n\n### Whose bug\nOurs, in 2.0.0 and earlier versions. It comes with `FrameGenAsyncCompute` (on by default), which runs FSR frame generation's work on a second queue of the graphics card. The game switches frame generation off from one thread and on from another. When an \"on\" lands right after an \"off\", AMD's frame generation is left in a state where the next \"off\" waits for ever. 2.0.0's `FrameGenOffRaceFix` caught an \"on\" that came in *while* the \"off\" was running, but not one sent for an earlier frame that arrives just *after* it. Thank you to the players on Nexus and Reddit who sent hang records: a CollectReport zip from 2.0.0 showed exactly this case.\n\n### The fix\nA new setting, `FrameGenOffRaceFix=2`, drops such a late \"on\" too; frame generation still comes back after loading screens as usual. In our tests, with the late \"on\" made to happen on purpose, the game froze 5 times out of 5 with the 2.0.0 fix and 0 times out of 5 with the new one. It ships in the next release.\n\n### Until then\nIf it happens to you on 2.0.0, setting `FrameGenAsyncCompute=0` in `OblivionPerfFix.ini` avoids it (restart the game afterwards). It costs frame rate with frame generation on (in our 4K Cheydinhal test, 22-29 % fewer rendered frames), so only do this if you get the freeze. As far as we know, only FSR frame generation is involved.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:01Z"
+}

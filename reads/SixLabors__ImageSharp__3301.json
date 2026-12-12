@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/SixLabors/ImageSharp/issues/3301",
+ "repo": "SixLabors/ImageSharp",
+ "number": 3301,
+ "title": "ICC: a matrix colorant tag without a value throws IndexOutOfRangeException during decode",
+ "state": "open",
+ "author": "JimBobSquarePants",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "JimBobSquarePants"
+  },
+  {
+   "name": "metadata:icc",
+   "by": "JimBobSquarePants"
+  },
+  {
+   "name": "area:colorspace",
+   "by": "JimBobSquarePants"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nWhen an embedded ICC profile has a matrix colorant tag (`rXYZ`, `gXYZ` or `bXYZ`) without a value, the decoder throws `IndexOutOfRangeException`. The decoder must handle such a profile in the same way as other invalid ICC profiles.\n\n### Details\n\n- `IccDataReader.ReadXyzTagDataEntry` calculates `count = (size - 8) / 12`. A tag size of 8 to 19 bytes gives a count of 0, so the `IccXyzTagDataEntry` has an empty `Data` array.\n- `IccConverterBase.InitColorTrc` checks the three colorant tags for `null` and then reads `Data[0]` of each tag. With an empty array this read throws `IndexOutOfRangeException`.\n- `ColorProfileConverter.CreateForDecoding` catches `InvalidIccProfileException`, `ArgumentException`, `NotSupportedException` and `NotImplementedException`. It does not catch this exception type, so the exception leaves `Image.Load`.\n- A profile where the tag is absent is handled correctly: `InitColorTrc` throws `InvalidIccProfileException` and the decoder ignores the profile.\n\n### Expected behavior\n\nA colorant tag without a value is an invalid profile. `InitColorTrc` throws `InvalidIccProfileException`, and decoding continues without the profile, as for an absent tag.\n\n### Affected versions\n\n- `main` (c6708863a): `ColorProfiles/Icc/IccConverterBase.Conversions.cs`, in the default decode path.\n- 4.x: `ColorProfiles/Icc/Calculators/ColorTrcCalculator.cs` has the same reads.\n- 3.x has no such code.\n\nI found this by source review and have not run a test file yet.\n\n### Test\n\nAdd an image with an ICC profile whose `rXYZ` tag size is 8 bytes. The image must decode.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:03Z"
+}

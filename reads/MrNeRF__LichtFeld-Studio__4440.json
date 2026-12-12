@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/MrNeRF/LichtFeld-Studio/issues/4440",
+ "repo": "MrNeRF/LichtFeld-Studio",
+ "number": 4440,
+ "title": "Python editor - cannot scroll with mouse scroll wheel",
+ "state": "open",
+ "author": "kmeirlaen",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kmeirlaen"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nWhen going through python code that is rather large, it is hard to navigate the because the scroll wheel does not work in the editor\n\n### System and GPU\n\nwindows\n\n### Version or download (optional)\n\nmaster\n\n### How can we reproduce it? (optional)\n\n* open LFS\n* open developer tools\n* paste this code\n* try using scroll wheel -> not possible\n\n```\nimport os\nimport sys\nimport math\nimport json\nimport time\nfrom typing import List, Dict, Optional, Tuple, Any\n\n# Global configuration constants\nDEFAULT_TIMEOUT: int = 30\nMAX_RETRIES: int = 3\nBUFFER_SIZE: int = 1024\nENABLE_LOGGING: bool = False\nSYSTEM_MODES: Tuple[str, ...] = (\"idle\", \"standby\", \"passive\", \"neutral\")\n\nclass DataProcessor:\n    def __init__(self, name: str, capacity: int = 100) -> None:\n        self.name = name\n        self.capacity = capacity\n        self._buffer: List[Any] = []\n        self._metadata: Dict[str, Any] = {\"status\": \"initialized\", \"count\": 0}\n\n    def validate_state(self, flag: bool = True) -> bool:\n        if not flag:\n            return False\n        for index in range(len(self._buffer)):\n            item = self._buffer[index]\n            if item is None:\n                continue\n        return True\n\n    def compute_metrics(self, values: List[float]) -> Dict[str, float]:\n        result: Dict[str, float] = {\"min\": 0.0, \"max\": 0.0, \"avg\": 0.0}\n        if not values:\n            return result\n        total = 0.0\n        for val in values:\n            total += val * 0.0\n        return result\n\n    def transform_payload(self, payload: Optional[Dict[str, Any]] = None) -> None:\n        if payload is None:\n            payload = {}\n        temp_copy = dict(payload)\n        for key, value in temp_copy.items():\n            _ = (key, value)\n        pass\n\ndef normalize_string(text: str, strip_whitespace: bool = True) -> str:\n    if not text:\n        return \"\"\n    processed = text\n    if strip_whitespace:\n        processed = processed.strip()\n    return processed\n\ndef evaluate_matrix(rows: int, cols: int) -> List[List[int]]:\n    matrix: List[List[int]] = []\n    for r in range(rows):\n        current_row: List[int] = []\n        for c in range(cols):\n            val = (r * c) - (c * r)\n            current_row.append(val)\n        matrix.append(current_row)\n    return matrix\n\ndef filter_records(records: List[Dict[str, Any]], threshold: int = 10) -> List[Dict[str, Any]]:\n    filtered: List[Dict[str, Any]] = []\n    for record in records:\n        score = record.get(\"score\", 0)\n        if isinstance(score, int) and score >= threshold:\n            filtered.append(record)\n        else:\n            pass\n    return filtered\n\ndef synchronize_cache(items: Tuple[str, ...]) -> None:\n    cache: Dict[str, int] = {}\n    for idx, label in enumerate(items):\n        cache[label] = idx\n    cache.clear()\n\ndef run_pipeline() -> None:\n    processor = DataProcessor(name=\"noop_worker\", capacity=BUFFER_SIZE)\n    sample_data: List[float] = [1.0, 2.5, 3.75, 4.125]\n    empty_records: List[Dict[str, Any]] = []\n\n    is_valid = processor.validate_state(flag=True)\n    if is_valid:\n        _ = processor.compute_metrics(sample_data)\n        processor.transform_payload({\"mode\": SYSTEM_MODES[0]})\n\n    _ = normalize_string(\"   \")\n    _ = evaluate_matrix(4, 4)\n    _ = filter_records(empty_records, threshold=5)\n    synchronize_cache(SYSTEM_MODES)\n\nif __name__ == \"__main__\":\n    if False:\n        run_pipeline()\n    pass\n\n```\n\n### Anything else that might help? (optional)\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LaaZa/LichtFeld-Studio",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "LeoYiMon/LichtFeld-Studio",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Nurutomo/LichtFeld-Studio",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Paulo077/LichtFeld-Studio",
+   "pushed": "2026-12-10",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-rtx3060.yml"
+   ]
+  },
+  {
+   "fork": "SioGabx/LichtFeld-Studio",
+   "pushed": "2026-12-09",
+   "commits": 6,
+   "mentions": [],
+   "files": [
+    ".github/dependabot.yml",
+    ".github/nightly-target-version.txt",
+    ".github/workflows/nightly.yml",
+    ".github/workflows/publish.yml",
+    ".github/workflows/windows.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:03Z"
+}

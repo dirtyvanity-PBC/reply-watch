@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/Tencent/teamai-cli/issues/2364",
+ "repo": "Tencent/teamai-cli",
+ "number": 2364,
+ "title": "env exec 在 macOS WorkBuddy 中因前置 ps 检测同步抛出 EPERM 而提前退出",
+ "state": "open",
+ "author": "zemu2718",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Walternater"
+  }
+ ],
+ "assignees": [],
+ "body": "环境：macOS，TeamAI CLI 0.31.0，WorkBuddy 对话执行环境。\n\n最小复现：在 WorkBuddy 对话中执行 teamai env exec -- node --version，输出 spawn EPERM，退出码为 1。在同一对话中直接运行 node --version 成功；在同一工作文件夹的手动终端运行原命令也成功。在对话里改用终端中已验证可用的 Node 绝对路径，仍然失败。\n\n定位：运行时追踪显示，失败链路为 envExec → terminalReachesCommand → ownGroups → readProcesses → execFile(\"ps\", …)。execFile 同步抛出 EPERM，此时尚未启动目标 Node。\n\n对照验证：用 0.31.0 安装包中的原函数隔离测试，同一个 EPERM 如果通过回调返回，终端检测会返回 false；如果同步抛出，检测则直接失败。\n\n期望行为：建议让终端进程组探测遇到同步 EPERM 时，沿用已有的“无法取得进程组信息”分支。仅处理探测失败，保留目标命令自身的权限检查和启动错误。不需要放宽宿主安全策略。",
+ "comments": [
+  {
+   "author": "Walternater",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "**Triage:** kind = bug · proposed label = `bug` · duplicate: none found (searched open and recently closed issues).\n\nSame symptom, same version, same code path as #2324 (macOS: `env exec` aborts when the `ps` foreground-group probe throws EPERM, 0.31.0) — this report looks like a duplicate of it.\n\nWhat is new here versus #2324: the WorkBuddy conversation context (`teamai env exec -- node --version` → `spawn EPERM`), the confirmation that the failure is independent of the Node path, and a suggested fix direction (let a synchronous EPERM take the existing \"no process-group info\" branch, while keeping the permission check on the target command itself).\n\n**Missing details:** none.\n\n_Triaged as an automated assistant; asked by Walternater via GitHub 议题分诊._\n"
+  },
+  {
+   "author": "STiFLeR7",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "The linked #2324 is now closed by #2325, merged as `c044c0cbd51c6e97f5268501c8871ab0ec13fd36`. The optional `ps` probe now returns the existing unknown-group result when starting it throws synchronously; the patch also adds a regression for that failure path. The author of #2368 has since closed that overlapping PR as redundant.\n\nCould you retest `teamai env exec -- node --version` in macOS WorkBuddy using a build containing that commit? I have not verified the native WorkBuddy host, so I would keep this report open until that confirmation.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/Tencent/teamai-cli/pull/2368",
+   "title": "fix(env): run the command when the host refuses to start ps",
+   "state": "closed",
+   "author": "pcbeingused33",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mahmoud-abuqtiesh/teamai-cli",
+   "pushed": "2026-12-07",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "qinyuanj/teamai-cli",
+   "pushed": "2026-12-07",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:04Z"
+}

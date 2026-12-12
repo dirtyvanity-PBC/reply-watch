@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/Tencent/teamai-cli/issues/2443",
+ "repo": "Tencent/teamai-cli",
+ "number": 2443,
+ "title": "init --agent gemini (or windsurf, aider, ...) is accepted, but pull never delivers to it, and its empty root leaks past uninstall",
+ "state": "open",
+ "author": "Smilewithoutfalling",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Walternater"
+  }
+ ],
+ "assignees": [],
+ "body": "What happens\n\nteamai init --agent accepts every id in KNOWN_AGENTS, but 14 of them are not tools teamai ships: gemini, aider, amp, augment, factory, junie, kilocode, ob1, qwen, windsurf, qclaw, easyclaw, autoclaw, agents. They are listed for teamai skill list's cross-agent view, and pull delivers to them only when teamai.yaml's toolPaths names them.\n\nWithout that toolPaths entry:\n1. init records the id in enabledAgents and reports success, with no hint that nothing will ever be delivered there.\n2. createProjectToolRoots (project scope: init, workflow clone/overlay places, SessionStart in a worktree) and seedSelfModeToolDirs (self mode) still fall back to the KNOWN_AGENTS skillsPath and create <checkout>/.gemini, <checkout>/.windsurf, ...\n3. pull iterates only the tools it has delivery paths for, so these roots stay empty forever.\n4. uninstall does not know them either, so they are left behind.\n\nReproduce (main) in a verify:world\n\nteamai init https://teamai.test/team/repo.git --provider git --agent claude,gemini,windsurf\nteamai pull\nls -a project      -> .claude .gemini .git .windsurf\nteamai uninstall\nverify -- ledger   -> LEAK project/.gemini, LEAK project/.windsurf, Ledger: 2 LEAKS\n\nExpected\n\nA root is seeded only for a tool pull writes to (a shipped tool, a tool instance, or an id toolPaths names), and init warns when a selected id gets nothing from pull, saying to add toolPaths.<id> to teamai.yaml. Accepting the ids stays as it is (the e2e test \"accepts every built-in tool id and every KNOWN_AGENTS id\" keeps passing).\n\nI have a fix with tests and a real-CLI before/after ready and will open a PR.",
+ "comments": [
+  {
+   "author": "Walternater",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "**Triage**\n\nKind: bug. `init --agent <known-id>` records a delivery target that `pull` never writes to, seeds an empty project root for it, and `uninstall` does not know that root exists.\n\nLabels: `bug`.\n\nEarlier reports that cover parts of this, none of them this report:\n- #1433 (closed) — `init --agent` accepts a typo'd id and only prints a generic \"not deployed to any AI tool\" warning. That was about **invalid** ids; this report is about valid `KNOWN_AGENTS` ids that are accepted on purpose for the cross-agent view but get no delivery. Keeping the acceptance while warning is a different contract than #1433's reject.\n- #1808 (closed) — `teamai uninstall` leaves files and directories behind. That enumerated roots that `init`/`pull` **populated** (`~/.claude/settings.json`, `~/.teamai/bin`, …). A root seeded for an agent that never receives anything is empty by construction, so it is not covered by that cleanup list and its fix.\n- #1879 (open) — broader \"uninstall leaves records, folders and settings\". Worth checking that one cleanup walk covers both, rather than two separate sweeps.\n\nWhat is still missing:\n- The CLI version/commit the `verify:world` before/after ran on. The report pins the branch (`main`) but not the build, and `createProjectToolRoots`' fallback has changed recently (#1715/#1221 touched the tool registry).\n- Whether self mode (`seedSelfModeToolDirs`) shows the same leak. The report names it as affected in step 2 but only the project-scope ledger is shown.\n- The OS the `LEAK` ledger was produced on.\n\nNot missing: repro, expected behavior, and the fix shape. Since a PR with tests is promised, the only decision left for the PR is the wording/exit behavior of the new warning — suggesting `toolPaths.<id>` is the right pointer.\n\n_Triaged as an automated assistant; asked by Walternater via GitHub 议题分诊._\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/Tencent/teamai-cli/pull/2446",
+   "title": "fix(init): seed no root for a known agent pull does not deliver to, and say so (#2443)",
+   "state": "open",
+   "author": "Smilewithoutfalling",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "eb7b3bf0f13206f83ee185625b673117e1ffea72",
+   "repo": "Smilewithoutfalling/teamai-cli",
+   "by": "Smilewithoutfalling",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:04Z"
+}

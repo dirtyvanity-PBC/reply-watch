@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/SixLabors/ImageSharp/issues/3300",
+ "repo": "SixLabors/ImageSharp",
+ "number": 3300,
+ "title": "TIFF: planar YCbCr images do not decode when the dimensions are not multiples of the subsampling factors",
+ "state": "open",
+ "author": "JimBobSquarePants",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "JimBobSquarePants"
+  },
+  {
+   "name": "format:tiff",
+   "by": "JimBobSquarePants"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nA planar YCbCr TIFF with chroma subsampling does not decode when the image width or height is not a multiple of the subsampling factor. `Image.Load` throws `IndexOutOfRangeException`. Such a file is valid TIFF 6.0.\n\n### Details\n\n- `TiffDecoderCore` sizes each planar strip buffer with `CalculateStripBufferSize(width, rowsPerStrip, channel)`. For 8-bit samples this is `width * rowsPerStrip` bytes.\n- `YCbCrPlanarTiffColor<TPixel>.ReverseChromaSubSampling` first pads the dimensions with `TiffUtilities.PaddingToNextInteger`. It then writes the Cb and Cr planes at offsets up to `paddedWidth * paddedHeight - 1` in the same buffers.\n\nExample: a 33x17 image with 2x2 subsampling and `RowsPerStrip` = 17. The buffer has 33 * 17 = 561 bytes. The padded size is 34 * 18 = 612, so the offsets go up to 611.\n\n### Expected behavior\n\nThe image decodes. The chroma buffers must have room for the padded dimensions, or the upsampling must stop at the image dimensions.\n\n### Affected versions\n\nThe code is the same on `main` (c6708863a), 4.1.4 and 3.2.1. I found this by source review and have not run a test file yet.\n\n### Test\n\nAdd a planar YCbCr test image with 2x2 subsampling and odd dimensions (for example 33x17).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:03Z"
+}

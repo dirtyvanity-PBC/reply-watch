@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Mapsui/Mapsui/issues/3449",
+ "repo": "Mapsui/Mapsui",
+ "number": 3449,
+ "title": "Mapsui.UI.Uno: map renders blurry on displays with RasterizationScale > 1 (pixel density hardcoded to 1f)",
+ "state": "open",
+ "author": "charlenni",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug 🐛",
+   "by": "charlenni"
+  }
+ ],
+ "assignees": [],
+ "body": "## Versions\n\n- Mapsui.Uno.WinUI **5.3.0-beta.1**\n- Uno.WinUI 7.0.65 (`net10.0-desktop`, Skia/X11 desktop backend)\n- Linux, GNOME Wayland with fractional scaling 1.25 (`scale-monitor-framebuffer` + `xwayland-native-scaling`)\n- App window: 1024x640 device pixels = 819.2x512 CSS units, `XamlRoot.RasterizationScale` = 1.25\n\n## Symptom\n\nThe map content is presented blurry on the fractional-scaled display, while the rest of the\nXAML UI is sharp. The blur appears in two places:\n\n1. Offscreen raster frames (our rendered tile layer keeps a \"stable\" frame as an offscreen\n   `SKImage` and blits it) are visibly stretched.\n2. A retained frame replaces the live drawing ~1 s after the viewport stops changing, so the\n   map visibly switches from sharp to blurry shortly after panning stops.\n\n## Root cause\n\n`SKCanvasElementRenderControl.GetPixelDensity()` returns a hardcoded `1f`\n(`Mapsui.UI.Uno/SKCanvasElementRenderControl.cs`). On the Uno desktop software backend the\nmap element draws through a **recording canvas in logical units**: the canvas\n`TotalMatrix` reports scale 1.0 (device clip bounds 800x480 for an element of\n819.2x464 CSS units), while the recorded picture is replayed and stretched by\n`XamlRoot.RasterizationScale` (1.25) at presentation. Consequences:\n\n- Vector drawing survives the replay unchanged (it is resolution-independent) — that is why\n  the map looks sharp *while* it is being repainted every frame.\n- Anything rasterized 1:1 in logical units (offscreen frames, cached bitmaps) is presented\n  upscaled by 1.25 and therefore blurry.\n\nWe verified the stretch by comparing the offscreen frame bitmaps against screen captures of\nthe same view: labels measure 1.22–1.27x larger on screen than in the frame bitmaps\n(\"Frankfurt am Main\": 1.264/1.273, \"Koblenz\": 1.244/1.222), i.e. exactly\n`XamlRoot.RasterizationScale`. Screen captures of XAML UI text show identical sharpness\nbefore/after, so the stretch is specific to the map canvas content.\n\n## Notes for a fix\n\nThe density cannot simply be changed to `XamlRoot.RasterizationScale` everywhere, because\nthe two Uno draw paths of `SKCanvasElement` scale differently:\n\n- **GL island path** (`SkiaGLIslandRenderer`): the canvas handed to `RenderOverride` is\n  already pre-scaled by `RasterizationScale` (the island framebuffer is device-sized, the\n  canvas is scaled and `RenderOverride` receives logical units). With the hardcoded 1f this\n  path currently ends up at device scale — correct by accident. Multiplying by\n  `RasterizationScale` here again would double-scale the content.\n- **Software path** (`SKCanvasVisual.Paint` → session canvas): the canvas is a recording\n  canvas in logical units, nothing pre-scales it. This is the path that needs the extra\n  scale.\n\nSo the density reported by `GetPixelDensity()` should be the scale the canvas matrix is\n*missing*, i.e. the rasterization scale for the software path and 1.0 for the GL island\npath (or the scaling is moved out of the island so both paths get it uniformly).\n\nThe underlying Uno behaviour is related to unoplatform/uno#25656 / unoplatform/uno#25679\n(SKCanvasElement fallbacks rendering at 1x and being stretched under WebGPU; fixed for the\nWebGPU fallback paths, the software recording-canvas path on the X11 desktop backend still\nreplays at `RasterizationScale`).\n\n## Workaround we ship in the meantime\n\nOur layer (`RenderedTileLayer` in VecTiles.NET) rasterizes its offscreen frames at an\nexternally supplied presentation scale (`XamlRoot.RasterizationScale`, fed in by a\n`MapControl` subclass on `Loaded`/`XamlRoot.Changed`). The frame is then 1024x580 px for an\n819.2x464 logical viewport, and the recorded blit replays 1:1 — sharp. Live vector drawing\nneeds no change.\n\n---\n\n*Backlink to measurements: repository VecTiles.NET, branch `uno`, session logs\n(`/tmp/uno-debug*.log`) and frame dumps (`/tmp/vt-stable-*.png`) from 2026-12-09.*",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:02Z"
+}

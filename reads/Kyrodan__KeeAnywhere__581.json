@@ -1,0 +1,32 @@
+{
+ "url": "https://github.com/Kyrodan/KeeAnywhere/issues/581",
+ "repo": "Kyrodan/KeeAnywhere",
+ "number": 581,
+ "title": "Linux: portable KeePass is never detected, settings are always stored in ~/.config/KeePass",
+ "state": "open",
+ "author": "Kyrodan",
+ "assoc": "OWNER",
+ "created": "2026-12-01",
+ "updated": "2026-12-11",
+ "labels": [],
+ "assignees": [],
+ "body": "## Problem\n\nOn Linux (Mono), KeeAnywhere never detects a portable KeePass. Its settings (e.g. `KeeAnywhere.Accounts.json`, the local backup folder) are always stored in `~/.config/KeePass`, also with the official portable KeePass. On Windows they are stored beside `KeePass.exe` in this case.\n\n## Cause\n\n`ConfigurationInfo` (`KeeAnywhere/Configuration/ConfigurationInfo.cs`) treats KeePass as portable if it uses the global configuration and is not installed below Program Files:\n\n```csharp\n_isPortable = isGlobalConfig\n    && !directory.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))\n    && !directory.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));\n```\n\nUnder Mono, `ProgramFiles` and `ProgramFilesX86` are empty strings, and `StartsWith(\"\")` is always `true`. So `_isPortable` is always `false` on Linux.\n\nChecked with Mono 6.8 and KeePass 2.62 in WSL (Ubuntu 24.04): `ProgramFiles = ''`, `ProgramFilesX86 = ''`, `AppDataDirectory = ~/.config/KeePass`.\n\n## To consider before changing it\n\n- **Existing Linux users:** with a fix, users of the portable KeePass would get a new settings folder. Their accounts would seem to be lost (they are still in `~/.config/KeePass`). This needs a migration or at least a note.\n- **KeePass packages of Linux distributions** (e.g. `/usr/lib/keepass2`): the folder isn't writable, so they must keep using `~/.config/KeePass`. Check which configuration these packages use (`PreferUserConfiguration`).\n- Possible fix: ignore empty paths, or decide by whether the KeePass folder is writable (like KeePass does for its own configuration).\n\nThe documentation (FAQ \"Does KeeAnywhere work with portable KeePass?\", #563) currently says: \"On Linux the settings are always stored in `~/.config/KeePass`.\"\n\nPlanned after 2.4.0.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AIDevRepos/KeeAnywhere",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:01Z"
+}
