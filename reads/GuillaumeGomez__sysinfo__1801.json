@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/GuillaumeGomez/sysinfo/issues/1801",
+ "repo": "GuillaumeGomez/sysinfo",
+ "number": 1801,
+ "title": "Expose zswap stats in the memory API",
+ "state": "open",
+ "author": "tremby",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "tremby"
+  }
+ ],
+ "assignees": [],
+ "body": "Currently, `System` exposes `total_swap()`, `used_swap()` and `free_swap()`, but doesn't expose how much of the allocated swap is held in zswap.\n\nOn Linux with zswap enabled, this can make sysinfo's report look like all swap is filled on disk when in fact a lot might be in compressed RAM.\n\n`/proc/meminfo` exposes:\n\n- `Zswapped`: original (uncompressed) size of pages stored in zswap\n- `Zswap`: memory currently consumed by the compressed zswap pool\n\nIt would be useful if `sysinfo` exposed these values through its memory API. Maybe:\n\n```rust\nSystem::zswap_used() -> Option<u64>\nSystem::zswap_pool_size() -> Option<u64>\n```\n\nI would imagine the methods returning `None` when the statistics are unavailable or zswap isn't supported, rather than reporting zero.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/acidnik/waybar-sysinfo/pull/8",
+   "title": "Get zswap info from /proc/meminfo",
+   "state": "open",
+   "author": "tremby",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:17Z"
+}

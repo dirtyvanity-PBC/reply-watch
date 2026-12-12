@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/GrafeoDB/grafeo/issues/801",
+ "repo": "GrafeoDB/grafeo",
+ "number": 801,
+ "title": "openCypher temporal functions and types",
+ "state": "open",
+ "author": "1pxone",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "StevenBtw"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nMost of the openCypher temporal surface is missing: dotted function names, truncation and `between`, week, ordinal and quarter forms, map constructors, a local datetime type, named-zone values and nanoseconds in datetimes. 964 of the 1,004 temporal scenarios in the openCypher TCK 2024.2 fail on 0.6.3.\n\n### Example\n\n```cypher\nRETURN date.truncate('month', date('2024-05-17'))                 // syntax error\nRETURN duration.between(date('2024-01-01'), date('2024-03-15'))  // syntax error\nRETURN localdatetime('2024-05-17T10:15:00')                       // a zoned Timestamp, not a local datetime\nRETURN datetime('2024-05-17T10:15:00[Europe/Berlin]')             // null\nRETURN datetime('2024-05-17T10:15:00.123456789Z')                 // .123456 (time keeps nanoseconds)\nRETURN date('2024-W20-5')                                         // null\nRETURN date({year: 2024, week: 20, dayOfWeek: 5})                 // 2024-01-01\n```\n\n### Direction\n\nA proposal to agree here:\n\n1. Without a format change (0.6.x): dotted function names in the Cypher parser (`date.truncate`, `datetime.truncate`, `localdatetime.truncate`, `time.truncate`, `localtime.truncate`, `duration.between`, `duration.inMonths`, `duration.inDays`, `duration.inSeconds`, `datetime.fromepoch`, `datetime.fromepochmillis`, and the `transaction`, `statement` and `realtime` forms), week, ordinal and quarter forms in strings and maps, selection constructors (`datetime({date: d, time: t})`), component accessors and ISO serialisation.\n2. With the 0.7 format revision (#676): a distinct local datetime value, named-zone datetime values (the zone id kept next to the offset, compared by instant) and nanoseconds in datetimes. Named zones need a time zone database; I'd use the same optional feature and dependency as #651.\n\nI'd suggest splitting this into sub-issues per part, starting with the dotted names: they unblock the 453 truncate and between scenarios at the parser.\n\nPassing per TCK file on 0.6.3: Temporal1 16/207, Temporal2 6/53, Temporal3 5/183, Temporal4 12/39, Temporal5 3/7, Temporal6 6/17, Temporal7 18/18, Temporal8 10/27, Temporal9 0/322, Temporal10 0/131.\n\n### Affected profiles\n\n- [X] embedded (facade, Python, Node.js, C and friends)\n- [ ] edge (WASM, grafeo-web)\n- [X] server (grafeo-server)\n\n### Contributing\n\n- [X] I would like to work on this myself.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:17Z"
+}

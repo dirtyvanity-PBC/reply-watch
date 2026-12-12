@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/LibreSign/libresign/issues/9601",
+ "repo": "LibreSign/libresign",
+ "number": 9601,
+ "title": "Prototype provider-neutral external signer selection and authorization",
+ "state": "open",
+ "author": "vitormattos",
+ "assoc": "MEMBER",
+ "created": "2026-11-21",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "vitormattos"
+  },
+  {
+   "name": "frontend",
+   "by": "vitormattos"
+  }
+ ],
+ "assignees": [],
+ "body": "## Goal\n\nDesign the signer experience for selecting an eligible external signing credential, completing provider authorization when supported and following the result of a remote signing operation.\n\n## Starting point\n\nReuse the existing signing journey in `src/views/SignPDF/SignPDF.vue`, its signing sidebar, document preview and established external signer routes.\n\n## Deliverables and acceptance criteria\n\n- [ ] Provide reviewable desktop and mobile wireframes for authenticated users and external signers without Nextcloud accounts.\n- [ ] Present eligible signing methods, configured integrations and permitted credentials without leaking other users' credentials.\n- [ ] Explain the selected certificate and signing mechanism in language understandable to signers.\n- [ ] Support provider interaction, redirect or authorization only where the actual adapter implements that behavior.\n- [ ] Do not represent a shared administrative CSC token as personal signer authentication or consent.\n- [ ] Demonstrate preparation, authorization pending, signing pending, success, rejection, expiry, failure and uncertain outcome states.\n- [ ] Allow the signer to return to an existing session without accidentally starting another operation.\n- [ ] Preserve the document preview, signature appearance and existing signing alternatives.\n- [ ] Include accessible keyboard interaction, localized feedback and recovery instructions.\n- [ ] Define the frontend's required backend data and transitions.\n\n## Review\n\nValidate the proposed flow for one authenticated signer and one signer using an external email invitation. Include a timed-out remote operation and an ineligible credential.\n\n## Out of scope\n\nProduction Vue code, generic OAuth implementation, CSC 2.2 UI, additional signing providers and replacement of the existing signing page.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/LibreSign/libresign/pull/9659",
+   "title": "feat(signing): CSC v1 synthetic laboratory workflow and signer UI",
+   "state": "open",
+   "author": "vitormattos",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/LibreSign/libresign/pull/9611",
+   "title": "feat(signing): consolidate CSC driver catalog, encrypted configuration and admin OCS API",
+   "state": "closed",
+   "author": "vitormattos",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Itiro-P/libresign",
+   "pushed": "2026-12-03",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/stryker-js.yml",
+    "stryker.config.mjs",
+    "vitest.stryker.config.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:19Z"
+}

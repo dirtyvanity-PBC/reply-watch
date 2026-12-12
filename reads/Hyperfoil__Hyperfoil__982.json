@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/Hyperfoil/Hyperfoil/issues/982",
+ "repo": "Hyperfoil/Hyperfoil",
+ "number": 982,
+ "title": "--output path with spaces breaks command parsing",
+ "state": "open",
+ "author": "diegolovison",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "diegolovison"
+  }
+ ],
+ "assignees": [],
+ "body": "**Description:**\n`OutputCommandUtil` builds a command string with `invocation.executeSwitchable(\"export -y -f \" + extension + \" -d \" + destination)`. If `destination` contains a space (e.g. `/home/my reports/out.json`), the command parser splits on whitespace and `-d` only gets part of the path, breaking the export.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Hyperfoil/Hyperfoil/pull/951",
+   "title": "Support JSON/CSV export in run command via format detection",
+   "state": "open",
+   "author": "diegolovison",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:18Z"
+}

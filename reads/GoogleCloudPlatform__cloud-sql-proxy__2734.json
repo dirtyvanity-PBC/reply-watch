@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/GoogleCloudPlatform/cloud-sql-proxy/issues/2734",
+ "repo": "GoogleCloudPlatform/cloud-sql-proxy",
+ "number": 2734,
+ "title": "Support Workload Identity Federation principal:// for IAM auth",
+ "state": "open",
+ "author": "forestoden",
+ "assoc": "NONE",
+ "created": "2026-11-20",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "forestoden"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nThis might be impossible, but I figured I'd ask. I'd love to be able to allow a Kubernetes Service Account to use IAM Auth with WIF Principals where KSAs are bound directly to GCP permissions.\n\nA KSA might be granted the name of the KSA, or something like `<sa>-<namespace>`\n\nIt seems like there might be a way to have a KSA impersonate a service account. Maybe some docs on how to execute that would be enough here. \n\nThis is similar to this feature request on the operator: https://github.com/GoogleCloudPlatform/cloud-sql-proxy-operator/issues/706\n\n### Sample code\n\n```\n// sample code here\n```\n\n\n### Alternatives Considered\n\n_No response_\n\n### Additional Details\n\n_No response_",
+ "comments": [
+  {
+   "author": "schen59",
+   "assoc": "MEMBER",
+   "date": "2026-11-24",
+   "body": "Yes. KSA impersonation of service account is supported via https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-other-clouds#impersonation."
+  },
+  {
+   "author": "forestoden",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Thanks for the link! I think I explained the request badly, so here's what I mean.\n\nI know impersonation works. That's what we do today. The request is to not need the Google service account (GSA) at all. GKE Workload Identity Federation now lets a Kubernetes service account (KSA) be granted IAM roles directly as a `principal://`, and that works for almost every Google API. Cloud SQL IAM database auth seems to be the one place where we still need a GSA for each workload.\n\n**What we have to do today (per workload):**\n\n```bash\n# 1. Create a GSA that exists only so this pod can log in to MySQL\ngcloud iam service-accounts create orders-api-db \\\n  --project=my-project\n\n# 2. Grant the GSA Cloud SQL access\ngcloud projects add-iam-policy-binding my-project \\\n  --member=\"serviceAccount:orders-api-db@my-project.iam.gserviceaccount.com\" \\\n  --role=\"roles/cloudsql.client\"\ngcloud projects add-iam-policy-binding my-project \\\n  --member=\"serviceAccount:orders-api-db@my-project.iam.gserviceaccount.com\" \\\n  --role=\"roles/cloudsql.instanceUser\"\n\n# 3. Let the KSA principal mint tokens for the GSA\ngcloud iam service-accounts add-iam-policy-binding \\\n  orders-api-db@my-project.iam.gserviceaccount.com \\\n  --role=\"roles/iam.serviceAccountTokenCreator\" \\\n  --member=\"principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-project.svc.id.goog/subject/ns/orders/sa/orders-api\"\n\n# 4. Create the DB user from the GSA's email\ngcloud sql users create orders-api-db@my-project.iam.gserviceaccount.com \\\n  --instance=my-instance --type=cloud_iam_service_account\n```\n\n```yaml\n# 5. Have the proxy sidecar impersonate the GSA\napiVersion: v1\nkind: Pod\nmetadata:\n  name: orders-api\n  namespace: orders\nspec:\n  serviceAccountName: orders-api   # plain KSA, no iam.gke.io annotation\n  initContainers:\n    - name: cloud-sql-proxy\n      image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:latest\n      restartPolicy: Always        # native sidecar\n      args:\n        - --auto-iam-authn\n        - --impersonate-service-account=orders-api-db@my-project.iam.gserviceaccount.com\n        - --port=3306\n        - --structured-logs\n        - my-project:us-central1:my-instance\n      securityContext:\n        runAsNonRoot: true\n  containers:\n    - name: app\n      image: us-docker.pkg.dev/my-project/apps/orders-api:latest\n      env:\n        - name: DB_HOST\n          value: \"127.0.0.1\"\n        - name: DB_PORT\n          value: \"3306\"\n        - name: DB_USER\n          value: \"orders-api-db\"   # still the GSA, not the workload\n```\n\n```sql\n-- 6. The DB username is the truncated GSA email, not anything tied to the KSA\nGRANT 'orders_rw' TO 'orders-api-db'@'%';\n```\n\nThat's one GSA, three IAM bindings and an `--impersonate-service-account` flag on every sidecar, per workload. It all has to be kept in sync across Terraform and Helm. The DB username also points to a GSA rather than the workload that's really connecting. Across N workloads this adds up quickly.\n\n**What I'd like to do (per workload):**\n\n```bash\n# 1. Grant the KSA principal Cloud SQL access directly (no GSA)\nPRINCIPAL=\"principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-project.svc.id.goog/subject/ns/orders/sa/orders-api\"\n\ngcloud projects add-iam-policy-binding my-project \\\n  --member=\"$PRINCIPAL\" --role=\"roles/cloudsql.client\"\ngcloud projects add-iam-policy-binding my-project \\\n  --member=\"$PRINCIPAL\" --role=\"roles/cloudsql.instanceUser\"\n\n# 2. Create a DB user for the principal (hypothetical: no such user type exists today)\ngcloud sql users create orders-api-orders \\\n  --instance=my-instance --type=cloud_iam_principal \\\n  --principal=\"$PRINCIPAL\"\n```\n\n```sql\n-- 3. The DB username identifies the workload that's actually connecting\nGRANT 'orders_rw' TO 'orders-api-orders'@'%';\n```\n\n```yaml\n# 4. Proxy sidecar runs as the pod's own identity: no impersonation flag\napiVersion: v1\nkind: Pod\nmetadata:\n  name: orders-api\n  namespace: orders\nspec:\n  serviceAccountName: orders-api\n  initContainers:\n    - name: cloud-sql-proxy\n      image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:latest\n      restartPolicy: Always        # native sidecar\n      args:\n        - --auto-iam-authn\n        - --port=3306\n        - --structured-logs\n        - my-project:us-central1:my-instance\n  containers:\n    - name: app\n      image: us-docker.pkg.dev/my-project/apps/orders-api:latest\n      env:\n        - name: DB_USER\n          value: \"orders-api-orders\"\n```\n\nThis uses two IAM bindings on an identity Kubernetes already gives us. There's no extra service account to create and keep in sync, and the DB username matches the workload.\n\nToday this doesn't work for two reasons:\n\n1. **No user type for principals.** `gcloud sql users create --type=cloud_iam_user` / `cloud_iam_service_account` only takes an email. There's no way to create a DB user for a `principal://` identity.\n2. **No email in the token.** Without the KSA annotation, the GKE metadata server returns a federated token for the KSA principal. That token has no email, so Cloud SQL has nothing to match a DB user against.\n\nSo I understand this may need Cloud SQL backend changes and not just proxy changes. If so, could this be routed to the right team, or tracked here alongside GoogleCloudPlatform/cloud-sql-proxy-operator#706? I think the proxy repo is still a good home for it: the proxy's `--auto-iam-authn` is the main way people use IAM DB auth from GKE, and `principal://` is where GKE identity is heading."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:16Z"
+}

@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/HelpCode-ai/anythingmcp/issues/1650",
+ "repo": "HelpCode-ai/anythingmcp",
+ "number": 1650,
+ "title": "Add an EWS connector type: on-premises Exchange mailboxes",
+ "state": "open",
+ "author": "helpcodeai",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-12",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Coding-Professional"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nThe catalog cannot reach a mailbox on an on-premises Exchange server. The Outlook connector uses Microsoft Graph, which only exists for Microsoft 365 and Outlook.com. The Email (IMAP/SMTP) connector needs IMAP and SMTP to be enabled and reachable, cannot attach files to outgoing mail (so it cannot really forward), and on AnythingMCP Cloud its SMTP ports are blocked by the hosting network. Companies that run Exchange 2016, 2019 or Subscription Edition themselves, without Microsoft 365, have nothing to install.\n\nExchange Web Services (EWS) is on by default on those servers, because Outlook uses it. It runs over HTTPS on port 443, replies and forwards on the server (with the original's attachments), files sent mail itself and gives access to calendars and contacts later.\n\nMicrosoft is retiring EWS in Exchange Online (off by default since 1 October 2026, permanently on 1 April 2027) but not in Exchange Server. This connector is for on-premises Exchange; Exchange Online stays on the Outlook (Graph) connector.\n\n## Proposal\n\nA new connector type `EWS` with its own engine and a fixed tool set, as the `EMAIL` and `ODATA` types have. The generic SOAP engine is not a fit: a WSDL import would make the model write nested EWS XML, and it has no NTLM.\n\n### Schema change\n\n- `ConnectorType` gains the value `EWS`.\n- Migration: `ALTER TYPE \"ConnectorType\" ADD VALUE 'EWS';` in a new timestamped folder, same shape as `20261030100000_add_email_connector_type`.\n- No new tables or columns, and no new `AuthType`. Non-secret settings live in `connector.config.ews` (server, auth method, domain, shared mailbox, certificate options); the username and password live in the encrypted `authConfig` (`BASIC_AUTH`).\n\n### Built-in tools\n\nPrefixed per connector: list folders, search messages, get message, get attachment, set flags (read/unread, flagged), set categories, move messages, delete (to Deleted Items, never a hard delete), save draft (new, reply, reply all or forward), send message and send draft. Reads are annotated read-only, delete is destructive, the two sending tools are open-world. Delete and both sending tools are created switched off, and results that carry mail content say that it is untrusted text from the sender, as on the Email connector.\n\n### Authentication\n\n- NTLMv2 (what the EWS virtual directory offers by default) and Basic (only when an administrator enabled it), chosen from the server's `WWW-Authenticate` answer or fixed in the settings. Kerberos and OAuth are out of scope.\n- NTLM is implemented in the backend, with the message integrity code and the TLS channel binding that Extended Protection asks for. No maintained npm NTLM client supports channel binding, and Node's `crypto` no longer offers MD4.\n- No new runtime dependency: SOAP requests are templates, answers are parsed with the existing `fast-xml-parser`.\n\n### Behaviour in both deployment modes\n\n- Cloud: HTTPS only, the outbound SSRF guard applies (private, loopback and link-local addresses refused), the certificate must be valid. The Exchange server has to be reachable from the internet; the connector page shows the outbound address to allow.\n- Self-hosted: the same guard with the admin allowlist (`SSRF_ALLOWED_HOSTS` / Admin → Settings) for an internal server, and an opt-in \"accept self-signed certificate\" switch for an internal certificate authority.\n- One HTTPS connection per tool call, closed afterwards; connect and response timeouts and a response size cap. Credentials never reach a log line or an error message.\n\n### Tests\n\nUnit tests against the published NTLM test vectors, request XML validated against Microsoft's EWS schemas, and an in-process EWS server (HTTPS, NTLM and Basic, in-memory mailbox) for the tool flows inside Jest. A live spec, gated behind `RUN_EWS_LIVE=1`, checks a real server read-only.\n\n### Catalog and docs\n\nA catalog adapter \"Exchange (EWS)\" in category `email` with a setup guide (service account, shared mailbox rights, auth method, firewall), and `docs/connectors/ews.md`.\n\n## Later\n\nCalendar (availability, events), contacts, Autodiscover.\n",
+ "comments": [
+  {
+   "author": "Coding-Professional",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-27",
+   "body": "I am interested in this after the workspace-transfer work in #992; I am not claiming a second issue yet.\n\nI checked the current Email engine and outbound HTTP boundary. The important transport detail is keeping the NTLM handshake on one per-call TLS connection without bypassing the existing SSRF/DNS checks or sharing an authenticated connection between connectors. I would refuse redirects during authentication and close the connection after the call.\n\nWould you be happy with three review steps: (1) NTLMv2/MIC/channel-binding transport and published-vector tests, (2) the EWS schema migration, read tools and HTTPS fake-server tests, then (3) drafts/writes, UI, catalog and docs? That keeps the authentication work reviewable before the larger integration lands.\n\nIs a test Exchange mailbox with Extended Protection available for a final read-only interoperability check? The fake server can cover failure paths, but I would keep the real Exchange result separate from those tests. No credentials need to be posted here.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:17Z"
+}

@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/FlaxEngine/FlaxEngine/issues/4439",
+ "repo": "FlaxEngine/FlaxEngine",
+ "number": 4439,
+ "title": "[Bug]: Spawning actor hierarchies that contain prefabs on network clients will break",
+ "state": "open",
+ "author": "dolphineye74",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-14",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "mafiesto4"
+  },
+  {
+   "name": "networking",
+   "by": "mafiesto4"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nSpawning actor hierarchies that contain prefabs on network clients will break.\n\n[BasicTemplate-Issue-NetworkSpawn.zip](https://github.com/user-attachments/files/34846391/BasicTemplate-Issue-NetworkSpawn.zip)\n\nBasically:\n\n1. Spawning a single prefab (which might contain nested prefabs) works fine\n2. Spawning an actor hierarchy works fine\n3. Spawning a prefab hierarchy like in the provided project sample will break everything\n\nI think that `InvokeObjectSpawn` does not account for a bunch of edge-cases for prefabs.\n\nOn this first screenshot we can see the correct server-side hierarchy:\n\n<img width=\"1940\" height=\"786\" alt=\"image\" src=\"https://github.com/user-attachments/assets/f28f4942-43f4-4ea6-854d-60454c4f55af\" />\n\nOn this second screenshot we can see the client-side hierarchy is completely messed up:\n\n<img width=\"1549\" height=\"634\" alt=\"image\" src=\"https://github.com/user-attachments/assets/3acade5e-dd47-48b5-a10e-6cbf4cea74ff\" />\n\n### Steps to reproduce\n\nIn the provided sample project:\n1. Run cooked game with 2 game windows (also works with two editor instances)\n2. In script `ReproductionCase` server spawns the prefab hierarchies and notifies clients via `NetworkReplicator.SpawnObject` accordingly\n3. On the client, the spawned prefabs hierarchy is total non-sense except for the prefab that has no parent (and contains nested prefab instances) \n\n### Version\n\n1.13 and master branch\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "experyments/FlaxEngine",
+   "pushed": "2026-12-10",
+   "commits": 18,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "CeoMatheusDev/FlaxEngine",
+   "pushed": "2026-11-14",
+   "commits": 17,
+   "mentions": [],
+   "files": [
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "COPYRIGHT-HEADERS.md",
+    "LICENSE-HARDION-LABS.md",
+    "LICENSE-HARDION.md",
+    "LICENSE.md",
+    "README.md",
+    "SECURITY.md",
+    "UPSTREAM.md",
+    "docs/LICENSING.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:16Z"
+}

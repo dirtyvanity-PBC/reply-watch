@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/Hyperfoil/Hyperfoil/issues/981",
+ "repo": "Hyperfoil/Hyperfoil",
+ "number": 981,
+ "title": "Missing file extension in -o/--output gives confusing \"Unknown format\" error",
+ "state": "open",
+ "author": "diegolovison",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "diegolovison"
+  }
+ ],
+ "assignees": [],
+ "body": "**Description:**\n`OutputCommandUtil.executeOutputCommand` detects the export format from the file extension. When the output path has no extension (e.g. `-o report`), the code uses the whole filename as the format, so `export -f report` fails with `Unknown format 'report', please use JSON or CSV`. This hides the real problem: the extension is missing. The error should say so directly instead.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Hyperfoil/Hyperfoil/pull/951",
+   "title": "Support JSON/CSV export in run command via format detection",
+   "state": "open",
+   "author": "diegolovison",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:18Z"
+}

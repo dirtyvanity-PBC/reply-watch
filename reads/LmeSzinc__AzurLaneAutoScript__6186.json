@@ -1,0 +1,174 @@
+{
+ "url": "https://github.com/LmeSzinc/AzurLaneAutoScript/issues/6186",
+ "repo": "LmeSzinc/AzurLaneAutoScript",
+ "number": 6186,
+ "title": "Failed to choose waitress in IslandBusiness",
+ "state": "open",
+ "author": "LmeSzinc",
+ "assoc": "OWNER",
+ "created": "2026-11-24",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "bug / 缺陷",
+   "by": "LmeSzinc"
+  }
+ ],
+ "assignees": [],
+ "body": "### 在提问之前...\n\n- [x] 我已经搜索了现有的 issues\n- [x] 我在提问题之前至少花费了 5 分钟来思考和准备\n- [x] 我已经阅读了 Wiki 中的 常见问题(FAQ)\n- [ ] 我正在使用最新版的 Alas\n\n### 描述你的问题\n\n转群友的问题\n\n[2026-11-25_alas.txt](https://github.com/user-attachments/files/35362453/2026-11-25_alas.txt)\n\nhttps://github.com/user-attachments/assets/fb72e37a-4989-43d0-b08f-1e02c0ef65b9\n\n```\n═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════\n                                                    ISLANDBUSINESS                                                     \n═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════\n2026-11-25 02:11:25.235 | INFO | NemuIpcImpl init, nemu_folder=D:\\Program Files\\Netease\\MuMuPlayer-12.0,               \nipc_dll=D:\\Program Files\\Netease\\MuMuPlayer-12.0\\nx_device\\12.0\\shell\\sdk\\external_renderer_ipc.dll, instance_id=0,    \ndisplay_id=0                                                                                                           \n2026-11-25 02:11:25.243 | INFO | [Device Orientation] 1 (HOME key on the right)                                        \n2026-11-25 02:11:25.245 | INFO | Reuse forward: ForwardItem(serial='127.0.0.1:16384', local='tcp:20194',               \nremote='localabstract:minitouch')                                                                                      \n2026-11-25 02:11:25.253 | INFO | [Screen_size] 1280x720                                                                \n2026-11-25 02:11:25.257 | INFO | v 1                                                                                   \n2026-11-25 02:11:25.258 | INFO | ^ 10 720 1280 0                                                                       \n2026-11-25 02:11:25.259 | INFO | $ 3624                                                                                \n2026-11-25 02:11:25.260 | INFO | minitouch running on port: 20194, pid: 3624                                           \n2026-11-25 02:11:25.261 | INFO | max_contact: 10; max_x: 720; max_y: 1280; max_pressure: 0                             \n2026-11-25 02:11:25.530 | INFO | early_ocr_import call                                                                 \n2026-11-25 02:11:25.531 | INFO | early_ocr_import start                                                                \n2026-11-25 02:11:25.531 | INFO | <<< UI ENSURE >>>                                                                     \n2026-11-25 02:11:25.534 | INFO | UI get current page                                                                   \n2026-11-25 02:11:25.535 | INFO | Loading OCR dependencies                                                              \n2026-11-25 02:11:25.842 | INFO | [UI] page_island_manage                                                               \n2026-11-25 02:11:25.843 | INFO | Already at page_island_manage                                                         \n2026-11-25 02:11:25.846 | INFO | button_shape set to left=2 upper=2                                                    \n2026-11-25 02:11:25.917 | INFO | Nav item active: 1 from range (0, 2)                                                  \n2026-11-25 02:11:26.012 | INFO | Swipe ( 548,  156) -> ( 548,  656)                                                    \n2026-11-25 02:11:26.257 | INFO | early_ocr_import finish                                                               \n2026-11-25 02:11:27.327 | INFO | Restaurant 啾咖啡 (901) is ready                                                      \n2026-11-25 02:11:27.329 | INFO | Click (1046,  186) @ BUSINESS_GRID_0_0                                                \n2026-11-25 02:11:27.497 | INFO | [restaurant_offset_x] 0                                                               \n2026-11-25 02:11:27.525 | WARNING | Unavailable waitress list: ['Chao_Ho', 'Cheshire', 'Prinz_Eugen']                  \n2026-11-25 02:11:27.534 | INFO | Click ( 361,  275) @ ISLAND_RESTAURANT_SELECT_CHARACTER                               \n2026-11-25 02:11:27.891 | INFO | island_dock_sorting set to Descending                                                 \n2026-11-25 02:11:27.899 | INFO | [island_dock_sorting] Descending                                                      \n2026-11-25 02:11:27.922 | INFO | [cards_in_view] 0                                                                     \n2026-11-25 02:11:27.923 | WARNING | No cards detected, retrying detection                                              \n2026-11-25 02:11:28.117 | INFO | [cards_in_view] 12                                                                    \n2026-11-25 02:11:28.139 | INFO | [cards_in_view] 12                                                                    \n2026-11-25 02:11:28.151 | INFO | Limitations set to {'identity': None, 'emotion': None, 'emotion_limit': None, 'grade':\nNone, 'status': None}                                                                                                  \n2026-11-25 02:11:28.324 | INFO | Loading OCR model: ./bin/cnocr_models/azur_lane                                       \n2026-11-25 02:11:28.613 | INFO | [EMOTION_COUNTER_OCR 0.298s] [(150, 0, 150), (150, 0, 150), (150, 0, 150), (150, 0,   \n150), (90, 60, 150), (150, 0, 150), (150, 0, 150), (84, 66, 150), (150, 0, 150), (58, 72, 130), (42, 88, 130), (97, 33,\n130)]                                                                                                                  \n2026-11-25 02:11:28.872 | INFO | [EMOTION_COUNTER_OCR 0.257s] [(150, 0, 150), (150, 0, 150), (150, 0, 150), (150, 0,   \n150), (90, 60, 150), (150, 0, 150), (150, 0, 150), (84, 66, 150), (150, 0, 150), (58, 72, 130), (42, 88, 130), (97, 33,\n130)]                                                                                                                  \n2026-11-25 02:11:28.895 | INFO | Character(identity='Chao_Ho', emotion=150, emotion_limit=150, grade='B',              \nstatus='occupied', button=CARD_0_0)                                                                                    \n2026-11-25 02:11:28.897 | INFO | Character(identity='Prinz_Eugen', emotion=150, emotion_limit=150, grade='A',          \nstatus='occupied', button=CARD_1_0)                                                                                    \n2026-11-25 02:11:28.899 | INFO | Character(identity='Cheshire', emotion=150, emotion_limit=150, grade='B',             \nstatus='occupied', button=CARD_2_0)                                                                                    \n2026-11-25 02:11:28.900 | INFO | Character(identity='Belfast', emotion=150, emotion_limit=150, grade='B',              \nstatus='free', button=CARD_3_0)                                                                                        \n2026-11-25 02:11:28.902 | INFO | Character(identity='Tashkent', emotion=90, emotion_limit=150, grade='C',              \nstatus='occupied', button=CARD_4_0)                                                                                    \n2026-11-25 02:11:28.903 | INFO | Character(identity='Ying_Swei', emotion=150, emotion_limit=150, grade='C',            \nstatus='occupied', button=CARD_5_0)                                                                                    \n2026-11-25 02:11:28.905 | INFO | Character(identity='New_Jersey', emotion=150, emotion_limit=150, grade='C',           \nstatus='occupied', button=CARD_0_1)                                                                                    \n2026-11-25 02:11:28.906 | INFO | Character(identity='Le_Malin', emotion=84, emotion_limit=150, grade='C',              \nstatus='occupied', button=CARD_1_1)                                                                                    \n2026-11-25 02:11:28.906 | INFO | Character(identity='Saratoga', emotion=150, emotion_limit=150, grade='C',             \nstatus='free', button=CARD_2_1)                                                                                        \n2026-11-25 02:11:28.908 | INFO | Character(identity='Shimakaze', emotion=58, emotion_limit=130, grade='B',             \nstatus='occupied', button=CARD_3_1)                                                                                    \n2026-11-25 02:11:28.909 | INFO | Character(identity='Akashi', emotion=42, emotion_limit=130, grade='D',                \nstatus='occupied', button=CARD_4_1)                                                                                    \n2026-11-25 02:11:28.910 | INFO | Character(identity='Navigator', emotion=97, emotion_limit=130, grade='C',             \nstatus='free', button=CARD_5_1)                                                                                        \n2026-11-25 02:11:28.919 | INFO | Click ( 512,  205) @ CARD_3_0                                                         \n2026-11-25 02:11:29.117 | INFO | Button CARD_3_0 is selected                                                           \n2026-11-25 02:11:29.139 | INFO | [cards_in_view] 12                                                                    \n2026-11-25 02:11:29.151 | INFO | Limitations set to {'identity': None, 'emotion': None, 'emotion_limit': None, 'grade':\nNone, 'status': None}                                                                                                  \n2026-11-25 02:11:29.583 | INFO | [EMOTION_COUNTER_OCR 0.269s] [(150, 0, 150), (150, 0, 150), (150, 0, 150), (150, 0,   \n150), (90, 60, 150), (150, 0, 150), (150, 0, 150), (84, 66, 150), (150, 0, 150), (58, 72, 130), (42, 88, 130), (97, 33,\n130)]                                                                                                                  \n2026-11-25 02:11:29.866 | INFO | [EMOTION_COUNTER_OCR 0.281s] [(150, 0, 150), (150, 0, 150), (150, 0, 150), (150, 0,   \n150), (90, 60, 150), (150, 0, 150), (150, 0, 150), (84, 66, 150), (150, 0, 150), (58, 72, 130), (42, 88, 130), (97, 33,\n130)]                                                                                                                  \n2026-11-25 02:11:29.885 | INFO | Character(identity='Chao_Ho', emotion=150, emotion_limit=150, grade='B',              \nstatus='occupied', button=CARD_0_0)                                                                                    \n2026-11-25 02:11:29.887 | INFO | Character(identity='Prinz_Eugen', emotion=150, emotion_limit=150, grade='A',          \nstatus='occupied', button=CARD_1_0)                                                                                    \n2026-11-25 02:11:29.889 | INFO | Character(identity='Cheshire', emotion=150, emotion_limit=150, grade='B',             \nstatus='occupied', button=CARD_2_0)                                                                                    \n2026-11-25 02:11:29.890 | INFO | Character(identity='Belfast', emotion=150, emotion_limit=150, grade='B',              \nstatus='free', button=CARD_3_0)                                                                                        \n2026-11-25 02:11:29.892 | INFO | Character(identity='Tashkent', emotion=90, emotion_limit=150, grade='C',              \nstatus='occupied', button=CARD_4_0)                                                                                    \n2026-11-25 02:11:29.893 | INFO | Character(identity='Ying_Swei', emotion=150, emotion_limit=150, grade='C',            \nstatus='occupied', button=CARD_5_0)                                                                                    \n2026-11-25 02:11:29.894 | INFO | Character(identity='New_Jersey', emotion=150, emotion_limit=150, grade='C',           \nstatus='occupied', button=CARD_0_1)                                                                                    \n2026-11-25 02:11:29.896 | INFO | Character(identity='Le_Malin', emotion=84, emotion_limit=150, grade='C',              \nstatus='occupied', button=CARD_1_1)                                                                                    \n2026-11-25 02:11:29.897 | INFO | Character(identity='Saratoga', emotion=150, emotion_limit=150, grade='C',             \nstatus='free', button=CARD_2_1)                                                                                        \n2026-11-25 02:11:29.898 | INFO | Character(identity='Shimakaze', emotion=58, emotion_limit=130, grade='B',             \nstatus='occupied', button=CARD_3_1)                                                                                    \n2026-11-25 02:11:29.899 | INFO | Character(identity='Akashi', emotion=42, emotion_limit=130, grade='D',                \nstatus='occupied', button=CARD_4_1)                                                                                    \n2026-11-25 02:11:29.900 | INFO | Character(identity='Navigator', emotion=97, emotion_limit=130, grade='C',             \nstatus='free', button=CARD_5_1)                                                                                        \n2026-11-25 02:11:29.938 | INFO | [cards_in_view] 18                                                                    \n2026-11-25 02:11:29.940 | INFO | Drag ( 624,  405) -> ( 624,  155)                                                     \n2026-11-25 02:11:30.980 | INFO | [cards_in_view] 6                                                                     \n2026-11-25 02:11:31.179 | INFO | [cards_in_view] 6                                                                     \n2026-11-25 02:11:31.199 | INFO | [cards_in_view] 6                                                                     \n2026-11-25 02:11:31.211 | INFO | Limitations set to {'identity': None, 'emotion': None, 'emotion_limit': None, 'grade':\nNone, 'status': None}                                                                                                  \n2026-11-25 02:11:31.427 | INFO | [EMOTION_COUNTER_OCR 0.142s] [(120, 0, 120), (114, 6, 120), (62, 58, 120), (10, 0,    \n10), (42, 78, 120), (67, 53, 120)]                                                                                     \n2026-11-25 02:11:31.573 | INFO | [EMOTION_COUNTER_OCR 0.144s] [(120, 0, 120), (114, 6, 120), (62, 58, 120), (10, 0,    \n10), (42, 78, 120), (67, 53, 120)]                                                                                     \n2026-11-25 02:11:31.584 | INFO | Character(identity='Chen_Hai', emotion=120, emotion_limit=120, grade='unknown',       \nstatus='free', button=CARD_0_0)                                                                                        \n2026-11-25 02:11:31.586 | INFO | Character(identity='Friedrich_der_Grosse', emotion=114, emotion_limit=120,            \ngrade='unknown', status='free', button=CARD_1_0)                                                                       \n2026-11-25 02:11:31.587 | INFO | Character(identity='Atago', emotion=62, emotion_limit=120, grade='unknown',           \nstatus='free', button=CARD_2_0)                                                                                        \n2026-11-25 02:11:31.588 | INFO | Character(identity='Laffey', emotion=10, emotion_limit=10, grade='unknown',           \nstatus='occupied', button=CARD_3_0)                                                                                    \n2026-11-25 02:11:31.590 | INFO | Character(identity='William_D_Porter', emotion=42, emotion_limit=120, grade='unknown',\nstatus='free', button=CARD_4_0)                                                                                        \n2026-11-25 02:11:31.591 | INFO | Character(identity='Javelin', emotion=67, emotion_limit=120, grade='unknown',         \nstatus='occupied', button=CARD_5_0)                                                                                    \n2026-11-25 02:11:31.595 | INFO | Drag ( 443,  462) -> ( 443,  212)                                                     \n2026-11-25 02:11:32.640 | INFO | [cards_in_view] 9                                                                     \n2026-11-25 02:11:32.838 | INFO | [cards_in_view] 9                                                                     \n2026-11-25 02:11:32.861 | INFO | [cards_in_view] 9                                                                     \n2026-11-25 02:11:32.873 | INFO | Limitations set to {'identity': None, 'emotion': None, 'emotion_limit': None, 'grade':\nNone, 'status': None}                                                                                                  \n2026-11-25 02:11:33.376 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.377 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.379 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.380 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.381 | INFO | [EMOTION_COUNTER_OCR 0.282s] [(114, 6, 120), (120, 0, 120), (50, 60, 110), (92, 18,   \n110), (101, 9, 110), (0, 0, 0), (109, 1, 110), (110, 0, 110), (999, 0, 999), (0, 0, 0), (0, 0, 0), (0, 0, 0)]          \n2026-11-25 02:11:33.673 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.674 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.675 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.676 | WARNING | Unexpected ocr result: None                                                        \n2026-11-25 02:11:33.677 | INFO | [EMOTION_COUNTER_OCR 0.295s] [(114, 6, 120), (120, 0, 120), (50, 60, 110), (92, 18,   \n110), (101, 9, 110), (0, 0, 0), (109, 1, 110), (110, 0, 110), (999, 0, 999), (0, 0, 0), (0, 0, 0), (0, 0, 0)]          \n2026-11-25 02:11:33.692 | INFO | Character(identity='Takao', emotion=114, emotion_limit=120, grade='D', status='free', \nbutton=CARD_0_0)                                                                                                       \n2026-11-25 02:11:33.693 | INFO | Character(identity='Hood', emotion=120, emotion_limit=120, grade='C',                 \nstatus='occupied', button=CARD_1_0)                                                                                    \n2026-11-25 02:11:33.694 | INFO | Character(identity='Royal_Fortune', emotion=50, emotion_limit=110, grade='D',         \nstatus='occupied', button=CARD_2_0)                                                                                    \n2026-11-25 02:11:33.695 | INFO | Character(identity='Yat_Sen', emotion=92, emotion_limit=110, grade='C',               \nstatus='occupied', button=CARD_3_0)                                                                                    \n2026-11-25 02:11:33.696 | INFO | Character(identity='Anchorage', emotion=101, emotion_limit=110, grade='E',            \nstatus='free', button=CARD_4_0)                                                                                        \n2026-11-25 02:11:33.697 | INFO | Character(identity='Ognevoy', emotion=0, emotion_limit=0, grade='D',                  \nstatus='occupied', button=CARD_5_0)                                                                                    \n2026-11-25 02:11:33.698 | INFO | Character(identity='Hwah_Jah', emotion=109, emotion_limit=110, grade='D',             \nstatus='free', button=CARD_0_1)                                                                                        \n2026-11-25 02:11:33.700 | INFO | Character(identity='Taihou', emotion=110, emotion_limit=110, grade='C', status='free',\nbutton=CARD_1_1)                                                                                                       \n2026-11-25 02:11:33.701 | INFO | Character(identity='Workerjuu', emotion=999, emotion_limit=999, grade='E',            \nstatus='free', button=CARD_2_1)                                                                                        \n2026-11-25 02:11:33.703 | INFO | Character(identity='unknown', emotion=0, emotion_limit=0, grade='unknown',            \nstatus='free', button=CARD_3_1)                                                                                        \n2026-11-25 02:11:33.704 | INFO | Character(identity='unknown', emotion=0, emotion_limit=0, grade='unknown',            \nstatus='free', button=CARD_4_1)                                                                                        \n2026-11-25 02:11:33.705 | INFO | Character(identity='unknown', emotion=0, emotion_limit=0, grade='unknown',            \nstatus='free', button=CARD_5_1)                                                                                        \n2026-11-25 02:11:33.708 | WARNING | Failed to choose waitress                                                          \n2026-11-25 02:11:33.709 | INFO | <<< UI CLICK >>>                                                                      \n2026-11-25 02:11:33.715 | INFO | Click (  52,   47) @ BACK_ARROW_WHITE                                                 \n2026-11-25 02:11:33.981 | WARNING | Failed to choose waitress, skip this round                                         \n2026-11-25 02:11:33.982 | INFO | <<< UI CLICK >>>                                                                      \n2026-11-25 02:11:34.376 | INFO | Click (  54,   50) @ BACK_ARROW_WHITE                                                 \n2026-11-25 02:11:34.838 | INFO | [BUSINESS_GRID_0_1 0.019s] 06:13:54                                                   \n2026-11-25 02:11:34.839 | INFO | Restaurant 有鱼餐馆 (601) is running, remaining time: 6:13:54                         \n2026-11-25 02:11:34.872 | INFO | [BUSINESS_GRID_0_2 0.014s] 06:14:10                                                   \n2026-11-25 02:11:34.874 | INFO | Restaurant 白熊饮品 (602) is running, remaining time: 6:14:10                         \n2026-11-25 02:11:34.876 | INFO | Swipe ( 438,  609) -> ( 438,  109)                                                    \n\n```\n\n### 如何复现\n\n1. 前往 '...'\n2. 点击 '....'\n3. 滑动到 '....'\n4. 出现问题\n\n\n### 预期行为\n\n_No response_\n\n### 相关 Logs\n\n```Text\n\n```\n\n### 截图\n\n_No response_\n\n### 还有别的吗？\n\n_No response_",
+ "comments": [
+  {
+   "author": "qikangpeng-create",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "你好我也有这个问题请问怎么解决、\n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nnieie/AzurPilot",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jackelchen/AzurLaneAutoScript",
+   "pushed": "2026-12-12",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jtex3797/AzurLaneAutoScript",
+   "pushed": "2026-12-12",
+   "commits": 16,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "jjackzhn/AzurLaneAutoScript",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "xueyu9966/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 37,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Heipen/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 16,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "AzureG03/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gepotumu/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Bdidnks/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "603185423/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "RosyRivers/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kongou2002/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "GodCC6/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "zstzstzstzsta/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/sync-upstream.yml",
+    "alas.py",
+    "module/jmbq_switcher.py"
+   ]
+  },
+  {
+   "fork": "KonoYukikazeda/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Greyx-yl/alas-y",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "iYaoYuner112/AzurLaneAutoScript",
+   "pushed": "2026-12-11",
+   "commits": 16,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "hu181b/AzurLaneAutoScript",
+   "pushed": "2026-12-10",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "1156925917/AzurLaneAutoScript",
+   "pushed": "2026-12-08",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:19Z"
+}

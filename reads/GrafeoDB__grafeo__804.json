@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/GrafeoDB/grafeo/issues/804",
+ "repo": "GrafeoDB/grafeo",
+ "number": 804,
+ "title": "Cypher temporal functions with dotted names: truncate, between and the epoch constructors",
+ "state": "open",
+ "author": "StevenBtw",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-18",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "StevenBtw"
+  }
+ ],
+ "assignees": [],
+ "body": "The Cypher parser accepts dotted temporal function names: `date.truncate`, `datetime.truncate`, `localdatetime.truncate`, `time.truncate`, `localtime.truncate`, `duration.between`, `duration.inMonths`, `duration.inDays`, `duration.inSeconds`, `datetime.fromepoch`, `datetime.fromepochmillis`, and the `transaction`, `statement` and `realtime` forms.\n\nThis covers the truncate and between scenarios of the openCypher TCK 2024.2 (Temporal9 and Temporal10). It needs no format change.\n\nDone when the cases pass and their entries are removed from `tests/spec/lpg/cypher/tck/known_failures.toml` (rerun `scripts/convert_opencypher_tck.py`).\n",
+ "comments": [
+  {
+   "author": "1pxone",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-20",
+   "body": "I'm taking this one; the PR will go against the 0.6.5 branch once it's cut."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "1pxone"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:17Z"
+}

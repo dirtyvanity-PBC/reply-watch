@@ -1,0 +1,133 @@
+{
+ "url": "https://github.com/IntellectualSites/PlotSquared/issues/4964",
+ "repo": "IntellectualSites/PlotSquared",
+ "number": 4964,
+ "title": "# Feature Request: Individual LuckPerms Permissions for All Plot Borders, Walls and Biomes",
+ "state": "open",
+ "author": "GameCubs",
+ "assoc": "NONE",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "Enhancement",
+   "by": "GameCubs"
+  }
+ ],
+ "assignees": [],
+ "body": "### What feature do you want to see added?\n\nHello PlotSquared Development Team,\n\nI would like to request an extended permission system for PlotSquared that allows server administrators to manage access to every individual plot border, wall and biome through LuckPerms.\n\n**My server setup:**\n- Minecraft: 1.21.11\n- Java: 25\n- PlotSquared: 7.5.11 Premium\n- LuckPerms: 5.5.17\n\n## Requested changes\n\nI need a separate LuckPerms permission for EVERY individual plot border, EVERY individual plot wall and EVERY individual plot biome available in PlotSquared.\n\n### 1. Individual permissions for all plot borders\n\nEvery available border material should have its own permission.\n\nExamples:\n- `plots.set.border.gold_block`\n- `plots.set.border.obsidian`\n- `plots.set.border.diamond_block`\n- `plots.set.border.netherite_block`\n\n### 2. Individual permissions for all plot walls\n\nEvery available wall material should have its own permission.\n\nExamples:\n- `plots.set.wall.glowstone`\n- `plots.set.wall.diamond_block`\n- `plots.set.wall.obsidian`\n\n### 3. Individual permissions for all plot biomes\n\nEvery available biome should have its own permission.\n\nExamples:\n- `plots.set.biome.desert`\n- `plots.set.biome.jungle`\n- `plots.set.biome.deep_dark`\n- `plots.set.biome.cherry_grove`\n\n**Important:** I need an individual permission for absolutely every available border, wall and biome, not just a selection of them.\n\n## Required permission behaviour\n\nThe existing general permissions should remain:\n\n- `plots.set.border`\n- `plots.set.wall`\n- `plots.set.biome`\n\nHowever, these permissions should only grant access to the respective feature itself. They should not automatically unlock every individual option.\n\nTo use a specific option, a player must have BOTH:\n1. The general permission for the feature.\n2. The individual permission for the selected material or biome.\n\nFor example, if a player has:\n\n- `plots.set.border`\n- `plots.set.border.gold_block`\n\nThey should be able to use the gold block border, but no other border unless they also have its individual permission.\n\n## Where the permissions must be checked\n\nThe individual permission checks should be implemented directly into PlotSquared and apply everywhere:\n\n- PlotSquared commands entered in chat.\n- PlotSquared GUIs and menus.\n- Any other way of changing plot borders, walls or biomes.\n\nIf a player does not have the required permission, the action should be denied and an appropriate configurable message should be displayed.\n\nAn administrator bypass permission for all individual checks would also be useful.\n\n## Future compatibility\n\nIf new border materials, wall materials or biomes are added in future PlotSquared updates, they should also support their own individual permissions.\n\nThank you for considering this feature request. This functionality would be very useful for servers that use LuckPerms to manage individual plot cosmetics for different ranks and players.\n\nBest regards\n\n### Are there any alternatives?\n\nnein\n\n### Anything else?\n\nnein",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "chums122/PlotSquared",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "Bukkit/src/main/java/com/plotsquared/bukkit/listener/ChunkListener.java"
+   ]
+  },
+  {
+   "fork": "CraftDream/YMFS-PlotSquared",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "KubikzFFM/PlotSquared",
+   "pushed": "2026-11-30",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    "README.md"
+   ]
+  },
+  {
+   "fork": "gOOvER/PlotSquared",
+   "pushed": "2026-11-29",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/fork-release.yml",
+    "Bukkit/src/main/java/com/plotsquared/bukkit/listener/ChunkListener.java",
+    "Bukkit/src/main/java/com/plotsquared/bukkit/listener/PlayerEventListener.java",
+    "Bukkit/src/main/java/com/plotsquared/bukkit/player/BukkitPlayer.java",
+    "Bukkit/src/main/java/com/plotsquared/bukkit/schematic/StateWrapper.java",
+    "Bukkit/src/main/java/com/plotsquared/bukkit/util/UpdateUtility.java",
+    "CHANGELOG.md",
+    "Core/src/main/java/com/plotsquared/core/PlotSquared.java",
+    "Core/src/main/java/com/plotsquared/core/backup/PlayerBackupProfile.java",
+    "Core/src/main/java/com/plotsquared/core/backup/SimpleBackupManager.java",
+    "Core/src/main/java/com/plotsquared/core/command/Download.java",
+    "Core/src/main/java/com/plotsquared/core/command/Load.java",
+    "Core/src/main/java/com/plotsquared/core/command/Template.java",
+    "Core/src/main/java/com/plotsquared/core/database/MySQL.java",
+    "Core/src/main/java/com/plotsquared/core/database/SQLManager.java",
+    "Core/src/main/java/com/plotsquared/core/database/SQLite.java",
+    "Core/src/main/java/com/plotsquared/core/generator/HybridPlotManager.java",
+    "Core/src/main/java/com/plotsquared/core/generator/HybridPlotWorld.java",
+    "Core/src/main/java/com/plotsquared/core/listener/PlotListener.java",
+    "Core/src/main/java/com/plotsquared/core/player/PlotPlayer.java",
+    "Core/src/main/java/com/plotsquared/core/util/FileUtils.java",
+    "Core/src/main/java/com/plotsquared/core/util/SchematicHandler.java",
+    "build.gradle.kts"
+   ]
+  },
+  {
+   "fork": "vlxstudios/P2-Fork",
+   "pushed": "2026-11-27",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "Core/src/main/java/com/plotsquared/core/database/SQLManager.java",
+    "Core/src/main/java/com/plotsquared/core/database/SQLite.java",
+    "Core/src/main/java/com/plotsquared/core/listener/PlotListener.java",
+    "Core/src/main/java/com/plotsquared/core/player/PlotPlayer.java",
+    "Core/src/main/java/com/plotsquared/core/plot/Plot.java",
+    "Core/src/main/java/com/plotsquared/core/plot/PlotArea.java"
+   ]
+  },
+  {
+   "fork": "Darvler9855/PlotSquared",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/custom-build.yml"
+   ]
+  },
+  {
+   "fork": "grooo0/PlotSquared",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml"
+   ]
+  },
+  {
+   "fork": "TotorixGames/PlotSquared",
+   "pushed": "2026-11-22",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "LemonGamingLtd/PlotSquared",
+   "pushed": "2026-11-20",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:18Z"
+}

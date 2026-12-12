@@ -1,0 +1,93 @@
+{
+ "url": "https://github.com/Kentucky-ai/opentakeoff/issues/649",
+ "repo": "Kentucky-ai/opentakeoff",
+ "number": 649,
+ "title": "mcp: bundle trade and job-phase tools behind their suites so the default tool list stays small",
+ "state": "open",
+ "author": "QuisutDeus1",
+ "assoc": "MEMBER",
+ "created": "2026-11-15",
+ "updated": "2026-11-15",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "QuisutDeus1"
+  }
+ ],
+ "assignees": [],
+ "body": "A default build lists 69 tools before any work starts. Six more sit behind `open_suite` (one derive tool per trade), and that part works: a client taking off roofing never sees `electrical_rollup`. The rest of the list is flat. Tools that belong to one trade or one kind of job are on for every session, and each new suite in #318 adds to the pile.\n\n## Observed\n\n`stagesFor(false)` on MCP 0.9.111:\n\n| Stage | Tools |\n|---|---|\n| setup | 22 |\n| measure | 11 |\n| revise | 26 |\n| handoff | 10 |\n\n- The `finishes` suite has `tools: []`, while its own derive tools (`derive_base`, `derive_transitions`, `sweep_schedule_row`) are in the default list.\n- Page tools (`rotate_page`, `reorder_pages`, `extract_pages`, `merge_documents`, `stitch_sheets`, `align_stitch`, `list_stitches`) are in `setup` for every session.\n- RFIs (4 tools) and pricing and estimate (5 tools) are on whether or not the job uses them.\n- Staging by phase (#230) is opt-in through `OPENTAKEOFF_MCP_STAGED_TOOLS=1` and is orthogonal to suites.\n\n## Behavior\n\n- The default list is the core every takeoff needs: load, scale, read, view, measure, count, list, edit, undo, summary, export, `open_suite`.\n- Every other tool belongs to exactly one bundle and is hidden until that bundle is opened, the way suite tools are today.\n- Trade tools move into their trade suite. `finishes` gets the base, transition and schedule-row tools.\n- Non-trade groups become bundles opened the same way: page tools, RFIs, estimate and pricing.\n- A hidden tool's refusal names the bundle that opens it, as the suite refusal does now.\n- `OPENTAKEOFF_MCP_SUITES` keeps pre-opening by id and `all` keeps opening everything, so a client that cannot refresh its tool list loses nothing.\n\n## Constraints\n\n- No tool is renamed or removed, and no input or output schema changes.\n- One table owns membership, checked in CI like `TOOL_STAGES`: a tool in no bundle or in two fails the build.\n- Staged exposure keeps working alongside it.\n- The generated tool counts in the docs stay generated.\n\n## Finish line\n\n- A default build lists a stated, smaller number of tools, and the count is in the docs through the existing markers.\n- Opening `finishes` enables its derive tools; a call to one before that refuses with the opener named.\n- With `OPENTAKEOFF_MCP_SUITES=all` the tool list is the same set of names and schemas as today.\n- The existing suite, staging and conformance tests pass.\n\n## Open question\n\nWhich groups are core and which are bundles is the decision. The split above is a starting point.\n\nRegistry: `web/src/lib/tradeSuites.ts`. Opener: `mcp/src/suites.ts`. Stages: `mcp/src/staging.ts`. Related: #230, #318.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Kentucky-ai/opentakeoff/pull/655",
+   "title": "feat(suites): acoustical ceilings suite with ceiling_takeoff (#614)",
+   "state": "closed",
+   "author": "Odalolouis",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "66762b5eb6de83a6258ae4a3620929e5c8bea888",
+   "repo": "Odalolouis/opentakeoff",
+   "by": "Odalolouis",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "7e3986ba5b2ac70c901c555ad49a1ded91e78d35",
+   "repo": "Kentucky-ai/opentakeoff",
+   "by": "QuisutDeus1",
+   "date": "2026-11-19"
+  },
+  {
+   "sha": "71ccee9c46346a573fd14f3d438e4518f497349e",
+   "repo": "rkoechel/opentakeoff",
+   "by": "rkoechel",
+   "date": "2026-11-24"
+  },
+  {
+   "sha": "72b0f30d40a31dbfde88d7f3fbcb6abfe9eaaadb",
+   "repo": "Kentucky-ai/opentakeoff",
+   "by": "erikjohnstone",
+   "date": "2026-12-01"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "PolRSN/opentakeoff",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".dockerignore",
+    ".gitattributes",
+    "Dockerfile",
+    "deploy/lxc/deploy_opentakeoff_lxc.sh",
+    "docker-compose.yml",
+    "docker.env.example"
+   ]
+  },
+  {
+   "fork": "doriclaudino2/opentakeoff",
+   "pushed": "2026-12-06",
+   "commits": 38,
+   "mentions": [
+    "7e3986ba5b2a"
+   ],
+   "files": []
+  },
+  {
+   "fork": "tyjohn090712/opentakeoff",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:18Z"
+}

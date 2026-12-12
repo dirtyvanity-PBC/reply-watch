@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/LibreSign/libresign/issues/9673",
+ "repo": "LibreSign/libresign",
+ "number": 9673,
+ "title": "Manage and apply electronic seals in LibreSign",
+ "state": "open",
+ "author": "vitormattos",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "vitormattos"
+  }
+ ],
+ "assignees": [],
+ "body": "## Goal\n\nAllow authorized LibreSign users to add, create, manage, and use electronic seals in PDF documents.\n\nUse the existing system, group, and user scopes. Do not add a new company data model.\n\n## Main features\n\n- Import supported PKCS#12 certificates and keep private keys and passwords safe.\n- Create private seal certificates with the configured OpenSSL or CFSSL certificate engine.\n- Let admins manage seals for the system, groups, or users.\n- Let authorized admins give seal access to groups or individual users.\n- Let users select one or more seals for a document.\n- Support documents with human signers followed by seals.\n- Support documents with seals and no human signers.\n- Give each seal its own optional visual design.\n- Use both PhpNative and JSignPdf.\n- Show seal information, certificate trust, and signing results in validation.\n- Record who created, changed, shared, and used each seal.\n\n## Business rules\n\n- A Nextcloud group controls access. It does not prove the legal identity of a certificate owner.\n- A normal user may create a personal seal if policy allows it, but cannot share that seal.\n- A group admin may manage seals for the groups they manage, if policy allows it.\n- A system admin may manage seals for any permitted scope.\n- By default, only the responsible admins, or the owner of a personal seal, can use a new seal.\n- Admins may give access to groups and users within their allowed scope.\n- A user needs both access to the seal and permission to request signatures.\n- Using a seal never gives access to its private key or password.\n- The server must check permissions when a seal is selected and again before it is used.\n- The user does not need a new \"seal operator\" role.\n\n## Standards and limits\n\nFollow the applicable ISO 32000 rules, ETSI PAdES rules, and certificate standards. Define the supported PDF versions and signature profiles. Do not claim wider compliance without tests.\n\nPrivate certificates created by LibreSign must not be shown as qualified eIDAS seals or official ICP-Brasil seals.\n\n## Existing work\n\n- #9547: Organization seals after the last signature.\n- PR #9553: First backend implementation.\n- #9443: Multiple certificate authorities.\n- #8946: Advanced PAdES and validation.\n- #7236: Multiple personal signatures.\n\nKeep the work in PR #9553. Do not create a second PR for the same signing step.\n\n## Done when\n\n- [ ] The agreed child work is complete and tested together.\n- [ ] Users can manage and use seals with correct permissions.\n- [ ] One or more seals work in supported PDF workflows.\n- [ ] PhpNative and JSignPdf pass the agreed test matrix.\n- [ ] Earlier PDF signatures remain valid.\n- [ ] Failures do not produce false success or duplicate seals.\n- [ ] User and admin guides are updated.\n- [ ] The full user workflow has been tested, not only the child issues.\n\n## Planning gate\n\nBefore work based on a new certificate or PDF contract starts, review the relevant plans against the agreed standards and tests. Update later issue details when needed.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/LibreSign/libresign/pull/9553",
+   "title": "feat: apply organization seals after the last signature",
+   "state": "open",
+   "author": "no84by",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Itiro-P/libresign",
+   "pushed": "2026-12-03",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/stryker-js.yml",
+    "stryker.config.mjs",
+    "vitest.stryker.config.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:19Z"
+}

@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/LibreSign/libresign/issues/9674",
+ "repo": "LibreSign/libresign",
+ "number": 9674,
+ "title": "Define electronic seal certificate and PDF rules",
+ "state": "open",
+ "author": "vitormattos",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "vitormattos"
+  },
+  {
+   "name": "backend",
+   "by": "vitormattos"
+  }
+ ],
+ "assignees": [],
+ "body": "## Goal\n\nDefine clear rules for electronic seal certificates and signed PDFs before adding more seal features.\n\n## Scope\n\nStudy the current requirements in:\n\n- ISO 32000-1 and ISO 32000-2, including relevant fixes.\n- ETSI EN 319 142-1 V1.3.1.\n- RFC 5280 and other certificate rules needed by the selected profiles.\n- Applicable ICP-Brasil and eIDAS rules.\n\nDefine how LibreSign handles:\n\n- Official electronic seal certificates.\n- Older organization certificates, when allowed.\n- Private seal certificates created by LibreSign.\n- Invalid, expired, revoked, or unsuitable certificates.\n- Certificate policies, key usage, chain trust, and issuer data.\n- Several PDF signatures, incremental updates, and DocMDP.\n- Visible and invisible seals.\n\nDo not assume that every PKCS#12 file can be used as an electronic seal.\n\n## Acceptance criteria\n\n- [ ] Each supported certificate type has clear rules for use, trust, and display.\n- [ ] Invalid and unsupported certificates have clear error results.\n- [ ] LibreSign private certificates use their own profile and are clearly identified.\n- [ ] The PDF rules explain how several seals can be added without breaking earlier signatures.\n- [ ] The supported PAdES levels are stated. Unsupported levels are not claimed.\n- [ ] A real test plan covers PhpNative, JSignPdf, positive cases, and negative cases.\n- [ ] The standards and any open questions are recorded in developer documentation.\n- [ ] Maintainers review the results before dependent work is completed.\n\n## Out of scope\n\nBuilding the full seal management UI or changing the personal certificate system.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/LibreSign/libresign/pull/9553",
+   "title": "feat: apply organization seals after the last signature",
+   "state": "open",
+   "author": "no84by",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Itiro-P/libresign",
+   "pushed": "2026-12-03",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/stryker-js.yml",
+    "stryker.config.mjs",
+    "vitest.stryker.config.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:19Z"
+}

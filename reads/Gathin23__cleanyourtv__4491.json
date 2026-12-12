@@ -1,0 +1,230 @@
+{
+ "url": "https://github.com/Gathin23/cleanyourtv/issues/4491",
+ "repo": "Gathin23/cleanyourtv",
+ "number": 4491,
+ "title": "Feature request: current weather next to the clock in the Home header",
+ "state": "open",
+ "author": "paulorech",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "launcher",
+   "by": "Gathin23"
+  },
+  {
+   "name": "feature-idea",
+   "by": "Gathin23"
+  }
+ ],
+ "assignees": [],
+ "body": "**What I'd like**\nShow the current temperature and a weather icon in the Home header, next to (or under) the clock and date, like an iPhone's lock screen. For example: \"4° 🌧 Houston\".\n\n**Why**\nThe Weather add-on works well as a card, but checking the temperature still takes a click. The header is the first thing on screen, and a glance at the weather is one of the most common reasons to look at the TV's home screen.\n\n**What exists today**\n- The header shows the greeting, clock, date, Wi-Fi and optionally `show_stats`.\n- The only slot under the clock that takes data from another app is the `game_day` provider, which is built for countdowns (\"Live now\", \"Puck drop in 2h\"), so it doesn't fit weather.\n\n**Possible approach**\nA small, generic \"header line\" provider, like `game_day`: the owner names a package in a key (for example `\"header_line\": \"<package>\"`), the launcher reads one short text row and an optional icon from that app's content provider, and the Weather add-on implements it with the data it already fetches from Open-Meteo. No network in the launcher, opt-in, and other add-ons could reuse it.\n\n**My setup**\nHisense SmartTV 4K FFM (hengshan), Google TV 12, build STT2.230310.002, `examples/hisense-u75-hengshan`, launcher with `-HomeKeyService`, Weather add-on installed.",
+ "comments": [
+  {
+   "author": "Gathin23",
+   "assoc": "OWNER",
+   "date": "2026-12-08",
+   "body": "@paulorech thank you for the clear proposal. A small, generic header line read from an add-on's provider, the way `game_day` works, is a fair shape for the core: off by default, no network in the launcher, and any add-on can fill it. The same ask has come up several times (#3340, #3931), so this issue will track it. A PR is welcome if it stays around 1 KB, keeps the launcher offline, hides the line cleanly when the add-on is missing or has nothing to show, and comes with a real-TV screenshot. The Weather add-on half is a separate PR that needs @Sumyabazar1's OK as its author.\n\n<!-- triage-1208 -->\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "himusthofa/cleanyourtv",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/weather.yml"
+   ]
+  },
+  {
+   "fork": "santoshgs/FreshAir-TV",
+   "pushed": "2026-12-12",
+   "commits": 36,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-apk.yml",
+    ".github/workflows/update-personal-feed.yml",
+    ".gitignore",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "README.de.md",
+    "README.el.md",
+    "README.es.md",
+    "README.fr.md",
+    "README.he.md",
+    "README.it.md",
+    "README.ja.md",
+    "README.md",
+    "README.nl.md",
+    "README.pt-BR.md",
+    "README.tr.md",
+    "README.uk.md",
+    "README.uz.md",
+    "README.vi.md",
+    "README.zh-CN.md",
+    "README.zh-TW.md",
+    "docs/FEATURES.md",
+    "docs/data/personal-feed.json",
+    "docs/images/after-home.png",
+    "docs/images/app-library.png",
+    "docs/images/before-stock.png",
+    "docs/images/continue-watching.png",
+    "docs/images/hackertube.png",
+    "docs/images/pulse-modal.png",
+    "docs/images/pulse-page.png",
+    "launcher/app/src/main/AndroidManifest.xml",
+    "launcher/app/src/main/java/com/gathin/tvhome/AppAdapter.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/AppLibraryDialog.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/Config.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/ContinueRowAdapter.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/ContinueWatching.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/GlassView.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/LauncherSettingsActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/PersonalPulse.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/ProjectivyWallpapers.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/PulseActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/WallpaperPlayer.java",
+    "launcher/app/src/main/res/drawable/continue_card_bg.xml",
+    "launcher/app/src/main/res/drawable/ic_ambient.xml",
+    "launcher/app/src/main/res/drawable/ic_home.xml",
+    "launcher/app/src/main/res/drawable/ic_pulse.xml",
+    "launcher/app/src/main/res/drawable/ic_refresh.xml",
+    "launcher/app/src/main/res/layout/activity_launcher_settings.xml",
+    "launcher/app/src/main/res/layout/activity_main.xml",
+    "launcher/app/src/main/res/layout/activity_pulse.xml",
+    "launcher/app/src/main/res/layout/dialog_pulse_movie.xml",
+    "launcher/app/src/main/res/layout/item_continue_card.xml",
+    "launcher/app/src/main/res/layout/item_continue_row.xml",
+    "launcher/app/src/main/res/layout/item_pulse_card.xml",
+    "launcher/app/src/main/res/layout/item_pulse_poster.xml",
+    "launcher/app/src/main/res/layout/item_pulse_shelf.xml",
+    "launcher/app/src/main/res/values/config.xml",
+    "launcher/app/src/main/res/values/strings.xml",
+    "tools/sync_personal_feed.py"
+   ]
+  },
+  {
+   "fork": "fenix24dev/cleanyourtv",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.es.md",
+    "README.md",
+    "docs/workflows/translation.md",
+    "launcher/app/src/main/AndroidManifest.xml",
+    "launcher/app/src/main/java/com/gathin/tvhome/ClockDream.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/Config.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/HomeKeyService.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/WeatherWidget.java",
+    "launcher/app/src/main/res/drawable/ic_web_globe.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_cloud.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_fog.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_moon.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_partly_day.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_partly_night.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_rain.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_snow.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_storm.xml",
+    "launcher/app/src/main/res/drawable/ic_wx_sun.xml",
+    "launcher/app/src/main/res/layout-iw/activity_main.xml",
+    "launcher/app/src/main/res/layout/activity_main.xml",
+    "launcher/app/src/main/res/values-b+es+419/weather_strings.xml",
+    "launcher/app/src/main/res/values-es/weather_strings.xml",
+    "launcher/app/src/main/res/values/config.xml",
+    "launcher/app/src/main/res/values/weather_strings.xml",
+    "tests/test_launcher_no_network.py",
+    "tests/test_switches.py",
+    "themes/README.md",
+    "variantes/PROMPT.md",
+    "variantes/README.md",
+    "variantes/screenshot.jpg",
+    "variantes/tema.json"
+   ]
+  },
+  {
+   "fork": "changhus/cleanyourtv",
+   "pushed": "2026-12-12",
+   "commits": 248,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ARTTT31/cleanyourtv",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-tcl-release.yml",
+    "launcher/app/build.gradle",
+    "launcher/app/src/main/AndroidManifest.xml",
+    "launcher/app/src/main/java/com/gathin/tvhome/InputKeyService.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/UpdateChecker.java",
+    "launcher/app/src/main/res/drawable/badge_update.xml",
+    "launcher/app/src/main/res/drawable/ic_power.xml",
+    "launcher/app/src/main/res/drawable/ic_update.xml",
+    "launcher/app/src/main/res/drawable/update_notes_bg.xml",
+    "launcher/app/src/main/res/font/apple_light.ttf",
+    "launcher/app/src/main/res/font/apple_medium.ttf",
+    "launcher/app/src/main/res/font/apple_regular.ttf",
+    "launcher/app/src/main/res/layout/activity_main.xml",
+    "launcher/app/src/main/res/layout/dialog_update.xml",
+    "launcher/app/src/main/res/values-th/strings.xml",
+    "launcher/app/src/main/res/values/fonts.xml",
+    "launcher/app/src/main/res/values/strings.xml",
+    "launcher/app/src/main/res/xml/input_key_service.xml"
+   ]
+  },
+  {
+   "fork": "shahrialamin7/cleanyourtv",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-launcher.yml"
+   ]
+  },
+  {
+   "fork": "Pragmox-89/Up4TvDroid",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "UP4TVDROID.md"
+   ]
+  },
+  {
+   "fork": "kailasdragon/cleanyourtv",
+   "pushed": "2026-12-10",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/addons.yml",
+    ".github/workflows/ci.yml",
+    "fix_usb_popup.sh",
+    "launcher/app/src/main/AndroidManifest.xml",
+    "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java",
+    "launcher/app/src/main/java/com/gathin/tvhome/StereoVuMeterView.java",
+    "my_debloat.txt",
+    "themes/my-appletv/config.json",
+    "themes/my-appletv/wallpaper.png",
+    "tools/disable.sh",
+    "tools/restore.sh"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:16Z"
+}

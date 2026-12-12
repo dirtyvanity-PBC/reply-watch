@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/Kunzisoft/KeePassDX/issues/2821",
+ "repo": "Kunzisoft/KeePassDX",
+ "number": 2821,
+ "title": "KDBX 4.2 Format",
+ "state": "open",
+ "author": "J-Jamet",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "J-Jamet"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checks\n\n- [x] I have read the Wiki, searched the open issues, and still think this is a new feature.\n\n### Explain the problem clearly and succinctly:\n\n_No response_\n\n### Describe the solution you'd like:\n\nKeePass 2.63 (which will probably be released in a few months) will introduce support for version 4.2 of the KDBX file format.\n\nIn the new format, the 'Value' element in a '/KeePassFile/Meta/CustomData/Item' element is now optional. If the 'Value' element is missing, the item has been deleted (at the 'LastModificationTime'). The remaining information (key and last modification time) allows synchronizing deletions of custom data items associated with the database. Note that this is supported only for custom data items associated with the database, not groups/entries (because these are intentionally atomic in order to ensure consistency).\n\nHere's a preview of the KDBX 4.2 XML schema (see the 'TCustomDataSyncable' type):\nhttps://keepass.info/help/preview_download/KDBX_XML.xsd\n\nKeePass 2.63 will automatically save databases in the new format when necessary, i.e. when there is a custom data item without a value. A custom data item without a value is classified as deleted object information, i.e. when removing such information (via 'Tools' -> 'Database Tools' -> 'Database Maintenance' -> group 'Deleted objects information'), such custom data items are removed, too.\n\nHere's the latest KeePass development snapshot, if you want to test it:\nhttps://keepass.info/filepool/KeePass_261115.zip\nhttps://keepass.info/filepool/KeePass_261115_Source.zip\n\nTest databases (with master password '123'):\nhttps://keepass.info/filepool/KeePass_261121_TestDatabases.zip\nThe first database is a KDBX 4.1 file, whereas the second one is a KDBX 4.2 file. The second database was produced by deleting two of the four custom data items ('Test_2' and 'Test_4') associated with the database (which removes the 'Value' elements and updates the last modification times).\n\n\n### Describe alternatives you've considered:\n\n_No response_\n\n### Additional context:\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AoThen/KeePassDX",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ordanexa/KeePassDX-FIDO2",
+   "pushed": "2026-11-29",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "timo-eberl/KeePassDXWithoutStrongBox",
+   "pushed": "2026-11-27",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "app/src/main/java/com/kunzisoft/keepass/biometric/DeviceUnlockManager.kt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:18Z"
+}

@@ -1,0 +1,159 @@
+{
+ "url": "https://github.com/HelpCode-ai/anythingmcp/issues/1695",
+ "repo": "HelpCode-ai/anythingmcp",
+ "number": 1695,
+ "title": "Learning projects: keep one expert's corrections as attributed skills (per member and MCP server)",
+ "state": "open",
+ "author": "helpcodeai",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-15",
+ "updated": "2026-11-15",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "helpcodeai"
+  },
+  {
+   "name": "roadmap",
+   "by": "helpcodeai"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nCompanies lose knowledge when experienced employees leave or retire. When such a person works with an AI client through AnythingMCP, the knowledge shows up as corrections: the model drafts something in a connected system (a quote, an order, a ticket) and the person says which part is wrong, which item is missing, which quantity or rule applies. When the chat ends, that correction is gone.\n\nSkill learning as it is today cannot keep it:\n\n- It reads one sentence per tool call (`_intent`), written by the model and explicitly without names or data. It never sees the arguments, the results, the order of calls or a correction.\n- Redaction replaces every run of five or more digits, which removes article numbers, the very thing an expert corrects.\n- Learning is set per workspace member. It cannot be limited to one person on one MCP server, and generation mixes the intents of everyone.\n- A skill records a `source` (`llm`, `manual`, …) but not who it was learned from, and it has no tags.\n- Each generation run deletes the pending suggestions and starts again from the latest 200 intents, without knowing the applied or dismissed skills.\n- Generated skills are short rules (up to 2,000 characters). Generation never writes a procedure.\n- An admin reviews the suggestions, but an admin usually cannot judge the subject matter.\n\nIn practice, hand-written skills are the ones that get used; generated ones are rare.\n\n## Proposed solution\n\n**Learning projects**: an admin turns learning on for one member on one MCP server and names the folder the result goes to.\n\nThe idea behind it: the member's own AI client saw the whole conversation, so it is the right place to turn a correction into a rule. AnythingMCP gives that model a structured channel and adds what only the server can see. No server-side model key is required.\n\n1. **Lessons reported by the model.** Built-in tools on `/mcp/<serverId>`, offered only to the project's expert:\n   - `learning_record`: files a lesson (a rule, a fact, a correction or a worked example) under a topic;\n   - `learning_review` / `learning_confirm`: the expert confirms, corrects or rejects recent lessons in the chat.\n2. **One skill per topic, built from lessons.** The server composes the skill text from its lessons, so a new lesson never rewrites the others. A project starts with one topic and grows.\n3. **Drafts apply to the expert only.** The expert sees the model improve at once and corrects again when needed. An admin or editor publishes confirmed lessons for everyone else.\n4. **Origin and tags.** A learned skill records the project, the member it was learned from, tags, the number of lessons and the last confirmation. The member's name is shown to admins only.\n5. **Consent and privacy.** Nothing is captured before the member accepts. The existing opt-out also ends a project for that member. Raw data is deleted after a set number of days. No per-person performance figures. Every change goes to the security event log.\n\nLater phases:\n\n6. **Observed differences.** Where a workflow has a draft, a revision and a commit, the server compares the first draft with the committed version and files the difference as a lesson to confirm.\n7. **Knowledge connector.** A folder published as a connector: its main skills as named tools plus a search tool, assignable to any MCP server with the usual role access, and an export as `SKILL.md` folders.\n8. **Guided interview.** An MCP prompt with which the model asks the expert about past work.\n\n### Schema changes (this issue is the notice AGENTS.md asks for)\n\n- `learning_projects` (new): organization, member, MCP server, folder, status, dates, consent, settings.\n- `learning_topics` (new): project, title, the draft skill and the published skill of the topic.\n- `learning_lessons` (new): project, topic, kind, text, detail, status, source, confirmation.\n- `kg_skill_suggestions`: `learning_project_id`, `origin_user_id`, `audience_user_id`, `tags`; `source` gains `learning`.\n- The new tables carry `organization_id` and join the row-level security lists.\n- A later phase adds `learning_observations` for the observed differences (short-lived, with an expiry date).\n\nNo new connector type: the knowledge connector is an ordinary connector whose tools use a new `endpointMapping.method` (`skill`), like `static` and `code`.\n\n### Small fixes to the existing skill generation, shipped first\n\n- Generation tells the model which skills are already applied or dismissed and skips near-duplicates; it stops deleting pending suggestions it does not replace.\n- Auto-apply no longer relies on the confidence the model gives itself.\n- The \"Scheduled AI extension\" switch is shown only where the scheduled job is enabled.\n\n## Cloud and self-hosted\n\n- AnythingMCP Cloud: Team (one active project) and Enterprise. The trial has the Team scope.\n- Self-hosted: Enterprise. Community keeps today's skill learning.\n- Limits are resolved in the backend like the code mode caps; an Enterprise licence feature can raise the number of projects.\n- Behaviour is otherwise the same in both deployments. The first phases need no AI key on the instance.\n\n## Alternatives considered\n\n- **Improve the server-side generator** (send arguments and results to a model). It still would not see the correction, which happens in the chat, and it would send business data to a further AI provider.\n- **Use company memory only.** Memory holds facts and is served as information, not as instructions; a procedure belongs in a skill. Memory is also Enterprise-only.\n- **A new connector type for knowledge.** Not needed: a tool method on an ordinary connector reuses role access, export and the catalog as they are.\n\n## Area\n\nMCP Protocol, API, Web UI.\n\n## Additional context\n\nRisks to measure in a pilot: how reliably models call `learning_record` (observed differences cover the gaps), and text learned from one person being served to others, which is why nothing is published without confirmation and review.\n\n",
+ "comments": [
+  {
+   "author": "helpcodeai",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-15",
+   "body": "Status, 15 November 2026.\n\nShipped:\n\n- #1697: skill generation no longer repeats applied or dismissed skills, and generated skills always wait for review.\n- #1708: schema, migration and the plan gate.\n- #1709: the learning service, `api/learning/*`, and drafts served to their member only.\n- #1711: `learning_record`, `learning_review`, `learning_confirm` on `/mcp/<serverId>`, and the guide in `docs/learning-projects.md`.\n- #1712: the dashboard pages and the member's consent card, in English, Italian and German.\n- #1713 (open): the whole flow on a real database.\n\nTwo things differ from the proposal above: the new tables were not added to the row-level security lists (folders and memory are not on them either, so that belongs in one change for all of them), and a plan change needs no hook, because past the plan's number only the oldest open projects stay active.\n\nStill to do: observed differences between a draft and the committed version, the knowledge connector with the `SKILL.md` export, the guided interview and facts in company memory. They wait for the first numbers from real use, above all how often AI clients call `learning_record` on their own."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1697",
+   "title": "Stop repeating and auto-applying generated skills",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1708",
+   "title": "Add the schema and plan gate for learning projects",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1709",
+   "title": "Add the learning project service, its API and expert-only drafts",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1711",
+   "title": "Offer the learning tools to a project's member and document learning projects",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1712",
+   "title": "Add the learning projects pages and the member's consent card",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1713",
+   "title": "Test learning projects against a real database",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1718",
+   "title": "chore: release 0.55.0 and CLI 0.1.7",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1735",
+   "title": "Show how to manage learning projects from the CLI",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1771",
+   "title": "Let admins set learning topics with their own folder; release v0.55.3",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "dbf8d89c3f2b854526476a41918b4e87d9abe041",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "4ed745662eb81f1bee874d955c6c0644fc7ce3bc",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "6e691f6ae14ba1df454757e6da8f55f835c42271",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "bc7211b3a429b961475bdbff4ee5cf1621a2bc8d",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "1ab198fc9c7fafe22ef89f4c51b9a565c326e75c",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "b59adf4f34bf8a65e5bdd7e24e38887950e7fe2f",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "f547173344c31b57009a5d86995a825b9905fb66",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "1e2baa27bf062153f8005f5496b8d5cc6fa9b6bd",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-15"
+  },
+  {
+   "sha": "dd0ee2a4de6f4df7167694071297447b7b449cfc",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-16"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:17Z"
+}
