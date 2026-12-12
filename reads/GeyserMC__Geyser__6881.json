@@ -1,0 +1,132 @@
+{
+ "url": "https://github.com/GeyserMC/Geyser/issues/6881",
+ "repo": "GeyserMC/Geyser",
+ "number": 6881,
+ "title": "Accept PROXY protocol v1 on webrtc-proxy-protocol-relays (or document that only v2 is supported)",
+ "state": "open",
+ "author": "paper0319",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "Feature Request",
+   "by": "paper0319"
+  }
+ ],
+ "assignees": [],
+ "body": "### What feature do you want to see added?\n\nFollow-up to #6835 / #6843. Some DDoS-protection providers only emit PROXY protocol v1 (text) on UDP. Mine (Broccoli Network \"DDoS Shield\") sends a v1 header on the first datagram of each UDP flow, directly followed by the STUN binding request:\n\nPROXY TCP4 <client-ip> <dedicated-ip> <client-port> 19132\\r\\n + STUN binding request\n\nThe panel only has a Proxy Protocol on/off toggle, and the provider confirmed it does not fully support v2.\n\nwebrtc-proxy-protocol-relays is documented for v2. With such a relay listed, WebRTC connections break (Door / InitialConnection-83). With the list empty, connections are stable, but friend joins through MCXboxBroadcast still get the broadcaster's IP, because the real IP only exists on the UDP relay.\n\nProposal: either (a) accept v1 headers on relays listed in webrtc-proxy-protocol-relays, or (b) state in the config comment/docs that only v2 is supported there, so operators can check this with their provider.\n\nSetup: Geyser Standalone 2.12.1-b1288, transport: nethernet, built-in signaling, Pterodactyl (Docker). I understand v1 has no official UDP form, so (b) alone would already help. Related: MCXboxBroadcast/Broadcaster#404.\n\n### Are there any alternatives?\n\nRunning a small v1-to-v2 converting UDP relay in front of Geyser, or switching to a provider that sends v2 on UDP. Both work around the problem but need extra infrastructure or a provider change for every affected operator.",
+ "comments": [
+  {
+   "author": "onebeastchris",
+   "assoc": "MEMBER",
+   "date": "2026-11-06",
+   "body": "Proxy Protocol v1 not supporting UDP officially is a somewhat widely known limitation, no? I don't see the need in documenting that additionally in the config file; but it could be added to the wiki"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ezchr/Geyser",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "robbieburns-the-2nd/Geyser",
+   "pushed": "2026-12-12",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-standalone.yml",
+    "settings.gradle.kts"
+   ]
+  },
+  {
+   "fork": "MagnoliaLLC/Geyser",
+   "pushed": "2026-12-10",
+   "commits": 6,
+   "mentions": [],
+   "files": [
+    "core/src/main/java/org/geysermc/geyser/entity/type/player/SessionPlayerEntity.java",
+    "core/src/main/java/org/geysermc/geyser/network/bedrock/nethernet/NetherNetSctp.java",
+    "core/src/main/java/org/geysermc/geyser/network/bedrock/nethernet/NetherNetServer.java",
+    "core/src/main/java/org/geysermc/geyser/registry/populator/CustomItemRegistryPopulator.java",
+    "core/src/main/java/org/geysermc/geyser/session/GeyserSession.java",
+    "core/src/main/java/org/geysermc/geyser/session/cache/FormCache.java",
+    "core/src/main/java/org/geysermc/geyser/session/cache/InputCache.java",
+    "core/src/main/java/org/geysermc/geyser/session/cache/LatencyPingCache.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/bedrock/BedrockInventoryTransactionTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/bedrock/BedrockNetworkStackLatencyTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/bedrock/entity/player/BedrockPlayerActionTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/java/JavaKeepAliveTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/java/JavaLoginTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/java/JavaPingTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/java/JavaRespawnTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/java/entity/player/JavaPlayerPositionTranslator.java",
+    "core/src/main/java/org/geysermc/geyser/util/InventoryUtils.java",
+    "core/src/test/java/org/geysermc/geyser/entity/type/player/SessionPlayerEntityTest.java",
+    "core/src/test/java/org/geysermc/geyser/network/bedrock/nethernet/NetherNetChannelInitialiserTest.java",
+    "core/src/test/java/org/geysermc/geyser/network/bedrock/nethernet/NetherNetSctpTest.java",
+    "core/src/test/java/org/geysermc/geyser/scoreboard/network/ScoreboardIssueTests.java",
+    "core/src/test/java/org/geysermc/geyser/session/cache/InputCacheTest.java",
+    "core/src/test/java/org/geysermc/geyser/session/cache/LatencyPingCacheTest.java",
+    "core/src/test/java/org/geysermc/geyser/translator/protocol/java/JavaKeepAliveTranslatorTest.java",
+    "core/src/test/java/org/geysermc/geyser/translator/protocol/java/JavaLoginTranslatorTest.java",
+    "core/src/test/java/org/geysermc/geyser/translator/protocol/java/JavaRespawnTranslatorTest.java",
+    "core/src/test/java/org/geysermc/geyser/translator/protocol/java/entity/player/JavaPlayerPositionTranslatorTest.java"
+   ]
+  },
+  {
+   "fork": "jamjet3/Geyser",
+   "pushed": "2026-12-10",
+   "commits": 21,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "akiramusic000/Geyser",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Lebenoa/Geyser",
+   "pushed": "2026-12-09",
+   "commits": 14,
+   "mentions": [],
+   "files": [
+    ".github/workflows/merge-upstream.yml",
+    "FORK.md",
+    "README.md",
+    "core/src/main/java/org/geysermc/geyser/session/dialog/DialogButton.java",
+    "core/src/main/java/org/geysermc/geyser/session/dialog/DialogWithButtons.java",
+    "core/src/main/java/org/geysermc/geyser/session/dialog/NoticeDialog.java",
+    "core/src/main/java/org/geysermc/geyser/translator/text/MessageTranslator.java",
+    "core/src/main/resources/assets/geyser/bedrock/java-name-map.txt",
+    "core/src/main/resources/assets/geyser/bedrock/valid-textures.txt",
+    "scripts/gen-bedrock-texture-map.ps1"
+   ]
+  },
+  {
+   "fork": "ThinkOutsideTheScope/Geyser",
+   "pushed": "2026-12-09",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    "core/src/main/java/org/geysermc/geyser/session/GeyserSession.java",
+    "core/src/main/java/org/geysermc/geyser/translator/protocol/bedrock/entity/player/input/BedrockMovePlayer.java",
+    "core/src/main/java/org/geysermc/geyser/util/DimensionUtils.java"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:37Z"
+}

@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/Convex-Dev/convex/issues/841",
+ "repo": "Convex-Dev/convex",
+ "number": 841,
+ "title": "Saved lattice data comes back into memory when a transaction or compare-and-set overlaps a persist",
+ "state": "open",
+ "author": "brittleboye",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-10",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "brittleboye"
+  },
+  {
+   "name": "performance",
+   "by": "brittleboye"
+  }
+ ],
+ "assignees": [],
+ "body": "Saved lattice data leaves memory only once whoever holds it has switched to the persisted cells, which reach their children through soft references (`convex-core/docs/LATTICE_CURSOR_DESIGN.md`, *Values and the cells that hold them*). A transaction or a compare-and-set that overlaps a persist puts cells with strong references back into the holder. Nothing is lost or corrupted. The cost is memory, and for a lattice larger than the heap that can end in an out-of-memory error.\n\nThe numbers below come from a throwaway test on a tree of 132 branch cells, counting the cells still reachable through strong references.\n\n## What happens\n\nA compare-and-set or a transaction commit hands the cursor a finished value, built on the cells read at the start. If the holder is persisted in between, the write still succeeds, correctly, because the value it expected is still there. It then puts back the cells from before the persist.\n\n| One edit, with a persist landing during it | Strong cells afterwards |\n|---|---|\n| Update function, at the root | 3 (the edit's own path) |\n| Update function, through a path | 3 |\n| Compare-and-set | 133 (the whole tree) |\n| Transaction | 133 |\n| Exclusive transaction | 133 |\n\nAn update function is safe because the cursor runs it again on the persisted cells. A transaction's result and a compare-and-set's new value are not rerun that way, and an exclusive transaction runs once by design.\n\nThis is bounded. The next persist of that holder leaves everything soft again (`PersistedCellsHeldSoftlyTest.afterAPersistLandsDuringAnEditTheNextPersistLeavesEverythingSoft`). The exposure is one whole tree held strongly for one save interval, each time such a write overlaps a save. It matters for a root too large to hold in memory at once.\n\n## Possible mitigation\n\nNot built and not measured: before a finished value is installed over cells that equal the ones it was built on but are different objects, reapply its changes to the held cells, so everything it did not change keeps the held, persisted cells. For maps this is a walk over the differences between the value the result was built on and the result, which `AMap.mergeDifferences` provides. `LatticeOps.mergeChanges` uses that walk but returns its own side unchanged when the other side equals the base, so it does not do this today: in the test above it returned all 133 cells strong. A vector, set or record would count as one location and be replaced whole.\n\nThe step would apply at transaction commit and in compare-and-set, when the cursor no longer holds the object the result was built on.\n\nA narrower alternative for ordinary transactions is to run the callback again when a persist landed under it. That cannot help an exclusive transaction or a compare-and-set.\n\nRelated: #834 proposes committing transactions by a three-way merge of the snapshot, the result and the current root. If that merge builds its result on the current root's cells, it covers the transaction case here as well.\n\n## Open question\n\nWhere the reapply step lives. Cursors carry no lattice code today.\n\n## Done when\n\nA transaction and a compare-and-set that overlap a persist leave only their own edit strongly held.\n\n## Not part of this issue: what a fork keeps in memory\n\nA fork holds its own working value and baseline, and saving its destination does not switch it. What is written through a fork stays in memory until the fork is persisted, or until it syncs with no edits since its last sync and so adopts its destination's saved cells.\n\nThat is by design. When state is committed to the store is the containing application's decision: it may want to commit its full state atomically at a point of its own choosing, and small changes, such as ordinary DLFS edits, can stay in memory until then. Persisting a fork at every sync is a policy the application can choose, by giving the component a persist function (`aLongRunningComponentNeverAccumulatesStrongCells`).\n\nFor an application sizing its memory, this is what the default costs. One edit, then a component sync, then a host sync, per cycle, with no persist function:\n\n| Cycle | Strong cells in the fork | In the root after the fork's sync | In the root after its save |\n|---|---|---|---|\n| 1 | 3 | 3 | 0 |\n| 2 | 4 | 4 | 0 |\n| 3 | 5 | 5 | 0 |\n| 6 | 8 | 8 | 0 |\n\nWith one more sync of the fork after the host's save, and no edit in between, the fork held 0 strong cells in every cycle.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "aeda1c607badb35323c12e391e5719200a6a2d0d",
+   "repo": "Convex-Dev/convex",
+   "by": "brittleboye",
+   "date": "2026-11-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:35Z"
+}

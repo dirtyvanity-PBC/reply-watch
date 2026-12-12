@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/Betterbird/thunderbird-patches/issues/631",
+ "repo": "Betterbird/thunderbird-patches",
+ "number": 631,
+ "title": "Option to keep email locally when deleted from IMAP server (without disabling the entire account) (TB bug 2087962)",
+ "state": "open",
+ "author": "cinver3",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Betterbird"
+  },
+  {
+   "name": "Funding needed",
+   "by": "Betterbird"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- 🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑\nBefore filing a new ticket, please read\nhttps://github.com/Betterbird/thunderbird-patches#bug-reporting--support\n🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑🛑 -->\n\nThe details are as set out [here](https://bugzilla.mozilla.org/show_bug.cgi?id=2087962). Regarding copying to Local Folders, this can be done automatically in Betterbird using filters for other folders as well as the Inbox (#378), but the default filter interface would only allow copying them all to the same folder, and an add-on would be required to e.g. copy each folder to a different subfolder. The point about read status, moving between folders, stars/flags etc still remains. Overall, it's not a great solution when the aim is to essentially replicate the server's state in all but deleting emails, as it operates on an inverse logic of having to explicitly specify everything you want replicated in Local Folders rather than what you don't want.",
+ "comments": [
+  {
+   "author": "Betterbird",
+   "assoc": "OWNER",
+   "date": "2026-11-02",
+   "body": "This is already implemented (since people ask frequently). You can disable the account and nothing will be synchronised:\n\n<img width=\"421\" height=\"169\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/983664cc-664b-4443-a4a8-633985649306\" />"
+  },
+  {
+   "author": "cinver3",
+   "assoc": "NONE",
+   "date": "2026-11-02",
+   "body": "> 1. This is already implemented (since people ask frequently). You can disable the account and nothing will be synchronised:\n>    <img alt=\"Image\" width=\"421\" height=\"169\" src=\"https://private-user-images.githubusercontent.com/86832723/692059050-983664cc-664b-4443-a4a8-633985649306.png?jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbSIsImtleSI6ImtleTUiLCJleHAiOjE3OTM2MTM3NTMsIm5iZiI6MTc5MzYxMzQ1MywicGF0aCI6Ii84NjgzMjcyMy82OTIwNTkwNTAtOTgzNjY0Y2MtNjY0Yi00NDQzLWE0YTgtNjMzOTg1NjQ5MzA2LnBuZz9YLUFtei1BbGdvcml0aG09QVdTNC1ITUFDLVNIQTI1NiZYLUFtei1DcmVkZW50aWFsPUFLSUFWQ09EWUxTQTUzUFFLNFpBJTJGMjAyNjExMDIlMkZ1cy1lYXN0LTElMkZzMyUyRmF3czRfcmVxdWVzdCZYLUFtei1EYXRlPTIwMjYxMTAyVDA5NTczM1omWC1BbXotRXhwaXJlcz0zMDAmWC1BbXotU2lnbmF0dXJlPTZhNjFhYjM5N2ZmNmQxNGIyZDM5YmZjNDRkZDJhYmNjODgyZGJhYWU4YzgyYThjNTI0ZjUzYzU1NDllMWExOTAmWC1BbXotU2lnbmVkSGVhZGVycz1ob3N0JnJlc3BvbnNlLWNvbnRlbnQtdHlwZT1pbWFnZSUyRnBuZyJ9.hOg0jXd4DGZ0ELh4_Gia_qNZrz0F2_6JYPool63D9YE\">\n\nThe aim though is to have more fine-grained control over syncing, so you may want to sync the read status, moves between folders, stars/flags etc but not sync deletes from the server, and you may want to sync some of these things one way but not the other, so e.g. sync deletes from client to server so that emails deleted locally are deleted from the server but not vice versa (like the Thunderbird for Android option 'When I delete a message - Delete from server')"
+  },
+  {
+   "author": "Betterbird",
+   "assoc": "OWNER",
+   "date": "2026-11-02",
+   "body": "OK, well, we can keep it on file, but there is little chance this will happen unless backed up by $$ or €€.\n\nI don't know what the TB Android app does, but this smells to me like creating a total mess, a \"half-synched\" account. You really ought to move the message you want to keep to some local archive."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Readon/thunderbird-patches",
+   "pushed": "2026-11-24",
+   "commits": 19,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    ".github/workflows/linux.yml",
+    ".github/workflows/mac-arm64.yml",
+    ".github/workflows/windows.yml",
+    "README.md",
+    "build/ci/linux-build.sh",
+    "build/ci/windows-build.sh",
+    "build/ci/windows-full.sh"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:35Z"
+}

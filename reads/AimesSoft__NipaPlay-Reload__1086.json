@@ -1,0 +1,111 @@
+{
+ "url": "https://github.com/AimesSoft/NipaPlay-Reload/issues/1086",
+ "repo": "AimesSoft/NipaPlay-Reload",
+ "number": 1086,
+ "title": "[Bug] 鸿蒙端首次播放后退出，后续任意视频进入播放页均黑屏且播放器不再初始化",
+ "state": "open",
+ "author": "FurudeRika123",
+ "assoc": "MEMBER",
+ "created": "2026-11-02",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "FurudeRika123"
+  }
+ ],
+ "assignees": [],
+ "body": "### 提交前确认\n\n- [x] 我已经搜索过现有 Issues，确认这不是重复问题\n- [x] 我已经阅读过故障排查文档，并尝试过其中适用的方案\n- [ ] 如果条件允许，我已经在较新版本上再次确认过这个问题\n\n### 平台\n\n其他（HarmonyOS）\n\n### 系统版本\n\nohos HarmonyOS，HongMeng Kernel 1.13.0 #1 SMP（日志系统信息原文）\n\n### NipaPlay 版本\n\n鸿蒙测试版 2.0.0.2（报告者填报，未与 Release 资产逐一核对）\n\n### 安装来源\n\n其他（鸿蒙测试版安装包）\n\n### 相关功能模块\n\n播放\n\n### 播放内核（如适用）\n\n不适用 / 不确定\n\n### 问题描述\n\n鸿蒙端**第一次播放正常，退出播放页之后再播任意视频都黑屏**，而且不报错、不闪退、界面有反应但播放器不工作。\n\n具体表现：点播放后应用确实跳转到了播放页，但页面是空的/黑的，没有画面也没有声音，然后就没有任何后续动作。同一个视频重复点、换另一个视频点、从首页「观看历史」入口点，结果完全一样。\n\n必须说明的是**首次播放是成功的**：冷启动后第一个视频能正常起播，只有按返回退出播放器之后才进入这个「永远播不了」的状态。\n\n已排除的因素：\n\n- 与「锁定竖屏」无关（关掉/保持都一样）\n- 与「自动连播」无关（关闭自动连播后照样复现）\n- 与网络/媒体来源无关（本地媒体库、本地网络存储路径、首页历史入口，三条路径全部复现）\n- 与详情页无关（不走详情页、直接从首页历史进入，一样黑屏）\n\n### 复现步骤\n\n1. 冷启动 NipaPlay（鸿蒙端）\n2. 在「媒体库 → 本地媒体库」中播放任意一个视频（此时正常起播，有画面有声音）\n3. 按返回键退出播放器，回到列表/首页\n4. 再点同一个视频 —— 跳到播放页，黑屏，无任何后续动作\n5. 换另一个视频重试 —— 同样黑屏\n6. 从首页「观看历史」入口点进去重试 —— 同样黑屏\n\n### 预期行为\n\n退出播放器后再进入播放页，应该能正常重新初始化播放器并起播。\n\n### 日志或文本报错\n\n导出的调试日志（206 条，时间跨度约 20:44:22 → 20:45:40，整份日志零 ERROR 零 WARN），关键时间线如下（时间为日志原文，条目为本机时区）：\n\n```\n20:44:32  播放 Summer Pockets S01E01（本地网络存储路径），起播正常，VideoPlayerState.play() 走通\n20:44:41  按返回退出播放器，AutoNext cancelAutoNext(...)\n20:44:48  在本地媒体库点卡片 → 番剧详情页打开（清理过期缓存、请求 Bangumi 条目，subjectId=363957）\n20:44:51  在详情页点播放 → 日志出现「请求切换到页面: video」\n          之后：无播放源解析记录、无 initializePlayer 记录、无任何异常/堆栈\n```\n\n后续从首页观看历史进入时，日志形态一致：只有页面切换那一行，切页之后的事件全部缺失。\n\n因为整份日志没有 ERROR/WARN，也没有异常堆栈，判断这不是「抛异常被捕获后放弃」，而是切页之后在某个判断处**静默提前返回**，所以从日志侧无法区分是播放源解析失败、播放器实例创建失败，还是页面上下文已销毁。\n\n### 补充信息\n\n- 必现性：稳定必现（第一次播放 → 退出 → 之后全部失败），不是偶发\n- 相关：与 #1071（iPad 上切集后播放器二次初始化失败 + 闪退）症状有相似之处，都是「第二次初始化播放器失败」；但本问题是鸿蒙端、且完全不闪退、也不打日志\n- 期待的方向：如果切页到 `initializePlayer` 之间确实存在静默 return 的分支，希望能补上日志点，这样下次复现就能直接定位到具体是哪个判断挡住的\n- 本 issue 由社区协助整理（报告者原始日志已脱敏，去掉了局域网地址与服务端标识），尚未在其它平台验证\n",
+ "comments": [
+  {
+   "author": "FurudeRika123",
+   "assoc": "MEMBER",
+   "date": "2026-11-02",
+   "body": "补充一组决定性的复现信息（报告者实测）：\n\n1. **杀掉进程重开**（不是退到后台，是彻底结束 App 再启动）→ 又能正常播**一次**；\n2. 那一次播完之后，只要按返回退出播放器，**再进就必挂**，100% 稳定复现。\n\n这条把范围从「时序偶发」收敛到**生命周期**上了：出问题的那份状态是跟着进程活的，页面销毁没有把它清掉，只有进程重启才会重置。也就是说，嫌疑集中在 `dispose` / 退出播放这条路径上——某个实例或「已初始化 / 正在播放」之类的标记在被释放后没有复位，导致下一次进入播放页时判断为「不需要（或不能）重新初始化」，于是静默提前返回，表现就是切页成功但播放器是空壳。\n\n另外补充一点：后续从首页「观看历史」入口进入同样黑屏，所以这条状态是**全局的**，不只是详情页 → 播放页那条路径上的局部变量。\n\n**期望**：退出播放器的清理路径应当把播放器实例与相关标记一并复位；即便某个分支确实不做初始化，也请补一条日志，否则这个问题在日志里永远是「零 ERROR 零 WARN 的静默失败」，无法定位。\n\n（本 issue 由社区协助整理，以上为报告者实测现象 + 整理者的推断，代码侧尚未验证。）\n"
+  },
+  {
+   "author": "Shinokawa",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "可能已修复，待鸿蒙真机复测：`main` 上的 #1044（“修复 MDK 返回后卡顿及无法重播”，包含在 1.11.11 中），以及 `next` 上的 #1087（2.0.0-alpha.3 起）都改了退出播放后的重播流程，现象与本 issue 吻合。如果在 1.11.11 及以后、或 alpha.3 及以后已经不再复现，可以关闭。"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "3389991360/NipaPlay-Reload",
+   "pushed": "2026-12-05",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-fork.yml",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x2.glsl",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x4.glsl",
+    "assets/shaders/anime4k/Anime4K_Clamp_Highlights.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_Soft_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_Denoise_CNN_x2_M.glsl",
+    "lib/utils/anime4k_shader_manager.dart"
+   ]
+  },
+  {
+   "fork": "fuunylmz/NipaPlay-Reload",
+   "pushed": "2026-12-01",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/actions/build-macos/action.yml",
+    ".github/workflows/build-android-manual.yml",
+    ".github/workflows/build-macos-manual.yml",
+    "lib/pages/dashboard_home_page.dart",
+    "lib/player_abstraction/media_kit_player_adapter.dart",
+    "lib/player_abstraction/player_factory.dart",
+    "lib/providers/shared_remote_library_provider.dart",
+    "lib/services/bangumi_api_service.dart",
+    "lib/services/bangumi_service.dart",
+    "lib/services/dandanplay_remote_service.dart",
+    "lib/services/dandanplay_service_io.dart",
+    "lib/services/dandanplay_service_stub.dart",
+    "lib/services/external_player_service.dart",
+    "lib/services/http_overrides_io.dart",
+    "lib/services/incremental_sync_transport.dart",
+    "lib/services/media_server_pagination.dart",
+    "lib/services/media_server_service_base.dart",
+    "lib/services/remote_subtitle_service.dart",
+    "lib/services/search_service.dart",
+    "lib/services/server_connectivity_service.dart",
+    "lib/services/webdav_proxy_service.dart",
+    "lib/services/webdav_service.dart",
+    "lib/settings/pages/network_settings_content.dart",
+    "lib/themes/nipaplay/widgets/dashboard_home_page_image_helpers.dart",
+    "lib/utils/dandanplay_auth.dart",
+    "lib/utils/http_user_agent.dart",
+    "lib/utils/remote_media_fetcher.dart",
+    "lib/utils/video_player_state.dart",
+    "lib/utils/video_player_state/video_player_state_intro_skip.dart",
+    "rust/src/api/media_probe.rs",
+    "test/media_server_pagination_test.dart",
+    "test/media_server_transport_test.dart",
+    "test/player_user_agent_open_contract_test.dart"
+   ]
+  },
+  {
+   "fork": "Frank-jpeg/NipaPlay-Reload",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-my-apk.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:34Z"
+}

@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/777genius/agent-notifications/issues/616",
+ "repo": "777genius/agent-notifications",
+ "number": 616,
+ "title": "audit(installer): triage inherited CodeRabbit #612 findings without widening refactor scope",
+ "state": "open",
+ "author": "777genius",
+ "assoc": "OWNER",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "enhancement",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context and provenance\n\nDuring the independent CodeRabbit review of [Draft PR #612](https://github.com/777genius/agent-notifications/pull/612), 8 inline findings and 13 follow-up candidates were reported on November 4, 2026.\n\nPR #612 intentionally moves Go declarations within their **existing packages**. An independent token-level comparison established that **all 231 original declarations were byte-equivalent in non-comment tokens before the later, explicitly isolated config NaN validation fix**. The findings below therefore describe pre-existing behavior on `main@54387fd0923e0d8ccd76bb527c141176e11655e1`, not regressions caused by relocating the declarations. Individual findings still need a focused reproducer before treating them as confirmed.\n\nScope boundary: do **not** silently expand #612 into a security/recovery redesign, change on-disk formats, weaken native source qualifications, touch #423's overlapping kernel, or bypass owner/CAS checks. Fix independently reproducible defects with focused tests and full native E2E, using separate scoped work when a change alters security or recovery policy. Existing #606/#608 and #590 should not be duplicated.\n\n## Inline findings to verify and disposition\n\n- [ ] [Cursor Windows case-only scope roots](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883443): reproduce same-dir vs case-sensitive-directory distinctions, retain exact-owner checks.\n- [ ] [Cursor cross-profile presence checks](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883450): test selected installation/profile vs unrelated bindings.\n- [ ] [Exclusive package staging retained on failed rename](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883462): candidate leak in unchanged `setupwizard/package.go`; prove collision with safe cleanup.\n- [ ] [Cursor uninstall blocked after host kernel qualification change](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883471): **major**, reproduce and preserve ownership/previous qualification identity; do not bypass trust fences.\n- [ ] [Unbounded directory plugin.json read / FIFO](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883479): test oversized and nonregular files with no hang, no symlink authority broadening.\n- [ ] [CommitBinding idempotent fast path missing reservation check](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883485): verify pending intent invariants and avoid mutating locator for conflicting reservations.\n- [ ] [Legacy previous native generation inherits active decoder floor](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883511): **major**, verify attestation constraints without changing recovery/published format inadvertently.\n- [ ] [Policy key Unicode folding mismatch with encoding/json](https://github.com/777genius/agent-notifications/pull/612#discussion_r4474883522): verify protected-key reorder with long s (ſ), ensure fail-closed fold semantics.\n\n## Additional CodeRabbit follow-up candidates\n\nFrom the [same review](https://github.com/777genius/agent-notifications/pull/612#pullrequestreview-5777726550):\n\n- [ ] Native stage allocation cleanup, native purge path identity, probe executable digest, and historical attestation retention.\n- [ ] Pi orphan whitelist, orphan preview/commit absence checks, discovery handoff restore ownership.\n- [x] **Desktop NaN volume rejection**: isolated fix and regression test committed to #612 as `09a6862` / `8e43c13`; still requires exact-head CI.\n- [ ] Explicit desktop volume 0 vs missing default: data shape currently cannot distinguish without considering compatibility; **do not change schema casually**.\n- [ ] Bootstrap selected InstallationID equality, CLI text-output write errors, JSON-mode early errors, Windows retry command JSON quoting.\n\n## Acceptance\n\nFor each candidate: inspect main and precise call site; reproduce on baseline; classify as confirmed, intentional fail-closed behavior, or false positive; implement only within the correct component's scope; add a regression test and real native platform evidence. Do not equate CodeRabbit/Codex review failure with a passed review. Close this issue only after each item has a linked resolution or documented rejected rationale.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/612",
+   "title": "refactor: isolate installer foundation policy, recovery and native lifecycle",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/626",
+   "title": "refactor: isolate notifier, Linux focus and summary responsibilities",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/423",
+   "title": "feat(windows): install retained desktop callback generations",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:33Z"
+}

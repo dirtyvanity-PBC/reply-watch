@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/777genius/agent-notifications/issues/605",
+ "repo": "777genius/agent-notifications",
+ "number": 605,
+ "title": "Make owned-missing Windows Cursor shortcut removable through public setup",
+ "state": "open",
+ "author": "777genius",
+ "assoc": "OWNER",
+ "created": "2026-11-04",
+ "updated": "2026-11-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "windows",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Reproduction / provenance\nPR #590 added a safe low-level missing-owned-shortcut stage but CodeRabbit review and source comparison found that **the full public uninstall path cannot reach it**.\n\nBaseline `main` `9c39be8` already had the restrictive `ReadInstalledSnapshot` checks in `Materializer.Remove`, `Service.RevokeBinding`, and `revokeExactBinding`. It rejects a missing ledger-owned `.lnk` as `managed_file_missing`. `#590` moves `StageCursorWindowsShortcut` to `desktopinstall` and adds an absent-path CAS branch, but `TestWindowsPortableMissingShortcutLifecycle` invokes staging and kernel commits directly, bypassing the full setup service.\n\nThis is **not a demonstrated newly introduced loss of uninstall behavior**; it is an inherited limitation and an incomplete reachability claim for the new low-level helper. PR discussion: https://github.com/777genius/agent-notifications/pull/590#discussion_r4472442841.\n\n## Required acceptance\n- Public Windows wizard and `portablesetup.Materializer.Remove` / `RevokeBinding` must retire a genuinely absent, exactly owned Cursor Start Menu shortcut and the appropriate consumer without requiring the user to create a replacement shortcut.\n- Still **fail closed** for changed/foreign/replaced `.lnk`, ambiguous path/peer/consumer, altered registered command, unrelated missing managed files, changed policy or generation, pending recovery, changed profile authority or locator, and unsafe file paths.\n- Keep strict `ReadInstalledSnapshot` semantics for observer delivery and normal lease acquisition. Never globally ignore missing managed files.\n- Preserve staged preimage and kernel compare-and-swap, including another process replacing absent shortcut between admission and commit.\n- Native Windows Go 1.25 and 1.26 tests must invoke **the actual uninstall API** (not only `Stage*WindowsShortcut` and `Commit`) and verify state/locator/foreign-file preservation; include repair and already-absent idempotency.\n- Keep implementation limited to safe public setup/recovery admission; no schema or policy redesign.\n\nDo not call the low-level test full uninstall E2E while this issue remains open.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/590",
+   "title": "refactor: isolate notification and setup responsibilities",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/617",
+   "title": "fix(portable): re-read RemoveGroup clients after coordinator lease (#608)",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/612",
+   "title": "refactor: isolate installer foundation policy, recovery and native lifecycle",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:33Z"
+}

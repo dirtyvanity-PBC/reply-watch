@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/Azure/azure-functions-dotnet-worker/issues/3527",
+ "repo": "Azure/azure-functions-dotnet-worker",
+ "number": 3527,
+ "title": "[SDK] Generate extension payload ZIP during build and publish",
+ "state": "open",
+ "author": "brettsam",
+ "assoc": "MEMBER",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "brettsam"
+  },
+  {
+   "name": "Needs: Triage (Functions)",
+   "by": "microsoft-github-policy-service[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nMove extension payload ZIP creation and Host-only bootstrap filtering from worker runtime into the SDK build/publish pipeline, so the worker can open a ready-to-stream archive when the Host requests extensions.\n\nFollow-up to [#3525](https://github.com/Azure/azure-functions-dotnet-worker/pull/3525), requested in [this review comment](https://github.com/Azure/azure-functions-dotnet-worker/pull/3525#discussion_r4498800495).\n\n**Proposed scope**\n\n- Generate the archive after resolving extension assets and producing `extensions.json`, covering the SDK paths used by isolated-worker applications.\n- Include root `extensions.json` and recursive `.azurefunctions` assets, retaining real binding extensions, shared dependencies, runtime assets, manifest hints, and unknown metadata.\n- Exclude the SDK-owned `Microsoft.Azure.WebJobs.Extensions.FunctionMetadataLoader` startup entry and its known root DLL/PDB **only from the archive**. Preserve ordinary build/publish output and source files.\n- Maintain the existing archive/resource limits and define incrementality so build, publish, and no-build publish cannot reuse a stale payload when extension assets or metadata change.\n- Update the stream-based worker payload provider to open the generated archive instead of packaging and filtering deployment files at runtime. Define compatibility behavior for output produced by older SDKs without this artifact.\n\n**Acceptance criteria**\n\n- The worker streams a current SDK-produced ZIP through the existing request-driven EventStream protocol without runtime ZIP creation or manifest rewriting.\n- No payload-related filesystem access is introduced during initialization; the Host and Proxy remain independent of the worker deployment filesystem.\n- Tests cover build/publish freshness, no-build publish, bootstrap exclusion, preserved metadata/dependencies, unchanged ordinary output, and older-SDK compatibility.\n\nThis is a follow-up optimization, not a prerequisite for the current runtime-produced payload implementation.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Azure/azure-functions-dotnet-worker/pull/3525",
+   "title": "adding ExtensionPayload support for BYOC",
+   "state": "closed",
+   "author": "brettsam",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "abtrip/azure-functions-dotnet-worker",
+   "pushed": "2026-11-17",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main_ardiantest.yml",
+    "samples/FunctionApp.MSBuildSdk/Hello.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:34Z"
+}

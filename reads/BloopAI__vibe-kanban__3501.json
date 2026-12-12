@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/BloopAI/vibe-kanban/issues/3501",
+ "repo": "BloopAI/vibe-kanban",
+ "number": 3501,
+ "title": "Qwen Code: move to the V2 ACP harness so follow-ups continue the session",
+ "state": "open",
+ "author": "anastasiya1155",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-11",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "anastasiya1155"
+  },
+  {
+   "name": "help wanted",
+   "by": "anastasiya1155"
+  },
+  {
+   "name": "coding agents",
+   "by": "anastasiya1155"
+  }
+ ],
+ "assignees": [],
+ "body": "> **Help wanted, and very much appreciated.** If you'd like to take this, comment here so nobody duplicates the work. When your PR is ready, request a review from @anastasiya1155. I don't have a Qwen account to test with, so I'll need you (or another Qwen Code user) to run the checklist below.\n\n## What's wrong today\n\nQwen Code still runs on the old ACP harness (`AcpAgentHarness`, `crates/executors/src/executors/acp/harness.rs`). Copilot and every registry agent already use `AcpAgentHarnessV2`.\n\nOn the old harness, **every follow-up starts a new ACP session and resends the whole conversation as the prompt** (`harness.rs:322-345`, `generate_resume_prompt`). As a result:\n\n- The context fills up much faster with each follow-up.\n- Compressing the conversation can't help, because the compressed session is dropped on the next turn.\n- A signed-out Qwen Code doesn't get the **Sign in** handling, because the -32000 → \"setup required\" mapping (#3498) only exists in V2.\n\nThe package is also pinned: `npx -y @qwen-code/qwen-code@0.9.1` (`crates/executors/src/executors/qwen.rs:45`).\n\n## Goal\n\nQwen Code runs on `AcpAgentHarnessV2`, with no pin, and with sessions that continue between follow-ups.\n\n`crates/executors/src/executors/copilot.rs` is the reference: it made the same move.\n\n- **Package from the ACP registry, no pin**, the same way as Copilot (#3497): a `REGISTRY_ID`, a `FALLBACK_PACKAGE` (`@qwen-code/qwen-code`), and `command_from` using `registry::npx_command`. Spawning reads the cached registry only and never fetches.\n- **V2 harness**: `AcpAgentHarnessV2::new()`, with model, mode (`with_mode` today) and yolo passed through `with_config` (see `Copilot::desired_config`).\n- **Existing sessions keep working**: use `.with_legacy_sessions(\"qwen_sessions\")` on follow-ups, as Copilot does with `copilot_sessions`, so tasks started on the old harness can still continue.\n\n## Check first\n\n1. Is Qwen Code in the ACP registry, and under which ID?\n2. Does the current Qwen Code advertise `agentCapabilities.loadSession: true` in `initialize`? If it doesn't, follow-ups can't resume, and that changes the plan, so please report it here first.\n3. Does it still use `--acp`, and are the modes it advertises the same as the ones the profile's `agent` option sets today?\n\n## Things to watch for\n\n- If Qwen Code signs out with an error code other than -32000, it won't show **Sign in**. Please note in the PR what it returns.\n- Log rendering: compare a few conversations before and after (tool calls, thinking, plans) to make sure nothing disappears.\n\n## Testing (needs a Qwen account or API key)\n\n- [ ] A new task, with streaming, tool calls and approvals\n- [ ] A follow-up in the same session, which **continues** the session instead of resending history\n- [ ] Compressing the conversation in a follow-up, after which the next follow-up still knows the task\n- [ ] A follow-up on a task started **before** this change (legacy session)\n- [ ] The model selector, modes and permission policy (Auto/yolo)\n- [ ] Signed out: what happens, and whether **Sign in** shows\n\n## Out of scope\n\nRemoving the old harness and the `to_v08` conversion. That's a separate PR once Qwen Code and Gemini have both moved (#3500).\n",
+ "comments": [
+  {
+   "author": "MannXo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-14",
+   "body": "I'm interested in picking this up. Happy to discuss approach if needed."
+  },
+  {
+   "author": "anastasiya1155",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-14",
+   "body": "@MannXo if you have a Qwen account or API key go ahead, otherwise I'm afraid we will still have to wait for somebody to test and fix if necessary"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Rubynam/vibe-kanban",
+   "pushed": "2026-12-12",
+   "commits": 56,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:35Z"
+}

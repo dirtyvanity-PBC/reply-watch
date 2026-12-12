@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/AdaptiveCpp/AdaptiveCpp/issues/2317",
+ "repo": "AdaptiveCpp/AdaptiveCpp",
+ "number": 2317,
+ "title": "OpenMP host: vectorize kernels at sub-group width",
+ "state": "open",
+ "author": "amavliut",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-09",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "amavliut"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the motivation for the feature request**\nWith #2297, sub-groups on the OpenMP device have sizes > 1, but their lanes are not vectorized.\n\n**Describe the solution you'd like**\nI'm working on vectorizing kernels at sub-group width on SSCP JIT path, so that sub-group collectives and lane-parallel code become SIMD by construction, without relying on the loop vectorizer. I'd keep the scalar path from #2297 as it is (once merged), without vectorization, as the fallback. So that the kernels the vectorizer can handle would run vectorized, all others on the scalar path.\n\n**If applicable, describe alternatives you've considered**\nI have a prototype based on RV on my fork, and I'm also looking at Vecz and at a dedicated pass in AdaptiveCpp that reuses CBS's vectorization analysis and LLVM's vector intrinsics, without an external dependency. Input on whether an external dependency like RV or Vecz would be acceptable upstream (or like optional compilation path) is very much welcome!\n\n\n**Additional context**\nFollows issue #2167 and its implementation in PR #2297 (scalar path).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "erwinia42/poly-acpp",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "include/hipSYCL/compiler/llvm-to-backend/LLVMToBackend.hpp",
+    "include/hipSYCL/compiler/llvm-to-backend/host/HostKernelWrapperPass.hpp",
+    "include/hipSYCL/runtime/kernel_configuration.hpp",
+    "src/compiler/llvm-to-backend/LLVMToBackend.cpp",
+    "src/compiler/llvm-to-backend/host/HostKernelWrapperPass.cpp",
+    "src/compiler/llvm-to-backend/host/LLVMToHost.cpp",
+    "src/runtime/adaptivity_engine.cpp",
+    "src/runtime/kernel_configuration.cpp"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:34Z"
+}

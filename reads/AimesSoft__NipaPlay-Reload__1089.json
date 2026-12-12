@@ -1,0 +1,105 @@
+{
+ "url": "https://github.com/AimesSoft/NipaPlay-Reload/issues/1089",
+ "repo": "AimesSoft/NipaPlay-Reload",
+ "number": 1089,
+ "title": "[Bug] iOS 端播放中暂停后切换播放内核，播放器卡在「初始化视频」",
+ "state": "open",
+ "author": "FurudeRika123",
+ "assoc": "MEMBER",
+ "created": "2026-11-02",
+ "updated": "2026-11-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "FurudeRika123"
+  }
+ ],
+ "assignees": [],
+ "body": "### 提交前确认\n\n- [x] 我已经搜索过现有 Issues，确认这不是重复问题\n- [ ] 我已经阅读过故障排查文档，并尝试过其中适用的方案\n- [ ] 如果条件允许，我已经在较新版本上再次确认过这个问题\n\n### 平台\n\niOS\n\n### 系统版本\n\niOS 27.2\n\n### NipaPlay 版本\n\n1.11.11\n\n### 安装来源\n\nApp Store\n\n### 相关功能模块\n\n播放\n\n### 播放内核（如适用）\n\n不适用 / 不确定（问题出现在「切换内核」这个动作本身，多个内核组合均可复现）\n\n### 问题描述\n\n视频已经加载、播放中暂停的状态下，去设置里更改播放器内核，回到播放界面时播放器**卡在「初始化视频」**，一直不动，不会自行恢复。\n\n补充观察：\n\n- 与具体内核组合无关，任意两个内核之间切换都能复现；\n- 不需要杀掉 App 恢复：回到媒体库重新打开一次视频即可正常播放；\n- 因此不是播放状态被彻底弄坏，而是「正在播放的会话在切换内核时没有被正确收尾」。\n\n### 复现步骤\n\n1. 打开任意视频，等待加载完成开始播放；\n2. 暂停播放（保持播放器页面/会话仍然存在）；\n3. 进入设置 → 更换播放器内核（任意内核组合）；\n4. 回到播放界面 → 一直停留在「初始化视频」，画面不出现；\n5. 退回媒体库重新打开同一视频 → 恢复正常。\n\n### 预期行为\n\n切换内核后，当前播放会话应当被完整销毁并按新内核重新初始化；若无法热切换，至少应退回可重试状态（如提示需要重新打开视频），而不是无声地卡在初始化。\n\n### 日志或文本报错\n\n待补充（复现后可导出调试日志：设置 → 开发者选项 → 查看调试日志 → 导出 / 二维码）。\n\n### 补充信息\n\n- 必现性：稳定复现（任意内核切换）；\n- 恢复方式：重新进入视频即可，无需重启 App；\n- 指向：内核切换流程缺「先停止并 dispose 当前会话，再按新内核重建播放器」这一步，旧会话仍处于加载态、新内核未接管；\n- 本 issue 由社区协助整理，未在本地复现；iOS 端为 App Store 版本，可排除侧载/重签因素。\n\n",
+ "comments": [
+  {
+   "author": "FurudeRika123",
+   "assoc": "MEMBER",
+   "date": "2026-11-02",
+   "body": "补充完整日志（247 条，16:48:58 → 16:49:14，全程 DEBUG 无 ERROR），已经把失败点定位到一行：\n\n## 出事的时间线（iOS 27.2 / 1.11.11，播放中暂停后切内核 Erika → Media Kit）\n\n```\n16:49:12 [PlayerFactory] 保存内核设置: PlayerKernelType.mediaKit\n16:49:12 [VideoPlayerState] 收到播放器内核切换事件，执行热切换\n16:49:12 [KernelSwapTrace] swap begin kernel=Erika\n16:49:12 [KernelSwapTrace] stage=surfaceSwap begin\n16:49:12 [KernelSwapTrace] stage=surfaceSwap done\n16:49:12 [PlayerKernelManager] 开始执行播放器内核热切换...\n16:49:12 [PlayerKernelManager] 切换捕获 position=621797ms\n16:49:12 [KernelSwapTrace] old teardown start kernel=Erika\n16:49:12 [KernelSwapTrace] old teardown completed kernel=Erika\n16:49:12 [Player] SubtitleManager / DecoderManager: 播放器实例已更新\n16:49:12 [App] MediaKit: iOS 字幕字体目录: .../subtitle_fonts\n16:49:12 [VideoPlayerState] mpv 着色器已应用: ... anime4k_shaders ...\n16:49:12 [Decoder] libmpv hwdec: auto\n16:49:12 [AutoNext] cancelAutoNext called, _isCountingDown=false\n16:49:12 [App] SubtitleManager: 外部字幕状态已重置\n16:49:12 [Danmaku] VideoPlayerState: 从 historyItem 获取弹幕 ID - episodeId: 88550001, animeId: 8855\n16:49:12 [跳过片头] AniSkip 开始（开关=true，animeId=8855，episodeId=88550001）\n16:49:12 [弹弹play服务] 获取番剧详情: 8855\n16:49:12 [VideoPlayerState] Player hot swap failed generation=1: Null check operator used on a null value\n16:49:12 [App] VideoOutput.Resize {rect: {height: 0.0, left: 0.0, width: 0.0, top: 0.0}}\n16:49:12 [App] NativeVideoController: Texture ID: 0\n16:49:13 [Danmaku] 弹幕轨道合并及过滤完成，显示 0 条，总计 0 条\n```\n\n## 结论\n\n1. **热切换流程里抛了 `Null check operator used on a null value`**（Dart `!` 作用于 null），被 `video_player_state_initialization.dart` 的 drain 循环 catch 住，只 `debugPrint` 一行就继续往下走，**没有回滚、没有重试、没有把状态标记为失败**；\n2. 抛异常时新播放器已经创建但还没拿到视频输出 —— 随后 `VideoOutput.Resize` 的 rect 全是 0、`NativeVideoController: Texture ID: 0`，即纹理未建立，画面永远出不来，UI 就停在「初始化视频」；\n3. 重新进入视频会走完整初始化流程，所以能恢复；但当前会话已经处于半死状态。\n\n## 最可疑的一段\n\n失败前紧挨着的两条日志是：\n\n```\n[跳过片头] AniSkip 开始（开关=true，animeId=8855，episodeId=88550001）\n[弹弹play服务] 获取番剧详情: 8855\n```\n\n紧接着就是 null check 失败。而 `PlayerKernelManager.performPlayerKernelHotSwapSteps()` 第 5 步会重新调用 `videoPlayerState.initializePlayer(...)`，也就是热切换会把「AniSkip / 弹弹play 获取番剧详情」这一整套初始化流程再走一遍——怀疑是这段里某个返回值（番剧详情 / AniSkip 结果 / historyItem 相关字段）为 null 却被 `!` 直接取用。\n\n## 建议\n\n- 定位：在 `performPlayerKernelHotSwapSteps` 内对上述两条日志之后的分支做一次 null 安全处理，或直接在 `catch` 里把 `stackTrace` 也写进调试日志（当前导出的日志里只有错误消息，没有堆栈，导致无法直接指到行号）；\n- 防御：`_drainPlayerKernelHotSwaps()` 的 catch 目前只打日志，建议失败时至少回到「需要用户重新进入视频」的明确状态（或自动重试一次），不要让播放器留在 texture id = 0 的半死状态。\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "3389991360/NipaPlay-Reload",
+   "pushed": "2026-12-05",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-fork.yml",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x2.glsl",
+    "assets/shaders/anime4k/Anime4K_AutoDownscalePre_x4.glsl",
+    "assets/shaders/anime4k/Anime4K_Clamp_Highlights.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_Soft_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Restore_CNN_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_M.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_CNN_x2_VL.glsl",
+    "assets/shaders/anime4k/Anime4K_Upscale_Denoise_CNN_x2_M.glsl",
+    "lib/utils/anime4k_shader_manager.dart"
+   ]
+  },
+  {
+   "fork": "fuunylmz/NipaPlay-Reload",
+   "pushed": "2026-12-01",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/actions/build-macos/action.yml",
+    ".github/workflows/build-android-manual.yml",
+    ".github/workflows/build-macos-manual.yml",
+    "lib/pages/dashboard_home_page.dart",
+    "lib/player_abstraction/media_kit_player_adapter.dart",
+    "lib/player_abstraction/player_factory.dart",
+    "lib/providers/shared_remote_library_provider.dart",
+    "lib/services/bangumi_api_service.dart",
+    "lib/services/bangumi_service.dart",
+    "lib/services/dandanplay_remote_service.dart",
+    "lib/services/dandanplay_service_io.dart",
+    "lib/services/dandanplay_service_stub.dart",
+    "lib/services/external_player_service.dart",
+    "lib/services/http_overrides_io.dart",
+    "lib/services/incremental_sync_transport.dart",
+    "lib/services/media_server_pagination.dart",
+    "lib/services/media_server_service_base.dart",
+    "lib/services/remote_subtitle_service.dart",
+    "lib/services/search_service.dart",
+    "lib/services/server_connectivity_service.dart",
+    "lib/services/webdav_proxy_service.dart",
+    "lib/services/webdav_service.dart",
+    "lib/settings/pages/network_settings_content.dart",
+    "lib/themes/nipaplay/widgets/dashboard_home_page_image_helpers.dart",
+    "lib/utils/dandanplay_auth.dart",
+    "lib/utils/http_user_agent.dart",
+    "lib/utils/remote_media_fetcher.dart",
+    "lib/utils/video_player_state.dart",
+    "lib/utils/video_player_state/video_player_state_intro_skip.dart",
+    "rust/src/api/media_probe.rs",
+    "test/media_server_pagination_test.dart",
+    "test/media_server_transport_test.dart",
+    "test/player_user_agent_open_contract_test.dart"
+   ]
+  },
+  {
+   "fork": "Frank-jpeg/NipaPlay-Reload",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-my-apk.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:34Z"
+}

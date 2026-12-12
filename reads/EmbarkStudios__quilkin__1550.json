@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/EmbarkStudios/quilkin/issues/1550",
+ "repo": "EmbarkStudios/quilkin",
+ "number": 1550,
+ "title": "\"/ready\" should be false while quilkin is shutting down",
+ "state": "open",
+ "author": "unlightable",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-09",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "unlightable"
+  }
+ ],
+ "assignees": [],
+ "body": "While shutting down it continues to serve current clients, but will not accept new ones, hence I think /ready should be false.\nThat way health-checking load balancers could stop directing traffic to the instance that is, well, not ready to serve it.\n\nHaving a hard timeout for shutdown would also help out with managing rollouts.\n",
+ "comments": [
+  {
+   "author": "unlightable",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-09",
+   "body": "Probably linked to #1229"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "fredagsfys/quilkin",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "getportal-build/quilkin",
+   "pushed": "2026-11-28",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "architecture/model.c4"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:36Z"
+}

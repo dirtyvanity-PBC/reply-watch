@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/AdaptiveCpp/AdaptiveCpp/issues/2318",
+ "repo": "AdaptiveCpp/AdaptiveCpp",
+ "number": 2318,
+ "title": "[SSCP][Level Zero] Set the native float atomics reflection queries in Level Zero backend",
+ "state": "open",
+ "author": "aleph-ra",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-09",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "aleph-ra"
+  }
+ ],
+ "assignees": [],
+ "body": "This is a follow up to #2231 as discussed with @sbalint98 in the review.\n\n#2231 added the JIT reflection queries `target_has_spirv_native_fp32_atomics` and `target_has_spirv_native_fp64_atomics`. The float atomic builtins in  `src/libkernel/sscp/spirv/atomic.cpp` branch on them. \n\nCurrently, only the OpenCL backend sets the queries (from the `cl_ext_float_atomics` capability bits). As @sbalint98 suggested:\n\n- We should set the queries in the Level Zero backend as well. \n-  Once both runtime backends that consume the SPIR-V bitcode library provide the queries, we should change the unknown case in `atomic.cpp` to use the compare-exchange fallback. Right now this is only applicable to Level Zero and OpenCL backends.\n\nFiner grained control (per operation and address space) is a separate topic and we already have a TODO in the code for it. \n\nI can do a PR for this but I have no Level Zero device, so testing would have to rely on CI.\n\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "erwinia42/poly-acpp",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "include/hipSYCL/compiler/llvm-to-backend/LLVMToBackend.hpp",
+    "include/hipSYCL/compiler/llvm-to-backend/host/HostKernelWrapperPass.hpp",
+    "include/hipSYCL/runtime/kernel_configuration.hpp",
+    "src/compiler/llvm-to-backend/LLVMToBackend.cpp",
+    "src/compiler/llvm-to-backend/host/HostKernelWrapperPass.cpp",
+    "src/compiler/llvm-to-backend/host/LLVMToHost.cpp",
+    "src/runtime/adaptivity_engine.cpp",
+    "src/runtime/kernel_configuration.cpp"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:33Z"
+}

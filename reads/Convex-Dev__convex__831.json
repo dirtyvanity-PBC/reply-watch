@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Convex-Dev/convex/issues/831",
+ "repo": "Convex-Dev/convex",
+ "number": 831,
+ "title": "Lattice transactions: commit several paths under one ancestor, checking only those paths",
+ "state": "open",
+ "author": "brittleboye",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "brittleboye"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nA lattice transaction is checked against the whole value at its cursor. A decision that spans two parts of a component, such as creating a job and adding it to a user's job list, has to transact at their common ancestor. Any write anywhere under that ancestor then makes it re-run, even when the write touches neither part.\n\nMeasured on `develop` (d59ee5a4a), 4 threads × 20,000 transactions each: a transaction at the root writing two keys ran 2.5–2.9 times per commit while three other threads wrote their own keys (1.2–1.7 on a `TransactionalRootCursor`). Transactions on separate subtrees never re-run each other; they only retry the root swap.\n\n## Proposal\n\nNo change to `Transactions`. Its commit is already a conditional update; it needs only a cursor whose value is just the paths a transaction depends on. A transaction on such a view checks only those paths, commits with one swap on the ancestor, and retries without re-running when anything else under the ancestor changes. With a `ProjectionCursor` over two keys, the same transaction ran exactly once per commit.\n\nAdd one factory, for example `AForkableCursor.paths(AVector<ACell>... routes)`, returning a view (a class beside `PathCursor`) whose value maps each route to what is stored there:\n\n```\nrecord: {:jobs J, :users {did U, other O}, :timestamp T}\nroutes: {[:jobs] J, [:users did] U}\n```\n\n- Read each route as `PathCursor` does: a route with nothing stored is left out, and a stored nil stays nil.\n- Write each changed route with `LatticeOps.assocExisting`, refusing a missing container with `PathWriteException`. Unchanged routes leave the source untouched.\n- Refuse an empty route, a duplicate or a route inside another when the view is built. Refuse a write to a key that is not a route, or removal of a route.\n\n```java\nvar routes = record.cursor().paths(JOBS, USER);\nAString id = Transactions.transact(routes, draft -> {\n    AString job = jobs.withCursor(draft.path(JOBS)).create(request);\n    user.withCursor(draft.path(USER)).addJob(job);\n    return job;\n});\n```\n\nWith a stamped and signed record's editing view as the ancestor, the stamp and signature apply once at commit, and other writers' stamps do not cause re-runs.\n\n## Limits and open choices\n\n- A route is a plain key path. A view between the ancestor and the route, such as a per-record signing view or a default a parent installs, is not part of it and must be applied over `draft.path(route)`.\n- Value shape: a map keyed by route works for any container. A sparse tree in the ancestor's shape would keep the same paths inside the callback, but has to build empty containers of each type and cannot pass through vectors or signed values.\n- Whether downstream applications' whole-record transactions actually decompose into routes, which is what would justify building it.\n\nSee [Forks, transactions and publication](https://github.com/Convex-Dev/convex/blob/develop/convex-core/docs/LATTICE_CURSOR_DESIGN.md#forks-transactions-and-publication).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:35Z"
+}
