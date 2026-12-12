@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/testcontainers/testcontainers-java/issues/12159",
+ "repo": "testcontainers/testcontainers-java",
+ "number": 12159,
+ "title": "[Feature]: Add support for AWS Emulator",
+ "state": "open",
+ "author": "aavileli",
+ "assoc": "NONE",
+ "created": "2026-11-13",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "type/feature",
+   "by": "aavileli"
+  }
+ ],
+ "assignees": [],
+ "body": "### Module\n\nNone\n\n### Problem\n\nAWS Emulator (released 11 Nov 2026) is an official, free local emulator of AWS APIs. There is currently no Testcontainers module for it. Users must manually build a Docker image from AWS’s Dockerfile, write a custom GenericContainer, and handle the self-signed certificate/truststore required by the AWS SDK for Java. This creates friction for Java teams that already use Testcontainers for integration tests.\n\n### Solution\n\nAdd a first-class AwsEmulatorContainer module (similar to the existing LocalStack module) that:\n\n- Provides a ready-to-use container (or easy image builder based on the official Dockerfile)\n- Includes a health check on /__admin/health\n- Exposes helpers for the endpoint URL, credentials, and Java truststore configuration\n- Defaults to telemetry off and the recommended 2 GiB memory limit\n\nLinks::\nGitHub: [[github.com/aws/aws-emulator](https://github.com/aws/aws-emulator)](https://github.com/aws/aws-emulator)\nDocs: [[docs.aws.amazon.com/emulator](https://docs.aws.amazon.com/emulator/)](https://docs.aws.amazon.com/emulator/)\nDocker getting started: [[docs.aws.amazon.com/emulator/latest/userguide/getting-started-docker.html](https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-docker.html)](https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-docker.html)\nAnnouncement: [[aws.amazon.com/blogs/aws/test-your-applications-against-aws-locally-with-aws-emulator](https://aws.amazon.com/blogs/aws/test-your-applications-against-aws-locally-with-aws-emulator/)](https://aws.amazon.com/blogs/aws/test-your-applications-against-aws-locally-with-aws-emulator/)\n\n### Benefit\n\nJava teams can start an isolated AWS Emulator instance with a few lines of code, point the AWS SDK at it, and get clean per-test or per-class lifecycle management. This lowers the barrier to adopting the official emulator for local and CI testing, especially as an alternative to LocalStack.\n\n### Alternatives\n\n- Continue writing custom GenericContainer subclasses (current state).\n- Use the native Linux package + process management outside Testcontainers.\n- Use LocalStack (requires a token for many services and is not the official AWS emulator).\n- Wait for an embedded mode for Java (currently only available for Rust).\n\n### Would you like to help contributing this feature?\n\nNo",
+ "comments": [
+  {
+   "author": "VISHAL55UIET",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "Hi team! I would like to work on implementing the AwsEmulatorContainer module (modeled after the existing LocalStackContainer module). Could you please confirm if this feature is approved for contribution so I can start working on a PR?"
+  },
+  {
+   "author": "sullis",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-29",
+   "body": "I implemented a prototype AWS Emulator Container class:\n\nhttps://github.com/sullis/testcontainers-playground/blob/main/src/test/java/io/github/sullis/testcontainers/playground/AwsEmulatorContainer.java\n\nUnit test:\nhttps://github.com/sullis/testcontainers-playground/blob/main/src/test/java/io/github/sullis/testcontainers/playground/AwsEmulatorTest.java\n\n"
+  },
+  {
+   "author": "sullis",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-29",
+   "body": "Related: https://github.com/aws/aws-emulator/issues/14 "
+  },
+  {
+   "author": "st-arul",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "For anyone who needs this before a module lands here: I maintain [testcontainers-emulator](https://github.com/Seelan-Tech/testcontainers-emulator), a separate Testcontainers module for the AWS Emulator, so a Java project can use it today."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mgupt1802/testcontainers-java",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "modules/clickhouse/src/main/java/org/testcontainers/clickhouse/ClickHouseR2DBCDatabaseContainer.java",
+    "modules/jdbc/src/main/java/org/testcontainers/containers/JdbcDatabaseContainer.java",
+    "modules/mariadb/src/main/java/org/testcontainers/containers/MariaDBR2DBCDatabaseContainer.java",
+    "modules/mysql/src/main/java/org/testcontainers/containers/MySQLR2DBCDatabaseContainer.java",
+    "modules/postgresql/src/main/java/org/testcontainers/containers/PostgreSQLR2DBCDatabaseContainer.java",
+    "modules/r2dbc/src/main/java/org/testcontainers/r2dbc/R2DBCDatabaseContainer.java"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:56Z"
+}

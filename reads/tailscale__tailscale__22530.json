@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/tailscale/tailscale/issues/22530",
+ "repo": "tailscale/tailscale",
+ "number": 22530,
+ "title": "Windows 1.104.7: exit node reliably kills all connectivity (encapsulation loopback + killswitch fail-close)",
+ "state": "open",
+ "author": "C2Y-cyber",
+ "assoc": "NONE",
+ "created": "2026-11-20",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "OS-windows",
+   "by": "nickkhyl"
+  },
+  {
+   "name": "exit-node",
+   "by": "croakerbcts"
+  },
+  {
+   "name": "bug",
+   "by": "croakerbcts"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\r\n\r\nOn Windows 11 26H2 (build 26300.9974, Insider Dev) with Tailscale 1.104.7, selecting any exit node immediately kills all network connectivity 100% reproducibly. The encapsulation traffic of tailscaled itself is captured by the exit node default-route takeover and loops back into the tunnel (`received self disco out packet over tstun`), after which the killswitch fail-closes everything.\r\n\r\nThis is not a configuration issue: a fresh reinstall of 1.104.7 reproduces it identically. All external causes were ruled out with data (see \"What was ruled out\").\r\n\r\n## Environment\r\n\r\n- Tailscale: **1.104.7** (`1.104.7-tfb3b9b296-g0651cc45e`, Go 1.27.4)\r\n- OS: **Windows 11 26H2, build 26300.9974** (Insider Dev channel)\r\n- Network: Wi-Fi, Qualcomm WCN685x DBS, single active physical interface\r\n- Engine (from Hostinfo): `\"Userspace\":false, \"UserspaceRouter\":true`, `wgengine.NewUserspaceEngine(tun \"Tailscale\")`\r\n- Bug report marker: `BUG-<diagnostic-id>  (generate your own with: tailscale bugreport)`\r\n- Related existing issues with the same build: #21842, #22017; the log signature matches #3271 / #3320\r\n\r\n## Steps to reproduce\r\n\r\n1. Any exit node selected (CLI `tailscale set --exit-node=<ip>` or system tray)\r\n2. Wait a few seconds\r\n3. All connectivity is gone. Measured during the failure:\r\n\r\n```\r\n0.0.0.0/0  100.100.100.100  Tailscale  metric 0   <- default route taken over\r\n0.0.0.0/0  <LAN_GATEWAY>     WLAN       metric 45  <- physical route still present\r\n\r\nping <LAN_GATEWAY> (gateway)      OK     <- physical link fine\r\nping 8.8.8.8                     FAIL\r\nping <EXIT_NODE_TAILSCALE_IP> (exit node's own tailnet IP) FAIL   <- tunnel itself dead\r\n```\r\n\r\nCritically, **no exception routes are ever installed** — not for the exit node's physical endpoint, and not for the DERP relay servers:\r\n\r\n```\r\nGet-NetRoute ... \"<EXIT_NODE_PUBLIC_IP>/32\"   -> empty   (physical endpoint of exit node)\r\nGet-NetRoute ... \"<DERP_RELAY_IP>/32\"   -> empty   (DERP tok relay)\r\n```\r\n\r\n## Log evidence\r\n\r\nEvery exit-node configuration follows exactly the same sequence (timestamps UTC):\r\n\r\n```\r\n16:35:44  wgengine: Reconfig: configuring router\r\n16:35:44  router: firewall: clearing/adding Tailscale-In rules      <- ONLY firewall ops, NO route writes\r\n16:35:45  router: firewall: fw-child: killswitch enabled\r\n16:35:45  tstun: [unexpected] received self disco out packet over tstun; dropping   <- loopback, 1s later\r\n          tstun: [RATELIMIT] format(\"[unexpected] ...\") (22 dropped)\r\n16:35:54  dns udp query: ... [http://<EXIT_NODE_2_TAILSCALE_IP>:36462/dns-query]: context deadline exceeded  (repeats)\r\n```\r\n\r\nThe `received self disco out packet over tstun` message is the smoking gun: tailscaled's own discovery packets come back into its own tunnel. The killswitch then fail-closes, producing a total outage.\r\n\r\nAdditional symptoms in the same window:\r\n- `magicsock: starting endpoint update (derp-recv-error)` repeating\r\n- DERP path also dies, so both direct and relay paths are lost\r\n\r\n## Workaround that works (proving the diagnosis)\r\n\r\nManually adding the missing exception route immediately restores connectivity, while keeping the exit node active:\r\n\r\n```\r\nNew-NetRoute -DestinationPrefix \"<EXIT_NODE_PUBLIC_IP>/32\" -NextHop <LAN_GATEWAY> -ifIndex <physical if> -RouteMetric 1\r\n```\r\n\r\nAfter this single route: `ping 8.8.8.8` = 111 ms, exit node fully functional, verified public egress IP = exit node's address. Removing the route brings the outage back.\r\n\r\nFor nodes that only have DERP relay (no direct path), exception routes must also be added for the DERP server IPs, otherwise they fail the same way.\r\n\r\n## What was ruled out (each verified with data, not assumptions)\r\n\r\n- Third-party VPN / proxy / TUN conflicts: none installed, no system proxy, no virtual NICs from other VPNs\r\n- DNS: ping by IP also fails, so not a DNS issue\r\n- Exit node forwarding/NAT: verified working from other devices; the exit node's own tailnet IP is unreachable from this client during the failure\r\n- IPv6: restored the disabled IPv6 binding, no change\r\n- Windows Filtering Platform: Tailscale's own filters (`Tailscale-In`, `Tailscale-Process`) are present; no third-party blocking sublayer found\r\n- Installation state: full uninstall + reinstall of 1.104.7 reproduces identically\r\n- Restarting the Tailscale service while the exit node is active: does **not** recover connectivity (unlike #21842)\r\n\r\n## Expected behavior\r\n\r\nSelecting an exit node should route traffic through it without severing the daemon's own encapsulation path. The exception routes (or an equivalent WFP bypass) for the exit node endpoint and DERP servers need to be installed as part of the exit node takeover.\r\n\r\n## Impact\r\n\r\nExit nodes are completely unusable on this Windows build without manual route injection after every switch. The manual routes are volatile (ActiveStore, lost on reboot) and gateway-dependent.\r\n",
+ "comments": [
+  {
+   "author": "C2Y-cyber",
+   "assoc": "NONE",
+   "date": "2026-11-20",
+   "body": "Bug report marker (was redacted in the initial report by mistake, adding here):\n\nBUG-f4200fcb7a49f4c350be0e24f8c0263296b776ab4cb288469217777c6261b03f-20261120165937Z-eb02595e5bf52659\n\nThis is the diagnostic log marker generated by 'tailscale bugreport' on the affected machine. Tailscale version 1.104.7, Windows 11 26H2 build 26300.9974."
+  },
+  {
+   "author": "nickkhyl",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "Do you know whether the issue is specific to \"Windows 11 26H2 (build 26300.9974, Insider Dev)\" and Tailscale 1.104.7?\n\nCan you try to reproduce it on [1.104.2](https://pkgs.tailscale.com/stable/?v=1.104.2), which doesn't include the [default interface caching change](https://github.com/tailscale/tailscale/pull/22006), and also on the most recent [unstable build](https://pkgs.tailscale.com/unstable/)?"
+  },
+  {
+   "author": "C2Y-cyber",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "Update: tested on **1.104.2** today (fresh install, default location) — **the issue reproduces identically**.\n\n```\ntailscale set --exit-node=100.76.7.69 (direct-connected peer)\n-> ping 8.8.8.8: 3 sent, 3 lost, 100% loss\n```\n\nSince 1.104.2 does not contain the default interface caching change (#22006), **the version regression theory is ruled out**.\n\nAdditional details from this test run:\n\n- The only peer that works (sg, 100.95.65.25) works because of a manually-added `/32` exception route for its physical endpoint (`18.136.72.92/32 -> <LAN gateway>, metric 1`, ActiveStore). This route **survives Tailscale uninstall/reinstall and version downgrades** — it is not Tailscale-managed, it is mine.\n- Every other exit node, whether reached via direct path or DERP, kills all connectivity the same way: 0.0.0.0/0 -> 100.100.100.100 (metric 0) gets installed, no exception routes get installed, encapsulation loops back into the tunnel (`received self disco out packet over tstun`), killswitch fail-closes everything.\n- Without the manual exception route, even a **direct-connected** peer (kr, `direct 3.34.253.230:41641`) is unreachable via its tailnet IP while the exit node is active.\n\nGiven that both 1.104.2 and 1.104.7 reproduce on this system, the remaining suspicion is the **Windows 11 26H2 Insider build 26300 network stack** itself (routing behavior around WFP/interface-bound sockets when 0.0.0.0/0 is taken over).\n\nQuestions:\n1. Is Windows 11 26H2 / build 26300 a supported target for Tailscale 1.104.x exit nodes, or is it known to be broken?\n2. Are there known interactions between the netstack engine and the 26H2 kernel that could prevent interface-bound sockets from bypassing the route table?"
+  },
+  {
+   "author": "C2Y-cyber",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "Adding two observations about the Windows versions and the scope of the issue:\n\n- On my two other Windows 11 machines, both running **25H2**, Tailscale exit nodes work normally. Among my three machines, I only see the loss of internet connectivity on the **26H2 Insider Dev** machine reported here.\n- On that same 26H2 machine, enabling **TUN mode in Clash** also immediately causes a complete loss of internet connectivity. The Tailscale exit-node issue reproduces with Clash closed, so I am reporting this as a separate observation with the same symptom.\n"
+  },
+  {
+   "author": "rawpie2",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Same issue on a stable Windows build, with Tailscale 1.106.4, It seems Tailscale's own encapsulated packets are getting pulled back into the tunnel.\n\nI'm seeing the same behavior on Windows 11 Enterprise 25H2 (not an Insider build) with Tailscale 1.106.4.\nSelecting any exit node kills all connectivity right away. With the exit node on:\n\n   - Get-NetRoute -DestinationPrefix 0.0.0.0/0 shows the Tailscale default route (100.100.100.100, metric 0) alongside my normal gateway route\n   - Pinging the exit node's tailnet IP fails, so the tunnel itself is having issues.\n   - tailscale status reports healthy.\n   - The same exit nodes work from my phone, so the nodes and ACLs are fine.\n\nNo exception route for the exit node's physical endpoint is installed. Adding one by hand fixes it immediately, with the exit node still active:\n\n`New-NetRoute -DestinationPrefix \"<EXIT_NODE_PUBLIC_IP>/32\" -NextHop <LAN_GATEWAY> -ifIndex <physical if> -RouteMetric 1`\n\nThis matches the workaround and diagnosis in the original report. The problem isn't limited to Insider builds, and it affects 1.106.4."
+  },
+  {
+   "author": "tshafeev",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Can confirm this bug on Windows 11 26H2 Tailscale 1.106.4, same behaivor as @rawpie2 described"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:55Z"
+}

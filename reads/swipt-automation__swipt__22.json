@@ -1,0 +1,101 @@
+{
+ "url": "https://github.com/swipt-automation/swipt/issues/22",
+ "repo": "swipt-automation/swipt",
+ "number": 22,
+ "title": "iOS 18: every device call fails with read CDTunnel response EOF, connection reset by peer",
+ "state": "open",
+ "author": "gzcnb",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "nekohasekai"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nOn an iPhone 14 running iOS 18 with Swipt nightly (0.1.0 build 75), the local API/MCP server is reachable and the `js` tool executes plain JavaScript, but every device call fails:\n\n```\nUnavailableError: the device is unavailable: read CDTunnel response: EOF\n```\n\nand sometimes:\n\n```\nUnavailableError: the device is unavailable: read CDTunnel response: read tcp 10.7.1.1:64615->10.7.0.1:64614: read: connection reset by peer\n```\n\nThe loopback VPN is up: the Go client connects from `10.7.1.1` to `10.7.0.1:<port>` and writes the `CDTunnel` handshake, but the peer resets the connection before returning any response bytes. This is the `read CDTunnel response` path in `internal/coredevice/tunnel/tunnel.go` (`handshake()`).\n\n### Environment\n\n- Device: iPhone 14 (iPhone14,x)\n- iOS: 18.x (reported by the user as iOS 18; exact build not captured by the MCP tooling)\n- Swipt: nightly, `0.1.0` build 75 (`serverInfo.version = \"(devel)\"`)\n- Install method: sideloaded with iloader (free Apple ID certificate)\n- Pairing: exported from iloader -> *Manage Pairing File* -> *Export (Not Recommended)*, imported successfully in Swipt\n- Loopback VPN: LocalDevVPN connected; traffic from `10.7.1.1` reaches `10.7.0.1`\n- API enabled: local MCP endpoint reachable at `http://<device-ip>:13881/mcp`\n- Phone unlocked and Swipt in the foreground; app force-quit and relaunched, same result\n\n### Observed behaviour\n\nWorking: MCP `initialize`, `tools/list`, and plain JavaScript (`JSON.stringify({a:1})`).\n\nFailing with the error above: `device.info()`, `device.locked.get()`, `device.foregroundApplication.get()`, `accessibility.snapshot()`.\n\nThe tunnel target uses a fresh dynamic port on every attempt (`10.7.0.1:63986`, `10.7.0.1:64614`, ...), and every attempt is reset.\n\n### Steps to reproduce\n\n1. Sideload Swipt (nightly) on an iPhone 14 running iOS 18 with a free-certificate sideload tool (iloader in this case).\n2. Import the iloader pairing file into Swipt (the import succeeds).\n3. Connect the loopback VPN (LocalDevVPN).\n4. Enable the API (Developer -> API) and note the local MCP URL.\n5. From another host on the same LAN, `POST http://<device-ip>:13881/mcp` with an MCP `initialize` request. This succeeds and returns a session ID.\n6. `POST tools/call` with `{\"name\":\"js\",\"arguments\":{\"code\":\"JSON.stringify(await device.info())\"}}`.\n\n### Expected behaviour\n\n`device.info()` returns the device information (or a pairing/authorization error), and the `CDTunnel` handshake completes.\n\n### Additional context\n\n- The documentation says iOS 17.4-26 is second-tier support without physical-device testing, so this is a concrete data point for that tier.\n- `tunnel.handshake()` sends the `CDTunnel` magic and JSON, then `io.ReadFull` returns EOF or a reset: the peer closes the connection without sending any response bytes.\n- No existing issue mentions `CDTunnel`.\n- The pairing file is the one Swipt's own setup page recommends (iloader \"Export (Not Recommended)\").\n- Locale is zh-Hans-CN. This is not the single-address loopback utun problem from #18; LocalDevVPN is in use here.",
+ "comments": [
+  {
+   "author": "nekohasekai",
+   "assoc": "MEMBER",
+   "date": "2026-11-12",
+   "body": "https://github.com/swipt-automation/swipt/commit/9be2e2e89c124bf93c279ae12d62bbbab505c4e2"
+  },
+  {
+   "author": "nekohasekai",
+   "assoc": "MEMBER",
+   "date": "2026-11-12",
+   "body": "I only just realized that most of the accessibility (AX) services are only available since iOS 26, while earlier iOS versions have only a very basic AX service and the XCTest framework. (I don't have an iOS 17/18 device.)\n\nAlthough AX (including unlock and the `swipt sideload` setup) is almost unusable right now, I will redesign and fix everything.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "gzywd/swipt",
+   "pushed": "2026-12-09",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/workflows/selfbuild.yml",
+    "internal/api/publish.go"
+   ]
+  },
+  {
+   "fork": "zangxuejian/swipt",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "internal/coredevice/debugserver/jit.go"
+   ]
+  },
+  {
+   "fork": "bayard/swipt",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "internal/coredevice/debugserver/jit.go"
+   ]
+  },
+  {
+   "fork": "Mads0924/swipt",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "internal/coredevice/debugserver/jit.go"
+   ]
+  },
+  {
+   "fork": "androidmalin/swipt-location-fix",
+   "pushed": "2026-11-17",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-location-fix.yml",
+    ".github/workflows/build.yml",
+    ".github/workflows/update-skills.yml",
+    "Swipt/Platform/LibSwiptBridge.swift",
+    "Swipt/Platform/Platform.swift",
+    "internal/automation/host.go",
+    "internal/automation/location_activity_test.go",
+    "internal/automation/states.go",
+    "internal/coredevice/instruments/location.go",
+    "internal/device/conn.go",
+    "internal/device/phone_tools.go",
+    "internal/device/phone_tools_test.go",
+    "libswipt/platform.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:54Z"
+}

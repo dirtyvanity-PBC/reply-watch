@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/thelounge/thelounge/issues/5174",
+ "repo": "thelounge/thelounge",
+ "number": 5174,
+ "title": "Adding a feature to allow plugins to recieve incoming messages",
+ "state": "open",
+ "author": "Belgarath-code",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "Type: Feature",
+   "by": "Belgarath-code"
+  }
+ ],
+ "assignees": [],
+ "body": "###  Feature Description\nIn principle my proposal is akin to #4375, but specifically targeted to extending the core to allow a plugin to receive IRC messages, so that they can be checked for a trigger, and automatically responded to.\n\n_Full disclosure: I've discussed some of this change with Claude Code, but with the exception of the files listed in the core changes below, I have written this issue myself._\n\nI know that a [plugin exists already for this](https://github.com/juanjocerero/thelounge-plugin-am), but it reaches into the internals and hooks into `network.irc` and `PublicClient` - it's a brittle implementation.\n\nI want to allow per-user, per-network storage that persists and is deleted with its network, with a supported message hook.\n\n#### Core changes\nThe following files would need to change:\n\nFile | Change | Why\n-- | -- | --\nserver/models/network.ts | Add pluginData: Record<string, unknown> to NetworkConfig and the Network class, defaulting to {} in the constructor. Add \"pluginData\" to the export() field list. | export() decides what goes into the user’s .json. This works the same way as the existing per-network ignoreList.\nserver/client.ts | In networkFromConfig, pass pluginData: args.pluginData ?? {} into new Network(...). | Loads the saved data back when the server starts.\nserver/plugins/packages/events.ts (new) | A small typed registry: on(packageInfo, \"message\", handler) and emitMessage(client, network, chan, msg). It builds a PublicClient for each plugin and wraps every handler in try/catch, logging errors under the plugin’s name. | Keeps the dispatch logic out of message.ts, so a broken plugin can’t break message handling.\nserver/plugins/packages/index.ts | Add Events: { on: events.on.bind(…, packageInfo) } to packageApis. | Exposes the hook to plugins in onServerStart.\nserver/plugins/irc-events/message.ts | After chan.pushMessage(...) (around line 223), call events.emitMessage(client, network, chan, msg). | The one place all four message types pass through, after the ignore list has been applied and the channel resolved.\nserver/plugins/packages/publicClient.ts | Add getUserName(), getNetworkData(networkUuid) and setNetworkData(networkUuid, data). Both data methods are automatically limited to packageInfo.packageName. The setter checks the data is plain JSON and under a size cap, then calls client.save(). | Plugins can only read and write their own block, so no plugin can corrupt another’s data or the user’s own config.\n\nObviously some new tests would be in order as well 😃\n\n#### I have some questions\nShould the core notify plugins with the message only, or could it allow a plugin to change the message content or even surpress the message entirely? Originally i was leaning toward notify only, but I could see myself adding acronym expansions e.g. lol -> \"laugh out loud\", or suppressing messages containing words I don't want to see.\n\nAnother question I have is should this hook in before `pushMessage`, or after? I was thinking after, so that a plugin sees the message exactly as it was stored.\n\nI run thelounge via znc, and I wouldn't want to respond to old messages, so the existing 15-minute rule is a sensible default for the plugin to use so that bouncers replayed message and irc3 chathistory are essentially ignored. Agreed?\n\nDo we need a size cap for plugin settings? Per network? Something like 64kb I thought.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AnabolicsAnonymous/thelounge",
+   "pushed": "2026-12-08",
+   "commits": 39,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "giorgiobrullo/thelounge",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "PUT-Request/thelounge",
+   "pushed": "2026-11-20",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:57Z"
+}

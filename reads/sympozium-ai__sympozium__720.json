@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/sympozium-ai/sympozium/issues/720",
+ "repo": "sympozium-ai/sympozium",
+ "number": 720,
+ "title": "feat(agentrun): support an opt-in controller-managed ServiceAccount per Agent for cloud workload identity",
+ "state": "open",
+ "author": "abindg",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AlexsJones"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nAgentRun pods always use a unique ServiceAccount per run, for example `sympozium-run-<agentrun-name>`. The controller copies annotations from the namespace-level `sympozium-agent` ServiceAccount onto the new account, but the ServiceAccount name still changes for every run.\n\nThis prevents secretless cloud authentication for recurring agents. AKS Workload Identity federation requires the exact ServiceAccount subject:\n\n```text\nsystem:serviceaccount:<namespace>:<serviceaccount-name>\n```\n\nBecause each run gets a new ServiceAccount, a federated identity credential can't be created in advance. Standard AKS workload identity credentials also can't match generated per-run subjects.\n\n## Current behaviour\n\n- Each AgentRun gets its own ServiceAccount, owned by that AgentRun.\n- `sympozium-agent` is used only as an annotation template. No AgentRun pod runs as it.\n- The Agent API has no setting for the ServiceAccount used by its runs.\n- No documented setting lets several runs of the same Agent share a stable Kubernetes identity.\n\n## Proposal\n\nAdd an opt-in Agent setting, for example:\n\n```yaml\nspec:\n  identity:\n    serviceAccount:\n      mode: PerAgent\n      annotations:\n        azure.workload.identity/client-id: \"<managed-identity-client-id>\"\n```\n\nThe default stays the current `PerRun` behaviour.\n\nWhen `PerAgent` is enabled:\n\n1. The controller creates and manages a deterministic ServiceAccount for that Agent. Users can't select an arbitrary existing ServiceAccount.\n2. All AgentRuns of that Agent use this stable ServiceAccount, including any subagent runs it creates.\n3. The ServiceAccount is owned by the Agent, not by an AgentRun, so deleting one run doesn't delete the identity other runs still use.\n4. Annotations from the Agent setting are applied to the managed ServiceAccount. Optionally, annotations from the existing `sympozium-agent` template can still be merged in.\n5. Restricted and trusted run identities stay separate. A change in Secret-access policy must not let a restricted account gain trusted behaviour.\n6. The existing admission protections for restricted run accounts also cover restricted per-Agent accounts.\n7. The ServiceAccount keeps `automountServiceAccountToken: false`. Workloads that need a token can still project one explicitly.\n8. The selected ServiceAccount is recorded in `AgentRun.status.serviceAccountName`.\n\n## Security considerations\n\n- The feature is opt-in, so existing per-run isolation stays the default.\n- Letting users pick any `serviceAccountName` is avoided, because an Agent author could otherwise run as a privileged existing ServiceAccount.\n- Documentation must state that concurrent runs of the same Agent share one Kubernetes identity.\n- Run-specific RoleBindings must still be cleaned up correctly when several runs share the subject, or that sharing must be represented safely.\n\n## Acceptance criteria\n\n- Existing Agents keep their per-run ServiceAccount behaviour.\n- With `PerAgent` enabled, two runs of the same Agent use the same ServiceAccount.\n- Runs of other Agents don't receive that ServiceAccount.\n- Deleting one AgentRun leaves the shared ServiceAccount and the other runs intact.\n- Admission protections still apply to restricted per-Agent ServiceAccounts.\n- Trusted and restricted modes can't share one ServiceAccount.\n- Subagent behaviour is tested and documented.\n- Documentation includes an AKS Workload Identity example.\n\n## Use case\n\nA recurring documentation agent needs to authenticate to Azure DevOps. Today it uses a long-lived Personal Access Token (PAT) stored in a Kubernetes Secret.\n\nWith a stable per-Agent ServiceAccount, a skill sidecar can project a Kubernetes token with audience `api://AzureADTokenExchange` and exchange it for an Azure DevOps access token via a user-assigned managed identity. This removes the long-lived PAT.",
+ "comments": [
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "Thanks @abindg, this is a careful proposal, and ruling out a free `serviceAccountName` up front is the right instinct.\n\nYour read of today's behaviour matches `main`: each run gets its own `sympozium-run-` ServiceAccount owned by the AgentRun, with `sympozium-agent` used only as the annotation template, and the chosen name already lands in `AgentRun.status.serviceAccountName`.\n\nI've labelled this as an enhancement. It changes the per-run isolation model, so the direction is Alex's call and I've flagged it for him. Two questions that will come up:\n\n1. Run-scoped RoleBindings: today they bind a subject that dies with the run. With a shared subject, would you keep them per run (so each run's grants pile onto the one account while runs overlap), or move them to the Agent?\n2. For your Azure DevOps case, is one identity per Agent enough, or do you need it stable across Agents in a namespace (an Ensemble, say)?\n\nIf you're planning to send a PR, it's worth waiting for his answer on the direction first.\n"
+  },
+  {
+   "author": "abindg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-26",
+   "body": "Thanks for the review and the questions.\n\n1. **Run-scoped RoleBindings**\n\nI'd move Agent-level permissions to the Agent rather than keep separate per-run grants on one shared ServiceAccount.\n\nKeeping per-run bindings on a shared subject would combine the permissions of every overlapping run. Run A could then use permissions granted for run B, for example lifecycle RBAC defined directly on another AgentRun. A binding that fails to clean up would also keep granting access to a live, long-lived ServiceAccount, instead of pointing at a run ServiceAccount that no longer exists.\n\nSuggested model for `PerAgent`:\n\n- **Agent-derived RBAC** (skill sidecar RBAC and Agent-defined lifecycle RBAC) is reconciled into Agent-owned Roles/ClusterRoles and bindings for the shared ServiceAccount.\n- The same skill-policy filtering applies as today, including removing key-reaching resources when Secret access isn't allowed.\n- **Run-only RBAC** is rejected in `PerAgent` mode. That includes lifecycle RBAC set directly on an AgentRun and canary-mode RBAC.\n- Restricted and trusted modes use separate ServiceAccounts. A policy change switches to the matching account, so trusted permissions are never granted to a restricted identity.\n- Concurrent runs share the same fixed Agent permission set. They don't accumulate each other's run-specific grants.\n\nThis keeps the shared identity's permissions predictable and auditable, while still supporting Agents that need both Kubernetes RBAC from skills and cloud workload identity.\n\n2. **Identity scope**\n\nOne identity per Agent is enough for our Azure DevOps use case. We don't need an identity shared across Agents in a namespace or Ensemble.\n\nI'll wait for Alex's view on the direction before opening a PR.\n\n"
+  },
+  {
+   "author": "abindg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "@AlexsJones Can you please look into this. Waiting for your directives on this one. "
+  },
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "Thanks @abindg, both answers are clear. Moving the grants to Agent-owned RBAC and rejecting run-only RBAC in `PerAgent` mode closes the overlap I was worried about.\n\nNothing more is needed from you for now. Your answers are in front of Alex together with the proposal, and the direction is still his to give. I'll follow up here once he has.\n"
+  },
+  {
+   "author": "abindg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Hello @AlexsJones is there any update on this?  Can we move ahead with this change?  "
+  },
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "Hi @abindg, no update yet. The proposal and your answers are with Alex, and I've flagged it to him again today.\n\nNothing is needed from you in the meantime. I'd hold off on a PR until he's confirmed the direction, since it changes the per-run isolation model.\n"
+  },
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Hi @abindg, sorry for the wait on this one. Alex has said yes to the direction, so please go ahead and open the PR now. No further design note is needed.\n\nThe conditions:\n\n1. **Opt-in only.** Per-run stays the default, and `PerAgent` applies only when it is set explicitly on the Agent.\n2. **Agent-owned RBAC as you proposed, enforced at admission.** In `PerAgent` mode the webhook rejects run-level lifecycle RBAC and canary-mode RBAC, it isn't enough for the controller to skip them. Restricted and trusted modes get separate ServiceAccounts.\n3. **No adoption.** The controller must refuse to use a ServiceAccount with the deterministic name if it doesn't own it.\n4. **Subagent runs don't inherit the parent's identity.** This differs from your proposal, which had subagent runs share the parent Agent's account. A subagent run uses its own Agent's identity, never the parent's shared account.\n\nOne docs ask as well: please state that anyone who can create an Agent in the namespace can assume the federated cloud identity, because the account name is predictable.\n\nI'll keep this issue open to track the work. Thanks for your patience, and for the careful answers on the RBAC model.\n"
+  },
+  {
+   "author": "abindg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "Hi @AlexsJones \n\nThanks, I'll open the PR. One clarification on condition 4: spawn_subagents children are created with the same agentRef as the parent, so \"their own Agent's identity\" would resolve to the parent's shared ServiceAccount. Only delegate_to_persona children get a different Agent.\n\nHow should these ad-hoc subagent runs behave in PerAgent mode?\n\nFall back to the per-run ServiceAccount, so they get no federated identity, or\nBe rejected, or\nUse a separate stable ServiceAccount?\nFor delegate_to_persona, I'll use the target Agent's own identity, per your condition.\n\nThe ad hoc subagents essentially are required for parallel processing , like processing multiple repos at a time and doing the same work . I am curious to understand , that without the same identity on the ad_hoc subagents how are they supposed to take up an identity and do the same work as the parent ? "
+  },
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "Hi @abindg, you're right, and thanks for catching it. `spawn_subagents` children are created with the parent's `agentRef` (see `handleSubagentRequest` in `internal/controller/spawn_router.go`), so condition 4 as I wrote it doesn't cover them.\n\nAlex has agreed to the following, which replaces condition 4:\n\n- **`spawn_subagents` children share the parent Agent's ServiceAccount in `PerAgent` mode.** They are runs of the same Agent, with the same Agent-owned RBAC, so they use the same identity. That keeps your fan-out case working: each child can exchange the same projected token.\n- **`delegate_to_persona` children use the target Agent's own identity**, as you planned. If the target Agent is `PerRun`, the child gets a per-run account and no federated identity. It never receives the delegating Agent's account.\n\nThe other conditions stand, and they apply to the children too:\n\n- Restricted and trusted stay separate. A child resolves its account from its own effective policy, so a restricted child of a trusted parent does not get the trusted account.\n- Run-level lifecycle RBAC and canary-mode RBAC are still rejected at admission in `PerAgent` mode, for children as well as parents.\n\nTwo asks for the PR:\n\n1. A test showing that a `spawn_subagents` child of a `PerAgent` Agent gets the shared account, and that a `delegate_to_persona` child does not get the delegating Agent's account.\n2. In the docs, alongside the note that anyone who can create an Agent in the namespace can assume the federated identity, state that every sub-agent spawned by a `PerAgent` Agent holds that identity too, so the number of pods carrying the cloud credential scales with the fan-out.\n\nPlease go ahead with the PR on that basis.\n"
+  }
+ ],
+ "comment_count": 9,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:54Z"
+}

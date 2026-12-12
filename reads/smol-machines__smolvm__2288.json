@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/smol-machines/smolvm/issues/2288",
+ "repo": "smol-machines/smolvm",
+ "number": 2288,
+ "title": "macOS: confine the VMM process (Seatbelt), as Linux does with seccomp/Landlock/per-VM uid",
+ "state": "open",
+ "author": "pedi",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "BinSquare"
+  }
+ ],
+ "assignees": [],
+ "body": "On Linux the VMM is confined (seccomp, Landlock, a per-VM uid). On macOS `_boot-vm` runs as the invoking user with no sandbox, so any VMM bug reachable from the guest (virtio-fs, net, blk, vsock) yields that user's account — files, keychain items readable by `security`, and other VMMs' environments (credential values live there; `KERN_PROCARGS2` reads them across same-uid processes).\n\nWe confined each VMM with a per-VM Seatbelt profile and no smolvm change: `SMOLVM_BOOT_BINARY` points to a wrapper that execs `sandbox-exec -f <vm>.sb smolvm-bin _boot-vm …`. With `(deny default)` plus system libs, the VM's own data dir, its mounts, a few sysctls and unix sockets in the VM dir, everything we use works: boot, exec, virtio-fs rw/ro (incl. owner xattrs), pause/resume, TSI networking, starting via `serve`. Cost: about +30 ms to start, +40 ms to resume.\n\nTwo things we learned: Hypervisor.framework needs no Seatbelt rule (the entitlement survives the exec); and `(deny default)` alone still lets one VMM read another's argv and environment — it needs `(deny process-info* (target others))`.\n\nNot covered: GPU, `--allow-host`, branch.\n\nWould you take this upstream — as a documented wrapper, or as an in-process `sandbox_init` in `_boot-vm`? We can share the profile and the test scripts.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:52Z"
+}

@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/sobelow/sobelow/issues/88",
+ "repo": "sobelow/sobelow",
+ "number": 88,
+ "title": "Trace LiveView handle_params/3 URL parameters to existing sinks",
+ "state": "open",
+ "author": "houllette",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "houllette"
+  }
+ ],
+ "assignees": [],
+ "body": "Phoenix LiveView calls `handle_params(params, uri, socket)` after mount and on live patches. Its first argument contains URL parameters. Sobelow already traces request data from controller actions and LiveView `handle_event/3` payloads. Extend that analysis so a reviewer can follow a URL parameter from `handle_params/3` through a project helper to an existing traversal finding. [Phoenix callback documentation](https://hexdocs.pm/phoenix_live_view/Phoenix.LiveView.html#c:handle_params/3) · [Sobelow’s current input modeling](https://github.com/sobelow/sobelow/blob/e1b5b89aeec1450c29b5530e3cbe9938dec4d395/lib/sobelow/parse/flow/eval.ex#L34-L48)\n\n### Shared Phoenix fixture\n\nBuild on #87 with a small, routable LiveView. In one fixture variant, the callback passes a URL field to a helper that reads a file. In the other, it calls the same helper with a server-selected path and uses the URL field elsewhere. Both variants reach the callback and the read. Only the first carries URL input into the file path.\n\nKeep the fixture self-contained so VulnCheck can compile it and check callback reachability, and Sobelow can scan its source and check argument flow. This would give both projects a concrete example to compare. [VulnCheck’s Phoenix callback model](https://github.com/Voskan/vulncheck/blob/v1.0.2/lib/vulncheck/entrypoints/behaviours.ex#L44-L57)\n\n### Acceptance criteria\n\n- Recognize `handle_params/3` on a LiveView. Track the selected field of the params argument, including when destructured in the function head. A same-named function on an ordinary module should produce no LiveView trace.\n- In the URL-derived case, SARIF `codeFlows` and verbose text identify the callback parameter, helper and file-path use. In the server-selected case, assert that the read has no trace from the URL field.\n- Compare the finding count, locations, confidence and skip fingerprints before and after enabling the new source. The improvement should add evidence to existing findings.\n\nRelated work in #81 explores authorization checks for record and PubSub topic selection. This ticket covers source tracking for an existing finding.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Jump-App/sobelow",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:53Z"
+}

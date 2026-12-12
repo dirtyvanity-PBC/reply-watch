@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/stripe/stripe-python/issues/2012",
+ "repo": "stripe/stripe-python",
+ "number": 2012,
+ "title": "Remove Claude Code hints or allow disabling them",
+ "state": "open",
+ "author": "Uninen",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "future",
+   "by": "mark-kogan-stripe"
+  },
+  {
+   "name": "feature-request",
+   "by": "Uninen"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nOur logs are full of strings like `<claude-code-hint v=\"1\" type=\"plugin\" value=\"stripe@claude-plugins-official\" />` which apparently (according to Claude) come from the Stripe Python library. This both adds noise to the logs but also breaks tooling that parses it.\n\n### Describe the solution you'd like\n\nEither remove the hints or allow disabling them.\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "mark-kogan-stripe",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi @Uninen! the claude code hints were added intentionally in this PR: https://github.com/stripe/stripe-python/pull/1867\n\nHowever, we can work to add a flag to disable the emission. Have you been able to work around it for the time being?"
+  },
+  {
+   "author": "mark-kogan-stripe",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Was also wondering if you could provide a bit more info. Generally we'd expect these logs to only be emitted inside a claude-created process. Are those the ones you're reading, or do you see these logs outside of claude processes?"
+  },
+  {
+   "author": "Uninen",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "These leak from claude processes when driven via pi, for example. The workaround for the time being is to uninstall the plugin."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "triventech01-tech/stripe-python",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "portfolio_examples/secure_checkout.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:54Z"
+}

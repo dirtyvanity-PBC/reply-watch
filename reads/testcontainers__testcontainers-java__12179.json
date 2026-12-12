@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/testcontainers/testcontainers-java/issues/12179",
+ "repo": "testcontainers/testcontainers-java",
+ "number": 12179,
+ "title": "[Feature]: TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX should be respected in Dockerfile when using ImageFromDockerfile",
+ "state": "open",
+ "author": "jtnord",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "type/feature",
+   "by": "kiview"
+  }
+ ],
+ "assignees": [],
+ "body": "### Module\n\nCore\n\n### Testcontainers version\n\n2.0.5\n\n### Using the latest Testcontainers version?\n\nYes\n\n### Host OS\n\nWindows\n\n### Host Arch\n\nx86-64\n\n### Docker version\n\n```shell\nClient:\n Version:           29.9.2\n API version:       1.56\n Go version:        go1.26.10\n Git commit:        a82e528\n Built:             Tue Oct 20 19:44:07 2026\n OS/Arch:           windows/amd64\n Context:           desktop-linux\n\nServer: Docker Desktop 4.97.0 (244584)\n Engine:\n  Version:          29.9.2\n  API version:      1.56 (minimum version 1.40)\n  Go version:       go1.26.10\n  Git commit:       0367cbe\n  Built:            Tue Oct 20 18:45:02 2026\n  OS/Arch:          linux/amd64\n  Experimental:     false\n containerd:\n  Version:          v2.4.2\n  GitCommit:        b7a25261e029d68978bbf290df0a62fc819b3c51\n runc:\n  Version:          1.5.2\n  GitCommit:        v1.5.2-0-g29dd3dc2\n docker-init:\n  Version:          0.19.0\n  GitCommit:        de40ad0\n```\n\n### What happened?\n\nusing the following code\n\n```java\nnew GenericContainer<>(\n             new ImageFromDockerfile(\"localhost/testcontainers/sshd-base\", true).\n                  withFileFromClasspath(\".\", \"/docker/simpleImage\").\n                  withTarget(target)).\n                 withExposedPorts(22);\n```\n\nand a dockerfile like\n\n```\nFROM ubuntu:22.04 AS base\n\n# install SSHD\nRUN apt update -y && \\\n    apt install -y \\\n        openssh-server \\\n        locales \\\n        ucommon-utils \\\n        coreutils\n\n# Create an SSH user\nRUN useradd -rm -d /home/foo -s /bin/bash -g root -G sudo -u 1000 foo\n# Set the SSH user's password (replace \"password\" with your desired password)\nRUN echo 'foo:beer' | chpasswd\n\n# force X25519 which is not FIPS compliant\nRUN echo \"KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org\" >> /etc/ssh/sshd_config\n\nRUN echo 'HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256,ecdsa-sha2-nistp256' >> /etc/ssh/sshd_config\n\n\n# Allow SSH access\nRUN mkdir /var/run/sshd\n\nUSER foo\n\nCOPY --from=eclipse-temurin:17.0.4.1_1-jdk /opt/java/openjdk /usr/java/latest\n# Expose the SSH port\nEXPOSE 22\n\nCOPY rsa2048.pub.ssh rsa2048.pub.ssh\nRUN mkdir /home/foo/.ssh/\nRUN cat rsa2048.pub.ssh >> /home/foo/.ssh/authorized_keys\n\nUSER root\n\n# Start SSH server on container startup\nCMD [\"/usr/sbin/sshd\", \"-D\"]\n\nFROM base AS ed25519\n#RUN echo 'HostKeyAlgorithms ssh-ed25519' >> /etc/ssh/sshd_config\nRUN sed -i 's/HostKeyAlgorithms.*/HostKeyAlgorithms ssh-ed25519/g' /etc/ssh/sshd_config\n\nFROM base AS fips\nRUN sed -i 's/KexAlgorithms.*/KexAlgorithms diffie-hellman-group14-sha256,diffie-hellman-group-exchange-sha256/g' /etc/ssh/sshd_config\n```\n\nWhen used with `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=proxy.docker.xxx.com/`\n\nit is expected that test containers overrides the `FROM` in the dockerfiles so that images are downloaded from the defined override location\n\ne.g. \n`FROM ubuntu:22.04 AS base` -> `FROM proxy.docker.xxx.com/ubuntu:22.04 AS base`\n\nsubsquent `FROM base` as that is multisage reference should remain unchanged\n\nHowever things remain unchanged and the ubuntu image is pulled from dockerhub.\n\n### Relevant log output\n\n```shell\nINFO: Found Docker environment with local Npipe socket (npipe:////./pipe/docker_engine)\nNov 19, 2026 6:29:24 PM org.testcontainers.DockerClientFactory client\nINFO: Docker host IP address is 192.168.176.1\nNov 19, 2026 6:29:24 PM org.testcontainers.DockerClientFactory client\nINFO: Connected to docker:\n  Server Version: 29.9.2\n  API Version: 1.56\n  Operating System: Docker Desktop\n  Total Memory: 31882 MB\n  Labels:\n    com.docker.desktop.address=npipe://\\\\.\\pipe\\docker_cli\nNov 19, 2026 6:29:24 PM org.testcontainers.images.PullPolicy defaultPolicy\nINFO: Image pull policy will be performed by: DefaultPullPolicy()\nNov 19, 2026 6:29:24 PM org.testcontainers.utility.ImageNameSubstitutor instance\nINFO: Image name substitution will be performed by: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor')\nNov 19, 2026 6:29:24 PM org.testcontainers.utility.ImageNameSubstitutor$LogWrappedImageNameSubstitutor apply\nINFO: Using proxy.docker.xxx.com/testcontainers/ryuk:0.14.0 as a substitute image for testcontainers/ryuk:0.14.0 (using image substitutor: DefaultImageNameSubstitutor (composite of 'ConfigurationFileImageNameSubstitutor' and 'PrefixingImageNameSubstitutor'))\nNov 19, 2026 6:29:24 PM org.testcontainers.containers.GenericContainer tryStart\nINFO: Creating container for image: proxy.docker.xxx.com/testcontainers/ryuk:0.14.0\nNov 19, 2026 6:29:24 PM org.testcontainers.containers.GenericContainer tryStart\nINFO: Container proxy.docker.xxx.com/testcontainers/ryuk:0.14.0 is starting: 4565e6b6e1e883c29c7f04489c0dba8daad32098d8e14894a7ee6929b2c60736\nNov 19, 2026 6:29:24 PM org.testcontainers.containers.GenericContainer tryStart\nINFO: Container proxy.docker.xxx.com/testcontainers/ryuk:0.14.0 started in PT0.5269617S\nNov 19, 2026 6:29:24 PM org.testcontainers.utility.RyukResourceReaper init\nINFO: Ryuk started - will monitor and terminate Testcontainers containers on JVM exit\nNov 19, 2026 6:29:24 PM org.testcontainers.DockerClientFactory client\nINFO: Checking the system...\nNov 19, 2026 6:29:24 PM org.testcontainers.DockerClientFactory check\nINFO: ?? Docker server version should be at least 1.6.0\nNov 19, 2026 6:29:24 PM org.testcontainers.images.builder.ImageFromDockerfile resolve\nINFO: Transferred 0 bytes to Docker daemon\nNov 19, 2026 6:29:24 PM org.testcontainers.containers.GenericContainer tryStart\nINFO: Creating container for image: localhost/testcontainers/sshd-base:latest\nNov 19, 2026 6:29:24 PM org.testcontainers.utility.RegistryAuthLocator runCredentialProvider\nINFO: Credential helper/store (docker-credential-desktop) does not have credentials for localhost\nNov 19, 2026 6:29:24 PM org.testcontainers.containers.GenericContainer tryStart\nINFO: Container localhost/testcontainers/sshd-base:latest is starting: f71c87b66355121882b46e79de405239338b6c75880ba9b30c180c7a24ad13b4\nNov 19, 2026 6:29:25 PM org.testcontainers.containers.GenericContainer tryStart\nINFO: Container localhost/testcontainers/sshd-base:latest started in PT0.4725188S\n```\n\n### Additional Information\n\n_No response_",
+ "comments": [
+  {
+   "author": "Bembaby",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "Hi, I'd like to take this on if it's available. I'd start with a minimal reproduction and tests that preserve multi-stage aliases. Before I start, should the prefix apply to external `FROM` and `COPY --from` images, or is keeping the Dockerfile unchanged intentional here?"
+  },
+  {
+   "author": "kiview",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "> it is expected that test containers overrides the FROM in the dockerfiles so that images are downloaded from the defined override location\n\nThis is not expected from an implementation side, so I would consider this a feature request, not a bug. Hence, I'm also unsure what's the best way to implement it, since we potentially wouldn't even parse the Dockerfile in that example."
+  },
+  {
+   "author": "Bembaby",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "Thanks for clarifying. That makes sense. I'll hold off on implementation until there's an agreed approach for Dockerfile substitution."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "Bembaby"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mgupt1802/testcontainers-java",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "modules/clickhouse/src/main/java/org/testcontainers/clickhouse/ClickHouseR2DBCDatabaseContainer.java",
+    "modules/jdbc/src/main/java/org/testcontainers/containers/JdbcDatabaseContainer.java",
+    "modules/mariadb/src/main/java/org/testcontainers/containers/MariaDBR2DBCDatabaseContainer.java",
+    "modules/mysql/src/main/java/org/testcontainers/containers/MySQLR2DBCDatabaseContainer.java",
+    "modules/postgresql/src/main/java/org/testcontainers/containers/PostgreSQLR2DBCDatabaseContainer.java",
+    "modules/r2dbc/src/main/java/org/testcontainers/r2dbc/R2DBCDatabaseContainer.java"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:56Z"
+}

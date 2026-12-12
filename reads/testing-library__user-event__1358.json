@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/testing-library/user-event/issues/1358",
+ "repo": "testing-library/user-event",
+ "number": 1358,
+ "title": "InputScheme for user event setup",
+ "state": "open",
+ "author": "snowystinger",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "snowystinger"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem description\n\nBrowser native controls sometimes behave differently across operating systems. We need a way for users to specify which behaviour they need as the events may arrive in different orders and extra keystrokes may be needed. I'm sure other uses will arise down the line.\n\n### Suggested solution\n\nFrom previous maintainers:\n\nI think we should not hard-code but implement those combinations as plugins to the [event/behavior](https://github.com/testing-library/user-event/tree/main/src/event/behavior) and then let the user supply the plugin per setup().\n```\nimport userEvent, { InputScheme } from `@testing-library/user-event`\n\n// Could also extend it and supply your own\nconst user = userEvent.setup({inputScheme: InputScheme.MacOSX})\n```\n\nWe'll probably need to make a preference of one OS over the others since we can't make this required without a breaking change. My preference would be MacOSX since that is what I personally develop on and I'm the maintainer at the moment.\n\n### Additional context\n\nPrevious discussions and use cases:\nhttps://github.com/testing-library/user-event/issues/924\nhttps://github.com/testing-library/user-event/pull/1357",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/testing-library/user-event/pull/1357",
+   "title": "feat: support ArrowUp and ArrowDown on single-select dropdowns",
+   "state": "open",
+   "author": "sviat-barbutsa",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:56Z"
+}

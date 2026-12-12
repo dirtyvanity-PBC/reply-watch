@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/sobelow/sobelow/issues/87",
+ "repo": "sobelow/sobelow",
+ "number": 87,
+ "title": "Add an independently labeled corpus for source-to-sink traces",
+ "state": "open",
+ "author": "houllette",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "houllette"
+  }
+ ],
+ "assignees": [],
+ "body": "Sobelow already tests individual traces and snapshots scanner output. A snapshot can tell us that a report changed. To judge whether the change improved the analysis, we also need fixture labels written from the application code. VulnCheck uses separate expected reports and manually reviewed labels for this purpose. [VulnCheck validation](https://github.com/Voskan/vulncheck/blob/v1.0.2/docs/VALIDATION.md#two-independent-checks)\n\n### First cases\n\nStart with an existing supported path. A controller passes a request field through a helper to the path argument of a file read. In the paired case the same helper and read run, but the path comes from server configuration and the request field is used elsewhere. Both cases exercise the same calls. Only the first has a request-to-path flow. The existing [project flow tests](https://github.com/sobelow/sobelow/blob/e1b5b89aeec1450c29b5530e3cbe9938dec4d395/test/e2e/project_flow_test.exs) are a starting point.\n\n### Acceptance criteria\n\n- Record the expected finding and the expected trace separately for each case. Identify the input, the sink argument and the reason the input can or cannot reach it. Write those labels by inspecting the fixture.\n- Run the fixtures through the existing end-to-end harness in CI. Make a failure identify which case lost a finding, lost a valid trace, or attributed a sink argument to the wrong input.\n- Keep output and fingerprint compatibility checks alongside these assertions. Reviewers should be able to see which expectation changed even when the total finding count stays the same.\n\nThe first planned extension is the shared Phoenix LiveView fixture in #88.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Jump-App/sobelow",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:52Z"
+}

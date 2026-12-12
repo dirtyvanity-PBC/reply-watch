@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/spring-projects/spring-boot/issues/52924",
+ "repo": "spring-projects/spring-boot",
+ "number": 52924,
+ "title": "Allow configuring an unlimited VirtualThreadPool on Jetty when virtual threads are enabled",
+ "state": "open",
+ "author": "aukevanleeuwen",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "wilkinsona"
+  },
+  {
+   "name": "status: pending-design-work",
+   "by": "wilkinsona"
+  }
+ ],
+ "assignees": [],
+ "body": "With `spring.threads.virtual.enabled=true`, `JettyVirtualThreadsWebServerFactoryCustomizer` creates a `VirtualThreadPool` limited to `server.jetty.threads.max`. If the property is 0 or less, it falls back to `new VirtualThreadPool()`, which Jetty also limits to 200 ([source](https://github.com/spring-projects/spring-boot/blob/v4.2.0/module/spring-boot-jetty/src/main/java/org/springframework/boot/jetty/autoconfigure/JettyVirtualThreadsWebServerFactoryCustomizer.java#L64)). So the pool always has a limit, but Jetty supports `new VirtualThreadPool(0)` to mean \"no limit\".\n\nIs there a reason why Spring Boot has an opinion on not being able to pass `0`? We happen to need the unlimited pool. I currently implemented it in my own `WebServerFactoryCustomizer`, it's not a big deal, but I was surprised that I couldn't configure this myself.\n\n**Proposal:** let a non-positive `server.jetty.threads.max` (or only `-1`, if changing the meaning of 0 is a concern) create `new VirtualThreadPool(0)` when virtual threads are enabled.\n\nSpring Boot 4.2.0, Jetty 12.1.15, Java 25.\n",
+ "comments": [
+  {
+   "author": "wilkinsona",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "A slight complication here is that `server.jetty.threads.max` is used for both `QueuedThreadPool` and `VirtualThreadPool`. Any difference in how it's applied to the two different pools would have to be described in the property's description. Furthermore, Jetty 12.1.5 [clarified](https://github.com/jetty/jetty.project/commit/316912acad00952adabd5f8497a41b048d728f6b) that `VirtualThreadPool` isn't really a pool of threads and the limit is to the number of concurrent tasks not the number of virtual threads.\n\nI'm leaning towards ignoring `server.jetty.threads.max` when virtual threads are in use and introducing a separate property for the max concurrent tasks when using virtual threads. We'll need to think a bit about problems that may cause when upgrading."
+  },
+  {
+   "author": "aukevanleeuwen",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "@wilkinsona the reason for being able to configure it is here btw: https://github.com/jetty/jetty.project/issues/16219. I first wanted to post this as an issue on Spring Boot, but later on could reproduce on plain Jetty as well, so I filed it there and only filed this smaller issue here. \n\nI don't have any response on that side yet; if you have close contact with them by any chance you can poke them :-) "
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "xiaomage-chengy/spring-boot",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "buildpack/spring-boot-buildpack-platform/src/test/resources/org/springframework/boot/buildpack/platform/docker/configuration/with-default-context/contexts/tls/ea1b2003cc8155cb8af43960c89a4c1e28777d6fd848ff3422cf375329c2626d/docker/cert.pem",
+    "buildpack/spring-boot-buildpack-platform/src/test/resources/org/springframework/boot/buildpack/platform/docker/configuration/with-default-context/contexts/tls/ea1b2003cc8155cb8af43960c89a4c1e28777d6fd848ff3422cf375329c2626d/docker/key.pem",
+    "core/spring-boot/src/main/java/org/springframework/boot/SpringApplication.java",
+    "core/spring-boot/src/main/java/org/springframework/boot/context/event/EventPublishingRunListener.java",
+    "学习指南/cursor_spring_boot_source_learning_guid.md",
+    "学习指南/cursor_spring_framework_learning_guide.md",
+    "学习指南/study.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:53Z"
+}
