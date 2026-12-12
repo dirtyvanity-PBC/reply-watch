@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/pymc-labs/pymc-marketing/issues/3354",
+ "repo": "pymc-labs/pymc-marketing",
+ "number": 3354,
+ "title": "Sensitivity sweeps and the budget optimizer hold a random variable on a spend path at its posterior draws",
+ "state": "open",
+ "author": "juanitorduz",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-13",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "juanitorduz"
+  },
+  {
+   "name": "MMM",
+   "by": "juanitorduz"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happens\n\n#3353 refuses incrementality when a random variable or a frozen deterministic sits on a path from spend to the linear predictor: an evaluation conditioned on the posterior holds it at its draws whatever spend is, so the path through it is left out.\nThe sensitivity sweeps and the budget optimizer condition on the posterior the same way, through `extract_response_distribution`, and have no such check.\n\nA `mu_effect` that writes a mediator as a structural equation with noise, `demand ~ Normal(f(spend), sigma)`, and adds `beta * demand + gamma * spend` to the mean (the two-route effect of #3351):\n\n| Call | Result |\n|---|---|\n| `mmm.sensitivity.run_sweep(var_input=\"channel_data\", sweep_values=[0.0, 1.0], var_names=\"latent_effect_contribution\")`, move in the contribution from no spend to actual spend (median) | 21.93, which is `gamma * spend` alone; with the path through `demand`, `(beta + gamma) * spend` is 48.68 |\n| The graph the budget optimizer differentiates for `latent_effect_contribution`, with an effect that reads spend only through `demand` | does not read `channel_data` at all |\n\nNumbers from one run on a model fitted with prior draws standing in for the posterior; the mechanism does not depend on the fit.\nNo error and no warning in the sweep; the optimizer warns only when the response does not depend on the budgets at all.\n\n## Proposal\n\nReuse the check #3353 adds.\n`pymc_marketing.pytensor_utils.blocked_between(model, source, targets, frozen_deterministics)` lists the random variables and frozen deterministics between a source and a set of targets.\n\n- `SensitivityAnalysis.run_sweep`: refuse when `blocked_between` finds something between `var_input` and `var_names`, naming it, as incrementality does.\n- `BudgetOptimizer`: the same between `channel_data` and the response variable and every custom constraint's graph, once, when the objective is built.\n\nThe message can follow the one in `spend_reach.refuse_blocked_spend_paths`: write the mediator as a deterministic of spend plus noise that does not depend on spend, and list a date-indexed noise term in `frozen_deterministics`.\n\n## Context\n\nFound while fixing #3351; listed as not covered in #3353.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [
+  {
+   "author": "leninworld",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-21",
+   "body": "I'd like to work on this. Could you assign it to me?\n\nPlan, reusing `pytensor_utils.blocked_between` from #3353:\n\n- `SensitivityAnalysis.run_sweep` refuses (`NotImplementedError`) before reading the posterior when a random variable,\n  observed variable or frozen deterministic sits between `var_input` and `var_names`, and names the blocking nodes.\n- `BudgetOptimizer` refuses when the objective's graph, or any custom constraint's graph, reaches a blocked node from\n  `channel_data`. Each constructed graph is checked once, including constraints that don't go through\n  `extract_response_distribution`.\n- One shared message helper, so incrementality, sweeps and the optimizer describe blocked nodes and the remedy the\n  same way. The existing incrementality message text stays unchanged.\n- Regression tests that fail on current main, plus a control where the mediator is a deterministic of spend with\n  frozen noise.\n\nOne question: `spend_vars` and `optimizable_vars` are also decision inputs and look like they have the same problem.\nShould this cover them too, or keep it to `channel_data` as the issue says? I'll keep to `channel_data` unless you\nsay otherwise.\n\nI'll also keep an eye on #3396 and #3402, since they touch nearby code.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pymc-labs/pymc-marketing/pull/3353",
+   "title": "Refuse incrementality when the posterior holds a spend path fixed",
+   "state": "closed",
+   "author": "juanitorduz",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "leninworld"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

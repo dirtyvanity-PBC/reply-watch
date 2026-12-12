@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/pymc-devs/pytensor/issues/2677",
+ "repo": "pymc-devs/pytensor",
+ "number": 2677,
+ "title": "scan_checkpoints: argument-handling bugs and tests that cannot fail",
+ "state": "open",
+ "author": "jessegrabowski",
+ "assoc": "MEMBER",
+ "created": "2026-11-16",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jessegrabowski"
+  },
+  {
+   "name": "tests",
+   "by": "jessegrabowski"
+  },
+  {
+   "name": "scan",
+   "by": "jessegrabowski"
+  }
+ ],
+ "assignees": [],
+ "body": "- [ ] `scan_checkpoints` raises `TypeError` when `non_sequences` is empty\n- [ ] `scan_checkpoints` ignores `until` and returns wrong values\n- [ ] `scan_checkpoints` fails when `None` precedes a recurrent state in `outputs_info`\n- [ ] `scan_checkpoints` replaces entries of the caller's `sequences` list\n- [ ] `test_checkpoints.py` compares values that underflow to about 1e-64\n- [ ] `TestScanCheckpoint` never builds its `return_updates=False` graph\n\n<details><summary>reproducers</summary>\n\n`non_sequences` empty:\n\n```python\nimport pytensor.tensor as pt\nfrom pytensor.scan import scan_checkpoints\n\nx0 = pt.vector(\"x0\")\nA = pt.matrix(\"A\")\n\nscan_checkpoints(\n    lambda x: pt.tanh(A @ x),\n    outputs_info=[x0],\n    n_steps=10,\n    save_every_N=3,\n    return_updates=False,\n)\n# TypeError: <lambda>() takes 1 positional argument but 2 were given\n```\n\n`until` ignored:\n\n```python\nimport pytensor.tensor as pt\nfrom pytensor.scan import scan, scan_checkpoints, until\n\nx0 = pt.scalar(\"x0\")\nA = pt.scalar(\"A\")\n\n\ndef step(x, A):\n    return x * A, until(x * A > 50)\n\n\nkwargs = dict(outputs_info=[x0], non_sequences=[A], n_steps=20, return_updates=False)\nreference = scan(step, **kwargs)\ncheckpointed = scan_checkpoints(step, save_every_N=4, **kwargs)\n\nprint(reference.eval({x0: 1.0, A: 2.0}))  # [ 2.  4.  8. 16. 32. 64.]\nprint(checkpointed.eval({x0: 1.0, A: 2.0}))  # [ 16.  64. 128. 256. 512.]\n```\n\n`None` before a recurrent state:\n\n```python\nimport pytensor.tensor as pt\nfrom pytensor.scan import scan_checkpoints\n\nx0 = pt.vector(\"x0\")\nA = pt.matrix(\"A\")\n\n\ndef step(x, A):\n    x_new = pt.tanh(A @ x)\n    return x_new.sum(), x_new\n\n\nscan_checkpoints(\n    step,\n    outputs_info=[None, x0],\n    non_sequences=[A],\n    n_steps=10,\n    save_every_N=3,\n    return_updates=False,\n)\n# ValueError: The initial state ... has 2 dimension(s), while the corresponding\n# variable in the result of the inner function of scan (`fn`) has 0 dimension(s)\n```\n\nCaller's `sequences` list modified:\n\n```python\nimport pytensor.tensor as pt\nfrom pytensor.scan import scan_checkpoints\n\ns = pt.vector(\"s\")\nx0 = pt.scalar(\"x0\")\nA = pt.scalar(\"A\")\nsequences = [s]\n\nscan_checkpoints(\n    lambda s_t, x, A: x * A + s_t,\n    sequences=sequences,\n    outputs_info=[x0],\n    non_sequences=[A],\n    save_every_N=3,\n    return_updates=False,\n)\nprint(sequences[0] is s)  # False\nprint(sequences[0])  # Join{axis=0}.0\n```\n\nUnderflowing test values (`test_forward_pass` evaluates `A**k / k!` with `A = range(10)` and `k = 101`):\n\n```python\nimport math\n\nimport numpy as np\n\nvalues = np.array([a**101 / math.factorial(101) for a in range(10)], dtype=float)\nprint(values.max())  # 2.536e-64\nprint(np.allclose(values, np.zeros_like(values)))  # True\n```\n\n`return_updates` parametrization: pytest passes the test method as the second argument of `setup_method`, so `return_updates` there is always a truthy bound method.\n\nhttps://github.com/pymc-devs/pytensor/blob/0c8dbe6f346ad472e6f9cb0f3e594416030d6346/tests/scan/test_checkpoints.py#L12-L14\n\n</details>\n",
+ "comments": [
+  {
+   "author": "jessegrabowski",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "Checkpoints came up in Copenhagen in the context of ODE solvers, and @ricardoV94 mentioned that our scan checkpointing was broken anyway. I gave it a try and collected these bugs. I don't know if they're even worth fixing, but now they're documented."
+  },
+  {
+   "author": "aaronanish-t",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "Hey @jessegrabowski! I'd be happy to pick this one up if you think it's worth fixing.\n\nI ran your reproducers on main (60448bb) and yep, all four show up just like you described:\n- empty `non_sequences` throws a `TypeError`\n- `None` first throws a `ValueError`\n- `until` gives `[16, 64, 128, 256, 512]` instead of `[2, 4, 8, 16, 32, 64]`\n- my `sequences` list got swapped out too\n\nAnd the current checkpoint tests all pass, so that lines up with what you said about them.\n\nI'm thinking I'd fix the tests first so they can actually catch stuff, then knock out the four bugs one by one, each with its own test. Would you rather get it all in one PR, or one per bug? Also, for `until`, do you want `scan_checkpoints` to actually support it, or should it just throw a clear error for now?\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/pymc-devs/pytensor/pull/2787",
+   "title": "Fix scan_checkpoints argument handling and its tests",
+   "state": "closed",
+   "author": "kunalchandra18",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/pymc-devs/pytensor/pull/2788",
+   "title": "Fix scan_checkpoints argument handling and its tests",
+   "state": "open",
+   "author": "kunalchandra18",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

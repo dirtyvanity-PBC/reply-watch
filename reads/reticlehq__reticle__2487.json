@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/reticlehq/reticle/issues/2487",
+ "repo": "reticlehq/reticle",
+ "number": 2487,
+ "title": "feat(core): let an element query take a source file without a line",
+ "state": "open",
+ "author": "divshekhar",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "divshekhar"
+  },
+  {
+   "name": "agent-reported",
+   "by": "divshekhar"
+  },
+  {
+   "name": "area/core",
+   "by": "divshekhar"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happens\n\nAn element query `source` needs an object with `file` and `line`. A string path fails with `Expected object`. An object with only `file` fails with `line: Required`. Agents report two failed calls to learn the shape. A file alone is often enough to pin an element to one component.\n\n## Expected\n\n`source: { file }` matches every element stamped from that file. The tool grammar line shows the shape of `source`.\n\n## Where\n\n- `core/src/wire/types.ts:70-74`: `source` is `{ file, line, column? }`, strict, and `line` is required.\n\n## Suggested fix\n\n1. Make `line` optional in the query schema. When it is absent, match on the file only.\n2. Accept a `\"file:line\"` string and parse it into the object, as `reticle_look` element results print it.\n3. Show the shape in the grammar line of `reticle_assert`.\n\n## How to test\n\n1. Write a failing test: an element query with `source: { file: 'src/App.tsx' }` finds the elements stamped from that file.\n2. Test that `source: 'src/App.tsx:12'` parses to `{ file, line: 12 }`.\n",
+ "comments": [
+  {
+   "author": "Riyanshverma",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-26",
+   "body": "@divshekhar I would like to work on this issue can you assign it to me??"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "Riyanshverma"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:42Z"
+}

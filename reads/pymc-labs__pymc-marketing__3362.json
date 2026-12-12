@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/pymc-labs/pymc-marketing/issues/3362",
+ "repo": "pymc-labs/pymc-marketing",
+ "number": 3362,
+ "title": "Incrementality: a windowed total includes a window artefact when an accounted term remembers another series",
+ "state": "open",
+ "author": "juanitorduz",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "juanitorduz"
+  },
+  {
+   "name": "MMM",
+   "by": "juanitorduz"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`Incrementality.compute_incremental_contribution` evaluates each period on a window of dates and differences the accounted terms against a baseline evaluated on the full date axis. If an accounted term reads another date-indexed series through more history than the window carries, the term takes a different value on the window than on the full axis with spend unchanged, and that difference is returned as part of the effect of spend. Nothing warns.\n\nThe default totals are affected. #3363, the pull request for the path estimands of #2830, refuses the same situation for `paths=\"direct\"`, `paths=\"mediated\"` and for mediator movement, and leaves totals as they are, so this is the part that remains.\n\n## Reproduction\n\nOn `main` at `ab0659d4`, from the repository root, as a test file that uses the fixtures of `tests/mmm/conftest.py`:\n\n```python\nimport numpy as np\nimport pymc.dims as pmd\n\nfrom pymc_marketing.mmm.additive_effect import IncrementalitySpec\nfrom tests.mmm.conftest import (\n    FunnelEffect,\n    _build_funnel_mmm,\n    _funnel_effect,\n    _media_transformation,\n)\n\n\nclass MemoryFunnelEffect(FunnelEffect):\n    \"\"\"The funnel term plus a 12-date adstock of another series, ``lf_budget``.\"\"\"\n\n    def create_effect(self, mmm):\n        funnel = super().create_effect(mmm)\n        memory = _media_transformation(\"memory\", (), 12)\n        return pmd.Deterministic(\n            f\"{self.prefix}_total_contribution\",\n            funnel + memory(mmm.model[\"lf_budget\"], dim=\"date\"),\n        )\n\n    @property\n    def contribution_var_name(self) -> str:\n        return f\"{self.prefix}_total_contribution\"\n\n\nclass FullAxisMemoryFunnelEffect(MemoryFunnelEffect):\n    \"\"\"The same effect, evaluated on the full date axis.\"\"\"\n\n    def incrementality_spec(self) -> IncrementalitySpec:\n        return IncrementalitySpec(evaluation_mode=\"full\")\n\n\ndef test_a_windowed_total_differs_from_the_full_axis_one(funnel_mmm_data):\n    windowed = _build_funnel_mmm(\n        funnel_mmm_data, link=\"identity\", effects=[_funnel_effect(MemoryFunnelEffect)]\n    )\n    full = _build_funnel_mmm(\n        funnel_mmm_data,\n        link=\"identity\",\n        effects=[_funnel_effect(FullAxisMemoryFunnelEffect)],\n    )\n    # Same data, same seed, same draws: the models differ in the declaration only.\n    for name in windowed.idata.posterior.data_vars:\n        np.testing.assert_array_equal(\n            windowed.idata.posterior[name].values, full.idata.posterior[name].values\n        )\n\n    on_windows = windowed.incrementality.compute_incremental_contribution(\n        frequency=\"monthly\"\n    )\n    on_full_axis = full.incrementality.compute_incremental_contribution(\n        frequency=\"monthly\"\n    )\n\n    gap = (np.abs(on_windows - on_full_axis) / np.abs(on_full_axis)).max(\n        (\"chain\", \"draw\")\n    )\n    print(gap.to_series().unstack(\"channel\").round(3).to_string())\n    assert float(gap.max()) < 1e-6\n```\n\nThe assertion fails. Worst relative gap per period and channel, over the draws:\n\n```text\nchannel     channel_1  channel_2\ndate\n2023-01-31      0.000      0.000\n2023-02-28      0.000      0.000\n2023-03-31      0.059      0.034\n2023-04-30      0.052      0.033\n2023-05-31      0.040      0.024\n2023-06-30      0.188      0.053\n```\n\nThe first two months agree because their windows start at the first fitted date, where the window and the full axis carry the same history. `frequency=\"all_time\"` agrees for the same reason.\n\n## Why it happens\n\nThe window of a period is sized for the reach of spend, which the probe measures: the model's `l_max` plus what the effect adds. The term here also reads `lf_budget` through a 12-date adstock. On a window that starts later than the first fitted date, that adstock sees less history than on the full axis, so the term is smaller on the window whether or not spend moved. The increment is the windowed counterfactual minus the full-axis baseline, so the shortfall lands in the increment.\n\nThe probe does not see it. It perturbs spend on one date and compares full-axis evaluations with each other, and the term's other input is the same on both sides.\n\nA term that reduces over `date`, such as a control centred on its own mean inside the graph, does the same thing if it is accounted.\n\n## What could fix it\n\n#3363 already has the pieces, for path requests. It appends one row per period that holds actual spend on the period's window, and compares the accounted terms on that row with the full-axis baseline. If they differ it raises and names the term and `evaluation_mode=\"full\"`, which is the declaration that makes the reference model above correct.\n\nDoing the same for totals means one more evaluated row per period for every model with a channel-dependent effect, and a `ValueError` where a number is returned today. That is a change in cost and in behavior for existing users, so it is its own decision. Two cheaper variants: run the comparison once per call on the widest window only, or warn before raising for a release.\n\nModels without a channel-dependent `mu_effect` are not affected. `channel_contribution` reads spend alone.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pymc-labs/pymc-marketing/pull/3363",
+   "title": "Add direct and mediated path estimands, mediator movement and induced-spend ROAS to incrementality",
+   "state": "closed",
+   "author": "juanitorduz",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

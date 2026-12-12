@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/reticlehq/reticle/issues/2488",
+ "repo": "reticlehq/reticle",
+ "number": 2488,
+ "title": "feat(engine): a check that proves a field arrived redacted",
+ "state": "open",
+ "author": "divshekhar",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "divshekhar"
+  },
+  {
+   "name": "agent-reported",
+   "by": "divshekhar"
+  },
+  {
+   "name": "area/core",
+   "by": "divshekhar"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happens\n\nA privacy test expects a sensitive field in a signal payload to be redacted. The observed payload shows `REDACTED`, but the check ends `unknown`. No predicate can say \"this field is present and redacted\" without reading or comparing the original value.\n\n## Expected\n\nA predicate, for example `{ kind: \"signal\", name, redacted: [\"email\"] }`, passes when each named field is present and redacted, and fails when a named field carries a plain value.\n\n## Where\n\n- `core/src/verdict/predicate.ts:729`: the signal predicate schema.\n- `engine/src/question/predicate/`: #2445 made a text property over redacted text `unknown`; nothing proves redaction itself.\n\n## Suggested fix\n\nAdd an optional `redacted: string[]` of field paths to the signal predicate. Evaluate it on the payload as observed: pass when each path holds the redaction marker, fail when a path holds any other value, `unknown` when a path is absent.\n\n## How to test\n\n1. Write failing tests: payload `{ email: '[REDACTED]' }` passes `redacted: ['email']`; payload `{ email: 'a@b.c' }` fails; a missing field is `unknown`.\n",
+ "comments": [
+  {
+   "author": "Riyanshverma",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-26",
+   "body": "@divshekhar I would like to work on this issue can you assign it to me??"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "Riyanshverma"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:42Z"
+}

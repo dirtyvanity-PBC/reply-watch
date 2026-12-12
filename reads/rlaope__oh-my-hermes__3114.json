@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/rlaope/oh-my-hermes/issues/3114",
+ "repo": "rlaope/oh-my-hermes",
+ "number": 3114,
+ "title": "[Benchmark]: Tracking: contributor measurements per vendor model (paid APIs and GPUs we don't have)",
+ "state": "open",
+ "author": "rlaope",
+ "assoc": "OWNER",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "rlaope"
+  },
+  {
+   "name": "area/quality",
+   "by": "rlaope"
+  },
+  {
+   "name": "needs-evidence",
+   "by": "rlaope"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nOMH ships high-effort calibration blocks for many model families, but `benchmarks/live-model-tools/v1` has live measurements for only a handful of models (GPT-6 Astra, GPT-6.1 Sol/Terra, Claude Sonnet 5.5, DeepSeek Flash, Codestral, and older K3/GLM 5.2 ultrafast runs). Everything else is written from vendor docs and unmeasured. The maintainer can run Claude and GPT on subscriptions and has a few specific GPUs (B300, RTX PRO 6000, GB10); the rest needs contributors with their own API access or hardware.\n\n## Complete user goal\n\nEvery model OMH calibrates or commonly sees has at least one dated, reproducible baseline-vs-optimized pair on the pinned evaluation corpus, so each calibration block is kept, revised or removed on evidence.\n\n## How to help\n\nPick any one issue below, comment that you're taking it, and follow its Commands / Success criteria. Each is independent; one PR per issue is fine. Costs in each issue are rough OpenRouter list-price estimates read 2026-11-22.\n\n\n### A. Calibrated family, never measured (paid API)\n\n- [ ] #3078 Google gemini-4-argon: measure the `gemini` calibration (baseline vs optimized)\n- [ ] #3079 xAI grok-build-0.1: measure the `grok` calibration (baseline vs optimized)\n- [ ] #3080 Moonshot AI kimi-k3.1-pro: measure the `kimi` calibration (baseline vs optimized)\n- [ ] #3081 Z.ai glm-5.3: measure the `glm` calibration (baseline vs optimized)\n- [ ] #3082 Alibaba qwen4-max: measure the `qwen4-max` calibration (baseline vs optimized)\n- [ ] #3083 Alibaba qwen3-coder: measure the `qwen` calibration (baseline vs optimized)\n- [ ] #3084 DeepSeek deepseek-v4-pro-0813: measure the `deepseek` calibration (baseline vs optimized)\n- [ ] #3085 Mistral mistral-large-4-0: measure the `mistral` calibration (baseline vs optimized)\n- [ ] #3086 Meta llama-4-maverick: measure the `llama` calibration (baseline vs optimized)\n- [ ] #3087 Upstage solar-pro4: measure the `solar` calibration (baseline vs optimized)\n\n### B. Generic fallback: does it need its own block? (paid API)\n\n- [ ] #3088 Mistral devstral-2512: baseline under the generic block, and does it need its own?\n- [ ] #3089 MiniMax minimax-m3: baseline under the generic block, and does it need its own?\n- [ ] #3090 Cohere command-a-plus: baseline under the generic block, and does it need its own?\n- [ ] #3091 Amazon nova-premier-v1: baseline under the generic block, and does it need its own?\n- [ ] #3092 Xiaomi mimo-v2.6-pro: baseline under the generic block, and does it need its own?\n- [ ] #3093 StepFun step-5-preview: baseline under the generic block, and does it need its own?\n- [ ] #3094 Tencent hy4: baseline under the generic block, and does it need its own?\n- [ ] #3095 ByteDance Seed seed-2-1-turbo: baseline under the generic block, and does it need its own?\n- [ ] #3096 NVIDIA nemotron-3.5-super-vl: baseline under the generic block, and does it need its own?\n- [ ] #3097 Meta muse-spark-1.3: baseline under the generic block, and does it need its own?\n- [ ] #3098 Thinking Machines inkling: baseline under the generic block, and does it need its own?\n- [ ] #3099 Sakana AI fugu-max: baseline under the generic block, and does it need its own?\n- [ ] #3100 Google gemini-4-carbon: baseline under the generic block, and does it need its own?\n\n### C. Self-hosted open weights / other hardware (contributor GPU)\n\n- [ ] #3101 self-hosted Qwen3-Coder-480B-A35B-Instruct on your GPUs vs the vendor API\n- [ ] #3102 self-hosted GLM-5.3 on your GPUs vs the vendor API\n- [ ] #3103 self-hosted DeepSeek-V4.1-Flash on your GPUs vs the vendor API\n- [ ] #3104 self-hosted Kimi-K3.1-Pro on your GPUs vs the vendor API\n- [ ] #3105 self-hosted Llama-4-Scout-17B-16E-Instruct on your GPUs vs the vendor API\n- [ ] #3106 self-hosted Devstral-2-123B-Instruct-2512 on your GPUs vs the vendor API\n- [ ] #3107 self-hosted MiniMax-M3.1-Flash on your GPUs vs the vendor API\n- [ ] #3108 OMH tool loop on AMD MI300X (ROCm)\n- [ ] #3109 OMH tool loop on Apple Silicon (MLX or llama.cpp)\n- [ ] #3110 OMH tool loop on consumer RTX 4090 / 5090, 4-bit quant\n\n### D. Same model, different host (paid API)\n\n- [ ] #3111 qwen3-coder on different hosts: same model, same corpus\n- [ ] #3112 llama-4-maverick on different hosts: same model, same corpus\n- [ ] #3113 glm-5.3 on different hosts: same model, same corpus\n\nRelated: #1056 (mistral/llama/codestral/solar, the A-group children for those families), #1327 (trait-provoking corpus), #1333 (Hermes vs Hermes+OMH on merged PRs).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/rlaope/oh-my-hermes/pull/3115",
+   "title": "fix(#3114): [Benchmark]: Tracking: contributor measurements per vendor model (paid",
+   "state": "closed",
+   "author": "onlykushalll",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/rlaope/oh-my-hermes/pull/3116",
+   "title": "fix(#3113): [Benchmark]: glm-5.3 on different hosts: same model, same corpus",
+   "state": "closed",
+   "author": "onlykushalll",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:42Z"
+}

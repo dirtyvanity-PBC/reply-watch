@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/rlaope/oh-my-hermes/issues/3111",
+ "repo": "rlaope/oh-my-hermes",
+ "number": 3111,
+ "title": "[Benchmark]: qwen3-coder on different hosts: same model, same corpus",
+ "state": "open",
+ "author": "rlaope",
+ "assoc": "OWNER",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "rlaope"
+  },
+  {
+   "name": "area/quality",
+   "by": "rlaope"
+  },
+  {
+   "name": "needs-evidence",
+   "by": "rlaope"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nDoes the same model's tool-call fidelity differ by host? OMH treats a model id as one thing, but the same weights served by different hosts can differ in tool-call parsing, context limits, reasoning passthrough and quantization. We have no data on how much that matters for the OMH unit loop.\n\n## Complete user goal\n\nThe optimized condition (and baseline if budget allows) for `qwen/qwen3-coder` on the same pinned 30-instance corpus, once per host: OpenRouter (pin `provider.order`), Together, Fireworks.\n\n## Intended surfaces\n\n- `benchmarks/live-model-tools/v1/README.md` (one dated section, one row per host)\n\n## Commands\n\n```bash\npython benchmarks/live-model-tools/v1/bench.py doctor\npython benchmarks/live-model-tools/v1/bench.py corpus --verify\n\n# one paid smoke call first\npython benchmarks/live-model-tools/v1/bench.py smoke \\\n  --harness hermes_current_session \\\n  --extra-model \"id=qwen/qwen3-coder,provider=<host-route>,effort=high,family=qwen\" \\\n  --model qwen/qwen3-coder --condition optimized --allow-paid-live --max-paid-calls 1\n\n# the pair: same pinned 30 instances, baseline then optimized\nfor c in baseline optimized; do\n  python benchmarks/live-model-tools/v1/bench.py run \\\n    --harness hermes_current_session \\\n    --extra-model \"id=qwen/qwen3-coder,provider=<host-route>,effort=high,family=qwen\" \\\n    --model qwen/qwen3-coder --split evaluation --condition $c \\\n    --allow-paid-live --max-paid-calls 30 --output runs/qwen3-coder-$c.jsonl\ndone\n\npython benchmarks/live-model-tools/v1/analyze.py \\\n  --baseline runs/qwen3-coder-baseline.jsonl \\\n  --optimized runs/qwen3-coder-optimized.jsonl \\\n  --output runs/qwen3-coder-analysis.json\n```\n\n`provider=` is whatever your Hermes profile calls the route (OpenRouter, the vendor's own API, or a local custom provider via `--current-session-provider`).\n\nRepeat the run block once per host (a separate Hermes provider per host, or OpenRouter with `provider.order` pinned and fallbacks off). Record which host actually served each call if the route can fall back.\n\n## Success criteria\n\n- Same corpus digest across hosts; 30/30 records each.\n- Per-host pass count, total tokens, wall seconds, and tool-call error count.\n- Host-side quantization or context limit noted where the host documents it.\n\n## How to report\n\nOpen a PR (or comment here with a link) that adds:\n\n1. A dated section under **Latest measured status** in `benchmarks/live-model-tools/v1/README.md`, in the shape of the existing ones: model id as served, provider/route, harness, corpus digest, per-condition pass count and total tokens, per-template pass counts, and the `analyze.py` McNemar result.\n2. The run records the harness wrote (metadata-only).\n3. If the model has no arm yet, its line in `benchmarks/live-model-tools/v1/manifest.json` (`--extra-model \"id=...,provider=...,effort=high,family=...\"` is enough for the run itself).\n\nName the arm, the corpus and the selection rule next to every number (AGENTS.md, \"Reporting Our Own Numbers\").\n\n## Boundaries and risks\n\n- This is a paid run on **your** credential and budget. OMH never runs it for you; nothing in `src/` makes the call.\n- Before a `hermes_current_session` run, set a turn cap in every profile it uses (`hermes -p <profile> config set agent.max_turns 120`) and watch tokens, not only paid calls (see the README's Commands section).\n- Commit only the metadata-only records and the `analyze.py` output. No prompts, transcripts, keys or raw stdout.\n- A result that ties is a valid result: it is the \"not worse\" gate of `docs/MODEL-ONBOARDING.md` §8, and it gets recorded the same way as a win or a loss.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:42Z"
+}
