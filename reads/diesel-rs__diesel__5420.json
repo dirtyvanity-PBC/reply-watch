@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/diesel-rs/diesel/issues/5420",
+ "repo": "diesel-rs/diesel",
+ "number": 5420,
+ "title": "Aggregate functions are accepted as arguments of aggregate functions (`max(count(id))`)",
+ "state": "open",
+ "author": "weiznich",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "weiznich"
+  }
+ ],
+ "assignees": [],
+ "body": "### Rust Version\n\n1.100.0\n\n### Diesel Version\n\n2.4.0 (master, 6f16b7c)\n\n### Diesel Features\n\nsqlite\n\n### Database Version\n\nSQLite 3.46.1 (system libsqlite3)\n\n### Operating System Version\n\nDebian GNU/Linux 13 (trixie) x86_64\n\n### What happened?\n\n`max(count(id))` compiles, because `#[aggregate]` functions don't put any bound on their arguments. The same applies to aggregates in `group_by()`, in `aggregate_filter`/`aggregate_order` and in join `ON` clauses. Every backend rejects the SQL.\n\n### What did you expect to happen?\n\nA compile error for an aggregate nested in an aggregate.\n\n### Additional details\n\nSave as `diesel/tests/nested_aggregate.rs` and run `cargo test -p diesel --no-default-features --features sqlite --test nested_aggregate`. The test fails with `misuse of aggregate function count()`.\n\n> [!NOTE]\n> This issue was found and written with the help of an LLM (Claude). The reproducer was run against the versions listed above.\n\nReferences: F-063\n\n<details>\n<summary>Possible fix (LLM-generated, not verified, check carefully before using it)</summary>\n\nThe `ValidGrouping` impl that `#[aggregate]` generates (`generate_tokens_for_aggregate_functions` in [`diesel_derives/src/sql_function.rs:1009`](https://github.com/diesel-rs/diesel/blob/6f16b7c5fd82733eaedd3e4c5e88a9efb3926de0/diesel_derives/src/sql_function.rs#L1009), impl at [`:1024-1028`](https://github.com/diesel-rs/diesel/blob/6f16b7c5fd82733eaedd3e4c5e88a9efb3926de0/diesel_derives/src/sql_function.rs#L1024-L1028)) sets `IsAggregate = Yes` without looking at the arguments. A where clause there that requires every argument expression to be `diesel::expression::NonAggregate` rejects `max(count(id))`. Window calls keep working, because the windowed `AggregateExpression` impl ([`diesel/src/expression/functions/aggregate_expressions.rs:88`](https://github.com/diesel-rs/diesel/blob/6f16b7c5fd82733eaedd3e4c5e88a9efb3926de0/diesel/src/expression/functions/aggregate_expressions.rs#L88)) uses `Fn::ArgTypes`, and `sum(count(x)) OVER ()` is valid SQL. The other places from this report need a similar `NonAggregate` bound: the expression in `GroupByDsl` ([`diesel/src/query_builder/select_statement/dsl_impls.rs:461`](https://github.com/diesel-rs/diesel/blob/6f16b7c5fd82733eaedd3e4c5e88a9efb3926de0/diesel/src/query_builder/select_statement/dsl_impls.rs#L461)), the `aggregate_filter`/`aggregate_order` arguments and the join `ON` predicate. Code that compiles today stops compiling, so this is a breaking change.\n\n</details>\n\n### Steps to reproduce\n\n```rust\nuse diesel::dsl::{count, max};\nuse diesel::prelude::*;\n\ntable! { nested_agg_users (id) { id -> Integer, } }\n\n#[test]\nfn nested_aggregate_is_accepted() {\n    let conn = &mut SqliteConnection::establish(\":memory:\").unwrap();\n    diesel::sql_query(\"CREATE TABLE nested_agg_users (id INTEGER PRIMARY KEY)\")\n        .execute(conn)\n        .unwrap();\n\n    let r = nested_agg_users::table\n        .select(max(count(nested_agg_users::id)))\n        .load::<Option<i64>>(conn);\n    // fails: DatabaseError(Unknown, \"misuse of aggregate function count()\")\n    assert!(r.is_ok(), \"{r:?}\");\n}\n```\n\n### Compile time error\n\n_No response_\n\n### Checklist\n\n- [x] I have already looked over the [issue tracker](https://github.com/diesel-rs/diesel/issues) and the [discussion forum](https://github.com/diesel-rs/diesel/discussions) for similar possible closed issues.\n- [x] This issue can be reproduced on Rust's stable channel. (Please submit the issue in the Rust issue tracker instead if that's not the case)\n- [x] This issue can be reproduced without requiring a third party crate\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}

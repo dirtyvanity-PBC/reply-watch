@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/cert-manager/cert-manager/issues/9664",
+ "repo": "cert-manager/cert-manager",
+ "number": 9664,
+ "title": "Feature request: DNS01 `noop` solver for ACME servers that manage DNS01 records themselves",
+ "state": "open",
+ "author": "Gmanos1",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "cert-manager-prow[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nSome ACME servers handle the DNS01 challenge record themselves. A common\nexample is an ACME proxy (for example Ultimate CA Manager): cert-manager\ntalks ACME to the proxy, and the proxy creates the `_acme-challenge` TXT\nrecord, validates the domain and talks to the upstream CA.\n\ncert-manager has no way to express \"do nothing for DNS01\". Every DNS01\nsolver must create a TXT record, and the challenge controller always\ncalls `Present`, `Check` and `CleanUp`:\n\n- `waitInsteadOfSelfCheck: 0s` skips the self check, but `Present` and\n  `CleanUp` still call a DNS provider. Without a working provider the\n  challenge stays in `pending` with `DNS update failed`.\n- A webhook solver that does nothing works, but users must build, deploy\n  and maintain an extra API service (APIService registration, TLS, RBAC)\n  only to do nothing.\n- Today users work around it with a fake provider, for example `acmeDNS`\n  pointed at a stub HTTP server. This is fragile and confusing.\n\nThere is also an operational trap: if the dummy provider is unreachable,\nthe challenge finalizer cannot run `CleanUp`, so the challenge stays in\n`Terminating` and blocks every other challenge for the same DNS name\n(the scheduler never runs two challenges for the same name and type).\n\n**Describe the solution you'd like**\nA new DNS01 provider with no configuration:\n\n```yaml\nsolvers:\n- dns01:\n    noop: {}\n```\n\nWith `noop`, cert-manager does not create or delete any DNS records and\ndoes not run the DNS01 propagation self check. The challenge is accepted\nwith the ACME server immediately after it is presented. The ACME server\nis responsible for the record. Domain validation still happens on the\nACME server, so this does not weaken any security control: the\ncert-manager self check is only a readiness check.\n\nThis is not a new third-party DNS integration. It is a core behaviour\n(the absence of an integration), so it cannot be provided by a webhook\nwithout running a dummy service.\n\n**Describe alternatives you've considered**\n- `waitInsteadOfSelfCheck: 0s` + a real or dummy provider (see above).\n- A no-op webhook solver (extra component to run and secure).\n- A solver-level flag (for example `skipPresent: true`) instead of a\n  provider. A provider is simpler: it reuses the existing\n  \"exactly one provider\" validation and the field is self-describing.\n\n**Additional context**\nI have a working implementation on top of master (API field, validation,\nsolver, generated code and CRDs, unit tests). I can open a PR if the\nmaintainers agree with the approach. The name `noop` is open for\ndiscussion (for example `external`).\n\nHow I tested it:\n\n- kind + Pebble with `PEBBLE_VA_ALWAYS_VALID=1` (Pebble then behaves\n  like an ACME proxy that does the validation itself):\n  - ClusterIssuer with `noop`, Certificate for `example.com` and\n    `*.example.com`: Ready in about 2 seconds. The controller logs show\n    no DNS lookup and no propagation wait.\n  - Namespaced Issuer and re-issue after deleting the Secret: Ready.\n  - `noop` together with another provider, `cnameStrategy` or\n    `nameservers`: rejected by the webhook.\n- On-premises RKE2 cluster with a real ACME proxy (Ultimate CA Manager)\n  in front of a private CA:\n  - The same change backported to v1.21.3 has issued a production\n    wildcard certificate.\n  - The master-based build issued a test certificate through the proxy.\n    The `Presented` event says that the noop solver did not create a DNS\n    record, and the challenge was removed without problems after the\n    order completed.\n  - Before the change, the same setup needed a dummy `acmeDNS` provider\n    (stub HTTP server).\n\n\n**Environment details (remove if not applicable)**:\n- Kubernetes version: v1.34.8 (RKE2); also tested on kind (Kubernetes v1.37.0)\n- Cloud-provider/provisioner: on-premises (RKE2)\n- cert-manager version: v1.21.0 with the dummy `acmeDNS` workaround; implementation tested as a v1.21.3 backport and on master (v1.22.0-alpha.0)\n- Install method: helm\n\n/kind feature",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

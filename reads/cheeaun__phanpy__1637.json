@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/cheeaun/phanpy/issues/1637",
+ "repo": "cheeaun/phanpy",
+ "number": 1637,
+ "title": "Client-side link previews for posts without a server card (e.g. GoToSocial)",
+ "state": "open",
+ "author": "devcarlosmolero",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "devcarlosmolero"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem I have\n\nOn GoToSocial, posts with links render as bare text links. GoToSocial doesn't fetch link metadata server-side, so `status.card` is always `null` and Phanpy has nothing to show. On Mastodon the same post would get a preview card with image, title and description.\n\nNative clients like Tusky work around this by fetching the page's Open Graph metadata themselves. Phanpy can't do that directly: as a browser app, CORS blocks it from reading arbitrary pages.\n\n### Solution I'd like\n\nThis is just how I would approach it, feel free to challenge it.\n\nAn opt-in client-side fallback, following the same pattern as `PHANPY_IMG_ALT_API_URL`:\n\n- New optional env var, e.g. `PHANPY_LINK_PREVIEW_API_URL`, pointing to a small self-hosted service that takes a URL and returns `{ title, description, image }` from its OG/meta tags. Unset → feature doesn't exist (no change for phanpy.social unless you want it).\n- When set, a setting appears (off by default) to enable it, with a note that link URLs are sent to that service.\n- Only kicks in when the server provided no card and the post contains an external link (not mentions/hashtags/post links). Mastodon users are unaffected.\n- Fetched lazily when the post enters the viewport, cached in memory, fails silently.\n- The result is mapped to the existing card shape and rendered by the existing card component, so it looks and behaves exactly like server-provided cards.\n\nI'm happy to implement this, including a minimal reference service (e.g. a small Cloudflare Worker), if this direction works for you.\n\n### Alternatives considered\n\n- Fetching directly from the browser: blocked by CORS for nearly all sites.\n- Public CORS proxies: unreliable and a privacy problem, not something to depend on.\n- Waiting for server-side support: GoToSocial has chosen not to fetch link metadata, so this won't come from the server.\n\n### Other\n\n1. Would you accept this at all, given the extra service dependency and the privacy trade-off?\n2. Should the reference proxy live in this repo or a separate one (like img-alt-api)?",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

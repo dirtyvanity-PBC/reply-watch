@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/cucumber/gherkin/issues/750",
+ "repo": "cucumber/gherkin",
+ "number": 750,
+ "title": "Perl release is broken",
+ "state": "open",
+ "author": "mpkorstanje",
+ "assoc": "MEMBER",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": ":bug: bug",
+   "by": "mpkorstanje"
+  }
+ ],
+ "assignees": [],
+ "body": "### 👓 What did you see?\n\nRelease https://github.com/cucumber/gherkin/actions/runs/43342479121/job/131613852723 fails with\n\n```\nRun filename=$(dzil build | tail -2 | head -1 | sed 's/.*writing archive to \\(.*\\)/\\1/')\n  Can't locate Cpanel/JSON/XS.pm in @INC (you may need to install the Cpanel::JSON::XS module) (@INC entries checked: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/x86_64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at helper-scripts/build_languages.pl line 8.\n  BEGIN failed--compilation aborted at helper-scripts/build_languages.pl line 8.\n  [Run::BeforeBuild] command exited with status 2 (512) at inline delegation in Dist::Zilla::Plugin::Run::BeforeBuild for logger->log_fatal (attribute declared in /usr/local/share/perl/5.40.1/Dist/Zilla/Role/Plugin.pm at line 61) line 18.\n  Error: Process completed with exit code 2.\n```\n\n\n### 📚 Any additional context?\n\nI'm guessing that https://github.com/cucumber/action-publish-cpan is not installing all required Perl system dependencies. And I'm guessing that the GitHub actions runner images have had an update that no longer include these.",
+ "comments": [
+  {
+   "author": "mpkorstanje",
+   "assoc": "MEMBER",
+   "date": "2026-11-13",
+   "body": "@ehuelsmann do you have time to look into this?"
+  },
+  {
+   "author": "ehuelsmann",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "Yes. Looking at it."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}

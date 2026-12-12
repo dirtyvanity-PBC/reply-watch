@@ -1,0 +1,118 @@
+{
+ "url": "https://github.com/clipy-recorder/clipy/issues/17",
+ "repo": "clipy-recorder/clipy",
+ "number": 17,
+ "title": "[N03] CLIPY_TRANSCRIBE_BASE_URL silently turns a saved Deepgram or local setting into OpenAI-compatible",
+ "state": "open",
+ "author": "satendra-2004",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-24",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "satendra-2004"
+  },
+  {
+   "name": "hiring-task",
+   "by": "satendra-2004"
+  },
+  {
+   "name": "tier: medium",
+   "by": "satendra-2004"
+  },
+  {
+   "name": "needs: any-os",
+   "by": "satendra-2004"
+  },
+  {
+   "name": "area: config",
+   "by": "satendra-2004"
+  }
+ ],
+ "assignees": [],
+ "body": "**Task N03** · tier: medium\n\n### Files it touches\n- `packages/config/src/index.ts (resolveTranscription)`\n- `packages/config/test/config.test.ts`\n\n### Done when\nWith `CLIPY_TRANSCRIBE=deepgram` in the env, setting `CLIPY_TRANSCRIBE_BASE_URL` throws a ConfigError. But when `deepgram` (or `local`, `assemblyai`, …) comes from the saved file, the same env var silently switches to `openai-compatible` and sends the saved model name (`nova-3`, `multilingual`) to the new URL. Make the check use the effective kind, or document and test the intended behaviour if switching is wanted. Agree the behaviour in the issue first.\n\n### How we check it\nSaved `{transcription:{kind:\"deepgram\",apiKey:\"k\",model:\"nova-3\"}}` plus `CLIPY_TRANSCRIBE_BASE_URL=http://localhost:8000/v1` no longer returns `{kind:\"openai-compatible\", model:\"nova-3\"}`; the key never appears in any message.\n\n### Evidence\nReproduced on main: loadConfig returns {kind:'openai-compatible', baseUrl:'http://localhost:8000/v1', apiKey:'', model:'nova-3'}.\n\n**Needs:** Any OS with Node 20.19+ (CI uses 24), pnpm and ffmpeg\n**Shows:** TypeScript, config design, tests\n\nPart of the hiring programme. Work in your fork and submit the link through the form; open a pull request here only when invited.",
+ "comments": [
+  {
+   "author": "agrahari23",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "assign\n"
+  },
+  {
+   "author": "MrLajawab19",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-29",
+   "body": "I'd like to take this.\n\nMy plan: make the CLIPY_TRANSCRIBE_BASE_URL check in resolveTranscription use the effective kind (CLIPY_TRANSCRIBE if set, otherwise the saved kind), so a saved deepgram, assemblyai, local or other non-OpenAI-compatible kind throws a ConfigError, the same as the env-only case does today. A saved or env openai-compatible kind will still accept the override. The API key will not appear in any error message, and I'll add tests for each combination.\n\nIf you'd rather have switching to openai-compatible be intentional, tell me and I'll document and test that behaviour instead.\n\nMy fork: https://github.com/MrLajawab19/clipy"
+  },
+  {
+   "author": "Sreehitha7",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-29",
+   "body": "Hi! I'd like to take up this issue as part of the contribution task.\n\nI've investigated the configuration handling, implemented a fix, and added regression tests for saved Deepgram and local providers. I've also verified the tests and typecheck successfully.\n\nI've attached a screenshot of the test results for reference and pushed my changes to my fork.\n\nThank you!"
+  },
+  {
+   "author": "Khushal-Narsaria",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "Checked on current `main` (after #527): a saved `{\"transcription\":{\"kind\":\"deepgram\",\"apiKey\":\"…\",\"model\":\"nova-3\"}}` plus `CLIPY_TRANSCRIBE_BASE_URL=http://localhost:8000/v1` now throws\n\n```\nConfigError: CLIPY_TRANSCRIBE_BASE_URL only applies to OpenAI-compatible transcription, not deepgram.\n```\n\nand the key does not appear in the message. That is this task's \"How we check it\", so it looks done; #56 and #593 target the same change.\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/clipy-recorder/clipy/pull/56",
+   "title": "fix(config): validate effective transcription provider for base URL",
+   "state": "closed",
+   "author": "agrahari23",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/ayushanand27/clipy/pull/18",
+   "title": "fix(config): check CLIPY_TRANSCRIBE_BASE_URL against the effective kind",
+   "state": "open",
+   "author": "ayushanand27",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/ayushanand27/clipy/pull/44",
+   "title": "fix(config): refuse a transcription key or model without CLIPY_TRANSCRIBE",
+   "state": "closed",
+   "author": "ayushanand27",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/clipy-recorder/clipy/pull/527",
+   "title": "fix(config): check CLIPY_TRANSCRIBE_BASE_URL against the effective transcription kind",
+   "state": "closed",
+   "author": "MrLajawab19",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/clipy-recorder/clipy/pull/593",
+   "title": "fix(config): validate effective transcription provider for base URL",
+   "state": "closed",
+   "author": "Sreehitha7",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/clipy-recorder/clipy/pull/607",
+   "title": "fix(config): don't send local model name to a transcription server",
+   "state": "open",
+   "author": "ojas-gambheera-9",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "MrLajawab19",
+  "Sreehitha7"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:32Z"
+}

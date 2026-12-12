@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/dosbox-staging/dosbox-staging/issues/5171",
+ "repo": "dosbox-staging/dosbox-staging",
+ "number": 5171,
+ "title": "Make CD-ROM image parsing more lenient",
+ "state": "open",
+ "author": "johnnovak",
+ "assoc": "MEMBER",
+ "created": "2026-11-15",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "johnnovak"
+  }
+ ],
+ "assignees": [],
+ "body": "### Which DOSBox Staging version are you using?\n\nLatest dev build\n\n### What operating system are you using?\n\nmacOS\n\n### Relevant operating system details\n\n_No response_\n\n### Are you running DOSBox Staging on a native OS?\n\n- [x] I am running Staging on a native OS\n\n### Are you able to trigger the issue with our official DOSBox Staging release?\n\n- [x] I am running an official Staging binary, NOT a release installed by my operating system's package manager, or a version repackaged by an external team.\n\n### Relevant hardware info\n\n_No response_\n\n### Have you checked that no other similar issue already exists?\n\n- [x] I have searched and have not found similar issues.\n\n### A clear and concise description of what the issue is\n\nThe \"Beneath A Steel Sky\" ISO from archive.org trips one of our CD-ROM image validation assertions in debug mode. Probably the image is technically invalid, so the assertion is not wrong, but I think we should rather just log these as warnings and carry on, hoping for the best. I assume many \"technically invalid\" CD-ROM images found in the wild can be used fine to install & run the game, just like this one.\n \n\n### Steps to reproduce the behaviour\n\n1. Download the ISO from the archive.org link, put it into `drives/d` so it's auto-mounted. \n2. Start Staging (debug build).\n3. Observe an assertion being tripped:\n\n<img width=\"1241\" height=\"98\" alt=\"image\" src=\"https://github.com/user-attachments/assets/6afcad67-33aa-4017-b97f-098d8baaa34d\" />\n\nIn release mode, we go past it and you can install the game just fine:\n\n<img width=\"1013\" height=\"195\" alt=\"image\" src=\"https://github.com/user-attachments/assets/eeb3844b-fed2-4047-80ed-cd4b80f60267\" />\n\n\n### Download URL of affected game or software\n\nhttps://archive.org/details/Beneath_a_Steel_Sky_1995_Virgin\n\n### Your configuration\n\n```ini\nDefault config\n```\n\n### Provide a log\n\n```text\n\n```\n\n### Code of conduct and contributing guidelines\n\n- [x] Yes, I agree.",
+ "comments": [
+  {
+   "author": "weirddan455",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-19",
+   "body": "I can't reproduce this on Linux. Tried both a local build and one from CI.\n\nThere's nothing wrong with this ISO image that I can tell. The `AddTrack` function where both the assert and the log message are originating is only intended for CUE files.\n\nThe logic attempts to parse it as a CUE file first. On my system, this quickly fails here before `AddTrack` is ever called:\n\nhttps://github.com/dosbox-staging/dosbox-staging/blob/3acfdb2699f0d6b3b80fa1f6794f3a1500e62f74/src/dos/cdrom_image.cpp#L1450-L1455\n\nMaybe whatever system you tested this on (you didn't mention what OS) has different behavior of the `getline` function where it's not setting the failbit or something? That would cause the parsing to fail later generating the assert/log message but still failing back to `LoadIsoFile` where it mounts successfully."
+  },
+  {
+   "author": "arnav-joshi",
+   "assoc": "NONE",
+   "date": "2026-11-19",
+   "body": "Hi, I'd like to be assigned to further investigate this on Windows, please"
+  },
+  {
+   "author": "johnnovak",
+   "assoc": "MEMBER",
+   "date": "2026-11-19",
+   "body": "> Maybe whatever system you tested this on (you didn't mention what OS) has different behavior of the `getline` function where it's not setting the failbit or something?\n\nI ran into this on macOS. \n\n> Hi, I'd like to be assigned to further investigate this on Windows, please\n\nSure, but then it might only manifeat on macOS."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}

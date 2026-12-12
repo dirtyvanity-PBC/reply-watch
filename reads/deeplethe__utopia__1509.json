@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/deeplethe/utopia/issues/1509",
+ "repo": "deeplethe/utopia",
+ "number": 1509,
+ "title": "Allow testing LLM configurations from the UI without persisting them to the database",
+ "state": "open",
+ "author": "n4s3r",
+ "assoc": "NONE",
+ "created": "2026-11-15",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "n4s3r"
+  }
+ ],
+ "assignees": [],
+ "body": "### What you are trying to do / 想做成什么事\n\nCurrently, POST /api/v1/workspaces/{id}/settings/test (settings_routes::test in crates/utopia-server/src/api/settings_routes.rs) only tests the models already persisted in llm_settings — it loads them via utopia_store::settings::get and accepts no request body settings_routes.rs:240-246 . The frontend reflects this: api.testSettings sends a bodiless POST api.ts:2753-2759 , and the \"Test connection\" button is disabled whenever the card has unsaved edits (disabled={test.isPending || dirty.chat}), showing \"Unsaved changes. Save this card to test them.\" Settings.tsx:1183-1191 en.ts:1336-1342\n\nThis forces admins to PUT /settings — writing to llm_settings — before they can know whether a configuration works, polluting the table with invalid or trial entries settings.rs:42-56 .\n\nProposal:\n\nBackend: extend settings_routes::test to accept an optional JSON body with the configuration to probe (chat_base_url, chat_model, chat_api_key, chat_reasoning_effort, embed_*, ocr_*, transcribe_*). When present, build the clients (llm_util::chat_client, llm_util::embed_client, Ocr::from_settings, Transcriber::from_settings) from those values instead of the DB row; when absent, keep current behavior. Neither path may write to the database — the existing probes are already read-only settings_routes.rs:255-301 .\n\nFrontend: let the \"Test connection\" button on each SettingsCard send the current form values (even unsaved) and remove the dirty.* disable condition, so results map back to each card as they do today Settings.tsx:1052-1067 .\n\n### What would help / 希望怎样\n\nBenefit: admins can evaluate and compare LLM providers/models directly from the UI, iterating over configurations without leaving junk rows in llm_settings or triggering side effects like the embed_ontology enqueue that put performs on save settings_routes.rs:111-120 .\n\n### What you do today instead / 目前的替代做法\n\n_No response_",
+ "comments": [
+  {
+   "author": "WaylandYang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-25",
+   "body": "Agreed, this fits. One correction: `llm_settings` is a single row per workspace, so saving overwrites rather than accumulating rows. The real cost is that a trial config goes live for running jobs the moment you save (and saving also queues `embed_ontology`).\n\nA PR is welcome: an optional body on `POST …/settings/test` carrying the draft for the one card being tested, merged over the saved row. An empty key field must fall back to the stored key, because the UI never receives stored keys (only `has_*_key`). Probe through the existing `chat_probe_client`/`embed_client`, write nothing, keep the Admin check. In the UI, send `drafts[card]` with the test and stop treating a dirty card as untestable. Please include a test that a draft test leaves `llm_settings` unchanged.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}

@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/delta-io/delta/issues/8353",
+ "repo": "delta-io/delta",
+ "number": 8353,
+ "title": "[Feature Request][Spark] Skip the read-check scan when concurrent replaceWhere writers share a file",
+ "state": "open",
+ "author": "jihoonson",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jihoonson"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature request\n\n#### Which Delta project/connector is this regarding?\n\n- [x] Spark\n- [ ] Standalone\n- [ ] Flink\n- [ ] Kernel\n- [ ] Other (fill in here)\n\n### Overview\n\nThis is a follow-up to https://github.com/delta-io/delta/pull/7359.\n\nSuppose a Delta table events has a `session_id` column. Two jobs overwrite different sessions at the same time:\n\n```python\n  // Writer A\n  newA.write.format(\"delta\").mode(\"overwrite\")\n    .option(\"replaceWhere\", \"session_id = 'AAA'\").save(path)\n\n  // Writer B\n  newB.write.format(\"delta\").mode(\"overwrite\")\n    .option(\"replaceWhere\", \"session_id = 'BBB'\").save(path)\n```\n\nEach `replaceWhere` deletes the table's rows that match its condition and writes the new rows in one transaction. Both writers start from the same table version. Some data files hold rows for both `AAA` and `BBB`. This issue calls these shared files.\n\nThe table has deletion vectors enabled. So each writer marks its deleted rows in a deletion vector instead of rewriting the shared file. With `spark.databricks.delta.rowLevelConcurrency.enabled=true`, Delta can let both writers commit, even though they changed the same files:\n\n1. A commits first.\n2. B tries to commit. Delta compares A's and B's deletion vectors for each shared file. If they mark different rows, Delta can merge them and commit B.\n3. Before merging, Delta runs the read check. During a transaction, Delta records the conditions B used to read the table. The read check asks whether any row A deleted matches one of B's recorded reads. If one does, B read data that A has since changed, and B must fail.\n\nHere, B's only recorded read is its own delete condition, `session_id = 'BBB'`. A deleted only AAA rows. If A had deleted any BBB rows, those same rows would be marked in both deletion vectors, and the comparison in step 2 would already reject B. So the read check can't find anything new.\n\nDelta already skips the read check's scan for this pattern in DELETE and UPDATE, when the operation's only recorded read is its own condition. replaceWhere is recorded as a Write operation, so it doesn't get that shortcut. Instead, the read check:\n\n- reads the shared data files to look for matching deleted rows, or\n- rejects B with `readCheckSkippedUnderCommitLock` if B holds the commit lock. The commit lock keeps two commit attempts to the same table from overlapping within one Spark driver. Delta doesn't run the scan while it's held.\n\nThis happens even when B's only read of the table is its own replaceWhere delete.\n\n### Motivation\n\nWriters that replace different sessions in the same table, with sessions mixed within data files, are the case row-level concurrency is meant to handle. Today, that case has two outcomes:\n\n- Commit lock held: B fails, even though A and B deleted different rows and B read nothing else from the table.\n- Commit lock not held: B reads the shared data files again before committing. On object storage such as S3, that adds read traffic and commit latency to each such commit.\n\nThe DELETE and UPDATE paths avoid both outcomes for an equivalent single-read delete, but replaceWhere does not.\n\n### Further details\n\nRelevant code:\n- `spark/src/main/scala/org/apache/spark/sql/delta/RowLevelConcurrencyResolution.scala`, `readVerdictWithoutScan`: the shortcut matches only `DeltaOperations.Delete | DeltaOperations.Update` with `readPredicates.size == 1`. Other operations fall through to `ReadNeedsScan`, or to `ReadCheckSkippedUnderCommitLock` when `commitLockHeld` is true.\n- `spark/src/main/scala/org/apache/spark/sql/delta/commands/WriteIntoDelta.scala`: `replaceWhere` runs a `DeleteCommand` inside a transaction recorded as `DeltaOperations.Write`.\n\nSettings that put a write on this path:\n- `spark.databricks.delta.rowLevelConcurrency.enabled=true` (default false)\n- A table with deletion vectors enabled\n- Both writers update a deletion vector on the same data file.\n\n### Willingness to contribute\n\nThe Delta Lake Community encourages new feature contributions. Would you or another member of your organization be willing to contribute an implementation of this feature?\n\n- [ ] Yes. I can contribute this feature independently.\n- [x] Yes. I would be willing to contribute this feature with guidance from the Delta Lake community.\n- [ ] No. I cannot contribute this feature at this time.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/delta-io/delta/pull/7359",
+   "title": "[Spark] Case 2 — same-file deletion-vector merge (concurrent DML ⟂ DML)",
+   "state": "open",
+   "author": "sezruby",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}

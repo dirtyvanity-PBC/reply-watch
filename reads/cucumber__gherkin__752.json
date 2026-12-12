@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/cucumber/gherkin/issues/752",
+ "repo": "cucumber/gherkin",
+ "number": 752,
+ "title": "Decide how to handle invalid UTF-8 encodings",
+ "state": "open",
+ "author": "mpkorstanje",
+ "assoc": "MEMBER",
+ "created": "2026-11-15",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": ":zap: enhancement",
+   "by": "mpkorstanje"
+  }
+ ],
+ "assignees": [],
+ "body": "### 🤔 What's the problem you're trying to solve?\n\nGherkin files are assumed to be UTF-8 encoded but as seen in https://github.com/cucumber/gherkin/pull/735 each implementation handles invalid encodings differently.\n\n> Then we can have a separate discussion of whether 6 byte Utf8 sequences should be handled in C gherkin and if not, it should not allow to read such sequences like Java gherkin, Ruby gherkin etc. or it should read them but restrict the writing to 4 byte Utf sequences (link maybe Dotnet gherkin and Pearl gherkin maybe doing).\n> \n> \n_Originally posted by @brasmusson in https://github.com/cucumber/gherkin/issues/731#issuecomment-6899798008_\n            \nThis is obviously not ideal.\n\n### ✨ What's your proposed solution?\n\nWe have two options:\n\n* Somehow handle the invalid bytes\n* Reject feature files with invalid bytes\n\nArchitecturally the latter seems to be more stable. It requires that the language provides some method to validate the byte sequence. It is of-course the question if every language implements validation in the same way. If they are not the same I suspect it will be much easier to create a test case that trips up all the validators than write our own UTF-8 parser in every language.\n\nAnd just to spell it out: I do not think we should implement our own UTF-8 validation either if a language provides one. If different languages do it differently then we can file a bug report against those languages.\n\n### ⛏ Have you considered any alternatives or workarounds?\n\nWe can ignore the existence of invalid UTF-8 files and depend on each language to handle or them or not.\n\n### 📚 Any additional context?\n\n- https://github.com/cucumber/gherkin/pull/731 \n- https://github.com/cucumber/gherkin/pull/735\n",
+ "comments": [
+  {
+   "author": "gasparnagy",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "Quick status of the issue with Reqnroll:\n* In case of Reqnroll the file reading and UTF-8 decoding is done on Reqnroll side and we pass the decoded string to the Gherkin parser (i.e. we don't use the part of Gherin that can load a file)\n* The srandard .NET behavior (that both Reqnroll and the file loading in Gherkin use) is to replace the incorrect UTF-8 sequences with U+FFFD without throwing an exception. Therefore currently with .NET/Reqnroll these files can be processed, but you will see some strange characters in the steps or wherever you had these incorrect sequences.\n* The standard behavior can be replaced easily with a flag to make UTF-8 decoding \"strict\" (with `new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)`). The exception only shows the byte index, not line / col.\n\n\nMy suggestion: My vote would be for Rejection, because it makes the situation more clear. "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/cucumber/gherkin/pull/735",
+   "title": "Add tests for invalid UTF-8 sequences",
+   "state": "open",
+   "author": "mpkorstanje",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/cucumber/gherkin/pull/731",
+   "title": "Fix stack buffer overflow in UTF-8 printer",
+   "state": "closed",
+   "author": "Scooterking38",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}

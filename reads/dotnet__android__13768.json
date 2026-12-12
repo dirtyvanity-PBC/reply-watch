@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/dotnet/android/issues/13768",
+ "repo": "dotnet/android",
+ "number": 13768,
+ "title": "[R8] Investigate Jetpack Keep packages and rule extraction for .NET for Android",
+ "state": "open",
+ "author": "jonathanpeppers",
+ "assoc": "MEMBER",
+ "created": "2026-11-24",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jonathanpeppers"
+  },
+  {
+   "name": "Area: App+Library Build",
+   "by": "jonathanpeppers"
+  }
+ ],
+ "assignees": [],
+ "body": "### Android framework version\n\nOther — .NET for Android build tooling.\n\n### Affected platform version\n\nN/A — investigation of Jetpack Keep `1.0.0-alpha01`, released October 12, 2026. This is not a report of a version-specific failure.\n\n### Description\n\nInvestigate the new Jetpack Keep library and its associated packages to determine whether we can reuse them to improve .NET for Android's R8 support.\n\nGoogle documents Java/Kotlin annotations for reflection and JNI usage, a Gradle plugin that extracts R8 keep rules, and lint checks that find unannotated reflection. The generated reflection rules can be conditional: R8 only preserves the target if the calling code remains. For library builds, the plugin packages generated consumer keep rules into the output.\n\nOur R8 integration already generates keep rules for Java Callable Wrappers and managed-to-Java access. We should inspect what is actually shipped before deciding whether Jetpack Keep can help us generate more precise rules or handle Java libraries that use these annotations. Google's documented integration requires AGP 8.7 or later; that does not establish whether the extraction code can be used independently from MSBuild.\n\n#### Investigation scope\n\n- Inspect the published `androidx.annotation.keep` artifacts, especially `keep`, `keep-android`, `keep-jvm`, and `keep-gradle-plugin`. Identify annotation definitions and retention, rule-extraction code, dependencies, bundled consumer rules and lint components, and licensing.\n- Determine whether rule extraction has a reusable API or command-line entry point outside Gradle. Check whether R8 understands the annotations directly or requires generated rules. Do not assume adding the annotation library alone is sufficient.\n- Evaluate possible use in generated Java wrappers and JNI entry points. Also check how annotated third-party JARs/AARs and their generated consumer rules pass through our existing build pipeline. Preserve required class, method, and field names, interface relationships, and managed/native access.\n- If a useful integration is feasible, compare it with our current rules using the same app and R8 configuration. Measure uncompressed DEX size and optimization, shrinking, and obfuscation scores, and verify affected JNI paths on a device. Record alpha-version compatibility risks and any limitations.\n\nThe package binaries have not yet been inspected. This issue tracks that investigation; it does not assume an integration or a performance improvement.\n\n#### References\n\n- [Jetpack Keep release notes and Maven coordinates](https://developer.android.com/jetpack/androidx/releases/annotation-keep)\n- [Google Maven repository: androidx.annotation.keep artifacts](https://maven.google.com/web/index.html#androidx.annotation.keep)\n- [Generate keep rules from annotations: APIs, JNI, Gradle integration, lint, and verification](https://developer.android.com/topic/performance/app-optimization/jetpack-keep-annotations)\n- [Source tree at the revision linked by the alpha01 release notes](https://android.googlesource.com/platform/frameworks/support/+/c01b149d4ed9ed3ed6932dc1fab475895b942d1f/annotation/keep/)\n- [Keep-rule Gradle plugin source at that revision](https://android.googlesource.com/platform/frameworks/support/+/c01b149d4ed9ed3ed6932dc1fab475895b942d1f/annotation/keep/keep-gradle-plugin/)\n- [Google's November 17 guidance for library authors: Ship smarter keep rules](https://developer.android.com/blog/posts/ship-smarter-keep-rules-unblock-dex-optimization)\n- [R8 optimization guidance for library authors](https://developer.android.com/topic/performance/app-optimization/library-optimization)\n- [Google Play DEX optimization requirements](https://support.google.com/googleplay/android-developer/answer/17492799#dex_code_optimization)\n- [DEX optimization measurement and Play scoring](https://developer.android.com/google/play/vitals/code-optimization)\n- [Android CLI artifact analysis: android analyze](https://developer.android.com/tools/agents/android-cli/commands/analyze)\n- [Current .NET for Android R8 task](https://github.com/dotnet/android/blob/main/src/Xamarin.Android.Build.Tasks/Tasks/R8.cs)\n- Related: [#12535 — R8 obfuscation and Google's 25% requirement](https://github.com/dotnet/android/issues/12535), [#12639 — R8 compiler metadata in app bundles](https://github.com/dotnet/android/issues/12639).\n\n### Steps to Reproduce\n\nN/A — investigation request, not a reproduced defect. Begin by inspecting the published packages and comparing their extraction implementation with our existing R8 integration.\n\n### Did you find any workaround?\n\nN/A.\n\n### Relevant log output\n\nN/A — no build or runtime failure reported.\n\nBy opening the issue you agree to follow this project's [Code of Conduct](https://dotnetfoundation.org/about/code-of-conduct).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:33Z"
+}
