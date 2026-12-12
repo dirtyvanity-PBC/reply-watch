@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/sirixdb/sirix/issues/1520",
+ "repo": "sirixdb/sirix",
+ "number": 1520,
+ "title": "REST diff: Budget and runs (SRV-5, sunburst diff view)",
+ "state": "open",
+ "author": "JohannesLichtenberger",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "JohannesLichtenberger"
+  }
+ ],
+ "assignees": [],
+ "body": "Server requirement **SRV-5** of the web GUI sunburst diff view spec: [sunburst-diff-view.md section 4.3](https://github.com/sirixdb/sirixdb-web-gui/blob/main/docs/specs/sunburst-diff-view.md#43-server-requirements-for-sirixdb-not-part-of-the-web-gui-work).\n\n**Budget and runs.** `changeBudget=N` limits the response to at most N change records,\nincluding group records and both sides of replacements, grouping deeper changes by the\nSDV-61/62 rule into `group` records with their scalar and per-type `changeCounts` summaries,\nwithout serialising the grouped entries. Summaries retain the full hidden change-type mix,\nusing SDV-80's replacement counting rule. Never group the requested root itself: if depth 1\ndoes not fit, SDV-62's sibling-range grouping at depth 1 takes precedence over SDV-61. Apply it regardless of\nintervening unchanged siblings: replace the entire range, sum its weight and carry its\nfirst/last keys, so alternating siblings cannot exceed the budget. Scoped subtree requests\nexpand their root; range expansion is confined to the clicked range, so subsequent groups\nnarrow the scope under SDV-64 rather than returning the same group indefinitely.\n`runMin=k` merges more than k consecutive unchanged siblings into `unchanged-run` records (SDV-42), with summed size and first/last keys. `maxDepth` is not\nused with `format=tree`: changes are grouped, never dropped.\n\n**Priority:** Part of the first delivery of the web GUI sunburst diff view: it must land in SirixDB before the GUI view ships, because the GUI performance acceptance (SDV-120 - SDV-123: first render <= 300 ms, timeline release <= 500 ms incl. server, cost scaling with the number of changes up to 10M nodes) is gated against it.\n\n**Development standard:** spec first (the REST spec chapter gets this requirement with testable statements), tests derived from it by a separate test author, mutation-tested, work-budget tests for the diff path; see docs/DEVELOPMENT.md.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:41Z"
+}

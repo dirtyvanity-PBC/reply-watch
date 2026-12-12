@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/sirixdb/sirix/issues/1521",
+ "repo": "sirixdb/sirix",
+ "number": 1521,
+ "title": "REST diff: Scoping and pairs (SRV-6, sunburst diff view)",
+ "state": "open",
+ "author": "JohannesLichtenberger",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "JohannesLichtenberger"
+  }
+ ],
+ "assignees": [],
+ "body": "Server requirement **SRV-6** of the web GUI sunburst diff view spec: [sunburst-diff-view.md section 4.3](https://github.com/sirixdb/sirixdb-web-gui/blob/main/docs/specs/sunburst-diff-view.md#43-server-requirements-for-sirixdb-not-part-of-the-web-gui-work).\n\n**Scoping and pairs.** `startNodeKey` with `startSide=old|new` scopes the tree to that\nsubtree, where `old` allows a deleted subtree root. Optional `firstChildKey` and\n`lastChildKey`, supplied together with `startNodeKey`, further restrict it to that parent's\ninclusive child range in aggregated order (SDV-80). The bounds may name deleted ghosts or\npresent children, must not split a replacement pair, and are validated against the sibling\nset (invalid ranges return 400). Return the parent as an expanded unchanged context root,\necho `childRange`, and include diff metadata and summaries only for the range; do not\ncompute or return a full-parent grouped tree for a range request. The same budget and\nprogress rules apply within the range. Non-consecutive pairs are computed directly between\nthe two revisions.\n\n**Priority:** Part of the first delivery of the web GUI sunburst diff view: it must land in SirixDB before the GUI view ships, because the GUI performance acceptance (SDV-120 - SDV-123: first render <= 300 ms, timeline release <= 500 ms incl. server, cost scaling with the number of changes up to 10M nodes) is gated against it.\n\n**Development standard:** spec first (the REST spec chapter gets this requirement with testable statements), tests derived from it by a separate test author, mutation-tested, work-budget tests for the diff path; see docs/DEVELOPMENT.md.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:41Z"
+}

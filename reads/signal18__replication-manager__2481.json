@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/signal18/replication-manager/issues/2481",
+ "repo": "signal18/replication-manager",
+ "number": 2481,
+ "title": "Apps: redeploy an app when its git clone branch moves",
+ "state": "open",
+ "author": "svaroqui",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "svaroqui"
+  },
+  {
+   "name": "opensvc",
+   "by": "svaroqui"
+  }
+ ],
+ "assignees": [],
+ "body": "## Need\nAn app whose code comes from a git clone (storage `gitClones`, cloned by the init container at each start) is only redeployed when someone restarts it. A merge on its branch should put it live without a manual restart and without giving a CI system a repman credential.\n\n## Proposal\n- A per-app setting, e.g. `git-redeploy-interval` (seconds, 0 = off, the off switch per T14).\n- When set, repman checks each git clone of the app with `git ls-remote <repo> <branch>` at that interval, using the clone's stored credentials (never logged).\n- When the head differs from the head deployed at the last start, repman runs the app's own restart action (the same path as the GUI button), logs it (F11) and records the deployed head as a tracked state of the app (F7), shown in the app page.\n- Bounded: one check per app per interval, a timeout on ls-remote, no retry storm.\n\n## Why in repman\nNo secret leaves the instance (pull model), it works for every Cloud18 app that deploys from git, and the restart stays the one repman already orchestrates (F6: the client can still use their own script).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:41Z"
+}

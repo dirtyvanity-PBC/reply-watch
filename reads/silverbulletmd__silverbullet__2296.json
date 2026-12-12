@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/silverbulletmd/silverbullet/issues/2296",
+ "repo": "silverbulletmd/silverbullet",
+ "number": 2296,
+ "title": "Feature request: installable PWA at the server level (switch spaces inside one app)",
+ "state": "open",
+ "author": "hfoletto",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "zefhemel"
+  }
+ ],
+ "assignees": [],
+ "body": "First of all, thank you for the great application!  \n  \nSince 3.0 every server is multi-space, and each space has its own manifest (scope `/<prefix>/`). On mobile, each space therefore becomes a separate home-screen app.\n\nThe Dashboard (`/.dashboard`) has no manifest and no `apple-touch-icon`, and `/` redirects there when no space is bound to the root. As a result, \"Add to Home Screen\" from the server root on iOS installs a plain bookmark with a generic letter icon, pinned to `/.dashboard`.\n\nUse case: a household server with a few spaces (one per person plus a shared one). Ideally there would be one installed app per server, with a way to switch spaces inside it.\n\n**Possible approaches:**\n\n1. Give the Dashboard a manifest with scope / and a space picker as its start page. Links to spaces would stay inside the app, since they are within scope.\n2. At minimum, add an apple-touch-icon and a manifest to the Dashboard, so a home-screen shortcut gets the SilverBullet icon.\n\nOpen question: do per-space service workers nested under a root-scoped app interfere with sync? Guidance on multiple PWAs on one origin suggests that browsers may not offer to install the inner (space) apps once an outer app is installed.\n\nEnvironment: SilverBullet 3.0.1 (Docker), iOS Safari.",
+ "comments": [
+  {
+   "author": "zefhemel",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-30",
+   "body": "I'd have to check how technically feasible this is (with service workers in nested folders etc.) but this sounds like a good addition. Personally I just have multiple home screens apps added per space, but I can see that that's not ideal for everybody."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:41Z"
+}

@@ -1,0 +1,232 @@
+{
+ "url": "https://github.com/signal18/replication-manager/issues/2497",
+ "repo": "signal18/replication-manager",
+ "number": 2497,
+ "title": "CDC: ClickHouse destination (repl-mariadb-clickhouse-cdc)",
+ "state": "open",
+ "author": "svaroqui",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "svaroqui"
+  },
+  {
+   "name": "plugins",
+   "by": "svaroqui"
+  },
+  {
+   "name": "replication",
+   "by": "svaroqui"
+  }
+ ],
+ "assignees": [],
+ "body": "An index of an analytic child (a denormalizing query) or a table copy kept in a ClickHouse app of the child cluster, a destination of the CDC core (REPLICATION_INTERFACE.md lists `repl-mariadb-clickhouse-cdc`, copy and denormalize, enterprise tier).\n\nScope:\n- the destination: the table made from the index's columns (ReplacingMergeTree keyed on the index's primary key with a version column and a delete flag, PARTITION BY the index's partition rule, DECIMAL as ClickHouse's exact Decimal); the micro checkpoint applied (the rows a changed source key reaches written deleted, the rows inserted at a newer version); the init split by partition and loaded in parallel over the HTTP interface; a reload built beside the table and swapped in; the position kept in ClickHouse;\n- ClickHouse as an app: a `clickhouse` template (official image) in the app templates;\n- repman: the plugin known by name (enterprise), `target-engine = \"clickhouse\"` with `target-app`, partitioning and table mode accepted for it, the app's user and password given to the plugin, the GUI index editor and icons;\n- docs: CDC_CORE.md and the user documentation.\n\nThe plugin binary is enterprise (signed, plan-gated); this issue tracks the public side.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "b46f6b58ac9cfbb6139472c7b54610d5c92c743a",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "9e423306dc8e271682778d98ae0975d0a0815b91",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "79d0b7853a601cf3c7bd5ff7c01af42d48c234ad",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "5a17a122e1fc3efab68a7129ddc30f1ccc266e53",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "e7c2516a6ee7275016ea81a0c85831ac8bf81450",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "cb9b68cdf88b7e8000cc6d5a3675616fca69deaf",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "776283cd8206d73a8ecaa08143819928ffe065fd",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "64b48e4b950172da792634d0770886f4dea1d6b0",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "03ea7436af53c4ba6771adaa2846cfc43566d6d0",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "39ed9c54e944e9c64a44b32b407f5a24b9bdbd6c",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "5d7fcb4dc04dfbdd1e3f864719297f7b18f1829e",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "b0b2f0b06e895a882a6f7b0cf685040e75958849",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "76d7aa4299990aed03096424927c09e0b9fa63bd",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "5c6bbebb8fb272aa913b08d068abeb136dad07cd",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "e3f507119e1cc066611c47d20dd5e559660a49c1",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "9592da9f3b11fc1c71875207db8882a883b6ff01",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "961ccfe80dce3161434a3c85296852b5557e8a12",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "7dc95aa61b98b7a8701e5fb84d11268e57bb3a73",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "7797a76dc2bcf545768af6cf35bb80ab10d62afe",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "332af541380a2f564ab875ef97a5cb1a687dc47f",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "32e00960adf8029f00f15a3a90d432184e6f1ba6",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "37fa7d7f1fc1104f0bd5dd661b3ad2208d21e502",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "fe5a97b09fec9356a300790fe4f7a4bd8b0545c8",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "357fa24ef14db64dde34a88847d257bd3b4821c6",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "40b28c96b04cdbcdea2ffeeba7761ff549b5271d",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "66224826f57afe21177e77e88d2585d29e3688b7",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "73c074cc7327eb891ea6631e7d0ba84517d1e9ac",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "5398ff6e102db01f0f56be7b3b4cc0fb8cb88354",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "afa1a1b5ebb928615a202892ffb29974a9435035",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "68c159f120542ea3e940cdaae01b065d9ef2b719",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "8d77637755ab8b46fda4d9e7e081dfdd12451e02",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "8c6d7d53c0c6a0244197ab535a8c352570bc7b03",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:41Z"
+}
