@@ -140,6 +140,7 @@ AI_BAN = re.compile(
     rf"(?:by|with|using) (?:an? )?{_AI}\b"
     rf"|(?:do not|don'?t|must not|may not) (?:submit|open|send) {_AI}[- ]{_MADE} {_WORK}\b"
     r"|\bstrict no[- ](?:ai|llm)\b"
+    rf"|{_NO} (?:accept|allow|merge|review|take|want) (?:any )?{_AI} {_WORK}\b"  # manyfold AGENTS.md, 12-12
     rf"|\bno {_AI}s? (?:tools )?(?:for|in) {_WORK}\b"
     rf"|\bno {_AI}[- ]{_MADE} {_WORK}\b"
     rf"|\b{_AI}[- ]?{_WORK} (?:are|is) (?:not (?:accepted|allowed|welcome|permitted)|banned|prohibited|forbidden)"
