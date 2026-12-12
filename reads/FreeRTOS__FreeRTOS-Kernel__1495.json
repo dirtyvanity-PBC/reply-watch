@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/FreeRTOS/FreeRTOS-Kernel/issues/1495",
+ "repo": "FreeRTOS/FreeRTOS-Kernel",
+ "number": 1495,
+ "title": "[Feature Request] Add NaturalDocs comment style support and build system integration",
+ "state": "open",
+ "author": "AhadX-Altera1",
+ "assoc": "NONE",
+ "created": "2026-09-17",
+ "updated": "2026-09-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AhadX-Altera1"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nCurrently, FreeRTOS-Kernel source files use a custom or informal comment style that is not compatible with NaturalDocs, a documentation generator. This makes it difficult to automatically generate structured, navigable API documentation from the source. Developers who rely on NaturalDocs in their own projects cannot easily integrate FreeRTOS documentation into their pipelines.\n\n**Describe the solution you'd like**\nAdopt NaturalDocs-compatible comment style (/** ... */) across the FreeRTOS-Kernel source and header files, and add Makefile/build system support so that NaturalDocs can be invoked as part of the documentation build process. Ideally this would include:\n- A NaturalDocs project configuration file\n- A Makefile target (e.g. `make docs`) that generates documentation\n- Updated comment blocks on public API functions, macros, and types\n\n**Describe alternatives you've considered**\nDoxygen is a widely used alternative, and some of the existing comments partially follow Doxygen-style. However, NaturalDocs is preferred here for its human-readable source format and cleaner output. A Doxygen-based solution could also work if the maintainers prefer it over NaturalDocs. Moreover, NaturalDocs utility allows to make documentation out of comment in organized manner\n\n**How many devices will this feature impact?**\nAnyone who want to use this comments as source for documentation will be impacted\n\n**What are your project timelines?**\nNo hard deadline on our end. This is a quality-of-life improvement; we can work incrementally (e.g. starting with key headers like task.h, queue.h) rather than requiring a big-bang migration.\n\nIf you have the same (or similar) feature request, please upvote this issue with thumbs up 👍\nand use the comments section to provide answers to the questions above.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "The-Personal-Toolsetation/urtos",
+   "pushed": "2026-12-08",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "aniruddhajoshi876/FreeRTOS-Kernel",
+   "pushed": "2026-11-22",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "static-analysis.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:02Z"
+}

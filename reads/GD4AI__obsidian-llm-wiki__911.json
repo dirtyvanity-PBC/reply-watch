@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/GD4AI/obsidian-llm-wiki/issues/911",
+ "repo": "GD4AI/obsidian-llm-wiki",
+ "number": 911,
+ "title": "Read-only retrieval tools at query time: two tools, three iterations, capability-gated",
+ "state": "open",
+ "author": "green-dalii",
+ "assoc": "MEMBER",
+ "created": "2026-10-28",
+ "updated": "2026-10-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "green-dalii"
+  },
+  {
+   "name": "future work",
+   "by": "green-dalii"
+  }
+ ],
+ "assignees": [],
+ "body": "The query stage gives the model a fixed page set and no way to ask for another. Two read-only tools would let it act on what it learned while reading — and this issue records the assessment, the minimal shape, and the reasons it is not scheduled.\n\n## What tools would and would not fix\n\n| Remaining failure after v1.29.0 | Would a tool loop fix it? |\n|---|---|\n| The right page exists but ranks below the cut | **Yes** — the model can issue a second query with vocabulary it learned from the first pages |\n| The question's wording differs from the page's beyond what expansion bridges | **Yes**, same mechanism |\n| A question needs several pages compared | Only partly — that is a context-window and synthesis problem, not a retrieval one |\n| **The wiki never stored the value** | **No.** Searching more cannot find what was never captured. That is #910, and it is upstream |\n\nThat last row is the reason this issue is not first. Capture loss is a one-time cost paid at ingest that damages every future query; retrieval shortfall is paid per query. Fixing capture is cheaper per unit of answer quality.\n\n## The minimal shape\n\nTwo tools, both read-only. Nothing else earns its place:\n\n```\nsearch_pages(query: string) -> Array<{ path, title, score }>\n```\n\nRuns the existing retrieval pipeline with a new query string and returns **references, not bodies**. Reuses `read-index` → `select-seeds` → ranking; the term index is already cached per session (#843), so a warm second query is tens of milliseconds rather than seconds.\n\n```\nread_page(path: string) -> string\n```\n\n`vault.read` on one page, truncated to a budget. Nearly free: local IO, no network. This covers the case the summary list exists for — \"the model saw a title that was not in the top-N\".\n\nA loop bound of 3 tool calls. On exhaustion the model must answer with what it has, and it may say it searched and did not find it — which is **epistemically better than today**, because today the assistant cannot distinguish \"retrieval missed it\" from \"the wiki lacks it\" and is steered toward claiming the latter (see #908).\n\n## Why this is not a small change\n\n1. **Tool-calling support is uneven across the providers this plugin ships.** Flagship hosted models call tools reliably; a 7B local model behind LM Studio or llama.cpp often does not, and some OpenAI-compatible gateways silently ignore `tools`. A model that receives no tool result but believes it called one will fabricate. So the feature needs a capability gate with a fallback to today's single pass — the same shape as `output-mode-prober.ts` and `token-key-probe.ts`, both of which already solve \"this backend may or may not support X, learn it once and cache per (baseURL, model)\".\n2. **Latency multiplies.** One call becomes two to four. The query view blocks while it works, so this is user-visible. It needs streaming progress (\"searching…\", \"reading page 2\") rather than a longer spinner.\n3. **Determinism ends.** Today's answer is a pure function of query + index. A tool loop is not, so tests must script the tool-call sequence. The repository already does this (`scriptedClient` in the source-analyzer tests), so the pattern exists.\n4. **Four clients need the plumbing.** `openai-sdk-client`, `openai-compat-sdk-client`, `anthropic-sdk-client`, `openai-codex-sdk-client` each construct their own `generateText` args. That is the same fan-out that kept the OpenAI reasoning migration out of v1.29.0.\n\n## Non-goals, stated so they are not re-litigated\n\n- **No write tools.** No page edits, no ingest, no schema mutation. Those require the Preview-Confirm gate, and a query must not be able to change the vault.\n- **No external knowledge, no web access, no embeddings.** The project's complementary-memory anchor (#330/#358) says the answer comes from the user's notes. A tool that reaches outside the vault breaks the property that makes the wiki trustworthy.\n- **No unbounded recursion.** Three calls, then answer.\n- **No replacement of retrieval.** The pipeline still chooses the first page set; tools only let the model ask for more.\n\n## Assessment\n\nDirection correct, shape minimal, cost real. The honest ranking of the three options on the table is:\n\n1. **Ingest fidelity (#910)** — measure first, then fix if lossy. Highest value per unit of work, and it benefits this feature too.\n2. **Query prompt correctness (#908)** — prevents fabrication. Cannot restore loss, which is why it is scoped to \"do not invent\" rather than \"be more precise\".\n3. **This issue** — ends the one-shot limit, but only for the providers that call tools well, and only after the first two.\n\nWhich puts it after v1.30.0. Captured here so the measurement in #910 can be designed knowing that multi-step retrieval is the eventual consumer.\n",
+ "comments": [
+  {
+   "author": "green-dalii",
+   "assoc": "MEMBER",
+   "date": "2026-10-28",
+   "body": "One addition before this is ever built: a cheap falsification test that could make it unnecessary.\n\nThe pipeline already contains a degenerate form of the same idea. Two-stage Rocchio expansion (#855) lets the **corpus** propose candidate terms and the **model** pick among them, then re-runs retrieval on the expanded query. That is \"search again with better vocabulary\" without a tool loop, without a capability gate, without extra round trips, and it is deterministic enough to test.\n\nSo the question that should be answered first is not \"can we add tools\" but **\"how much of the gap does the existing expansion leave?\"**\n\n- If expansion already recovers most of the rank-out cases, a tool loop buys little for several times the latency, and the next lever is better candidate generation, not a new mechanism.\n- If expansion plateaus while a hand-written second query still finds the page, that gap is the measured value of this feature — and it should be quoted in the PR that implements it.\n\nThe instrument exists: `tools/dev-instrument/run-expansion-eval.mjs` and `run-recall-harness.mjs` already measure retrieval with and without expansion against a fixture vault. A third arm — \"a second query written by a human who has read the first result set\" — would bound the gain from the top.\n\nThat arm is cheap and it is the only way to know whether this issue is a 2× improvement or a 5% one. It belongs with #910's measurement, not after the implementation.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:04Z"
+}

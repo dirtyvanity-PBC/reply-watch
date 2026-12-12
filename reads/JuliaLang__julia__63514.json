@@ -1,0 +1,105 @@
+{
+ "url": "https://github.com/JuliaLang/julia/issues/63514",
+ "repo": "JuliaLang/julia",
+ "number": 63514,
+ "title": "raw `svec` improperly returned as value",
+ "state": "open",
+ "author": "adienes",
+ "assoc": "MEMBER",
+ "created": "2026-10-01",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "types and dispatch",
+   "by": "adienes"
+  },
+  {
+   "name": "regression 1.14",
+   "by": "JeffBezanson"
+  }
+ ],
+ "assignees": [],
+ "body": "```julia\njulia> f(x::Union{Nothing, S}) where {S} = @isdefined(S) ? S : false\nf (generic function with 1 method)\n\njulia> g(r) = f(r[])\ng (generic function with 1 method)\n\njulia> g(Ref{Any}(nothing))\nsvec(S, false) # 1.14\nfalse # 1.13\n```\n\nregression from https://github.com/JuliaLang/julia/pull/61645",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/JuliaLang/julia/pull/63704",
+   "title": "subtype: Treat a union arm a call may skip as a proxy context for `en…",
+   "state": "closed",
+   "author": "Keno",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/JuliaLang/julia/pull/64829",
+   "title": "Subtype envout fixes",
+   "state": "open",
+   "author": "Keno",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e0110eb420c0fddd8e01bbe610476ffa202aafff",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-10-08"
+  },
+  {
+   "sha": "8529e8ee5e252c4fbf7a5207e613263f4e799d10",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-10-08"
+  },
+  {
+   "sha": "5c58ae426f8cf0e76dd1b48a5410591626a4a93c",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-10-09"
+  },
+  {
+   "sha": "84eb4a6ed307a04e644c966b5f8e548de72df66f",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-10-09"
+  },
+  {
+   "sha": "edcb04536c771d3eca6b86d0248f2ef915288320",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-11-10"
+  },
+  {
+   "sha": "0ec5c04ccd7fc010a625ec817968fd8f51866f26",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-11-11"
+  },
+  {
+   "sha": "bb5b964ba9c19273ac4ecf56a3868cce0b89a9b5",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-11-24"
+  },
+  {
+   "sha": "e9ecb2bfd8622bc0066f21b2e5fc19ca353e5988",
+   "repo": "KenoAIStaging/julia",
+   "by": "Keno",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "TraitJuliaPrototype/julia",
+   "pushed": "2026-12-12",
+   "commits": 94,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:07Z"
+}

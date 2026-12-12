@@ -1,0 +1,167 @@
+{
+ "url": "https://github.com/Frogging-Family/wine-tkg-git/issues/1715",
+ "repo": "Frogging-Family/wine-tkg-git",
+ "number": 1715,
+ "title": "d2d1/dcomp patch",
+ "state": "open",
+ "author": "rauldipeas",
+ "assoc": "NONE",
+ "created": "2026-09-24",
+ "updated": "2026-09-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Tk-Glitch"
+  }
+ ],
+ "assignees": [],
+ "body": "Can you add this patch or something similar?\n\nhttps://github.com/giang17/wine/blob/d2d1-dcomp-11.0/PATCHES.md",
+ "comments": [
+  {
+   "author": "giang17",
+   "assoc": "NONE",
+   "date": "2026-09-25",
+   "body": "Some facts that may help decide how to handle this request.\n\n**Size and cadence.** This is a full stack rather than a single patch. Against `wine-11.18`, the branch `d2d1-dcomp-11.18` changes 227 files (+46,771/−2,269 lines, or +42,193/−2,107 without tests and Markdown). It is rebased onto each new WineHQ devel tag roughly every two weeks as `d2d1-dcomp-11.<N>` in https://github.com/giang17/wine, and the highest number is the current one. A diff taken from one of these branches is therefore tied to one devel tag.\n\n**Overlap with wine-staging.** A textual dry run (no build) shows that all 95 active wine-staging v11.18 patchsets apply cleanly to plain `wine-11.18`. Applied to `d2d1-dcomp-11.18`, 7 of them fail: `Staging`, `dcomp-DCompositionCreateDevice2`, `ntdll-Hide_Wine_Exports`, `user32-recursive-activation`, `wined3d-rotate-WINED3D_SWAP_EFFECT_DISCARD`, `wined3d_unorm_srgb` and `ws2_32-af_unix`. They fail in code that the stack changes itself. The Fedora COPR [patrickl/wine-staging-dev](https://copr.fedorainfracloud.org/coprs/patrickl/wine-staging-dev/) already builds this kind of combination: wine-staging with the overlapping patchsets left out and the stack applied on top.\n\n**A possible route that needs no change to wine-tkg** (not tested with wine-tkg):\n\n```sh\ngit clone https://github.com/giang17/wine.git && cd wine\n# the fork does not carry all WineHQ devel tags; take the base tag from wine-mirror\ngit fetch https://github.com/wine-mirror/wine.git tag wine-11.18\ngit diff wine-11.18 origin/d2d1-dcomp-11.18 -- . ':!scripts' > d2d1-dcomp-11.18.mypatch\n# copy the file into wine-tkg-git/wine-tkg-userpatches/\n```\n\nwine-tkg builds the current Wine and wine-staging master by default, so the build has to be pinned to the tag the diff was made against: `_plain_version=\"wine-11.18\"` in `customization.cfg` for a build without staging, or `_staging_version=\"v11.18\"` with staging enabled (according to `customization.cfg`, `_plain_version` only affects non-staging builds).\n\nTo be combined with either `_use_staging=\"false\"`, or with staging enabled and the 7 patchsets added to `_staging_userargs` in `wine-tkg-profiles/advanced-customization.cfg`:\n\n```\n-W Staging -W dcomp-DCompositionCreateDevice2 -W ntdll-Hide_Wine_Exports -W user32-recursive-activation -W wined3d-rotate-WINED3D_SWAP_EFFECT_DISCARD -W wined3d_unorm_srgb -W ws2_32-af_unix\n```\n\n`scripts/` is left out of the diff because it contains an optional helper with a binary key file, which a text patch cannot carry and the Wine build does not use. Whether other wine-tkg patches (Proton, hotfixes) touch the same code has not been checked.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SingleInfiniteLoop/wine-tkg-git",
+   "pushed": "2026-12-05",
+   "commits": 18,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ndiruhniu/wine-tkg-git",
+   "pushed": "2026-12-05",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/wine-fedora.yml",
+    "wine-tkg-git/wine-tkg-userpatches/proton-fs-modeset-compositor-bypass.mypatch"
+   ]
+  },
+  {
+   "fork": "madalee-com/wine-tkg-git-lina-unity-leak-fix",
+   "pushed": "2026-12-02",
+   "commits": 28,
+   "mentions": [],
+   "files": [
+    ".github/workflows/proton-arch-nopackage.yml",
+    ".github/workflows/proton-arch-ntsync-nopackage.yml",
+    ".github/workflows/proton-experimental-2.yml",
+    ".github/workflows/proton-experimental-no-be-valve-v4.yml",
+    ".github/workflows/proton-experimental-tkg-v4.yml",
+    ".github/workflows/proton-experimental-valve-v3.yml",
+    ".github/workflows/proton-experimental-valve-v4-2.yml",
+    ".github/workflows/proton-experimental-valve-v4.yml",
+    ".github/workflows/proton-experimental-valve-v5.yml",
+    ".github/workflows/proton-experimental.yml",
+    ".github/workflows/proton-mainline-sniper.yml",
+    ".github/workflows/proton-ubuntu-nopackage.yml",
+    ".github/workflows/proton-valve-sniper-mod-v5.yml",
+    ".github/workflows/proton-valvexbe-arch-nopackage.yml",
+    ".github/workflows/proton-valvexbe-sniper-mod-v4.yml",
+    ".github/workflows/proton-valvexbe-sniper-mod-v5.yml",
+    ".github/workflows/proton-valvexbe-sniper-mod-v6.yml",
+    ".github/workflows/proton-valvexbe-sniper-mod.yml",
+    ".github/workflows/proton-valvexbe-sniper.yml",
+    ".github/workflows/proton-wine-10_20-2.yml",
+    ".github/workflows/proton-wine-10_20-3.yml",
+    ".github/workflows/proton-wine-10_20-4.yml",
+    ".github/workflows/proton-wine-10_20.yml",
+    ".github/workflows/proton-wine-11_ 0.yml",
+    ".github/workflows/wine-arch-ow2test.yml",
+    ".github/workflows/wine-arch.yml",
+    ".github/workflows/wine-fedora.yml",
+    ".github/workflows/wine-protonify.yml",
+    ".github/workflows/wine-ubuntu.yml",
+    ".github/workflows/wine-valvexbe-pacman.yml",
+    ".github/workflows/wine-valvexbe.yml",
+    ".gitignore",
+    "README.md",
+    "custom-proton/lina-fix-v1-proton.mypatch",
+    "custom-proton/lina-fix-v1-wine.mypatch",
+    "custom-proton/lina-fix-v2-3-proton.mypatch",
+    "custom-proton/lina-fix-v3-proton.mypatch",
+    "custom-proton/lina-fix-v5-proton.mypatch",
+    "custom-proton/lina-fix-v6-bleeding-edge.mypatch",
+    "custom-proton/proton-warudo-tkg.diff",
+    "custom-proton/proton-warudo-v5-w11.diff",
+    "custom-proton/proton-warudo-v5.diff",
+    "custom-proton/proton-warudo-v6-w11.diff",
+    "custom-proton/proton-warudo.diff",
+    "custom-proton/toolmanifest.vdf",
+    "docs/lina-fix-mechanism/README.md",
+    "docs/lina-fix-mechanism/adapting-patch-to-new-wine-versions.md",
+    "docs/superpowers/plans/2026-11-30-wine-v6-syscall-suspend-fix.md",
+    "proton-tkg/proton_template/default_pfx.py",
+    "proton-tkg/proton_template/proton_upstream_fixes.patch",
+    "readme-assets/steam-runtime-diagnostics-menu.png",
+    "readme-assets/steam-runtime-diagnostics.png"
+   ]
+  },
+  {
+   "fork": "fxzxmicah/wine-tkg-git",
+   "pushed": "2026-11-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "tj5miniop/wine-tkg-git",
+   "pushed": "2026-10-24",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "rankynbass/unofficial-wine-xiv-git",
+   "pushed": "2026-10-08",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TR1L0GYxL3AGU3/wine-tkg-git",
+   "pushed": "2026-10-08",
+   "commits": 46,
+   "mentions": [],
+   "files": [
+    ".github/workflows/tkg-builder.yml",
+    "myscripts/wl-image.sh",
+    "myscripts/wl-proton.py"
+   ]
+  },
+  {
+   "fork": "enaemulon/wine-tkg-git",
+   "pushed": "2026-10-04",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "mesziman/wine-tkg-git",
+   "pushed": "2026-10-02",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "KyleGospo/wine-tkg-git",
+   "pushed": "2026-09-30",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:03Z"
+}
