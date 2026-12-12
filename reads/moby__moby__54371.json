@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/moby/moby/issues/54371",
+ "repo": "moby/moby",
+ "number": 54371,
+ "title": "Feature request: Provide an opt-in way to enable io_uring in the default seccomp profile",
+ "state": "open",
+ "author": "dojyorin",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "dojyorin"
+  },
+  {
+   "name": "area/security/seccomp",
+   "by": "thaJeztah"
+  }
+ ],
+ "assignees": [],
+ "body": "## Background\n\nCurrently, Docker's default seccomp profile blocks the following syscalls:\n\n- `io_uring_setup`\n- `io_uring_enter`\n- `io_uring_register`\n\nThis is understandable from a security perspective, and I agree that io_uring should not necessarily be enabled by default.\n\nHowever, enabling io_uring currently requires users to obtain the default seccomp profile, modify it to allow these syscalls, and maintain their own copy of the profile.\n\nThis introduces unnecessary operational overhead, especially when the only intended change is to enable io_uring while retaining all other default security restrictions.\n\n## Proposal\n\nProvide an opt-in mechanism to enable io_uring while retaining the default seccomp profile and its other restrictions.\n\nPossible interfaces include:\n\n- `--enable-iouring`\n- `--security-opt seccomp=iouring`\n- `--security-opt seccomp=default+iouring`\n\nThe exact CLI syntax is open for discussion.\n\nThe important requirements are:\n\n- io_uring remains disabled by default.\n- All existing default seccomp restrictions remain in effect.\n- Users do not need to download and maintain a copy of the default seccomp profile.\n- The additional syscall permissions are maintained by Docker and updated alongside the default profile.\n\nThis would make io_uring easier to adopt without compromising the security posture of containers that do not explicitly opt in.\n\n## Motivation\n\nAs io_uring adoption increases, more applications will want to use it inside containers.\n\nRequiring users to maintain a custom copy of the entire default seccomp profile just to enable three syscalls seems unnecessarily cumbersome.\n\nAn opt-in mechanism would provide a better balance between security and usability.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/mini-software/MiniExcel/issues/1086",
+ "repo": "mini-software/MiniExcel",
+ "number": 1086,
+ "title": "[Feature] - Allow header font colour to be configured",
+ "state": "open",
+ "author": "kningyi",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kningyi"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature Summary\nGiven that the header's background colour can be configured via `OpenXmlHeaderStyle`, the header's font colour should also be configurable. \n\n## Document Formats\nWhat document formats will benefit from this new functionality?\n\n- [X] XLSX\n- [ ] CSV\n- [ ] XLSM\n- [ ] Other\n\n## Motivation\nTable styles are quite limited in export mode; there are only two variations.\n\nDocumentation for the property `OpenXmlConfiguration.HeaderStyle.BackgroundColor` indicates that this is used for filtered state, but I find it works well in styling the header in the export mode. \nHowever, when I used a light gray colour, the white text on it makes for poor contrast. \n\n## Proposed Solution\n\nCurrently, configuration is done by:\n\n```\nvar config = new OpenXmlConfiguration\n{\n    HeaderStyle = new OpenXmlHeaderStyle \n    {\n        BackgroundColor = Color.FromArgb(0x284472C4),\n    }\n};\n```\n\nIf the font colour property can be added to it:\n\n```\nvar config = new OpenXmlConfiguration\n{\n    HeaderStyle = new OpenXmlHeaderStyle \n    {\n        BackgroundColor = Color.FromArgb(0x284472C4),\n        FontColor = Color.FromArgb(0xFFFFFFFF),\n    }\n};\n```\n\nSo similar to how `BackgroundColor` is used in [`DefaultSheetStyleBuilder`](https://github.com/mini-software/MiniExcel/blob/b9eb4323544f24736dd93cbb2a7693b2c8a7d33d/src/MiniExcel.OpenXml/Styles/Builder/DefaultSheetStyleBuilder.cs#L142) (and other stylesheet builders, if any), use the `FontColor` property in [`GenerateFontAsync()`](https://github.com/mini-software/MiniExcel/blob/b9eb4323544f24736dd93cbb2a7693b2c8a7d33d/src/MiniExcel.OpenXml/Styles/Builder/DefaultSheetStyleBuilder.cs#L94):\n\n```\nvar fontColor = _styleOptions.HeaderStyle?.FontColor ?? DefaultFontColor;\nvar hexFontColor = $\"{fontColor.A:X2}{fontColor.R:X2}{fontColor.G:X2}{fontColor.B:X2}\";\nawait NewWriter.WriteAttributeStringAsync(null, \"rgb\", null, hexFontColor).ConfigureAwait(false);\n```\n\n## Alternatives Considered\n\nRight now, I'm using OpenXML SDK just to edit the header font colour after exporting the records via MiniExcel, but it would be great if I can remove this dependency.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

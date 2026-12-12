@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/mlflow/mlflow/issues/28585",
+ "repo": "mlflow/mlflow",
+ "number": 28585,
+ "title": "[FR] Trace async `AsyncGroq` calls in `mlflow.groq.autolog()`",
+ "state": "closed",
+ "author": "woooj02",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "has-closing-pr",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area/tracing",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "domain/genai",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "ready",
+   "by": "B-Step62"
+  },
+  {
+   "name": "triage: feasible",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [
+  "woooj02"
+ ],
+ "body": "### Willingness to contribute\n\nYes. I can contribute this feature independently.\n\n### Proposal Summary\n\nTrace async Groq calls in `mlflow.groq.autolog()`. Today only the sync resource classes are patched, so any call made through `AsyncGroq` (`await client.chat.completions.create(...)`, embeddings, audio transcriptions and translations) creates no trace at all, streamed or not. Follow-up to #27233 / #27287.\n\n### Motivation\n\n> #### What is the use case for this feature?\n\nTracing Groq calls made with the async client. Repro with groq 1.7.0 on current master:\n\n```python\nimport asyncio\nimport mlflow\nfrom groq import AsyncGroq\n\nmlflow.groq.autolog()\n\nasync def main():\n    client = AsyncGroq()\n    await client.chat.completions.create(\n        model=\"llama-3.1-8b-instant\", messages=[{\"role\": \"user\", \"content\": \"hi\"}]\n    )\n\nasyncio.run(main())\nprint(mlflow.get_last_active_trace_id())  # None\n```\n\nThe same call with the sync `Groq` client creates one trace.\n\n> #### Why is this use case valuable to support for MLflow users in general?\n\nAsync clients are the default in agent frameworks and web servers (FastAPI and so on), so these calls are missing from the trace UI with no inputs, response or token usage, and nothing tells users they're missing because sync calls are traced as usual. The docs page currently marks Async as unsupported, and the OpenAI and Mistral integrations already trace their async clients.\n\n> #### Why is this use case valuable to support for your project(s) or organization?\n\nI added Groq streaming support in #27287 and noticed async calls weren't covered. I already have a working implementation with tests (see Details).\n\n> #### Why is it currently difficult to achieve this use case?\n\n`autolog()` patches `create` on `Completions`, `Embeddings`, `Transcriptions` and `Translations` only. Their `Async*` counterparts are separate classes, so they are never patched.\n\n### Details\n\n- Patch `create` on `AsyncCompletions`, `AsyncEmbeddings`, `AsyncTranscriptions` and `AsyncTranslations` with `safe_patch` and an async patch function. It shares the span setup (inputs, model, tools, traceparent header injection) and output/usage parsing with the sync path, so both stay in step.\n- For `stream=True`, wrap the returned `AsyncStream` the same way as the sync `Stream` from #27287: end the span when the stream is exhausted, closed early, or raises (status `ERROR`), with the output rebuilt from the chunks and usage from the last chunk.\n- Sync calls are unchanged. Update the docs table (Async `-` → ✅).\n\nI have this implemented with tests (4 files, about 130 lines in `mlflow/groq/` and 160 lines of tests). The tests cover async chat with usage, an API error, async streaming, a stream closed early, an error mid-stream, async embeddings, and that `autolog(disable=True)` stops tracing. `tests/groq` passes with groq 1.7.0 and 0.34.0, the minimum supported version.\n\nIf this sounds good, could a maintainer add the `ready` label? I'll open the PR.\n\n### What machine learning domain(s) is this feature request about?\n\n- [X] `domain/genai`: LLMs, Agents, and other GenAI-related use cases\n- [ ] `domain/classical-ml`: Traditional machine learning, such as linear regression.\n- [ ] `domain/deep-learning`: Deep learning and neural networks.\n- [ ] `domain/platform`: MLflow platform foundation, not specific to a particular machine learning domain.\n\n### What area(s) of MLflow is this feature request about?\n\n- [ ] `area/tracking`: Tracking Service, tracking client APIs, autologging\n- [ ] `area/model-registry`: Model Registry service, APIs, and the fluent client calls for Model Registry\n- [ ] `area/scoring`: MLflow model serving, deployment tools, Spark UDFs\n- [ ] `area/evaluation`: MLflow model evaluation features, evaluation metrics, and evaluation workflows\n- [ ] `area/prompt`: MLflow prompt engineering features, prompt templates, and prompt management\n- [X] `area/tracing`: MLflow Tracing features, tracing APIs, and LLM tracing functionality\n- [ ] `area/gateway`: MLflow AI Gateway client APIs, server, and third-party integrations\n- [ ] `area/projects`: MLproject format, project running backends\n- [ ] `area/uiux`: Front-end, user experience, plotting\n- [ ] `area/docs`: MLflow documentation pages\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "<!-- mlflow-triage-run:48252692606 -->\n\n> [!NOTE]\n> [Automated triage](https://github.com/mlflow/mlflow/actions/runs/48252692606/attempts/1). Please verify the findings. Maintainers can comment `/triage <instructions>` to direct the agent (e.g. `/triage open a PR with the first option`). See the [triage bot wiki](https://github.com/mlflow/mlflow/wiki/Issue-Triage-Bot) for how it works.\n\n### Summary\n\n**feasible**: `mlflow.groq.autolog()` only patches `create` on the sync resource classes, so calls made with `AsyncGroq` produce no trace. Adding an async patch function for the `Async*` counterparts, plus an `AsyncStream` wrapper that mirrors the sync one, closes the gap. A quick prototype works.\n\n### Implementation effort\n\n**Small.** The changes:\n\n- [`autolog()`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/groq/__init__.py#L31-L42) patches only `Completions`, `Translations`, `Transcriptions` and `Embeddings`. Add `safe_patch` calls for `AsyncCompletions`, `AsyncTranslations`, `AsyncTranscriptions` and `AsyncEmbeddings`. `safe_patch` already handles coroutine patch functions ([safety.py](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/utils/autologging_utils/safety.py#L273)).\n- Move the span setup in [`patched_call`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/groq/_groq_autolog.py#L34-L71) (inputs, model, tools, traceparent header injection) into a helper and reuse it from a new `async_patched_call`.\n- Add the `Async*` classes to [`_get_span_type`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/groq/_groq_autolog.py#L19-L31). Without that, async spans get `UNKNOWN`.\n- Add an async version of [`_wrap_stream`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/groq/_groq_autolog.py#L88-L133). In groq 1.7.0, `AsyncStream` also keeps its iterator in `_iterator`, and its `close()` is a coroutine, so the same approach carries over with `async for` and an awaited `close`.\n- Update the [docs table](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/docs/docs/genai/tracing/integrations/listing/groq.mdx#L83-L87) and the `autolog` docstring, which both say async calls aren't traced.\n\nPrototype (about 90 lines, groq 1.7.0, `AsyncGroq` on an `httpx.MockTransport`): one non-streaming chat call and one fully consumed `stream=True` chat call. Each produced a `CHAT_MODEL` span with the right output and token usage (`input_tokens=3, output_tokens=1`). Without the change, the same script creates no trace. Errors, early close, embeddings and audio were not exercised.\n\nCore of the change (the async stream wrapper is the sync `_wrap_stream` with `async for` and an awaited `close`):\n\n```diff\n+async def async_patched_call(original, self, *args, **kwargs):\n+    from groq import AsyncStream\n+\n+    config = AutoLoggingConfig.init(flavor_name=mlflow.groq.FLAVOR_NAME)\n+\n+    if config.log_traces:\n+        span = _start_span(self, kwargs)  # shared with patched_call\n+        try:\n+            outputs = await original(self, *args, **kwargs)\n+        except Exception as e:\n+            _end_span_on_exception(span, e)\n+            raise\n+\n+        if isinstance(outputs, AsyncStream):\n+            _wrap_async_stream(outputs, span)\n+        else:\n+            _end_span(span, outputs, _parse_usage(outputs))\n+\n+        return outputs\n```\n\n```diff\n+    from groq.resources.audio.transcriptions import AsyncTranscriptions\n+    from groq.resources.audio.translations import AsyncTranslations\n+    from groq.resources.chat.completions import AsyncCompletions\n+    from groq.resources.embeddings import AsyncEmbeddings\n+\n+    for task in (AsyncCompletions, AsyncTranslations, AsyncTranscriptions, AsyncEmbeddings):\n+        safe_patch(FLAVOR_NAME, task, \"create\", async_patched_call)\n```\n\n### Impact on existing features\n\n- Sync calls only change through the refactor of the shared span setup. Their behavior stays the same.\n- Async calls that were never traced will now create traces. Users who call both clients will see more traces than before.\n- Async spans are named after the class (`AsyncCompletions`, `AsyncEmbeddings`, ...), so their names differ from the sync spans (`Completions`, ...). Normalizing the names would be a small extra decision."
+  },
+  {
+   "author": "B-Step62",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "Thanks for the proposal @woooj02, please go ahead to the PR!"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/mlflow/mlflow/pull/28607",
+   "title": "Record async Groq calls in `mlflow.groq.autolog()` traces",
+   "state": "closed",
+   "author": "woooj02",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

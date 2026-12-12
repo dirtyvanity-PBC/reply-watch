@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/mini-software/MiniExcel/issues/1087",
+ "repo": "mini-software/MiniExcel",
+ "number": 1087,
+ "title": "[Feature] - Allow compression level to be configured",
+ "state": "open",
+ "author": "kningyi",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kningyi"
+  },
+  {
+   "name": "feature",
+   "by": "isdaniel"
+  }
+ ],
+ "assignees": [
+  "isdaniel"
+ ],
+ "body": "## Feature Summary\nFiles with over 100k rows generated via the exporter seem to be quite big, as compared to other libraries. \nRecompressing the file without changing any of the underlying XML data is able to yield up to 50% file size savings.\n\n## Document Formats\nWhat document formats will benefit from this new functionality?\n\n- [X] XLSX\n- [ ] CSV\n- [ ] XLSM\n- [ ] Other\n\n## Motivation\nFor some of my reports, I'm willing to trade off speed for a smaller file size. Moreover, the generated file is really bloated as compared to other libraries, but I can't use those because of memory issues.\n\n## Proposed Solution\nAdd [CompressionLevel](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression?view=net-11.0) property to OpenXmlConfiguration:\n\n```\nvar config = new OpenXmlConfiguration\n{\n    CompressionLevel = CompressionLevel.Fastest,\n};\n```\n\nCallers can change this to `CompressionLevel.Optimal` or `CompressionLevel.SmallestSize` as per their needs.\n\nThen use this property instead of hardcoding [CompressionLevel.Fastest](https://github.com/search?q=repo%3Amini-software%2FMiniExcel+compressionlevel&type=code) during the building/saving.\n\n## Alternatives Considered\nRight now, I'm unzipping the file after the Excel save, and recompressing each file in the unzipped folder using `CompressionLevel.Optimal`, but it feels like an extra step that could be removed right from the start.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mini-software/MiniExcel/pull/1094",
+   "title": "Add OpenXmlConfiguration.CompressionLevel for the exporter",
+   "state": "open",
+   "author": "isdaniel",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

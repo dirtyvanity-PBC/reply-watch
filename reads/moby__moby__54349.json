@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/moby/moby/issues/54349",
+ "repo": "moby/moby",
+ "number": 54349,
+ "title": "Support container startup priority on Docker Engine restore",
+ "state": "open",
+ "author": "cheruvian",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "cheruvian"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\n# Problem\n\nWhen Docker Engine starts, containers come back according to their restart policies. On a host with multiple stacks, one container can brown out resources ( e.g. disk I/O) during startup preventing more critical services from starting.\n\nI’d like to control startup order across the containers managed by one daemon. The workloads can be independent, so expressing the order through `depends_on` requires maintaining a list of relationships to unrelated independent containers. Compose’s `depends_on` also applies when Compose starts services, again potentially starting unrelated containers.\n\n# Proposed behavior\n\nAdd an optional, persisted integer startup priority to container configuration, with a proposed default of `100`. During daemon startup, the Engine selects the same containers it does today per the restart policies, then starts them in ascending priority order. Containers at the same priority start concurrently.\n\nSubsequent priority tiers would begin after every Engine start operation in the current tier succeeds or fails. A failed start would be reported and unrelated lower-priority containers could still start. Application readiness and health checks would start outside the scope of this feature.\n\nExisting Engine-recognized prerequisites would retain their ordering. If a high-priority container needs a lower-priority container’s network namespace, for example, the namespace owner could inherit the higher priority for that startup.\n\nIs this a reasonable fit for the Engine restore path? The default value, API field name, and choice between strict tiers and a priority queue are open to feedback. Compose could expose the setting after Engine support is available.\n\n## Related items\n\n- [[docker/compose#235](https://github.com/docker/compose/issues/235)](https://github.com/docker/compose/issues/235) discusses ordering independent containers.\n- [[docker/compose#10859](https://github.com/docker/compose/issues/10859)](https://github.com/docker/compose/issues/10859) discusses dependency ordering after an Engine restart.\n- [[moby/moby#50327](https://github.com/moby/moby/pull/50327)](https://github.com/moby/moby/pull/50327) handles Engine-recognized dependencies during daemon startup.\n\n*AI disclosure — Codex searched for related items and drafting the issue.*",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

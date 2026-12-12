@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/moby/moby/issues/54345",
+ "repo": "moby/moby",
+ "number": 54345,
+ "title": "Support exporting a container’s root filesystem and named volumes in one archive",
+ "state": "open",
+ "author": "srikarchalla",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "srikarchalla"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nCollecting a container’s files for offline inspection currently takes a root filesystem export plus a separate step for each volume. I'd like to get one tar archive with named volume contents at their container mount paths.\n\nI verified the current behavior on Docker Engine 29.1.3, Linux amd64. I put rootfs-marker in /data in an image, mounted a named volume at /data with volume-nocopy, and wrote volume-marker into the mounted directory. docker exec <CONTAINER> ls /data showed volume-marker. tar -tf on the docker export archive showed data/rootfs-marker and omitted data/volume-marker.\n\nCould Docker Engine provide an opt-in export mode for this? In the example above, the archive would contain data/volume-marker at the mount path. If the engine can’t read an included volume, it should report the error. I’d scope the first version to named volumes and document the output as a file collection without point-in-time snapshot guarantees.\n\nWould this fit the existing export API, or would a separate operation be a better fit? I’d be interested in contributing the implementation if we agree on the scope.\n\nAI disclosure: I used ChatGPT to research prior discussions, run the reproduction, and prepare the initial issue draft.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

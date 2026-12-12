@@ -1,0 +1,82 @@
+{
+ "url": "https://github.com/mlflow/mlflow/issues/28586",
+ "repo": "mlflow/mlflow",
+ "number": 28586,
+ "title": "[FR] Record Mistral `embeddings.create()` / `create_async()` calls in `mlflow.mistral.autolog()` traces",
+ "state": "open",
+ "author": "woooj02",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "has-closing-pr",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area/tracing",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "domain/genai",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "ready",
+   "by": "B-Step62"
+  },
+  {
+   "name": "triage: feasible",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [
+  "woooj02"
+ ],
+ "body": "### Willingness to contribute\n\nYes. I can contribute this feature independently.\n\n### Proposal Summary\n\nTrace Mistral embeddings calls in `mlflow.mistral.autolog()`. Today only `Chat` is patched, so `client.embeddings.create(...)` and `create_async(...)` create no trace. They would be recorded as `EMBEDDING` spans with the request, response and token usage. Follow-up to #26959 / #28142.\n\n### Motivation\n\n> #### What is the use case for this feature?\n\nTracing Mistral embeddings, for example the retrieval step of a RAG app that uses `mistral-embed`. Repro with mistralai 2.10.1 on current master:\n\n```python\nimport mlflow\nfrom mistralai.client import Mistral\n\nmlflow.mistral.autolog()\nclient = Mistral()\nclient.embeddings.create(model=\"mistral-embed\", inputs=[\"hello\"])\nprint(mlflow.get_last_active_trace_id())  # None\n```\n\nA `chat.complete` call in the same script creates one trace.\n\n> #### Why is this use case valuable to support for MLflow users in general?\n\nIn a RAG app the embedding call is one of the steps you most want to see next to the chat call: which text was embedded, latency, and token usage for cost tracking. The OpenAI, Groq and Gemini integrations already trace embeddings, and the Mistral docs page lists Embeddings as unsupported.\n\n> #### Why is this use case valuable to support for your project(s) or organization?\n\nI've been working on Mistral autolog (#26959, #28142), and I already have a working implementation with tests (see Details).\n\n> #### Why is it currently difficult to achieve this use case?\n\n`autolog()` patches only `Chat.complete`, `complete_async`, `stream` and `stream_async`, and the existing `TracingSession` hardcodes the `CHAT_MODEL` span type.\n\n### Details\n\n- Patch `Embeddings.create` and `Embeddings.create_async` with `safe_patch`, reusing the existing `TracingSession` and its usage parsing (`prompt_tokens` / `total_tokens`), with the same mistralai >= 2.0 / < 2.0 import fallback as `Chat`.\n- Choose the span type by class: `EMBEDDING` for `Embeddings`, `CHAT_MODEL` otherwise.\n- Add the matching `http_headers` `ValidationExemptArgument` entries for `create` / `create_async`, since the traceparent header is injected as for chat.\n- Update the docs table (Embeddings `-` → ✅).\n\nI have this implemented with tests (5 files, about 45 lines of source and 95 lines of tests). The tests cover sync and async calls with usage, an error, and `autolog(disable=True)`. `tests/mistral` passes with mistralai 1.10.0 (the minimum supported version), 2.10.1 and 3.4.0.\n\nIf this sounds good, could a maintainer add the `ready` label? I'll open the PR.\n\n### What machine learning domain(s) is this feature request about?\n\n- [X] `domain/genai`: LLMs, Agents, and other GenAI-related use cases\n- [ ] `domain/classical-ml`: Traditional machine learning, such as linear regression.\n- [ ] `domain/deep-learning`: Deep learning and neural networks.\n- [ ] `domain/platform`: MLflow platform foundation, not specific to a particular machine learning domain.\n\n### What area(s) of MLflow is this feature request about?\n\n- [ ] `area/tracking`: Tracking Service, tracking client APIs, autologging\n- [ ] `area/model-registry`: Model Registry service, APIs, and the fluent client calls for Model Registry\n- [ ] `area/scoring`: MLflow model serving, deployment tools, Spark UDFs\n- [ ] `area/evaluation`: MLflow model evaluation features, evaluation metrics, and evaluation workflows\n- [ ] `area/prompt`: MLflow prompt engineering features, prompt templates, and prompt management\n- [X] `area/tracing`: MLflow Tracing features, tracing APIs, and LLM tracing functionality\n- [ ] `area/gateway`: MLflow AI Gateway client APIs, server, and third-party integrations\n- [ ] `area/projects`: MLproject format, project running backends\n- [ ] `area/uiux`: Front-end, user experience, plotting\n- [ ] `area/docs`: MLflow documentation pages\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "<!-- mlflow-triage-run:48252695503 -->\n\n> [!NOTE]\n> [Automated triage](https://github.com/mlflow/mlflow/actions/runs/48252695503/attempts/1). Please verify the findings. Maintainers can comment `/triage <instructions>` to direct the agent (e.g. `/triage open a PR with the first option`). See the [triage bot wiki](https://github.com/mlflow/mlflow/wiki/Issue-Triage-Bot) for how it works.\n\n### Summary\n\n**feasible**: Verified that `mlflow.mistral.autolog()` patches only `Chat` ([`__init__.py#L31-L62`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/mistral/__init__.py#L31-L62)), so `client.embeddings.create(...)` / `create_async(...)` produce no trace. The proposed approach fits the existing `TracingSession` without design changes.\n\n### Implementation effort\n\n**Small.** The main changes:\n\n- Import `Embeddings` with the same mistralai >= 2.0 / < 2.0 fallback as `Chat`, and `safe_patch` `create` with `patched_class_call` and `create_async` with `async_patched_class_call` ([`__init__.py`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/mistral/__init__.py#L31-L62)).\n- Replace the hardcoded `SpanType.CHAT_MODEL` in `TracingSession._enter_impl` ([`autolog.py#L106-L111`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/mistral/autolog.py#L106-L111)) with a per-class span type, like Groq's `_get_span_type` ([`_groq_autolog.py#L18-L30`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/groq/_groq_autolog.py#L18-L30)).\n- Add `http_headers` `ValidationExemptArgument` entries for `(\"mistral\", \"create\")` and `(\"mistral\", \"create_async\")` next to the existing chat ones ([`safety.py#L952-L977`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/mlflow/utils/autologging_utils/safety.py#L952-L977)). `Embeddings.create` accepts `http_headers: Optional[Mapping[str, str]]`, the same as chat.\n- Docs: in [`mistral.mdx#L85-L87`](https://github.com/mlflow/mlflow/blob/01f7f5d26da7d695e651bedf4eafba1e66dccce2/docs/docs/genai/tracing/integrations/listing/mistral.mdx#L85-L87), change Embeddings from `-` to ✅, and add a version footnote like the existing ones.\n\nThe prototype below worked with mistralai 1.10.0 and 2.10.1. I ran sync and async embedding calls against an `httpx.MockTransport` (no live Mistral endpoint is available here). Each call produced one `Embeddings.create` / `Embeddings.create_async` span of type `EMBEDDING`, with inputs `{'model': 'mistral-embed', 'inputs': ['hello']}` and token usage on both the span and the trace. The `traceparent` header was forwarded on both requests. The `safety.py` entries are not shown below.\n\n```diff\n--- a/mlflow/mistral/__init__.py\n+++ b/mlflow/mistral/__init__.py\n+    try:\n+        from mistralai.client.embeddings import Embeddings  # mistralai >= 2.0\n+    except ImportError:\n+        from mistralai.embeddings import Embeddings  # mistralai < 2.0\n ...\n+    safe_patch(FLAVOR_NAME, Embeddings, \"create\", patched_class_call)\n+    safe_patch(FLAVOR_NAME, Embeddings, \"create_async\", async_patched_class_call)\n--- a/mlflow/mistral/autolog.py\n+++ b/mlflow/mistral/autolog.py\n-            span_type=SpanType.CHAT_MODEL,\n+            span_type=_get_span_type(self.instance),\n ...\n+def _get_span_type(instance) -> str:\n+    if type(instance).__name__ == \"Embeddings\":\n+        return SpanType.EMBEDDING\n+    return SpanType.CHAT_MODEL\n```\n\n### Impact on existing features\n\n- Additive. Chat spans keep `CHAT_MODEL`, and nothing changes for users who don't call embeddings.\n- Embedding calls inside a traced function now add child spans, and a standalone embedding call now creates its own trace. Users who call `embeddings.create` often will see more traces than before.\n- Embedding spans also get the `mistral` message-format attribute and go through the `tools` check in `_enter_impl`. Both are harmless for embedding inputs, but the PR could skip them for embedding spans.\n- If the response includes `completion_tokens` (the mocked response used `0`), the usage records `output_tokens: 0`. That's consistent with the existing `_parse_usage`."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/mlflow/mlflow/pull/28601",
+   "title": "feat(mistral): trace embeddings.create and embeddings.create_async in autolog",
+   "state": "closed",
+   "author": "suryanshxharma",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mlflow/mlflow/pull/28602",
+   "title": "feat(mistral): trace `embeddings.create` and `embeddings.create_async` in `autolog()`",
+   "state": "closed",
+   "author": "suryanshxharma",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mlflow/mlflow/pull/28608",
+   "title": "Record Mistral embeddings calls in `mlflow.mistral.autolog()` traces",
+   "state": "open",
+   "author": "woooj02",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

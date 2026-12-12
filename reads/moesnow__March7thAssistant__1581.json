@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/moesnow/March7thAssistant/issues/1581",
+ "repo": "moesnow/March7thAssistant",
+ "number": 1581,
+ "title": "[Feat]:飞牛OS/Docker 部署的三月七小助手希望支持“安卓设备（ADB）”运行方式",
+ "state": "open",
+ "author": "0Azeral0",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement / 功能请求",
+   "by": "0Azeral0"
+  }
+ ],
+ "assignees": [],
+ "body": "### 请确保您已阅读以上注意事项，并勾选下方的确认框。\n\n- [x] 我确定这是一个从未被提出和实现过的功能。\n- [x] 我已经在 [Issue Tracker](https://github.com/moesnow/March7thAssistant/issues) 以及 [Pull Request](https://github.com/moesnow/March7thAssistant/pulls) 中找过我要提出的功能，没有找到相同功能的 Issue 和 PR。\n- [x] 我已知晓并同意，此处仅用于建议新功能。若这个 Issue 是关于其他非主题的问题，则我的 Issue 可能会被无条件自动关闭/锁定。\n- [x] 我已知晓并同意，如果我不按照模板提供的指示进行填写，则我的 Issue 可能会被无条件删除。\n\n### 需要添加的功能内容\n\n**期望的行为**\n希望 Docker / 飞牛OS 版本的运行方式中也能增加“安卓设备（ADB）”选项，让容器内的 March7thAssistant 通过 ADB 连接宿主机上已授权的安卓设备，执行日常、每日实训和清体力等基础任务。\n\n### 什么场景下需要该功能？\n\n**使用场景**\n我通过飞牛OS（fnOS）的 Docker 部署 March7thAssistant，NAS 上长期连接着一台闲置安卓设备（USB 调试已开启，官服《崩坏：星穹铁道》已安装并手动登录过）。之所以想用安卓设备而不是云崩铁，是因为：闲置设备本地运行没有云游戏排队和时长消耗，也不需要额外浏览器资源；对 NAS 用户来说，把闲置手机/平板复用起来是 Docker 部署最自然的延伸。\n\n**当前限制**\nDocker 部署文档明确写着“仅支持云游戏模式，不支持本地游戏客户端”。桌面版在 v2026.11.15 已经新增了“安卓设备（ADB）”运行方式，可以通过 ADB 连接手机或模拟器执行日常和清体力。但这一能力目前没有覆盖 Docker 场景，导致飞牛OS / NAS 用户即使手头有安卓设备，也只能走云崩铁。\n\n**技术上可能涉及的路径（供参考）**\n网络 ADB：安卓设备开启“无线调试”或 adb tcpip 5555 后，在 Docker 配置中填写设备 IP:端口，容器内通过 adb connect 直连。这也是飞牛OS 上连接 redroid 容器或物理安卓设备的常见做法。\nUSB 直通：如果设备是 USB 连接在 NAS 上，可通过 docker-compose.yml 的 devices: 将 /dev/bus/usb 直通给容器，但需要处理容器内 ADB 权限和宿主机 ADB server 的冲突。\n\n**对普通用户而言，网络 ADB 的配置成本最低，也最符合飞牛OS 的 NAS 使用习惯。**",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}

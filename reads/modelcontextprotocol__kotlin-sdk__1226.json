@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/modelcontextprotocol/kotlin-sdk/issues/1226",
+ "repo": "modelcontextprotocol/kotlin-sdk",
+ "number": 1226,
+ "title": "Track SEP-3371 (consistent SDK extension points): gaps on main",
+ "state": "open",
+ "author": "sambhav",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "devcrocod"
+  },
+  {
+   "name": "api",
+   "by": "devcrocod"
+  },
+  {
+   "name": "ready for work",
+   "by": "devcrocod"
+  },
+  {
+   "name": "P2",
+   "by": "devcrocod"
+  }
+ ],
+ "assignees": [],
+ "body": "[SEP-3371 (Consistent SDK Extension Points)](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/3371) was accepted by Core Maintainer vote on 28 November 2026. I'm the SEP author, and this issue tracks where `main` stands against it.\n\nThe SEP defines three public extension points for protocol version `2026-07-28` and later: extension registration, custom methods, and JSON-RPC middleware. The API shape is the SDK's choice; only the outcomes are required. The requirements are MUST for Tier 1 SDKs and SHOULD for other SDKs. It takes effect with the first specification release after the SEP reaches Final.\n\n### Where `main` stands\n\nPreliminary assessment based on published APIs and documentation, rather than an exhaustive commit-pinned source read. Nothing was built or run, so corrections are welcome. Unverified items are not claims of missing functionality.\n\n| Area | Status | Detail |\n|---|---|---|\n| Registration | Not verified | Identifier-based extension registration in both roles. |\n| Capabilities | Not verified | Extension-owned capability declarations and settings. |\n| Dependencies | Not verified | Dependency declaration and validation. |\n| Lifecycle | Not verified | Introspection and atomic installation. |\n| Custom requests | Partial | Typed request-handler APIs provide a foundation; arbitrary vendor methods and both directions need verification. |\n| Custom notifications | Not verified | Typed or validated registration and sending in both roles. |\n| Method conflicts | Not verified | Duplicate, core-name and cross-kind rejection. |\n| Middleware coverage | Not verified | General JSON-RPC middleware in both roles and directions. |\n| Middleware abilities | Not verified | Mutation, early return and notification suppression. |\n| Streams | Not verified | Per-message interception across supported platforms. |\n| Ordering | Not verified | Deterministic application and extension middleware composition. |\n| Stability | Not verified | Relevant API stability. |\n| Documentation | Not verified | Extension-point documentation and SEP declaration. |\n| Packaging docs (SHOULD) | Not verified | Third-party extension compatibility guidance. |\n\n### Main gaps\n\n1. Confirm support for protocol version `2026-07-28`.\n2. Establish the current extension registration and custom-method surface.\n3. Establish middleware coverage and coroutine cancellation semantics across platforms.\n\n### Not verified\n\n- Items marked not verified or partially covered in the table.\n- Preservation of unknown and nested `_meta` keys.\n- Cleanup on cancellation, failure and early return.\n- Exact current source revision and complete public API coverage.\n\n### Conformance\n\nThe conformance approach is proposed in modelcontextprotocol/conformance#606. It would have the SDK's conformance fixtures install small synthetic extensions built only on the SDK's public APIs.\n\n### What would help\n\n- Corrections to the table above.\n- A maintainer view on which gaps you would close and how; the SEP leaves the design to each SDK.\n- Whether a maintainer has time to work on this with me. I can help with the conformance fixture.\n\n_AI assistance: this preliminary assessment and write-up were prepared with ChatGPT at my direction._\n",
+ "comments": [
+  {
+   "author": "devcrocod",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Thanks for tracking this! A few notes on the table based on what’s currently on main:\n- 2026-07-28: supported, but not released yet\n- capabilities: both extensions are there. There's no extension registration, dependency checking or introsection\n- custom requests and notifications: partially supported\n- method conflicts: no checks. Registering the same method again just replaces the handler, including for core methods\n- middleware: nothing built in\n- docs and SEP declaration: nothing yet\n\nUnfortunately, no timeline is fixed for this yet. SEP-2133 is scheduled for the 0.23.0 release, which is approximately early next year"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:38Z"
+}
