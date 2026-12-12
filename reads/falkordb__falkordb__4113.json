@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/falkordb/falkordb/issues/4113",
+ "repo": "falkordb/falkordb",
+ "number": 4113,
+ "title": "[Rust] Geo: point.withinBBox(p, lowerLeft, upperRight), served by the geo index",
+ "state": "open",
+ "author": "AviAvni",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AviAvni"
+  },
+  {
+   "name": "rust",
+   "by": "AviAvni"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nAdd `point.withinBBox(p, lowerLeft, upperRight)`, the bounding-box predicate Neo4j and Memgraph have, and serve it from the Range index on a point property.\n\nToday the only spatial predicate is `distance(a, b)` (metres, haversine), and only `distance(...) < r` / `<= r` reaches the index. A box query (\"everything in this map viewport\") is written either as a radius around the box's centre, which returns extra rows outside the box, or as `p.latitude >= s AND p.latitude <= n AND ...`, which no index serves.\n\nCost estimate: **2–3 days**, including flow tests on both builds. Part of the geo gap list in https://github.com/FalkorDB/FalkorDB/pull/2527#issuecomment-7312298999 (P0.5).\n\n## Proposed API\n\n```cypher\nMATCH (s:Store)\nWHERE point.withinBBox(\n  s.location,\n  point({latitude: $south, longitude: $west}),\n  point({latitude: $north, longitude: $east})\n)\nRETURN s\n```\n\nSemantics, as in Neo4j:\n* inclusive on all four edges;\n* `west > east` means the box crosses the antimeridian (±180°);\n* `NULL` in any argument → `NULL` (the row is dropped);\n* a non-point argument → type error, as `distance()` does;\n* `south > north` → `false` for every point (no row).\n\n## Design\n\n**Runtime function.** Register `point.withinBBox` next to `point` and `distance` in `graph/src/runtime/functions/spatial.rs`. The comparison runs on the stored `f32` coordinates, so the predicate agrees with what is stored.\n\n**Native index (`--features index-falkordb`, the geo kind from #2527).** Most of what is needed already exists in `graph/src/index/falkordb/geo.rs`:\n* `grid_rect` quantises a lat/lon box onto the encoded grid;\n* `cover(&GridRect)` returns the disjoint Morton intervals covering a rectangle (largest cell first, `MAX_RANGES` = 64);\n* `KeySet::Windows` and `WindowIter` read those intervals from one pinned snapshot.\n\nA radius search is already a box cover: `bounding_rect` draws the circle's box, then `cover` runs. For withinBBox the box is the query itself, so the cover is the answer up to cell granularity.\n\nNeeded:\n1. A new `IndexQuery` variant (e.g. `IndexQuery::BBox { key, lower_left, upper_right }`) in `graph/src/index/mod.rs`. It gets a `Selection::within_box` arm in `graph/src/index/falkordb/range.rs`, beside `Selection::within` (`IndexQuery::Point`).\n2. Antimeridian: a box with `west > east` is two rectangles, `[west, 180]` and `[-180, east]`, each covered, and the windows concatenated. They are disjoint, so `KeySet::of_windows` still holds.\n3. Planner: recognise `point.withinBBox(n.prop, a, b)` as a filter in `graph/src/planner/optimizer/utilize_index.rs`, beside `try_distance_index_scan`, for nodes and edges alike (it is already generic over `IndexSubject`). The first argument must be the subject's property itself: reuse `bare_property_of`, as the distance path does since #2527. The two corner arguments must not read the subject.\n4. Keep the Filter above the scan. The cover is a superset at cell edges. `needs_post_filter` already keeps a `FuncInvocation`, so this holds without changes; add a test anyway.\n\n**Default build (RediSearch).** RediSearch GEO answers only radius queries. Options:\n* send the box's enclosing circle (centre plus half-diagonal) and let the retained filter narrow it. This is correct because the circle contains the box;\n* or fall back to a scan.\n\nEither way, a box reaching past ±85.05° must scan (RediSearch GEO holds only Web Mercator latitudes): reuse `Index::serves_radius` from #2527.\n\n## Tests\n\n* A flow test comparing every query with a scan, on **both** builds: a box inside one cell, a box spanning many cells, an antimeridian box (`west = 170, east = -170`), a box containing a pole, a degenerate box (a single point, `south = north`, `west = east`), `south > north`, `NULL` corners, a non-point corner (error), and points exactly on each edge (inclusive).\n* Nodes and edges (`Edge By Index Scan`), and a parameterised box (`$south`, ...).\n* A plan assertion that `Node By Index Scan` is used and a `Filter` stays above it.\n* A unit test in `geo.rs` that the box cover contains every point inside the box: sweep points at the box edges, as `the_cover_holds_every_point_distance_accepts_at_the_edge` does for circles.\n\n## Acceptance criteria\n\n* `point.withinBBox` returns the same rows as a scan on both builds, for every case above.\n* On the native build the plan uses the index for nodes and relationships.\n* 1M-point benchmark (the harness in #2527's benchmark comment): a viewport-sized box is at least as fast as a radius search returning a similar row count.\n* Lean: new functions are listed in `proofs/*/COVERAGE.tsv` (the proof bot adds the rows).\n\n## Depends on\n\n#2527 (native geo kind).\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+ "comments": [
+  {
+   "author": "gkorland",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Triage: Type set to Feature. This requests additional geospatial capability rather than correcting a reported failure. A repository search did not surface a direct duplicate; related point/geo requests describe separate APIs or query paths."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/FalkorDB/FalkorDB/pull/2527",
+   "title": "feat(index): the geo kind, and the xfail ledger closes",
+   "state": "closed",
+   "author": "AviAvni",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:10Z"
+}

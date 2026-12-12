@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/fastmachinelearning/hls4ml/issues/1647",
+ "repo": "fastmachinelearning/hls4ml",
+ "number": 1647,
+ "title": "PyTorch frontend: support Softplus, Softsign, SELU, Hardsigmoid and Hardtanh",
+ "state": "open",
+ "author": "clarkf19",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "clarkf19"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\nhls4ml has HLS implementations of softplus, softsign, selu and hard_sigmoid (`nnet_activation.h` and `nnet_activation_stream.h`), and the Keras frontends use them, but the PyTorch frontend rejects the corresponding modules:\n\n```\nSoftplus     Exception: Unsupported layer Softplus\nSoftsign     Exception: Unsupported layer Softsign\nSELU         Exception: Unsupported layer SELU\nHardsigmoid  Exception: Unsupported layer Hardsigmoid\nHardtanh     NotImplementedError: Layer _1: Hardtanh is only supported with min_val == 0 (a clipped ReLU).\n```\n\nReproducer:\n\n```python\nimport torch\nfrom torch import nn\nimport hls4ml\n\nfor act in [nn.Softplus(), nn.Softsign(), nn.SELU(), nn.Hardsigmoid(), nn.Hardtanh()]:\n    model = nn.Sequential(nn.Linear(4, 4), act).eval()\n    config = hls4ml.utils.config_from_pytorch_model(model, input_shape=(4,), backend='Vitis')\n    hls4ml.converters.convert_from_pytorch_model(model, hls_config=config, backend='Vitis', output_dir='prj')\n```\n\nTested on main (8d93c24c1) with PyTorch 2.15.\n\n### Proposed behaviour\n\nMap these modules in `hls4ml/converters/pytorch/core.py` to the existing activations:\n- `nn.Softplus` (default `beta=1`), `nn.Softsign`, `nn.SELU` -> the existing softplus, softsign and selu activations. A non-default `beta` raises a clear error, as `Threshold` already does.\n- `nn.Hardsigmoid` -> HardActivation with slope 1/6 and shift 0.5 (PyTorch's definition, which differs from the 0.2 slope of Keras 2).\n- `nn.Hardtanh` with the default range (-1, 1) -> hard_tanh; other ranges with min_val != 0 keep the current error.\n\nTests in `test/pytest` would compare the hls4ml output with PyTorch for each activation, for io_parallel and io_stream.\n\n### Parts of hls4ml affected\n\n`hls4ml/converters/pytorch/core.py` (activation parsing) and new tests. No backend or HLS template changes, since the implementations already exist.\n\n### Alternatives considered\n\nGELU and SiLU are also unsupported in the PyTorch frontend, but they have no HLS implementation yet, so they would be a separate, larger change.\n\n### Contribution\n\n- [x] I am willing to work on this myself.\n\n### AI assistance\n\n- [x] An AI tool helped produce this request, and I have checked its content myself.",
+ "comments": [
+  {
+   "author": "CAOShurong",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "For the Softplus tests, it would be worth including values past the lookup table range. I compiled the current Vivado/Vitis activation headers at `318fc2e` and called both the parallel and streaming kernels with `ap_fixed<32,12,AP_RND_CONV,AP_SAT>` and the 1,024-entry table. They agree at each tested input, but both return about `7.9847` at 12, 20 and 32. `nn.Softplus()` returns about 12, 20 and 32 respectively. The LUT clamps the index, so even the default configuration changes the positive tail when mapped directly.\n\nThere's also a `threshold` setting independent of `beta`. At `x=1` and `beta=1`, `nn.Softplus(threshold=0.25)` returns `1`, while the default module and current HLS LUT return `1.31326`. That would need to be rejected or handled explicitly alongside `beta`. These are host C++ kernel results, with no synthesis or FPGA measurement.\r\n"
+  },
+  {
+   "author": "clarkf19",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-06",
+   "body": "Thanks @CAOShurong, good catches. I checked the kernel: the table covers [-8, 8) and the index is clamped, so Softplus saturates at softplus(7.98) ≈ 7.985 for any larger input. Softsign uses the same table range and has the same issue (≈ 0.889 at x = 32 instead of 0.970). This already affects the Keras softplus/softsign today, not only the new PyTorch mapping.\n\nFor the PyTorch side I'll reject `threshold` other than the default (20) together with `beta != 1`, and add test inputs outside [-8, 8).\n\nFor the kernels, one option for Softplus is to return the input itself above the table range (log(1 + e^-x) < 3.4e-4 at x = 8, below the table step) and 0 below it. @JanFSchulte would you prefer that in the same PR or as a separate fix, given it changes Keras outputs too?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:10Z"
+}

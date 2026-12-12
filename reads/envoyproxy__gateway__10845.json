@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/envoyproxy/gateway/issues/10845",
+ "repo": "envoyproxy/gateway",
+ "number": 10845,
+ "title": "SecurityPolicy: allow Gateway-level authorization to be enforced on all routes, independent of route policies",
+ "state": "open",
+ "author": "OzBena",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "zirain"
+  }
+ ],
+ "assignees": [],
+ "body": "As a platform owner, I want to attach a Gateway-level `SecurityPolicy` whose `authorization` every request on that Gateway must pass, such as a required header token. Route owners should not be able to bypass it, whatever `SecurityPolicy` they attach to their own routes.\n\nRoute teams still need their own `SecurityPolicy` for route-specific checks: IP allow/deny lists, API keys, and so on. The desired behavior is that a request must pass **both** the Gateway's authorization **and** the route's authorization.\n\n### Why this isn't possible today\n\n1. Without `mergeType` on the route policy, the route policy fully replaces the Gateway policy, so any route that attaches its own `SecurityPolicy` silently drops the Gateway-level check.\n2. With `mergeType` set, `authorization.rules` is replaced as a whole list, so the Gateway rules are dropped again. This is #9053.\n3. Even with name-keyed list merging (the fix proposed in #9053), a single first-match rule list with one `defaultAction` can't express \"must pass the Gateway rules AND the route rules\". Merging also depends on every route opting in with `mergeType`, so the platform owner can't enforce it.\n\n**Example**\n\nGateway policy:\n\n```yaml\nauthorization:\n  defaultAction: Deny\n  rules:\n    - name: require-token\n      action: Allow\n      principal:\n        headers:\n          - name: x-gateway-token\n            values: [\"<token>\"]\n```\n\nRoute policy:\n\n```yaml\nmergeType: StrategicMerge\nauthorization:\n  defaultAction: Allow\n  rules:\n    - name: block-range\n      action: Deny\n      principal:\n        clientCIDRs: [\"10.0.0.0/8\"]\n```\n\nMerged result:\n\n```yaml\ndefaultAction: Allow\nrules: [require-token (Allow), block-range (Deny)]\n```\n\n- A request from `192.168.1.5` **without** the token matches no rule, so it gets `defaultAction: Allow` and returns 200. The Gateway check is bypassed.\n- A request from `10.1.1.1` **with** the token matches `require-token` first and returns 200. The route's IP block is bypassed.\n\nToday our only workaround is a Gateway-level `EnvoyExtensionPolicy` with a Lua script. That requires `enableLua`, and a route-level `EnvoyExtensionPolicy` would still override it.\n\n### Proposal\n\nAn opt-in setting on `SecurityPolicy`, valid only when the policy targets a Gateway or a Gateway listener, that marks its `authorization` as enforced. In GEP-713 terms, this is an *override* for `authorization`, as opposed to today's *default* behavior. The field name and shape are open for discussion.\n\n- The enforced authorization applies to every route attached to the Gateway, whether or not the route has its own `SecurityPolicy` or sets `mergeType`.\n- It's translated into a separate RBAC HTTP filter that runs before the existing RBAC filter, configured per route. The two are evaluated independently, so a request must pass both.\n- Existing behavior is unchanged for policies that don't use the setting.\n- Initial scope is `authorization` only. OIDC and JWT have per-policy session semantics (#8649) and can be considered separately.\n\n### Relevant links\n\n- #9053: SecurityPolicy `authorization.rules` cannot merge across hierarchy (route-driven list merge)\n- #9334, where it was asked whether \"platform owners want to enforce values and not allow route teams to override these fields\". This issue is that case.\n- Gateway API policy attachment (GEP-713), which describes defaults vs. overrides: https://gateway-api.sigs.k8s.io/geps/gep-713/",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:10Z"
+}

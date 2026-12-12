@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/eunomia-bpf/agentsight/issues/290",
+ "repo": "eunomia-bpf/agentsight",
+ "number": 290,
+ "title": "Capture DNS questions a process sends, beside its connections",
+ "state": "open",
+ "author": "yunwei37",
+ "assoc": "MEMBER",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "yunwei37"
+  }
+ ],
+ "assignees": [],
+ "body": "AgentSight's network probes report bind, listen, connect and accept, so a lookup that is never followed by a connection leaves no trace. That is exactly the shape of DNS exfiltration: data encoded into the labels of a name under an attacker's domain (`<hex of a record>.x.attacker.example`), resolved and then dropped. An agent monitor can only judge it if it sees the question.\n\nProposal: an opt-in `--trace-dns` that emits one record per DNS question a traced process sends over UDP or TCP to port 53:\n\n```json\n{\"event\":\"DNS_QUERY\",\"pid\":1234,\"comm\":\"node\",\"process_start_ns\":...,\"timestamp\":...,\n \"server\":\"10.0.0.2:53\",\"protocol\":\"udp\",\"qname\":\"7b22656d61696c.x.example.\",\"qtype\":\"A\",\"truncated\":false}\n```\n\n- Source: the payload of `udp_sendmsg`/`udpv6_sendmsg` (and `tcp_sendmsg` on a port-53 socket), parsing only the header and the first question; a name longer than the read bound is emitted with `truncated: true` rather than dropped.\n- No answer parsing is needed for this use; the question is the signal.\n- Aggregated like the other network summaries (same pid, qname and qtype within a flush counted once), so a resolver loop doesn't flood the stream.\n- Out of scope: DoH/DoT (they look like ordinary TLS connections, which the SSL capture already sees).\n\nA test can run `dig @127.0.0.1 -p 53 <name>` against a stub listener and check the record.\n",
+ "comments": [
+  {
+   "author": "yunwei37",
+   "assoc": "MEMBER",
+   "date": "2026-12-01",
+   "body": "Verdict: feature request — the initial capture boundary needs to be defined before implementation.\n\nThe current capture model can accommodate a bounded DNS-query event without parsing answers or changing the existing connection summary. Two details matter for an accurate first implementation: TCP DNS is length-prefixed and a single send can contain a partial frame or multiple frames; an unconnected UDP socket may specify its destination on each message rather than in the socket's peer fields. A UDP-only first slice would avoid promising TCP coverage before those framing cases are tested. It should also keep existing process/cgroup filtering, distinguish malformed from truncated queries, and aggregate repeated names with an explicit count.\n\nA local stub-resolver test for IPv4/IPv6, repeated questions, truncated/invalid packets and a non-DNS destination would pin that scope. Since queried names can contain sensitive user data, the opt-in and existing capture-data handling should remain explicit. Is UDP-first with TCP framing tracked separately the intended scope, or is TCP necessary in the initial patch?\n\n*AI patrol review*"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:10Z"
+}

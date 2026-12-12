@@ -1,0 +1,75 @@
+{
+ "url": "https://github.com/endurain-project/endurain/issues/925",
+ "repo": "endurain-project/endurain",
+ "number": 925,
+ "title": "[FEATURE]: Support identity-provider step-up from native apps",
+ "state": "open",
+ "author": "joaovitoriasilva",
+ "assoc": "MEMBER",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "joaovitoriasilva"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nLet a native app (the Endurain mobile app) complete the identity-provider step-up, so an account without a local password (single sign-on only) can confirm sensitive operations such as `POST /profile/delete-account` from the app.\n\n## Motivation\n\nThe mobile app is adding in-app account deletion (App Store guideline 5.1.1(v) and Google Play require it for apps that let users create accounts). Accounts with a password confirm the deletion in the app with `step_up.current_password` (plus `mfa_code`). An SSO-only account must send `step_up.idp_reauth`, and the server only hands that ticket back to the web frontend:\n\n- `StepUpStartRequest.redirect` is a relative frontend path only (`modules/auth/identity_providers/schema.py`).\n- `build_step_up_result_url` always builds `{frontend_host}{path}#step_up_ticket=…` (`modules/auth/identity_providers/utils.py`). Unlike `build_login_error_url`, it has no `is_native_redirect` branch.\n- `start_idp_step_up` sets the browser-binding cookie on the API response (`identity_links_router.py`), and the callback refuses any browser without it (`_is_bound_browser` in `callback_service.py`). A native app starts the flow from its own HTTP client and opens the authorization URL in the system browser, so that browser never holds the cookie.\n\nUntil this is supported, the mobile app sends SSO-only accounts to the web app's security settings to delete the account there.\n\n## Proposed Solution\n\nAccept a native redirect for step-up the way SSO login already does:\n\n1. Allow `redirect` to be a validated native address (the same allow-list `validate_redirect_url` / `is_native_redirect` use for login, e.g. `com.endurain.endurain:/…`).\n2. For a native redirect, return `step_up_ticket` / `step_up_error` to that address (fragment or query, matching what the login callback does for native apps).\n3. For a native redirect, bind the flow with PKCE only, as the login flow does for native apps: the ticket already records the `code_challenge`, and only the app holds the verifier, so the browser-binding cookie is not needed there. Keep the cookie for web flows.\n\n## Alternatives\n\n- Keep the web fallback in the app only. SSO-only users then leave the app to delete their account, which store review may question.\n- A separate native-only step-up endpoint. This duplicates the existing flow; extending the redirect handling seems smaller.\n\n## Additional Context\n\nMobile side: `endurain-flutter`, `lib/features/auth/services/account_deletion_service.dart` (`webAccountSettingsUri` is the current fallback). Other step-up operations (export, password change, identity-provider unlink) would benefit the same way.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/endurain-project/endurain-flutter/pull/79",
+   "title": "feat: add account deletion and store-compliance fixes",
+   "state": "closed",
+   "author": "joaovitoriasilva",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "adbef541f57e597ba91aa4d88d314aa0da3f4daa",
+   "repo": "endurain-project/endurain-flutter",
+   "by": "joaovitoriasilva",
+   "date": "2026-11-29"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "emon-apps/endurain-training-status",
+   "pushed": "2026-12-11",
+   "commits": 105,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "johntevans/endurain",
+   "pushed": "2026-12-08",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ArnyminerZ/endurain",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "blackbeltdreadlock-cmd/endurain",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/antigravity-agent.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:09Z"
+}

@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/embeddings-benchmark/mteb/issues/6069",
+ "repo": "embeddings-benchmark/mteb",
+ "number": 6069,
+ "title": "Add \"most similar\" model to model overview",
+ "state": "open",
+ "author": "KennethEnevoldsen",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "KennethEnevoldsen"
+  },
+  {
+   "name": "leaderboard",
+   "by": "KennethEnevoldsen"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description of the feature\n\nAdd \"most similar\" model to model overview\n\nThis can be based on models that perform similarly on the same tasks, should be very simple to add.\n\n(maybe this could even result in an embedding map of models?)",
+ "comments": [
+  {
+   "author": "likhithkg-guru",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Hi! I'd be interested in contributing to this issue.\nI've started looking into the leaderboard frontend structure. I noticed that the model detail pages already load evaluation scores, and there is an existing model comparison page.\nMy initial idea is to add a **\"Most similar models\"** section to the model detail page.\nFor the first version, I suggest:\n- Compare the selected model with other models using tasks evaluated by both.\n- Compare scores for the same tasks using the corresponding evaluation metrics.\n- Aggregate the score differences to identify models with the closest performance profiles.\n- Display the top few matches along with the number of shared tasks, so users can understand how much evaluation data the comparison is based on.\nI think this would be a practical starting point using the existing evaluation results. An embedding-based visualization could be explored as a future extension.\nWould this approach match what you had in mind? I'd also appreciate your thoughts on how similarity should be defined and how much task overlap should be required.\nThanks!"
+  },
+  {
+   "author": "KennethEnevoldsen",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Sounds great @likhithkg-guru that is close to what I have in mind. Maybe good to validate the approach so that we see that what we believe is similar models are indeed similar.\n\nI suspect only using existing results might have a few issues with multimodality (since models can't be run on the same things), but I think it is a good start and maybe it is nice to know that you can find a version on the current model (or similar at least) that also supports e.g. images.\n\nBut for now we can just take look at some examples"
+  },
+  {
+   "author": "likhithkg-guru",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Thanks! I explored a few examples on the MTEB leaderboard to validate the idea.\nHere are some initial observations:\n1. **Presonance vision models:** The two models have results across four shared benchmarks, with relatively close performance.\n2. **ColQwen3.5-4.5B-v4 and Presonance EmoSet Ensemble:** They share two Image-Text benchmarks. Their scores are 93% vs. 100% on both, showing some performance similarity, although the overlap is limited.\n3. **ColQwen3.5-4.5B-v4 and Argus-Colqwen3.5-9b-v0:** This is the strongest example so far. They have six directly comparable benchmark scores, including:\n   - ViDoRe (v1): 93.09 vs. 92.67\n   - ViDoRe (v1&v2): 86.43 vs. 85.98\n   - ViDoRe (v2): 69.78 vs. 69.27\n   - Image-Text English: 93% vs. 93%\n   - Image-Text Multilingual: 93% vs. 93%\n   - Image-Text Lite: 92% vs. 92%\nThese examples suggest that comparing models using their shared benchmarks and corresponding scores could be a useful starting point.\nI think we should also consider the number of shared benchmarks when calculating similarity, since a comparison based on only one or two shared benchmarks may be less reliable.\nWould it make sense to start with this approach and validate it on more model pairs? I'd appreciate your thoughts!"
+  },
+  {
+   "author": "Samoed",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "Wouldn't this slow down API preparation too much? How much memory would we need to store the extra data? How would we define \"similar\"? Would we need to check every task?\n\nI'm not sure this feature would be useful enough to justify processing and storing so much additional data."
+  },
+  {
+   "author": "likhithkg-guru",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Thanks for pointing this out! I agree that comparing every model across every task and storing additional data could introduce unnecessary overhead.\nI was thinking of a simpler approach:\n1. Use the benchmark scores and rankings that are already available instead of collecting or storing new data.\n2. Compare a model only with other models that share a sufficient number of benchmarks.\n3. Define similarity based on how close their performance profiles are across those shared benchmarks.\n4. Calculate the comparison only when needed, rather than precomputing all model pairs.\nWe could initially test this on a small set of models and measure the processing overhead before considering a broader implementation.\nIf even this approach adds too much overhead, I agree that the feature may not justify the cost.\nWould this smaller approach be worth exploring?"
+  },
+  {
+   "author": "Samoed",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "@likhithkg-guru If you want to work on issues write comments yourself"
+  },
+  {
+   "author": "likhithkg-guru",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "I'd like to work on this issue, i think we can try a simpler approach that doesn't add too much API usage or extra data storage. I'm interested in implementing this and would like to take it forward. please let me know if that's okay"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [
+  "likhithkg-guru"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:08Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/fastmachinelearning/hls4ml/issues/1645",
+ "repo": "fastmachinelearning/hls4ml",
+ "number": 1645,
+ "title": "Altera: write idle parameter banks over a memory-mapped host port while inference runs",
+ "state": "open",
+ "author": "jmitrevs",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jmitrevs"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\n#1595 adds `ExternalParameters` and `parameter_banks` to the Altera backend: selected Dense parameters live in on-chip `device_global` memories, one memory per bank, and can be loaded and switched at run time. Loading is a call to the same kernel (`mode_load_parameters`), handled in order with the inference calls, so while a bank is loaded no inference runs. What banks give today is instant switching between stored sets, not loading in the background.\n\nIt would be good to be able to update an idle bank in the background while another one is used for inference. Altera IPs are often integrated on custom boards, where the \"host\" is a hard processor system (HPS), a soft CPU or a DMA engine on the bus rather than a SYCL runtime over PCIe. Those masters reach the IP through Avalon-MM, so a memory-mapped write path to the idle bank is a natural fit.\n\nA loader kernel separate from the inference kernel is not an option: with HLS IP Gen 2026.1 a `device_global` may only be accessed from one kernel, and each `task_sequence` function counts as a separate kernel.\n\n### Proposed behavior\n\nGive each bank memory of an external parameter a write-only host port, by declaring the memories with `host_access_write` instead of `host_access_none`, and load the idle bank through those ports instead of through the kernel. Inference keeps running on the selected bank; the host switches `bank` between inferences once the load is complete.\n\nWhat I measured with HLS IP Gen 2026.1.0 (`ahls`), target `Agilex7`, 5 ns clock. These are early-link report estimates (`make report` / `-fsycl-link=early`); no Quartus compile was run.\n\n- A `device_global<T[N], properties{device_image_scope, host_access_write}>` becomes its own Avalon-MM agent interface on the IP, with `write`, `writedata`, `address` and `byteenable` (with `host_access_read_write` also `read` and `readdata`). In the model below, `w2_bank0` and `w2_bank1` each get an 11-bit word address for 2048 weights.\n- `implement_in_csr_on` (placing the memory in the register map) is rejected: `Compiler Error: device_globals currently do not support the implement_in_register_map_on property`.\n- Dense 64→32, `fixed<16,6>`, Resource strategy, ReuseFactor 32, io_parallel, weight and bias external, 2 banks:\n\n| Variant | ALUT | REG | RAM | Weight memory (report) |\n|---|---|---|---|---|\n| #1595 as is (`host_access_none`, load through the kernel pipe) | 15628 | 16769 | 161 | stall-free, 64 reads and 1 write |\n| `host_access_write` and the kernel pipe loader | 15630 | 16767 | 193 | stall-free, 64 reads and 2 writes |\n| `host_access_write`, host port as the only writer | 15398 | 16577 | 161 | stall-free, 64 reads and 1 write |\n\nLatency 38 cycles and II 1 in all three. So, in these estimates, a host write port that replaces the kernel loader costs nothing extra and keeps the memory stall-free.\n\nThis depends on one memory per bank: the host writes the idle bank's memory while the kernel reads the selected one. Stacking the banks in the depth of one memory was evaluated for #1595 and saves RAM (49 instead of 161 for 2 banks), but then every RAM serves two kernel reads per cycle, leaving no free port for a concurrent write.\n\nWork needed:\n- Declare the bank memories with `host_access_write` (perhaps as an option, so the current pipe loader stays available) and drop the kernel's load path when the host port is used.\n- Emulation and tests: write the banks with `q.memcpy` into the `device_global` from the bridge, so `load_parameters` keeps working from Python. Not yet tried; my test kernel was only compiled for hardware.\n- Document the protocol: write only a bank that is not selected, and change `bank` only between inferences once the writes are done. The kernel does not guard against reading a bank that is partly written.\n- Document the address map: which Avalon-MM interface belongs to which parameter and bank, and the word layout of a value.\n- io_stream: each layer task owns its memories, so the ports would come from those tasks; to be checked.\n- Confirm with a Quartus compile (fit, Fmax) that the estimates hold.\n\n### Parts of hls4ml affected\n\nAltera backend only: `nnet_external_parameters.h`, `hls4ml/writer/altera_writer.py` (memory declarations, kernel, bridge), `AlteraBackend.load_parameters`, tests in `test/pytest/test_altera_external_parameters.py`, and the backend documentation. Builds on #1595.\n\n### Alternatives considered\n\n- Service the loads inside the inference kernel (non-blocking reads of the load pipe on every invocation). Loading then advances only while inference is called, which needs a persistent kernel loop or a fallback load mode, and in io_stream every layer task would have to poll its own load pipe. The host port avoids both.\n- Keep the current behaviour (load in order with inference). Simple, but inference stops while a bank is loaded.\n- Register map (`implement_in_csr`): not supported for `device_global` in HLS IP Gen 2026.1.\n\n### Contribution\n\n- [x] I am willing to work on this myself.\n\n### AI assistance\n\n- [x] An AI tool helped produce this request, and I have checked its content myself.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:11Z"
+}

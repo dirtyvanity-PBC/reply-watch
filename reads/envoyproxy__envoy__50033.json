@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/envoyproxy/envoy/issues/50033",
+ "repo": "envoyproxy/envoy",
+ "number": 50033,
+ "title": "LDAP StartTLS inspector listener filter for SNI routing",
+ "state": "open",
+ "author": "phoenix-frozen",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "phoenix-frozen"
+  },
+  {
+   "name": "help wanted",
+   "by": "phlax"
+  },
+  {
+   "name": "area/tls",
+   "by": "phlax"
+  }
+ ],
+ "assignees": [],
+ "body": "*Title*: STARTTLS support for LDAP\n\n*Description*:\n\nAn ingress gateway can proxy LDAPS based on SNI.\n\nThis would effectively do the same thing for LDAP+STARTTLS.\n\n*Relevant Links*:\n* https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/starttls/v3/starttls.proto\n* https://github.com/envoyproxy/envoy/issues/19765: same for SMTP\n* No link handy, but I think this is also implemented for postgres",
+ "comments": [
+  {
+   "author": "phlax",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "There is no LDAP support in Envoy today, but what this needs is small: something that recognises the cleartext LDAP StartTLS `ExtendedRequest`, answers it, and then lets the TLS handshake proceed so the connection can be routed on SNI. `contrib/postgres_inspector` does the equivalent for Postgres, and the `starttls` transport socket covers the switch to TLS.\n\nThis sounds reasonable as a contrib extension. It might also be viable as a dynamic module, without any change to Envoy: there is a dynamic module listener filter, and the network filter ABI has StartTLS support.\n\ncc @cpakulski (starttls, postgres) @agrawroh @mathetake (dynamic modules) for thoughts on which route fits.\n\nA contribution would be welcome. A new extension needs a sponsoring maintainer.\n\n(bot assisted)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/envoyproxy/envoy/pull/50068",
+   "title": "ldap_starttls_inspector: new contrib listener filter for LDAP StartTLS",
+   "state": "open",
+   "author": "AshrafAhmed9",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:09Z"
+}

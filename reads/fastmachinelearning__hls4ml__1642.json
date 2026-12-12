@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/fastmachinelearning/hls4ml/issues/1642",
+ "repo": "fastmachinelearning/hls4ml",
+ "number": 1642,
+ "title": "Backend customization: Extend convert_from_*_model API to include optional backend_config option",
+ "state": "open",
+ "author": "dgburnette",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "dgburnette"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\nIn converters/_ _init_ _.py, the convert_from_keras_model function constructs a brand new backend config object using create_config and then uses that to call keras_v2_to_hls or keras_v3_to_hls. However, some backends (like Catapult) may want to programatically alter the backend config based on the model. There is no easy way to do that  today. \n\n### Proposed behaviour\n\nI propose extending the API for all of the convert API functions (keras, pytorch and onnx) to take an additional optional argument 'backend_config', resulting in code that looks something like this:\n\n```\ndef convert_from_keras_model(\n    model,\n    output_dir='my-hls-test',\n    project_name='myproject',\n    input_data_tb=None,\n    output_data_tb=None,\n    backend='Vivado',\n    hls_config=None,\n    bit_exact=None,\n    backend_config=None,\n    allow_da_fallback=True,\n    allow_v2_fallback=True,\n    **kwargs,\n):\n\n    \"\"\"Convert Keras model to hls4ml model based on the provided configuration.\n. . .\n    if backend_config is None:\n        config = create_config(output_dir=output_dir, project_name=project_name, backend=backend, **kwargs)\n        config['KerasModel'] = model\n        config['InputData'] = input_data_tb\n        config['OutputPredictions'] = output_data_tb\n        config['HLSConfig'] = {}\n    else:\n        config = backend_config\n\n. . .\n\n[__init__.py](https://github.com/user-attachments/files/35757671/__init__.py)\n\n### Parts of hls4ml affected\n\nChanges the convert_from_xxx_model APIs.\n\n### Alternatives considered\n\n_No response_\n\n### Contribution\n\n- [x] I am willing to work on this myself.\n\n### AI assistance\n\n- [ ] An AI tool helped produce this request, and I have checked its content myself.",
+ "comments": [
+  {
+   "author": "jmitrevs",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Could one use the **kwargs that you pass to the create_config for this? They get passed to a backend-specific create_initial_config. \n```\n backend_config = backend.create_initial_config(**kwargs)\n```\nI believe that was the intention of the kwargs. Whether it works I am not sure."
+  },
+  {
+   "author": "dgburnette",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Yes, in theory we could pass all of the options used by the Catapult backend's specific implementation of create_config, but there are other changes that we add in as part of our work flow, based on the model. \nBut even if we took that approach we would still have a problem because convert_from_keras_model() will redefine those values (e.g. 'InputData', 'OutputPredictions') etc. \nMy proposed solution gives direct control of the backend config object to the caller.\n\n\n"
+  },
+  {
+   "author": "vloncar",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "`InputData`, `OutputPredictions` and others will be defined by what you pass in to `convert_from...()` function. All parts of the config are defined in one place: backend-related in `backend.create_initial_config`, model-related in `convert_from...` and `hls_config` (precision and types) you either construct yourself or create a prototype with `config_from...`. You're basically asking for a broken system where one argument overrides the others, only to support a proprietary workflow that you won't share. A tall order.\n\nWhat you want to achieve is already possible, either with `backend.create_initial_config()` for backend-related config, or directly with `hls4ml.converters.keras_v2_to_hls` (similar for v3, torch and onnx), that takes a config object that has all \"sub-configs\" already placed (model-related, backend-related and `hls_config`)."
+  },
+  {
+   "author": "dgburnette",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "Thanks for the feedback Vladimir. The second approach you mentioned (calling keras_v2_to_hls directly) is what we had implemented initially. However, due to the change to support Keras V3, we now have to implement the same Keras V2/V3 decision logic in our system that was added to convert_from_keras_model().\n\nOur API also copies files like the KerasJson, KerasH5, InputData, and OutputPredictions to the output directory and then sets the dict entries to those locations.\nThis is because the current HLS4ML API allows the user to pass pathnames to any arbitrary file location - resulting in a project that cannot be reproduced on a different file system. But we cannot set the dict entries because convert_from_keras_model() overrides it.\n\n"
+  },
+  {
+   "author": "vloncar",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "A minor clarification: The original `keras_to_hls` and the subsequent v2 and v3 split are not really meant as \"internal\", they are \"advanced\" API as they directly control the config. `convert_from...` are helpers, that became the user-facing API for non-advanced uses.\n\nWould it be too much trouble to use keras_v2_to_hls and keras_v3_to_hls for a short while? After 1.4.0, the idea would be to remove v2 and support for ancient TensorFlow (among the other old stuff), so then you would only have v3 (probably renamed back to `keras_to_hls`)."
+  },
+  {
+   "author": "dgburnette",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "OK. I will see if I can make that work."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:11Z"
+}

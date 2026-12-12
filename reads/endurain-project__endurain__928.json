@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/endurain-project/endurain/issues/928",
+ "repo": "endurain-project/endurain",
+ "number": 928,
+ "title": "[FEATURE]: Distance bar chart on the summary page (km per week / per month)",
+ "state": "open",
+ "author": "jkugent",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jkugent"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nAdd a bar chart to the summary page that shows distance per sub-period of the selected view:\n\n- **Month view:** km per week\n- **Year view:** km per month\n- (optionally) **Week view:** km per day, **Lifetime view:** km per year\n\nThe chart would sit above the existing breakdown table and follow the selected activity type filter and the user's unit setting (km/mi).\n\n## Motivation\n\nI self-host Endurain and use it as the main place to review my training. The summary page already has all the numbers, but in a table it is hard to see trends at a glance, for example:\n\n- how weekly volume builds up before a race and drops in recovery weeks\n- whether this month is higher or lower than usual\n- how training volume changes over the seasons of a year\n\nA simple bar chart makes this visible immediately. Most training platforms show this kind of view, and it is one of the main things I miss when switching to Endurain.\n\n## Proposed Solution\nThis could be a small, frontend-only change. No backend or database changes are needed:\n\n- The summary endpoint already returns `breakdown` rows with `totalDistance` per week (month view) and per month (year view). These rows already populate `SummaryBreakdownTable`.\n- `chart.js` is already a frontend dependency.\n- A new component, e.g. `SummaryDistanceChart.vue`, would render the `breakdown` rows as a bar chart in `SummaryView.vue` above the breakdown table.\n- Bar labels would reuse the existing period labels (`weekdayLabel`, `monthNameLabel`, week numbers), so they match the table and the user's locale.\n- Distance would be converted with the existing unit formatting, so it respects the km/mi setting.\n\nI estimate this to be well under 300 lines. I would be happy to implement it and open a PR if this fits the direction of the project.\n\n## Alternatives\n\n- **Keep only the table:** works, but trends are hard to see.\n- **Selectable metric (distance / duration / elevation / activity count):** more flexible. I would suggest starting with distance only and adding a metric selector later as a separate, small follow-up PR.\n- **Charts on the profile page instead of the summary page:** the summary page seems the better fit, because it already has the period navigation and the breakdown data.\n\n## Additional Context\n\nThis follows up on #87, where the summary/report view was built and charts were explicitly left for later (\"Didn't want to implement graphs or any more complex visualizations for now\"), and #157, which asked for weekly/monthly distance bar graphs and was closed as a duplicate of #87. Now that the summary view exists and already returns per-week/per-month totals, a chart could be added on top of it with a small change.\n\n<img width=\"2512\" height=\"840\" alt=\"summary-chart-mockup\" src=\"https://github.com/user-attachments/assets/f25df80f-1daf-4a7b-96ac-7a4374820a1b\" />\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "emon-apps/endurain-training-status",
+   "pushed": "2026-12-11",
+   "commits": 79,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "johntevans/endurain",
+   "pushed": "2026-12-08",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ArnyminerZ/endurain",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "blackbeltdreadlock-cmd/endurain",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:09Z"
+}
