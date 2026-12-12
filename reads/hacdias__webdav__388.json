@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/hacdias/webdav/issues/388",
+ "repo": "hacdias/webdav",
+ "number": 388,
+ "title": "Interrupted PUT truncates the file it replaces",
+ "state": "closed",
+ "author": "hacdias",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hacdias"
+  }
+ ],
+ "assignees": [],
+ "body": "An interrupted `PUT` destroys the file it was replacing. Upstream `golang.org/x/net/webdav` opens the target with `O_TRUNC` before reading the body, so the old content is gone before the first byte arrives.\n\n### Reproduce\n\n1. Serve a directory holding a 1000-byte `big.bin`, with `permissions: CRUD`.\n2. Send `PUT /big.bin` with `Content-Length: 1000`, write 10 bytes, and close the connection.\n3. `big.bin` now holds 10 bytes.\n\n### Impact\n\nA client that loses its connection mid-upload, such as a sync client saving a password database or notes, leaves a truncated file, and the previous version is lost.\n\n### Possible fixes\n\n- Write to a temporary file in the same directory and rename it over the target once the whole body arrived, as nginx does. Caveats: the temporary file shows up in other users' listings, and its name escapes `path` and `regex` rules written for the target; the rename replaces the file, so hard links, ownership, extended attributes and ACLs are lost; on Windows, renaming over an open file fails.\n- Spool the body to the system temporary directory, as partial updates already do, and only truncate and copy once it is complete. This avoids the caveats above, but needs temporary space as large as the largest upload.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "moycat/webdav",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "internal/lib/handler.go",
+    "internal/lib/handler_test.go",
+    "internal/lib/request.go",
+    "internal/lib/request_test.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:20Z"
+}

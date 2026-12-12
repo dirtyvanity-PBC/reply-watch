@@ -1,0 +1,104 @@
+{
+ "url": "https://github.com/himdo/Fable-2-Recomp/issues/270",
+ "repo": "himdo/Fable-2-Recomp",
+ "number": 270,
+ "title": "Westcliff shooting range persistant targets",
+ "state": "open",
+ "author": "roguestick",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "delta4o"
+  },
+  {
+   "name": "Can Not Reproduce",
+   "by": "delta4o"
+  }
+ ],
+ "assignees": [],
+ "body": "Targets for the shooting range game don't fall after being shot. Shooting them again awards no points, and makes it difficult to tell which targets are actually active.",
+ "comments": [
+  {
+   "author": "delta4o",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-01",
+   "body": "thanks for letting us know. May I ask what your OS, PC specs, and driver version is? It helps us with debugging"
+  },
+  {
+   "author": "roguestick",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "Windows 11 26H2 26300.10075\nRyzen 9 7950x\n64GB RAM\nRTX 4070 - Driver 621.47"
+  },
+  {
+   "author": "roguestick",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "Had a similar issue during the Costume Party quest as well. When using a Hobbe to blow up a rock, the rock did not disappear, but I could walk through it."
+  },
+  {
+   "author": "delta4o",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-02",
+   "body": "Noted, I have a wraightmarch save, it should be possible to test the shooting range with that.\n\nWe're a little bit short staffed but we'll do our best to look into it."
+  },
+  {
+   "author": "delta4o",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "Thanks for the report. We tried the shooting range on an AMD card (RX 9070 XT) and the targets fall as they should there. We checked the latest version and 1.6.1, with High Tick Rate on and off. So it could depend on the graphics card or driver (yours is NVIDIA). Could you help us narrow it down?\n\n**1. A few details**\n\n- Which version of the recomp are you on?\n- Do you use the default graphics mode or Vulkan?\n- Could you paste the `[patches]` and `[perf]` sections of `fable2_config.toml`?\n\n**2. Three things to try**\n\nChange one at a time, restart the game after each, and tell us whether the targets fall:\n\n1. In `fable2_config.toml`, under `[perf]`, set `refresh_gpu_memory_each_frame = true`. This may cost a few frames per second.\n2. In `fable_2.toml` (next to `fable_2.exe`), add this line at the top: `occlusion_query_enable = false`\n3. In `fable2_config.toml`, under `[patches]`, set `skinning_cpu = false`.\n\nUndo each change before trying the next one, so we know which one did it.\n\nFor what it's worth: the game does ask the target to fall before it adds your points, so the minigame logic itself is fine. It's what gets drawn that doesn't change. The same goes for the *Costume Party* rock. If you get the chance to retry it with whichever setting fixes the targets, that would tell us whether it's the same bug.\n\nIf anyone else on an NVIDIA card sees this (or doesn't), please say so too."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e896aec6677ff37f8a8c04da660a4874cbf606bc",
+   "repo": "himdo/Fable-2-Recomp",
+   "by": "delta4o",
+   "date": "2026-12-02"
+  },
+  {
+   "sha": "ebb92eda83b8baa395dd176661c50a56be562292",
+   "repo": "himdo/Fable-2-Recomp",
+   "by": "delta4o",
+   "date": "2026-12-03"
+  },
+  {
+   "sha": "4520e4d8cda764324d4c40351638cf2c46f8cebd",
+   "repo": "himdo/Fable-2-Recomp",
+   "by": "delta4o",
+   "date": "2026-12-03"
+  },
+  {
+   "sha": "f6e5c06cda909cd5fe764c2a45c1c0adf56106a4",
+   "repo": "himdo/Fable-2-Recomp",
+   "by": "delta4o",
+   "date": "2026-12-03"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "rexed02/Fable-2-recomp-60fps-optimization",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dragonscales123/Fable-2-RecompPS5",
+   "pushed": "2026-12-05",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:21Z"
+}

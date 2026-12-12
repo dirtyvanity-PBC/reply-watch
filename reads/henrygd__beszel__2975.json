@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/henrygd/beszel/issues/2975",
+ "repo": "henrygd/beszel",
+ "number": 2975,
+ "title": "[Feature] Prefer hybrid post-quantum SSH key exchange (mlkem768x25519-sha256)",
+ "state": "open",
+ "author": "Faust1977",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "svenvg93"
+  },
+  {
+   "name": "needs-review",
+   "by": "svenvg93"
+  }
+ ],
+ "assignees": [],
+ "body": "### Welcome!\n\n- [x] I have searched open and closed feature requests to make sure this or similar feature request does not already exist.\n- [x] This is a feature request, not a bug report or support question.\n\n### Component\n\nHub & Agent\n\n### Problem / Use Case\n\n`internal/common/common-ssh.go` pins the SSH key exchange to a single classical algorithm:\n\n```go\nDefaultKeyExchanges = []string{\"curve25519-sha256\"}\n```\n\nBoth the hub (`internal/hub/systems/system_manager.go`) and the agent (`agent/server.go`) use this list, so every hub-agent connection negotiates `curve25519-sha256` even when both sides could do better. Recorded traffic stays exposed to \"harvest now, decrypt later\". OpenSSH 10 has made `mlkem768x25519-sha256` its default. Against a 0.19.0 agent, an OpenSSH 10.5 client offering ML-KEM first still ends up with `curve25519-sha256`.\n\n### Proposed Solution\n\n`golang.org/x/crypto` v0.59.0 (already in `go.mod`) supports the hybrid ML-KEM + X25519 exchange and lists it first in its own defaults. Putting it in front keeps curve25519 as the fallback:\n\n```go\nDefaultKeyExchanges = []string{\n\tssh.KeyExchangeMLKEM768X25519,\n\tssh.KeyExchangeCurve25519,\n}\n```\n\nMixed versions keep working: an older agent or hub that only offers `curve25519-sha256` still negotiates it.\n\n### Alternatives Considered\n\nNone. The list is not configurable.\n\n### Would you like to implement this?\n\nNo\n\n### Before opening a pull request\n\n- [x] I understand that nobody should open a pull request for this request while the `needs-review` label is applied.\n",
+ "comments": [
+  {
+   "author": "pqshift",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "We'd like to pick this up. The change is the reorder proposed above (`mlkem768x25519-sha256` first, `curve25519-sha256` kept as fallback), plus a test that runs real SSH handshakes over loopback: a new hub and new agent agree on the hybrid exchange, and peers that only offer curve25519 still connect on either side. Existing agent tests pass. Happy to open a PR if that works for you.\n\n(Disclosure: this patch was prepared with AI assistance by pqshift and reviewed by a human before posting.)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "jiangchuanso/beszel",
+   "pushed": "2026-12-12",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-legacy.yml",
+    ".github/workflows/release.yml",
+    "agent/fingerprint.go",
+    "agent/memory.go",
+    "agent/probes_default.go",
+    "agent/probes_legacywinxp_windows.go",
+    "agent/system.go",
+    "readme.md"
+   ]
+  },
+  {
+   "fork": "nathan71370/infrarr-agent",
+   "pushed": "2026-12-11",
+   "commits": 26,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:21Z"
+}

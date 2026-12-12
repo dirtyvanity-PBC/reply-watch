@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/hacdias/webdav/issues/389",
+ "repo": "hacdias/webdav",
+ "number": 389,
+ "title": "Locks: folder operations, case folding, If header tags and token ownership",
+ "state": "open",
+ "author": "hacdias",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hacdias"
+  }
+ ],
+ "assignees": [],
+ "body": "Four gaps in how locks are enforced. None needs a breaking change, so they are planned after v6 (#387).\n\n### Deleting or moving a folder ignores locks inside it\n\nUpstream only takes a zero-depth temporary lock on the folder, which never conflicts with locks on its members. After locking `/d/f.txt`, `PUT /d/f.txt` gets `423`, but `DELETE /d` gets `204` and removes the file. `MOVE` does the same. Taking a full-depth temporary lock on the source, and on a collection being overwritten, before dispatch would refuse these with `423`.\n\n### Lock names are not case-folded on case-insensitive disks\n\nRules fold case and Unicode normal form where the disk does, lock names do not. On APFS or NTFS, a lock on `/Doc.txt` does not stop `PUT /doc.txt`, and a lock taken with an NFC name does not stop a write with the NFD one. Resolved lock names should be folded when the user's directories are case-insensitive.\n\n### An `If` header tagged with another file passes for any locked file\n\nUpstream accepts a request when any tagged token in the `If` header is valid, even when the tag names a different file, and `confirmPartialUpdateLocks` copies that. With `/a.txt` and `/b.txt` locked, `PUT /a.txt` with `If: </b.txt> (<b's token>)` succeeds, as do `DELETE` and `PATCH`. The check `UNLOCK` and lock refreshes already go through should cover every write with an `If` header.\n\n### Lock tokens are not tied to the user who created them\n\nAll users share one lock store, and tokens are sequential. RFC 4918, section 6.4, requires checking that a token is submitted by the principal that created the lock, so another user with write access can currently unlock, or write through, someone else's lock. Tokens could carry the username and be refused for other users.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "moycat/webdav",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "internal/lib/handler.go",
+    "internal/lib/handler_test.go",
+    "internal/lib/request.go",
+    "internal/lib/request_test.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:20Z"
+}

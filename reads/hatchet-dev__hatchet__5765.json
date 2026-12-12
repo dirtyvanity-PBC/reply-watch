@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/hatchet-dev/hatchet/issues/5765",
+ "repo": "hatchet-dev/hatchet",
+ "number": 5765,
+ "title": "[FEAT] Microsoft Graph (OAuth 2.0) email provider",
+ "state": "open",
+ "author": "Pjort",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Pjort"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nThe SMTP email provider (added in #2808) only supports `PLAIN` auth with a username and password. Organizations on Microsoft 365 / Exchange Online often have basic SMTP AUTH disabled, and Microsoft is retiring it, so self-hosted Hatchet can't send invite or alert emails from those tenants.\n\n \n\n**Describe the solution you'd like**\n\nA new email provider, `SERVER_EMAIL_KIND=graph`, that sends mail through the Microsoft Graph `sendMail` endpoint using OAuth 2.0 client credentials. It would be configured like the existing providers:\n\n \n\n- `SERVER_EMAIL_GRAPH_ENABLED`\n\n- `SERVER_EMAIL_GRAPH_TENANT_ID`\n\n- `SERVER_EMAIL_GRAPH_CLIENT_ID`\n\n- `SERVER_EMAIL_GRAPH_CLIENT_SECRET`\n\n- `SERVER_EMAIL_GRAPH_FROM_EMAIL`\n\n- `SERVER_EMAIL_GRAPH_SUPPORT_EMAIL`\n\n \n\nIt would implement the existing `EmailService` interface and reuse the SMTP provider's HTML templates. The token would come from `golang.org/x/oauth2/clientcredentials`, which is already a dependency, so no new packages are needed. I'd also add docs to the self-hosting configuration page.\n\n \n\n**Describe alternatives you've considered**\n\n- XOAUTH2 on the existing SMTP provider: this still requires SMTP AUTH to be enabled on the mailbox, plus extra Exchange admin setup (registering a service principal via PowerShell and granting `SMTP.SendAsApp`).\n\n- A third-party relay (Postmark, Resend, etc.): adds another paid service when the organization already has Microsoft 365.\n\n \n\n**Additional context**\n\nOn the Azure side this needs an app registration with the `Mail.Send` application permission. Admins can restrict it to the sender mailbox with an Exchange application access policy.\n\n \n\nI'm happy to implement this if it's accepted.\n\n \n\n---\n\n \n\n<details id=\"ai-disclosure\">\n\n<summary><b>🤖 AI Disclosure</b></summary>\n\n \n\n<!-- In accordance with Hatchet's AI_POLICY.md, LLM usage must be explicitly disclosed. -->\n\n \n\n- [x] _I acknowledge that an LLM was used in the creation of this Issue, in accordance with Hatchet's [AI_POLICY.md](./AI_POLICY.md)._\n\n \n\n<!-- Please specify the tooling/model and the extent to which it was used. -->\n\n \n\n- **Details**: Claude Code was used to explore the existing email provider code, search for related issues, and draft this issue, which I then reviewed and edited.\n\n \n\n</details>",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "kriyanshii/hatchet",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "qiangyt/hatchet",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:21Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/hatchet-dev/hatchet/issues/5764",
+ "repo": "hatchet-dev/hatchet",
+ "number": 5764,
+ "title": "[FEAT]: TS SDK: return a named type from ctx.logger.*",
+ "state": "open",
+ "author": "linardsblk",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "linardsblk"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\n`ctx.logger.info/debug/warn/error` return `Promise<void> | Promise<void[]>`. The docs and examples call them without await (e.g. `src/v1/examples/logger/logger.ts`), which makes sense. putLog already catches its own errors, and waiting on a network call for every log line slows tasks down.\n\nThe problem is that any project using `no-floating-promises` (in typescript-eslint's `recommended-type-checked`, and in oxlint) gets an error on every one of these calls. The options today are `void` on every log line, disable comments, or turning the rule off, and turning it off also hides real unhandled promises in task code. The rule's `allowForKnownSafeCalls` can't match a property call like `ctx.logger.info`, so there's no clean way to allow-list it.                                               \n\n**Describe the solution you'd like**\nReturn a named, exported type, e.g. `export interface TaskLogPromise extends Promise<void> {}`. Nothing changes at runtime, `await ctx.logger.info()` still waits for delivery  and users can opt in with:                                                                                     \n\n```ts\n allowForKnownSafePromises: [\n   { from: \"package\", package: \"@hatchet-dev/typescript-sdk\", name: \"TaskLogPromise\" },                                      \n ]\n```\n\n**Describe alternatives you've considered**\n- Returning `void`: breaks code that awaits the log to make sure it's delivered.\n- Currently patching the same type I recommended above locally and it works with no issues.\n\n**Additional context**\nAdd any other context or screenshots about the feature request here.\n\n---\n\n<details id=\"ai-disclosure\">\n<summary><b>🤖 AI Disclosure</b></summary>\n\n<!-- In accordance with Hatchet's AI_POLICY.md, LLM usage must be explicitly disclosed. -->\n\n- [x] _I acknowledge that an LLM was used in the creation of this Issue, in accordance with Hatchet's [AI_POLICY.md](./AI_POLICY.md)._\n\n<!-- Please specify the tooling/model and the extent to which it was used. -->\n\n- **Details**: Claude Code was used to read the SDK source and write a first draft. I reviewed and edited it.\n\n</details>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "kriyanshii/hatchet",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "qiangyt/hatchet",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:21Z"
+}

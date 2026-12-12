@@ -1,0 +1,76 @@
+{
+ "url": "https://github.com/greenshot/greenshot/issues/1808",
+ "repo": "greenshot/greenshot",
+ "number": 1808,
+ "title": "Clean historique automatic",
+ "state": "open",
+ "author": "jslindo",
+ "assoc": "NONE",
+ "created": "2026-11-29",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jslindo"
+  },
+  {
+   "name": "no-stack-trace",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Please confirm the following before submitting a Feature Request\n\n- [x] I have searched existing open and closed issues and did not find a duplicate\n\n### Is your feature request related to a problem? Please describe.\n\nHi,\nScreen captures are saved in a directory.\nThere should be an option to delete them after they reach a certain age (i.e., after x days).\n\n### Describe the solution you'd like\n\ndelete them after they reach a certain age \n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "FF-Brown",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-29",
+   "body": "Update: Probably don't worry about using this, see Lakritzator's comment below 😅\n\nDisclaimer: I'm not one of the owners, so nothing I say about plans for the project is guaranteed.\n\nThis feature isn't a responsibility I would expect Greenshot to handle. This is a \"file system/manager\" or maybe \"logging software\" responsibility, not a \"screenshot and image editing software\" responsibility. It might be different if we were talking about Greenshot's own logs, but these are user files, and many (most, even) users won't want their screenshots deleted after a certain point (or ever). So I'd be surprised if the owners approved such an addition.\n\nHowever, I did think of a workaround you could use. The new Recipes feature allows you to automate steps that you frequently take. It's planned to be included in version 1.4, so it's not released yet, but if you're okay with using an unstable version you could try it out early. With that version, you could replace the normal Region Capture with this [recipe and script](https://github.com/user-attachments/files/35586175/recipe_and_script.zip), and every time you take a screenshot with it it'll run the script and remove old files from the directory you point it to.\n\nIt will require a little setup. You'd need to:\n1. Import the recipe\n2. Place the script somewhere it won't get accidentally deleted (maybe in your Greenshot installation folder)\n3. Point the recipe at the script (it currently has a temp path) by opening it in the Recipe Editor\n\n<img width=\"792\" height=\"731\" alt=\"image\" src=\"https://github.com/user-attachments/assets/82f7b356-b331-439e-aa9a-354e6e6c23f1\" />\n\n4. Edit the script to point at the folder you want it to clean up\n\n<img width=\"560\" height=\"253\" alt=\"image\" src=\"https://github.com/user-attachments/assets/a02318e4-781e-4247-98ec-826b8188d5e1\" />\n\nA little bit of setup, but it accomplishes what you wanted. Let me know what you think of that, or if you have any questions about it."
+  },
+  {
+   "author": "Lakritzator",
+   "assoc": "MEMBER",
+   "date": "2026-11-30",
+   "body": "I'll have a better solution somewhere in december, still building it... Wait for it 😜"
+  },
+  {
+   "author": "jslindo",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "hello. thanks\n\nI will wait until December, then, to see if anything yields a response."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ramitha1111/greenshot",
+   "pushed": "2026-11-30",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/choco-publish.yml",
+    ".github/workflows/claude.yml",
+    ".github/workflows/issue-hash-batch.yml",
+    ".github/workflows/issue-hash.yml",
+    ".github/workflows/purge-cloudflare-cache.yml",
+    ".github/workflows/recipe-pages.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/update-gh-pages.yml"
+   ]
+  },
+  {
+   "fork": "goswinr/greenshotAlt",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:20Z"
+}

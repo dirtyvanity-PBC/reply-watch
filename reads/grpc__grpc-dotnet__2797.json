@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/grpc/grpc-dotnet/issues/2797",
+ "repo": "grpc/grpc-dotnet",
+ "number": 2797,
+ "title": "Expose the channel target to diagnostics for client calls",
+ "state": "open",
+ "author": "PetarJerinic",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "PetarJerinic"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nOpenTelemetry instrumentation for Grpc.Net.Client sets `server.address` and `server.port` on the client span. The [gRPC semantic conventions](https://github.com/open-telemetry/semantic-conventions/blob/v1.45.0/docs/rpc/grpc.md#L99-L134) fill them from the channel target. For example, `dns:///my-service:50051` gives `my-service` and `50051`. A target with no host, such as `static:///backend`, gives the entire target string.\n\nThe instrumentation reads the `HttpRequestMessage` from the `GrpcOut.Start` and `GrpcOut.Stop` events. With a resolver target, the request URI has the placeholder host `loadbalancer.temporary.invalid` until the load balancer picks an address. After the pick, the URI has the backend address. Only `DnsResolver` writes the target to the `Host` header. For `static:` and custom resolvers, nothing in the request or in the event payloads names the target. `GrpcChannel.Target` is empty for `dns:///` and `static:///` targets.\n\n### Describe the solution you'd like\n\nMake the channel target available on the client activity before `Activity.Start()`. One of:\n\n- A tag with the channel target, set next to `grpc.method` ([GrpcCall.cs L833-L834](https://github.com/grpc/grpc-dotnet/blob/a7767e28a2c2f4e89a17e9efb95f75e8a82637d0/src/Grpc.Net.Client/Internal/GrpcCall.cs#L833-L834)).\n- `server.address` and `server.port`, set as the gRPC semantic conventions describe.\n\nA value set before `Start()` is also visible to samplers. The conventions say that these attributes \"SHOULD be provided at span creation time\".\n\n### Describe alternatives you've considered\n\n- The request URI at the stop event. It is the picked backend, and the conventions say \"SHOULD NOT use actual network-level connection information\".\n- A channel target option in the instrumentation. One `DiagnosticListener` serves every channel, and the event payload does not name the channel.\n\n### Additional context\n\n- open-telemetry/opentelemetry-dotnet-contrib#6091 reads the `Host` header for `dns:` targets. `static:` and custom targets get no `server.address`.\n- open-telemetry/opentelemetry-dotnet-contrib#6092 tracks attributes at span creation.\n- Grpc.Net.Client 2.85.0.\n\n> Note\nThe summary was enhanced by an AI agent (Claude Code)",
+ "comments": [
+  {
+   "author": "PetarJerinic",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "If maintainers here agree, I can take on the implementation efforts."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib/pull/6188",
+   "title": "[GrpcNetClient] Fix server.address and server.port for resolver targets",
+   "state": "open",
+   "author": "PetarJerinic",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "PetarJerinic"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:20Z"
+}

@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/hashicorp/packer/issues/13765",
+ "repo": "hashicorp/packer",
+ "number": 13765,
+ "title": "hyperv-iso: support building on a remote Hyper-V host",
+ "state": "open",
+ "author": "zax75ster",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "zax75ster"
+  }
+ ],
+ "assignees": [],
+ "body": "#### Description\n\nI would like to run `packer build` on a CI agent and have `hyperv-iso` create the VM on a remote Hyper-V host, the same way Hyper-V Manager or the Hyper-V PowerShell module (`-ComputerName` / `-CimSession`) manage a remote host.\n\nToday the builder runs all Hyper-V cmdlets locally and assumes every path (ISO, `cd_files` ISO, `temp_path`, `output_directory`) is on the same machine, so Packer has to be installed and executed on the Hyper-V host itself.\n\nRelated: #20, hashicorp/packer#6936, hashicorp/packer#5200.\n\n#### Use Case(s)\n\n- CI/CD (Jenkins) builds golden images on production Hyper-V hosts. Today I have to push Packer, the plugin and `oscdimg` to the host over WinRM for every build. I would prefer to keep all tooling on the CI agent and leave the hosts clean.\n- Least privilege: the build account would only need `Hyper-V Administrators` + `Remote Management Users` on the host. It would not need to execute arbitrary binaries there.\n- One CI agent could build on several Hyper-V hosts or cluster nodes.\n\n#### Summary\n\nAn optional `hyperv_host` setting would let me keep Packer and all tooling on the CI agent while the Hyper-V host only runs the VM. Without it, the plugin keeps working locally as it does today.",
+ "comments": [
+  {
+   "author": "tenthirtyam",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "This issue should be filed on the plugin's project at https://github.com/hashicorp/packer-plugin-hyperv."
+  },
+  {
+   "author": "zax75ster",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Thanks for the pointer, @tenthirtyam. That makes sense, since hyperv-iso now lives in the plugin repository. I'll file this as a new enhancement request at hashicorp/packer-plugin-hyperv and link it back here for reference. Feel free to close this one once the new issue is opened."
+  },
+  {
+   "author": "tenthirtyam",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "You're welcome! You can self-close the issue or wait for a maintainer to do so."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:20Z"
+}

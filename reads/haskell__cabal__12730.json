@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/haskell/cabal/issues/12730",
+ "repo": "haskell/cabal",
+ "number": 12730,
+ "title": "Where the index-state came from in the `-v2` message",
+ "state": "open",
+ "author": "mroncode",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "mroncode"
+  },
+  {
+   "name": "re: project-file",
+   "by": "mroncode"
+  }
+ ],
+ "assignees": [],
+ "body": "At `-v2`, when an `index-state` is set, cabal prints:\n\n```\nUsing historical state as of 2025-06-15T12:00:00Z as explicitly requested (via command line / project configuration)\n```\n\nThe value could come from `cabal.project`, a file it imports, `cabal.project.freeze`, `cabal.project.local` or `--index-state`, and the message doesn't say which. When you're trying to work out why a certain index-state was used, that's the thing you want to know.\n\nIt would help if the message named the source, for example:\n\n```\nUsing historical state as of 2025-06-15T12:00:00Z as explicitly requested (from cabal.project.local)\n```\n\n#12639 already keeps track of where each `index-state` value was set (for the conflict warning), so this should be a small change on top of it. It was split out of #12639 to keep that PR small.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/haskell/cabal/pull/12639",
+   "title": "Warn when conflicting index-state values resolve to different entries",
+   "state": "open",
+   "author": "mroncode",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:21Z"
+}
