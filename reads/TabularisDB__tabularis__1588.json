@@ -1,0 +1,102 @@
+{
+ "url": "https://github.com/TabularisDB/tabularis/issues/1588",
+ "repo": "TabularisDB/tabularis",
+ "number": 1588,
+ "title": "[Feat]: Mobile: adapt notebook editing and execution to small screens",
+ "state": "open",
+ "author": "debba",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "debba"
+  },
+  {
+   "name": "feature request",
+   "by": "debba"
+  }
+ ],
+ "assignees": [],
+ "body": "## Prerequisites\n\n- [x] I have written a descriptive issue title\n- [x] I have searched existing issues to ensure the feature has not already been requested\n\n## 🚀 Feature Proposal\n\nMake the existing editable notebook workspace responsive: notebook/cell toolbars, outline, parameter controls, SQL/Markdown cells, results, charts and history panels. Use shared editor, grid and overlay behavior and provide visible alternatives for existing drag-only cell operations.\n\nThis preserves the current editing/execution workflow. The separate report-view proposal in #1507 is not required and should not be duplicated.\n\nTracking issue: #1580.\n\nDependencies: #1586, #1587, #1583.\n\nRelated: #1507 proposes a separate output-focused report view; this issue covers the current editable notebook.\n\n## Motivation\n\nNotebook users need to edit and execute existing documents on a phone while preserving cell content and execution state.\n\n## Example\n\nOpen a notebook on a phone, edit a SQL cell, run it, inspect its output, reorder a cell using visible controls, and open history without losing work.\n\n## Acceptance criteria\n\n- [ ] Notebook and cell actions, outline navigation, existing parameters and history are reachable in compact layouts.\n- [ ] Existing add/remove/reorder/edit/run operations have touch-accessible controls and retain confirmations where applicable.\n- [ ] SQL and Markdown editing works with the keyboard open; result tables/charts scroll or resize within their cells instead of widening the notebook.\n- [ ] Cell contents, order, outputs, execution progress and unsaved state survive panel toggles and orientation/breakpoint changes.\n- [ ] Long notebooks keep their existing rendering/performance characteristics and keyboard shortcuts remain available on desktop.\n- [ ] Cover edit → execute → inspect output and a non-drag reorder; coordinate shared editor/grid changes instead of creating notebook-specific duplicates.\n\n## Where to start\n\n- [`packages/web-ui/src/components/notebook/NotebookView.tsx`](https://github.com/TabularisDB/tabularis/blob/main/packages/web-ui/src/components/notebook/NotebookView.tsx): Notebook workspace.\n- [`packages/web-ui/src/components/notebook/NotebookToolbar.tsx`](https://github.com/TabularisDB/tabularis/blob/main/packages/web-ui/src/components/notebook/NotebookToolbar.tsx): Notebook actions.\n- [`packages/web-ui/src/components/notebook/NotebookCellWrapper.tsx`](https://github.com/TabularisDB/tabularis/blob/main/packages/web-ui/src/components/notebook/NotebookCellWrapper.tsx): Cell presentation.\n- [`packages/web-ui/src/components/notebook/SqlCellEditor.tsx`](https://github.com/TabularisDB/tabularis/blob/main/packages/web-ui/src/components/notebook/SqlCellEditor.tsx): SQL cell editor.\n- [`packages/web-ui/src/components/notebook/ResultToolbar.tsx`](https://github.com/TabularisDB/tabularis/blob/main/packages/web-ui/src/components/notebook/ResultToolbar.tsx): Cell result actions.\n\n## Contributor notes\n\n- Follow the repo rules in [`.rules/`](https://github.com/TabularisDB/tabularis/tree/main/.rules) (TypeScript, React, design tokens, accessibility, testing and relevant backend/plugin/grid rules).\n- Keep one shared frontend in `packages/web-ui/`; adapt to available space and input capabilities without duplicating business logic. Preserve existing desktop behavior and web capability boundaries.\n- Add new UI strings to every locale under `packages/web-ui/src/i18n/locales/` and use theme tokens.\n- Before modifying existing symbols, run GitNexus impact analysis and report the blast radius; run `detect_changes()` before committing, as required by `AGENTS.md`.\n- Use `pnpm`; run relevant component/browser tests, type checking and lint/theme checks. Shared Rust logic belongs in `src-tauri/src/application/`, with transport-specific code in its transport module; run `cargo check --no-default-features` from `src-tauri/` for backend changes.\n- **Optional PR evidence:** consider attaching before/after screenshots and a short video of the result. Include viewport size and browser/device, show narrow and desktop layouts, and demonstrate relevant touch or virtual-keyboard interactions. This is encouraged, not mandatory, and complements the test results.\n- Record editing/running a cell and using a visible reorder action on a phone; show a long output.\n- Questions? Ask here or on [Discord](https://discord.com/invite/K2hmhfHRSt).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "saudademjj/tabularis",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/labeler.yml",
+    ".github/labels.yml",
+    ".github/workflows/pr-labeler.yml",
+    ".github/workflows/sync-labels.yml",
+    "CONTRIBUTING.md"
+   ]
+  },
+  {
+   "fork": "noone-silent/tabularis",
+   "pushed": "2026-12-11",
+   "commits": 17,
+   "mentions": [],
+   "files": [
+    "packages/web-ui/src/components/modals/ModifyColumnModal.tsx",
+    "packages/web-ui/src/components/ui/DataGrid.tsx",
+    "packages/web-ui/src/components/ui/DataGridCell.tsx",
+    "packages/web-ui/src/components/ui/DataGridRow.tsx",
+    "packages/web-ui/src/components/ui/DataGridTransposedRow.tsx",
+    "packages/web-ui/src/i18n/locales/ar.json",
+    "packages/web-ui/src/i18n/locales/de.json",
+    "packages/web-ui/src/i18n/locales/en.json",
+    "packages/web-ui/src/i18n/locales/es.json",
+    "packages/web-ui/src/i18n/locales/fr.json",
+    "packages/web-ui/src/i18n/locales/it.json",
+    "packages/web-ui/src/i18n/locales/ja.json",
+    "packages/web-ui/src/i18n/locales/ko.json",
+    "packages/web-ui/src/i18n/locales/pt-BR.json",
+    "packages/web-ui/src/i18n/locales/ru.json",
+    "packages/web-ui/src/i18n/locales/tl.json",
+    "packages/web-ui/src/i18n/locales/vi.json",
+    "packages/web-ui/src/i18n/locales/zh-TW.json",
+    "packages/web-ui/src/i18n/locales/zh.json",
+    "packages/web-ui/src/utils/bulkCellEdit.ts",
+    "packages/web-ui/src/utils/columnTypes.ts",
+    "packages/web-ui/src/utils/dataGrid.ts",
+    "packages/web-ui/src/utils/geometry.ts",
+    "packages/web-ui/src/utils/wkt.ts",
+    "packages/web-ui/tests/components/modals/ModifyColumnModal.test.tsx",
+    "packages/web-ui/tests/components/ui/DataGrid.test.tsx",
+    "packages/web-ui/tests/components/ui/DataGrid.typeEdit.test.tsx",
+    "packages/web-ui/tests/components/ui/DataGrid.typeEditFrozen.test.tsx",
+    "packages/web-ui/tests/i18n/modifyColumn.test.ts",
+    "packages/web-ui/tests/i18n/typedEdit.test.ts",
+    "packages/web-ui/tests/utils/bulkCellEdit.test.ts",
+    "packages/web-ui/tests/utils/columnTypes.test.ts",
+    "packages/web-ui/tests/utils/dataGrid.test.ts",
+    "packages/web-ui/tests/utils/geometry.test.ts",
+    "packages/web-ui/tests/utils/wkt.test.ts",
+    "src-tauri/src/application/database_objects.rs",
+    "src-tauri/src/application/database_objects_tests.rs",
+    "src-tauri/src/application/table_transfers.rs",
+    "src-tauri/src/application/table_transfers_tests.rs",
+    "src-tauri/src/drivers/common.rs",
+    "src-tauri/src/drivers/common/column_type.rs",
+    "src-tauri/src/drivers/common/tests.rs",
+    "src-tauri/src/drivers/mysql/helpers.rs",
+    "src-tauri/src/drivers/mysql/mod.rs",
+    "src-tauri/src/drivers/mysql/tests.rs",
+    "src-tauri/src/table_transfer/mapping.rs",
+    "src-tauri/src/table_transfer/tests.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:25Z"
+}

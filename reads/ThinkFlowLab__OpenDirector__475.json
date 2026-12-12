@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/ThinkFlowLab/OpenDirector/issues/475",
+ "repo": "ThinkFlowLab/OpenDirector",
+ "number": 475,
+ "title": "[validate] desktop: Verify terminal command installation on macOS and Windows",
+ "state": "open",
+ "author": "FayeSpica",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-23",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "FayeSpica"
+  },
+  {
+   "name": "area:install",
+   "by": "FayeSpica"
+  },
+  {
+   "name": "area:desktop",
+   "by": "FayeSpica"
+  }
+ ],
+ "assignees": [],
+ "body": "Tracks installed-app acceptance for PR #397 under D1 #363 and desktop RFC #362.\n\n## Goal\n\nUsers can install the terminal command from the packaged app, open a new terminal, and run the CLI bundled with that installation. A previous macOS check ran the bundled CLI directly, but the shell resolved a Conda installation. Windows registration and invocation still need real-machine evidence.\n\n## References\n\n- [PR #397](https://github.com/ThinkFlowLab/OpenDirector/pull/397) and [desktop guide](https://github.com/ThinkFlowLab/OpenDirector/blob/main/docs/development/desktop.md) describe the packaged launcher and terminal registration.\n- [OpenDirector CLI guide](https://github.com/ThinkFlowLab/OpenDirector/blob/main/docs/guides/cli.md) documents command discovery and how an external Agent selects the service and project.\n- [VS Code macOS setup](https://code.visualstudio.com/docs/setup/mac) demonstrates installing the terminal command from the app and opening a fresh terminal to verify it.\n\n## Acceptance criteria\n\n- [ ] Install a released package on macOS arm64 and Windows x64. In **More → Manage terminal command**, choose **Install** with no existing OpenDirector CLI on PATH. Record the launcher path shown in the app.\n- [ ] Open a fresh terminal. Run `command -v opendirector` on macOS and `(Get-Command opendirector).Source` in Windows PowerShell. Verify that the resolved launcher belongs to the tested package.\n- [ ] Run `opendirector --help` and confirm successful exit. Run `opendirector desktop` and confirm it opens or focuses the same installation.\n- [ ] Repeat with a Conda or pip CLI already on PATH. Check that installation preserves the existing command. If it takes precedence, verify that the documented recovery steps let the user resolve the desktop launcher in a fresh terminal. Check the guidance in English and Chinese.\n- [ ] On each platform, have a first-time user without programming experience follow the English or Chinese quick start without maintainer coaching. The guide explains what the terminal command enables, shows where to click, tells the user when to open a new terminal, and provides copyable verification commands, expected results, and recovery steps if another installation takes precedence.\n- [ ] Start an external Agent in a fresh shell. Using only the guide, have it discover the installed CLI, read its help, and successfully run `opendirector --url <service-url> project list` against a configured, authorized OpenDirector service. Use a test project and verify it appears in the result. Explain how the user obtains the service URL and when a standalone service is required.\n- [ ] Record the installer version, OS and architecture, shell, resolved path, command output, and pass/fail result for each platform. File separate issues for defects found during acceptance.\n\nExternal Agent acceptance uses the documented connection settings. The packaged app’s private Host is outside the connection scope of this test.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:27Z"
+}

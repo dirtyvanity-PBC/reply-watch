@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/SerenityOS/serenity/issues/27193",
+ "repo": "SerenityOS/serenity",
+ "number": 27193,
+ "title": "Kernel: Add memfd_create syscall to replace custom anon_create",
+ "state": "open",
+ "author": "ADKaster",
+ "assoc": "MEMBER",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ADKaster"
+  },
+  {
+   "name": "ports",
+   "by": "ADKaster"
+  }
+ ],
+ "assignees": [],
+ "body": "We added anon_create to handle anonymous memory-only buffers that can be passed around as file descriptors. This was modeled after Linux's memfd_create.\n\nSince it was added to Linux in v3.17 (2014), it has been added to two of the BSDs. \n\nFreeBSD: https://reviews.freebsd.org/D21393 (2019)\nNetBSD: https://github.com/NetBSD/src/commit/c1361f6524400b1d87b28e206db80d1762bde087 (2023)\n\nNotably, OpenBSD and illumos do not have memfd_create, and ports generally use shm_open(SHM_ANON) or simply shm_open() with tmp files.\n\nAdding a syscall around the already existing AnonymousFile and AnonymousVMRegion that uses the flag names from the Linux API would make porting software that uses them easier. Additionally, the \"seal\" feature would need to be implemented in order to have maximum compatibility.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lingyicute/serenity",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "Tests/LibSemVer/TestSemVer.cpp",
+    "Userland/Libraries/LibSemVer/SemVer.cpp",
+    "Userland/Libraries/LibSemVer/SemVer.h"
+   ]
+  },
+  {
+   "fork": "NTLDR2/serenity",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:25Z"
+}

@@ -1,0 +1,201 @@
+{
+ "url": "https://github.com/VSCodium/vscodium/issues/3109",
+ "repo": "VSCodium/vscodium",
+ "number": 3109,
+ "title": "VSCodium blocked by Windows Smart App Control",
+ "state": "open",
+ "author": "ghost",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": ""
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nVSCodium fails to launch on Windows 11 because Windows Smart App Control blocks one of its native modules (`vscodium-policy-watcher.node`).\n\nWhen launching VSCodium through CMD, I get the following error:\n\n```text\nError: An Application Control policy has blocked this file.\n...\\@vscodium\\policy-watcher\\build\\Release\\vscodium-policy-watcher.node\n```\n\n**Please confirm that this problem is VSCodium-specific**\n\n- [ ] This bug doesn't happen if I use Microsoft's Visual Studio Code. It only happens in VSCodium.\n\n**Please confirm that the issue/resolution isn't already documented**\n\n- [x] I checked the Docs page and the Troubleshooting page. I also found issue #2885, but it was closed as fixed and does not appear to address this specific module being blocked.\n\n**To Reproduce**\n\n1. Install VSCodium using the official Windows x64 User Installer.\n2. Make sure Windows Smart App Control is enabled.\n3. Try to launch VSCodium.\n4. The application fails to start.\n\n**Expected behavior**\n\nVSCodium should launch normally without Windows blocking its native modules.\n\n**Screenshots**\n\nCMD error:\n\n```text\n[main 2026-11-12T09:50:31.599Z]\nError: An Application Control policy has blocked this file.\n```\n\n**Desktop (please complete the following information):**\n\n- OS: Windows 11\n- Architecture: x64\n- Version: 1.143.17232\n- App Manager: Official User Installer (.exe)\n- Sandboxed: No\n\n**Additional context**\n\nWindows Smart App Control is enabled on my system.\n\nI tried launching VSCodium with `--disable-extensions`, but the issue persists.\n\nThe blocked file is:\n\n`resources\\app\\node_modules.asar.unpacked\\@vscodium\\policy-watcher\\build\\Release\\vscodium-policy-watcher.node`\n\nI don't want to disable Windows Smart App Control just to use VSCodium. Is there a way to resolve this while keeping Smart App Control enabled?",
+ "comments": [
+  {
+   "author": "sjshuck",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Same.  I never had that Smart App Control feature enabled, so in practice VSCodium opens, but there are warnings about two components that it tried to run:\n\n* `dxcompiler.dll`\n* `winregistry.node`"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ITCups/vscodium",
+   "pushed": "2026-12-12",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "AGENTS.md",
+    "README.md",
+    "dev/custom-server-support/distribute.py",
+    "dev/custom-server-support/extension.cjs",
+    "dev/custom-server-support/package.json",
+    "dev/custom-server-support/proof.cjs",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/README.md",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/artifacts/installed-fix.json",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/artifacts/installed-smoke-cleanup.json",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/artifacts/installed-smoke-result.json",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/artifacts/isolated-ui-cleanup.json",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/artifacts/isolated-ui-result.json",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/findings-01_modal-stacking.md",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/findings-02_theme-and-project-handles.md",
+    "docs/investigations/2026-12-01_modal-dialog-covered-and-unreadable-project-chrome--working-area/fix.md",
+    "docs/investigations/[RESOLVED]_2026-11-28_cross-project-split-layout--per-window-remote-authority.md",
+    "docs/investigations/[RESOLVED]_2026-11-28_nested-editor-terminal-tabs--workbench-composition.md",
+    "docs/investigations/[RESOLVED]_2026-11-30_remote-ssh-install-404--unpublished-custom-build.md",
+    "docs/investigations/[RESOLVED]_2026-12-03_remote-ssh-bootstrap--custom-server-distribution.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/README.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase01_embedded-workbench-foundation.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase02_dynamic-layout-persistence.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase03_ssh-restoration-and-retry.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase04_shared-active-project-chrome.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase05_nested-editor-utility-tabs.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase06_lifecycle-and-cross-project-files.md",
+    "docs/plans/[COMPLETED]_2026-11-29_project-multiplexer-nested-tabs/[COMPLETED]_phase07_integration-and-verification.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/README.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase01_launch-contract.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase02_runtime-surfaces-and-docking.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase03_live-window-combination.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase04_project-hub-worker.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase05_notifier-worker.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase06_tracker-worker.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/[COMPLETED]_phase07_integration.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/evidence-ledger.md",
+    "docs/plans/[COMPLETED]_2026-11-30_working-area-workflow-integration/launch-contract.md",
+    "docs/troubleshooting.md",
+    "docs/usage.md",
+    "patches/90-project-multiplexer.patch",
+    "release_notes.md",
+    "scripts/publish_hub_release.py",
+    "scripts/test_publish_hub_release.py"
+   ]
+  },
+  {
+   "fork": "jahirvidrio/vscodium",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci-build-linux.yml",
+    ".github/workflows/ci-build-windows.yml",
+    ".github/workflows/publish-insider-linux.yml",
+    ".github/workflows/publish-insider-windows.yml",
+    ".github/workflows/publish-stable-linux.yml",
+    ".github/workflows/publish-stable-windows.yml",
+    "font-size/package-lock.json",
+    "font-size/package.json"
+   ]
+  },
+  {
+   "fork": "roblucci9302/kua",
+   "pushed": "2026-12-10",
+   "commits": 10,
+   "mentions": [],
+   "files": [
+    ".github/dependabot.yml",
+    ".github/workflows/ci-build-linux.yml",
+    ".github/workflows/ci-build-macos.yml",
+    ".github/workflows/ci-build-windows.yml",
+    ".github/workflows/kua-macos.yml",
+    ".github/workflows/lint-ecformat.yml",
+    ".github/workflows/lint-zizmor.yml",
+    ".github/workflows/mod-lock-closed-threads.yml",
+    ".github/workflows/mod-stale-issue-pr.yml",
+    ".github/workflows/publish-insider-linux.yml",
+    ".github/workflows/publish-insider-macos.yml",
+    ".github/workflows/publish-insider-spearhead.yml",
+    ".github/workflows/publish-insider-windows.yml",
+    ".github/workflows/publish-stable-linux.yml",
+    ".github/workflows/publish-stable-macos.yml",
+    ".github/workflows/publish-stable-spearhead.yml",
+    ".github/workflows/publish-stable-windows.yml",
+    "KUA.md",
+    "kua/product.json",
+    "patches/user/kua-coque.patch",
+    "patches/user/kua-recherche-sans-bing.patch",
+    "patches/user/kua-serveur-distant-mort.patch",
+    "patches/user/kua-themes.patch",
+    "prepare_vscode.sh",
+    "src/stable/extensions/theme-kua/package.json",
+    "src/stable/extensions/theme-kua/themes/kua-clair.json",
+    "src/stable/extensions/theme-kua/themes/kua-sombre.json",
+    "src/stable/licenses/Geist-OFL.txt",
+    "src/stable/src/vs/workbench/common/kuaCoque.ts",
+    "src/stable/src/vs/workbench/contrib/kua/browser/kua.contribution.ts",
+    "src/stable/src/vs/workbench/contrib/kua/browser/media/kua.css",
+    "src/stable/src/vs/workbench/contrib/kua/browser/media/polices/Geist-Variable.ttf",
+    "src/stable/src/vs/workbench/contrib/kua/browser/media/polices/GeistMono-Variable.ttf",
+    "src/stable/src/vs/workbench/contrib/kua/browser/media/polices/LICENSE.txt"
+   ]
+  },
+  {
+   "fork": "itsHarshDabas/ToffeeTwirl-IDE",
+   "pushed": "2026-12-08",
+   "commits": 18,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ANUNEX-labs/vscodium-base",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "OpenW4/AIIDE",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "aaa-xyz/vscodium",
+   "pushed": "2026-12-02",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "aliede34/vscodium1",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "prepare_vscode.sh",
+    "src/novaide-ai-agents/package.json",
+    "src/novaide-ai-agents/src/extension.ts",
+    "src/novaide-ai-agents/tsconfig.json"
+   ]
+  },
+  {
+   "fork": "todouu/code",
+   "pushed": "2026-11-30",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Mutantcat-Working-Group/CodeEditor",
+   "pushed": "2026-11-30",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:29Z"
+}

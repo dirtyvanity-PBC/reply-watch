@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/TeamAmaze/AmazeFileManager/issues/4779",
+ "repo": "TeamAmaze/AmazeFileManager",
+ "number": 4779,
+ "title": "Deleted .ts files are perceived as videos, and they arent deleted",
+ "state": "open",
+ "author": "Palloxin",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "Issue-Bug",
+   "by": "EmmanuelMess"
+  },
+  {
+   "name": "Issue-Severe (high)",
+   "by": "EmmanuelMess"
+  },
+  {
+   "name": "Area-UIUX",
+   "by": "EmmanuelMess"
+  },
+  {
+   "name": "Area-FileOperations",
+   "by": "EmmanuelMess"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n<img width=\"599\" height=\"1092\" alt=\"hhh\" src=\"https://github.com/user-attachments/assets/460e3d08-45d0-45c2-bc56-6300a6fed97d\" />\n\nThe video list has .ts files in there, and they all deleted files from folders. If I click these files properties, the app indicates a folder I already deleted (direct delete, no bin used)\n\nNote: If i tried to select these, and delete them, if I refresh the video list, the count of video goes UP.\n\n**To Reproduce**\nSteps to reproduce the behavior:\n1. Create a folder, create another folder in it, put in therena .ts file with code in it (I guess)\n2. Delete the first created folder directlynwith no bin. See what happens idk\n\n**Expected behavior**\n.ts files arent showed as video\n\n**Screenshots**\nIf applicable, add screenshots to help explain your problem.\n\n**Smartphone (please complete the following information):**\n - Device: huaw p8 lite 2017\n - OS: a 8 miui8\n - Rooted: no\n - Version: 3.11.3\n\n**Additional context**\nI noticed a thing in a video editor app:\n\nThere are a lot of phantom videos, already deleted, yet still showed.\n<img width=\"720\" height=\"743\" alt=\"ndjdj\" src=\"https://github.com/user-attachments/assets/8063f07c-7f9e-46c3-a662-c153ef6b276d\" />\n\nThese files are sitting somewhere in my sd card, and cant find them.\n\nAnother case of hidden files #4774 ",
+ "comments": [
+  {
+   "author": "muhamadsyafii",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "I would like to investigate this issue.\n\nI think there may be two separate behaviors involved:\n\n1. Android maps the `.ts` extension to MPEG transport-stream video, so\n   excluding every `.ts` file from the Videos category would also hide\n   valid MPEG-TS videos.\n2. The files remaining visible after their parent directory was deleted\n   look like stale MediaStore entries.\n\nThe current Videos view reads paths from MediaStore, while recursive\ndirectory deletion appears to rescan only the selected top-level path.\nI would first reproduce this on the current `release/4.0` branch and\ncompare the filesystem contents with the MediaStore rows before proposing\na fix.\n\nIf confirmed, I would focus the fix on preventing or filtering stale\nMediaStore entries without changing the classification of valid `.ts`\nvideo files.\n\nWould it be okay for me to take this issue?"
+  },
+  {
+   "author": "Palloxin",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "No problem"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "lincomax/BSFileManager",
+   "pushed": "2026-12-12",
+   "commits": 100,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JingMeng/AmazeFileManager",
+   "pushed": "2026-11-21",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "app/build.gradle",
+    "build.gradle",
+    "commons_compress_7z/build.gradle",
+    "commons_compress_7z/src/main/AndroidManifest.xml",
+    "file_operations/build.gradle",
+    "file_operations/src/main/AndroidManifest.xml",
+    "gradle/libs.versions.toml",
+    "gradle/wrapper/gradle-wrapper.properties"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:26Z"
+}

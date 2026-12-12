@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/ThinkFlowLab/OpenDirector/issues/396",
+ "repo": "ThinkFlowLab/OpenDirector",
+ "number": 396,
+ "title": "[feat] harness: Add Cursor Agent support",
+ "state": "open",
+ "author": "FayeSpica",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "FayeSpica"
+  },
+  {
+   "name": "type:feat",
+   "by": "FayeSpica"
+  },
+  {
+   "name": "area:agent",
+   "by": "FayeSpica"
+  },
+  {
+   "name": "area:harness",
+   "by": "FayeSpica"
+  }
+ ],
+ "assignees": [],
+ "body": "Parent roadmap [#261](https://github.com/ThinkFlowLab/OpenDirector/issues/261). Relates to [#33](https://github.com/ThinkFlowLab/OpenDirector/issues/33).\n\n## Goal and scope\n\nLet users select Cursor as an Agent runtime in OpenDirector, use their Cursor account and models, and create or edit project content through the shared business commands.\n\n## User flow and rules\n\n- Detect Cursor Agent CLI and provide installation or authentication guidance when unavailable. Reuse Cursor authentication.\n- Offer model selection and preserve supported reasoning settings per conversation. Determine available controls from the supported CLI and model.\n- Stream replies and tool activity into the conversation. Persist native session identity and resume with incremental input.\n- Keep a consistent execution directory across turns and isolate conversations and projects, including after application restart.\n- Expose OpenDirector CLI commands and skills through the existing discovery mechanisms. Apply the same revisions, locks, validation, and receipts as other runtimes.\n- Pass supported attachments and project references to Cursor. Report unsupported inputs explicitly.\n- Stop the local runtime operation and report its actual outcome. Already accepted generation jobs retain their own cancellation and recovery semantics.\n- Provide English and Chinese setup, status, and error messages.\n\n## Feasibility and integration\n\nCursor documents an ACP server over stdio for custom clients. The inspected CLI, version `2026.03.30-a5d3e17`, exposes `agent acp`, headless stream-JSON output, partial text output, model selection, and explicit session resume. These capabilities provide an integration starting point. Real OpenDirector tool execution, session recovery, cancellation, image input, and reasoning controls still require validation.\n\nEvaluate ACP first against the existing runtime adapter boundary. Reuse conversation storage, execution directories, command transport, skills, and trace presentation. Map Cursor events to shared reply and tool states and retain raw events for diagnosis. Scope credentials and permissions to the runtime invocation.\n\n## Acceptance criteria\n\n- [ ] Select Cursor and an available model, then complete a streamed conversation. Missing CLI, authentication failure, and unsupported versions produce actionable messages.\n- [ ] Ask Cursor to create a text node through OpenDirector CLI. Verify its stored content, object revision, and command receipt.\n- [ ] Edit the node through the UI, then ask Cursor to read and update it in the same conversation. Verify that the latest user changes are preserved.\n- [ ] Resume after application restart and verify context retention, a consistent execution directory, and isolation between conversations and projects.\n- [ ] Stop a running turn and continue without orphan processes, duplicate replies, or automatic resubmission of accepted work.\n- [ ] Verify tool events and traces against actual command results, using the same status and color conventions as other runtimes.\n- [ ] Verify supported image inputs with a real multimodal request and preserve selected model and supported reasoning settings.\n- [ ] Check English and Chinese setup and failure flows. Include CLI version, reproducible checks, actual project results, and UI screenshots in the implementation PR.\n\n## References\n\n- [Cursor CLI overview](https://cursor.com/docs/cli/overview)\n- [Cursor CLI integration and ACP](https://cursor.com/docs/cli/using)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:27Z"
+}

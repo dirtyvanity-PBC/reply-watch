@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/ThreeMammals/Ocelot/issues/2443",
+ "repo": "ThreeMammals/Ocelot",
+ "number": 2443,
+ "title": "PollConsul blocks thread-pool threads (lock + GetAwaiter().GetResult()) and stalls the gateway under a burst of first requests",
+ "state": "open",
+ "author": "casperwandrup",
+ "assoc": "NONE",
+ "created": "2026-11-24",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "raman-m"
+  },
+  {
+   "name": "needs validation",
+   "by": "raman-m"
+  },
+  {
+   "name": "needs feedback",
+   "by": "raman-m"
+  },
+  {
+   "name": "Consul",
+   "by": "raman-m"
+  }
+ ],
+ "assignees": [],
+ "body": "**Version**: Ocelot.Discovery.Consul 25.0.2 (same code on main), .NET 10\n\n`PollConsul.GetAsync()` refreshes its cache inside a lock and waits for the Consul call synchronously:\n```c#\n//src/PollConsul.cs\npublic Task<List<Service>> GetAsync()\n{\n    lock (_lockObject)\n    {\n        if (_lastUpdateTime.AddMilliseconds(_pollingInterval) >= DateTime.UtcNow && _services.Any())\n            return Task.FromResult(_services);\n        try\n        {\n            _services = _consulServiceDiscoveryProvider.GetAsync().GetAwaiter().GetResult();\n            return Task.FromResult(_services);\n        }\n        finally { _lastUpdateTime = DateTime.UtcNow; }\n    }\n}\n``` \n\n### Problem\nWhen many requests for one service arrive while the cache is empty or stale (for example every open browser tab reconnecting after a gateway restart), every request thread blocks: one in `GetResult()`, the rest on the lock. The Consul response's continuation needs a thread-pool thread, but they're all blocked, so the pool grows by about one thread per second until it has more threads than waiting requests. Every request through the gateway stalls meanwhile.\n\nA service with zero instances (`_services.Any() false`) also queries Consul on every request, one at a time behind the lock.\n\n**What we measured** (containers with 1–2 CPUs)\n\n- Thread dumps during the stall: up to 98 threads in `PollConsul.GetAsync` (95 waiting on the lock, 3 in GetResult), thread count rising about 1 per second.\n- 45–110 s stall of all requests after a gateway restart with 10–50 open tabs.\n- A/B test at 10 tabs: stall in 9 of 12 runs with upstream PollConsul, 0 of 8 with a non-blocking provider (also clean in 8/8 runs at 30 tabs and 2/2 at 50).\n\n**Repro (xUnit)**\n\n```c#\nclass SlowProvider : IServiceDiscoveryProvider\n{\n    public async Task<List<Service>> GetAsync()\n    {\n        await Task.Delay(2000);\n        await Task.Yield(); // continuation must run on the pool, like a real HTTP response\n        return [new Service(\"svc\", new ServiceHostAndPort(\"a\", 80), \"1\", \"v\", [])];\n    }\n}\n\n[Fact]\npublic async Task PollConsul_BurstOfFirstRequests_DoesNotStall()\n{\n    ThreadPool.GetMinThreads(out var w, out var io);\n    ThreadPool.SetMinThreads(2, 2);\n    try\n    {\n        var poll = new PollConsul(3000, \"svc\", loggerFactory, new SlowProvider());\n        var sw = Stopwatch.StartNew();\n        var callers = Enumerable.Range(0, 200)\n            .Select(_ => Task.Factory.StartNew(poll.GetAsync, CancellationToken.None,\n                TaskCreationOptions.PreferFairness, TaskScheduler.Default).Unwrap())\n            .ToArray();\n        await Task.WhenAll(callers).WaitAsync(TimeSpan.FromSeconds(20));\n        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));\n    }\n    finally { ThreadPool.SetMinThreads(w, io); }\n}\n```\nUpstream PollConsul doesn't finish within the 20 s cap. A non-blocking version finishes all 200 callers in 2.0 s with a single Consul call.\n\n### Suggested fix\n\nMake PollConsul non-blocking, like PollKube in ThreeMammals/Ocelot#2358:\n- serve the cached list without a lock, and refresh in the background when stale (stale-while-revalidate), one refresh at a time (`SemaphoreSlim.WaitAsync`);\n- on first use, let concurrent callers await one shared refresh;\n- on failure, keep the previous instances and retry at most once per polling interval;\n- cache an empty result for one interval too.\n\nWe run a provider like this through `ServiceDiscoveryFinderDelegate` and are happy to open a PR if this direction works for you.\n\n**Related**: ThreeMammals/Ocelot#1670 (lock introduced), ThreeMammals/Ocelot#2156 (.Result → .GetAwaiter().GetResult()).",
+ "comments": [
+  {
+   "author": "raman-m",
+   "assoc": "MEMBER",
+   "date": "2026-11-26",
+   "body": "@casperwandrup Dear Casper,\n\nWhy did you create the issue in this repository? The source code of the [Ocelot.Discovery.Consul](https://www.nuget.org/packages/Ocelot.Discovery.Consul) package was moved to the [Ocelot.Discovery.Consul](https://github.com/ThreeMammals/Ocelot.Discovery.Consul) repository during Ocelot release of version [25.0](https://github.com/ThreeMammals/Ocelot/releases/tag/25.0.0) (see What's Updated?). And [Ocelot.Discovery.Consul](https://github.com/ThreeMammals/Ocelot.Discovery.Consul) releases are [here](https://github.com/ThreeMammals/Ocelot.Discovery.Consul/releases).\n\n**So, you must open an issue in the [Ocelot.Discovery.Consul](https://github.com/ThreeMammals/Ocelot.Discovery.Consul) repo!**\n\nAnother task is verifying your identity → #2441. This required step is stated on the [Contributing tab](https://github.com/ThreeMammals/Ocelot?tab=contributing-ov-file) of the main repo page (aka the [Contributing.md](https://github.com/ThreeMammals/Ocelot/blob/develop/.github/CONTRIBUTING.md) file).\nWhat's your full name and what's your LinkedIn?\nWill you open a pull request in [Ocelot.Discovery.Consul](https://github.com/ThreeMammals/Ocelot.Discovery.Consul) repo to fix this issue?\n"
+  },
+  {
+   "author": "elenacalugaru",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Hello @raman-m ,\n\n@casperwandrup is my colleague, and apologies for opening this in the wrong repository. I'll open it in Ocelot.Discovery.Consul (https://github.com/ThreeMammals/Ocelot.Discovery.Consul) and link it here.\nWe'd like to rely on the official package rather than maintain our own provider, so we'd really appreciate your guidance on fixing this upstream.\nWe're on Ocelot 25.0.2, which includes the fix for #2352 you helped us with. Thanks again for that.\nElena"
+  },
+  {
+   "author": "elenacalugaru",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Issue created also in  Ocelot.Discovery.Consul repository https://github.com/ThreeMammals/Ocelot.Discovery.Consul/issues/4"
+  },
+  {
+   "author": "casperwandrup",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Hello @raman-m, thanks for guidance, @elenacalugaru have created the same ticket in the right repo now. \n\nI was a bit too fast and didn't read the Contribution.md before just posting it here. You can find my linkedin profile here: https://www.linkedin.com/in/casper-wandrup/\n\nBest regards\nCasper Wandrup"
+  },
+  {
+   "author": "raman-m",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "@casperwandrup You are a \"Solution Architect & DevOps Engineer\" with an empty GH profile?! That is weird...\n\nI see your [LI profile](https://www.linkedin.com/in/casper-wandrup/), but both profiles are not linked to each other. Did you read \"How the procedure works\" in #2441?\nThe last step in identifying you is adding a GH cross-link in LinkedIn Contact Info; also ensure you update your GH profile with a full name and a link to your LinkedIn profile. Don't ask me why.\nAfter that, we will continue the discussion.\n\nAnd the main question: **Will you open a pull request?** I always accept issues being linked to PRs."
+  },
+  {
+   "author": "raman-m",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "@elenacalugaru wrote [on Nov 27](https://github.com/ThreeMammals/Ocelot/issues/2443#issuecomment-7213885724)\n\n> **casperwandrup** is my colleague, and apologies for opening this in the wrong repository. I'll open it in Ocelot.Discovery.Consul (https://github.com/ThreeMammals/Ocelot.Discovery.Consul) and link it here.\n\nWould you like to pass the ID check as well? Your **elenacalugaru** contribution is [zero commits](https://github.com/ThreeMammals/Ocelot/commits?author=elenacalugaru) :wink:\n\n> We'd like to rely on the official package rather than maintain our own provider, so we'd really appreciate your guidance on fixing this upstream.\n\nDo you have your \"own provider\" code, or don't you?\n\"Guidance on fixing\" is not needed because your colleague likes to vibecode. Thus, after the ID check, he can simply open an AI tool and ask an AI agent to do the job.\n\n> We're on Ocelot [25.0.2](https://github.com/ThreeMammals/Ocelot/releases/tag/25.0.2), which includes the fix for #2352 you helped us with. Thanks again for that.\n>Elena\n\nI help in a free time. I lead this project in a free time. Currently I am overloaded with activities for \"[.NET 11](https://github.com/ThreeMammals/Ocelot/milestone/12)\" release which must be released this month. I am literally have no time to \"help somebody\" via issue prioritizing. I focus on [Autumn '26](https://github.com/ThreeMammals/Ocelot/milestone/12) milestone now.\nI prioritize critical bugs only, and that was our experience when patching #2352 as version [25.0.2](https://github.com/ThreeMammals/Ocelot/releases/tag/25.0.2).\n\n**Open a pull request, then I will accept the issue.** ID Check must be passed by the author!"
+  },
+  {
+   "author": "raman-m",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "This issue has a dependency. I propose to create a separate PR to this repo to update `IServiceDiscoveryProvider` like this:\nFrom\nhttps://github.com/ThreeMammals/Ocelot/blob/0aa0b64baf48efe4d975833cfa338e75edcf238c/src/ServiceDiscovery/Providers/IServiceDiscoveryProvider.cs#L7\nTo\n```csharp\nTask<List<Service>> GetAsync(CancellationToken token = null);\n```\nThat is how to make the method truly asynchronous."
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:28Z"
+}

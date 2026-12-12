@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/UNIkeEN/SJMCL/issues/2177",
+ "repo": "UNIkeEN/SJMCL",
+ "number": 2177,
+ "title": "[Feature] 崩溃信息导出应包含完整日志并补充崩溃前/控制台输出",
+ "state": "open",
+ "author": "zaixiZaixiSJTU",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "💡 Feature Request",
+   "by": "zaixiZaixiSJTU"
+  },
+  {
+   "name": "🤖 Agent Generated",
+   "by": "zaixiZaixiSJTU"
+  }
+ ],
+ "assignees": [],
+ "body": ">[!NOTE]\n>\n> 此 issue 由 AI 基于 QQ 群聊天记录总结生成\n\n## 标题\n[Feature] 崩溃信息导出应包含完整日志并补充崩溃前/控制台输出\n\n## 相关问题\n当前 SJMCL 在导出或打包崩溃信息时，可能遗漏部分日志文件，并且日志结构缺少崩溃前/控制台输出，导致排查问题时信息不足。\n\n聊天中提到：\n\n- “崩溃信息压缩包会漏打部分日志文件”；\n- “当前的日志文件结构缺少崩溃前/控制台输出”；\n- “latest.log 不能完整记录所有信息”；\n- 例如 mixin apply 失败等信息可能不会落到 `latest.log` / `debug.log`，影响定位问题。\n\n## 解决方案\n希望改进 SJMCL 的崩溃信息导出与日志收集机制：\n\n1. 导出崩溃信息压缩包时，完整收集与崩溃相关的日志文件，避免遗漏关键日志；\n2. 在日志结构中补充崩溃前日志或控制台输出，例如启动器控制台输出、游戏进程 stdout/stderr 等；\n3. 不仅依赖 `latest.log`，还应包含能够记录更完整运行信息的日志来源；\n4. 可参考 HMCL 的日志收集策略和目录结构，使崩溃日志更完整、更易排查。\n\n## 替代方案\n在完整改进落地前，可以考虑：\n\n- 在崩溃导出后提示用户手动补充缺失日志；\n- 在文档或崩溃提示中说明需要额外提供哪些日志文件；\n- 用户也可暂时使用其他启动器获取更完整的崩溃日志。\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Supaio/SAUMCL",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Quiet-of-far/SJMCL",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/components/common/menu-selector.tsx"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:28Z"
+}
