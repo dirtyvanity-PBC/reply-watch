@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/simonw/shot-scraper/issues/148",
+ "repo": "simonw/shot-scraper",
+ "number": 148,
+ "title": "Ability to run `shot-scraper javascript` against several URLs at once",
+ "state": "open",
+ "author": "simonw",
+ "assoc": "OWNER",
+ "created": "2024-04-02",
+ "updated": "2024-04-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "simonw"
+  }
+ ],
+ "assignees": [],
+ "body": "I found myself wanting to use [the Readability trick](https://shot-scraper.datasette.io/en/stable/javascript.html#example-extracting-page-content-with-readability-js) against multiple URLs, without having to pay the startup cost of launching a new Chromium instance for each one.\r\n\r\nIdea: a way to run `shot-scraper javascript` against more than one URL, returning an array of results.",
+ "comments": [
+  {
+   "author": "simonw",
+   "assoc": "OWNER",
+   "date": "2024-04-02",
+   "body": "Challenge: the current UI for that command is:\r\n\r\n    shot-scraper javascript $URL $JAVASCRIPT\r\n\r\nHow would passing multiple URLs work? It would be easier if JavaScript came first as then you could tag on multiple URLs as positional options, but that doesn't feel right against the current design.\r\n\r\nSome options:\r\n\r\n- A new command, `javascript-multi` - similar to how `shot-scraper multi` works in taking multiple screenshots at once\r\n- Add a `-m` multi-option to the `javascript` command and teach it to do those as well as the first one\r\n  - Could have a special case here where `shot-scraper javascript $JAVASCRIPT -m $URL1 -m $URL2` works - because it treats that first argument as the JavaScript in the case where there is only one positional argument and at least one `-m` option\r\n- `shot-scraper javascript $JAVASCRIPT --urls $FILENAME` which takes URLS from a file (or `-` for standard input) rather than expecting them to be passed as `-m` options\r\n\r\n\r\n"
+  },
+  {
+   "author": "simonw",
+   "assoc": "OWNER",
+   "date": "2024-04-02",
+   "body": "I built a prototype of that second option:\r\n\r\n```diff\r\ndiff --git a/shot_scraper/cli.py b/shot_scraper/cli.py\r\nindex 3f1245e..86fc7b4 100644\r\n--- a/shot_scraper/cli.py\r\n+++ b/shot_scraper/cli.py\r\n@@ -653,6 +653,13 @@ def accessibility(\r\n     is_flag=True,\r\n     help=\"Output JSON strings as raw text\",\r\n )\r\n+@click.option(\r\n+    \"multis\",\r\n+    \"-m\",\r\n+    \"--multi\",\r\n+    help=\"Run same JavaScript against multiple pages\",\r\n+    multiple=True,\r\n+)\r\n @browser_option\r\n @browser_args_option\r\n @user_agent_option\r\n@@ -668,6 +675,7 @@ def javascript(\r\n     auth,\r\n     output,\r\n     raw,\r\n+    multis,\r\n     browser,\r\n     browser_args,\r\n     user_agent,\r\n@@ -704,9 +712,26 @@ def javascript(\r\n \r\n     If a JavaScript error occurs an exit code of 1 will be returned.\r\n     \"\"\"\r\n+    # Special case for --multi - if multis are provided but JavaScript\r\n+    # positional option was not set, assume the first argument is JS\r\n+    if multis and not javascript:\r\n+        javascript = url\r\n+        url = None\r\n+\r\n+    # If they didn't provide JavaScript, assume it's being piped in\r\n     if not javascript:\r\n         javascript = input.read()\r\n-    url = url_or_file_path(url, _check_and_absolutize)\r\n+\r\n+    to_process = []\r\n+    if url:\r\n+        to_process.append(url_or_file_path(url, _check_and_absolutize))\r\n+    to_process.extend(url_or_file_path(multi, _check_and_absolutize) for multi in multis)\r\n+\r\n+    results = []\r\n+\r\n+    if len(to_process) > 1 and not raw:\r\n+        output.write(\"[\\n\")\r\n+\r\n     with sync_playwright() as p:\r\n         context, browser_obj = _browser_context(\r\n             p,\r\n@@ -719,18 +744,28 @@ def javascript(\r\n             auth_username=auth_username,\r\n             auth_password=auth_password,\r\n         )\r\n-        page = context.new_page()\r\n-        if log_console:\r\n-            page.on(\"console\", console_log)\r\n-        response = page.goto(url)\r\n-        skip_or_fail(response, skip, fail)\r\n-        result = _evaluate_js(page, javascript)\r\n+        for i, url in enumerate(to_process):\r\n+            is_last = i == len(to_process) - 1\r\n+            page = context.new_page()\r\n+            if log_console:\r\n+                page.on(\"console\", console_log)\r\n+            response = page.goto(url)\r\n+            skip_or_fail(response, skip, fail)\r\n+            result = _evaluate_js(page, javascript)\r\n+            if raw:\r\n+                output.write(str(result) + \"\\n\")\r\n+            else:\r\n+                output.write(\r\n+                    json.dumps(result, indent=4, default=str) + (\"\\n\" if is_last else \",\\n\")\r\n+                )\r\n+\r\n         browser_obj.close()\r\n-    if raw:\r\n-        output.write(str(result))\r\n-        return\r\n-    output.write(json.dumps(result, indent=4, default=str))\r\n-    output.write(\"\\n\")\r\n+\r\n+    if len(to_process) > 1 and not raw:\r\n+        output.write(\"]\\n\")\r\n+\r\n+    if len(results) == 1:\r\n+        results = results[0]\r\n \r\n \r\n @cli.command()\r\n```\r\nThen used like this:\r\n```bash\r\nshot-scraper javascript \"\r\nasync () => {\r\n  const readability = await import('https://cdn.skypack.dev/@mozilla/readability');\r\n  return (new readability.Readability(document)).parse();\r\n}\" \\\r\n-m https://simonwillison.net/2024/Mar/30/ocr-pdfs-images/ \\\r\n-m https://simonwillison.net/2024/Mar/26/llm-cmd/ \\\r\n-m https://simonwillison.net/2024/Mar/23/building-c-extensions-for-sqlite-with-chatgpt-code-interpreter/ \\\r\n-m https://simonwillison.net/2024/Mar/22/claude-and-chatgpt-case-study/ \\\r\n-m https://simonwillison.net/2024/Mar/16/weeknotes-the-aftermath-of-nicar/ | tee /tmp/all.json\r\n```\r\nIt worked, but I'm not sure if the design is right - in particular it feels inconsistent with how `shot-scraper multi` works."
+  },
+  {
+   "author": "dynabler",
+   "assoc": "NONE",
+   "date": "2024-04-28",
+   "body": "Here are some idea's I have come across in other scraping tools:\r\n\r\n`url: https://example.com`\r\n`urls: [https://example.com/page/{},1,243] # range through pages 1 to 243`\r\n`urls:[...range(https://example.com/page/{},1,243)] # with an explicit range and some fuction needed`\r\n`urls: ['https://example.com/', 'https://google.com', 'https://bing.com']`\r\n\r\n```\r\nimport urls from \"./example_page_links.txt\"\r\nurls: urls.split(\"\\n\"),\r\n```\r\n\r\nSide Note: going through all the research stuff in issues: it's perhaps an idea to allow shot-scraper to use a config file. That way, all arguments you can pass in command line can be put neatly in a config file."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "alephic-ai/shot-scraper",
+   "pushed": "2026-07-08",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    "docs/video.md",
+    "shot_scraper/cli.py",
+    "tests/test_shot_scraper.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T06:13Z"
+}
