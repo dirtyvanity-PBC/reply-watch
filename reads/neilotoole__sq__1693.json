@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/neilotoole/sq/issues/1693",
+ "repo": "neilotoole/sq",
+ "number": 1693,
+ "title": "sqlite3: one unreadable virtual table makes inspect and diff fail for the whole source",
+ "state": "open",
+ "author": "neilotoole",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neilotoole"
+  },
+  {
+   "name": "driver/sqlite",
+   "by": "neilotoole"
+  },
+  {
+   "name": "cmd/inspect",
+   "by": "neilotoole"
+  },
+  {
+   "name": "cmd/diff",
+   "by": "neilotoole"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nIf a SQLite database has one virtual table whose module or tokenizer the `sq` binary doesn't have, `sq inspect` on the source fails as a whole, and so does `sq diff`. The ordinary tables in that database are still readable and inspectable on their own. `sq inspect` should report the source and skip or flag the unreadable table.\n\nThis shows up whenever a build lacks a SQLite feature that another tool used to create a table:\n\n- an FTS5 table in a build without the `sqlite_fts5` tag (for example a plain `go install`, or a package built without sq's tags; see #1511, #1573);\n- an FTS3/FTS4 table created with `tokenize=icu`, in any build without `sqlite_icu`. That's every release binary today (#1518, #1290).\n- presumably any other virtual table whose module isn't compiled in or loaded (for example extension modules such as `vec0` or spatialite's).\n\n## Reproduce\n\nVerified on master (d282f5ef) with a build without SQLite tags (`go build -o sq-notags .`):\n\n```shell\n$ sqlite3 d.db 'create table p(a int); insert into p values(1); create virtual table f5 using fts5(body);'\n$ sq add --handle @d sqlite3://$PWD/d.db\n\n$ sq inspect @d\nsq: failed to read @d source metadata: no such module: fts5\n\n$ sq diff @d @d\nsq: no such module: fts5\n\n# These work:\n$ sq inspect @d.p\nNAME  TYPE   ROWS  COLS\np     table  1     a\n$ sq @d.p\na\n1\n$ sq inspect --overview @d    # ok\n$ sq inspect --dbprops @d     # ok\n```\n\nThe ICU case is the same with a release-tag build: `failed to read @f source metadata: unknown tokenizer: icu` (details in #1290).\n\n## Cause\n\n`getAllTableMetadata` in `drivers/sqlite3/metadata.go` reads all tables' columns in one query:\n\n```sql\nFROM sqlite_master AS m JOIN pragma_table_xinfo(m.name) AS p\n```\n\n`pragma_table_xinfo` on a virtual table has to connect to its module. When the module or tokenizer is missing, that errors, and the error fails the whole query, so every table's metadata is lost.\n\n## Possible fix\n\n- When the bulk query fails, fall back to reading tables one at a time, and record the tables that fail rather than aborting. Or exclude virtual tables from the bulk query and read them separately.\n- Report an unreadable table in the inspect output (for example with its type and an error or \"unavailable\" marker) instead of silently dropping it, so the user knows why it's missing. JSON/YAML output would need a field for that.\n- `sq diff` should get the same tolerance, presumably for free if it goes through the same metadata path.\n- A test with a fixture database holding a virtual table whose module isn't available (an FTS5 table is easiest, in a test built without `sqlite_fts5`, or an FTS4 `tokenize=icu` table).\n\nRelated: #1518, #1290, #1130, #279.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

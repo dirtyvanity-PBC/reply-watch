@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/netalertx/NetAlertX/issues/1906",
+ "repo": "netalertx/NetAlertX",
+ "number": 1906,
+ "title": "Per-device Publisher notification setting",
+ "state": "open",
+ "author": "graphixillusion",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Feature request ➕",
+   "by": "graphixillusion"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is there an existing issue for this?\n\n- [x] I have searched the existing open and closed issues\n\n### Is your feature request related to a problem? Please describe\n\nI would like to configure a per-device publisher integration instead of the global config one\n\n### Describe the solution you'd like\n\nAn option inside each individual devices in the list to enable/disable the publisher notifcation\n\n### Describe alternatives you've considered\n\nFor now i'm using the global configuration filtering out the unwanted devices's alert notifications but i think that the suggested way is more cleaner/elegant solution\n\n### Anything else?\n\nNope\n\n### Am I willing to test this? 🧪\n\n- [x] I will do my best to test this feature on the `netlertx-dev` image when requested within 48h and report bugs to help deliver a great user experience for everyone and not to break existing installations.\n\n### Can I help implement this? 👩‍💻👨‍💻\n\n- [ ] Yes\n- [x] No",
+ "comments": [
+  {
+   "author": "jokob-sk",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "Thanks for the suggestion!\n\nCan you give me 2-3 examples of use cases why and how you;d want to configure it? \n\nI'm curious especially what setting you imagine it being called, how it would work etc. \n\n\nThere are already a few notification influencing options on each device:\n\n<img width=\"460\" height=\"190\" alt=\"image\" src=\"https://github.com/user-attachments/assets/d47545ce-74f1-4fdc-91a3-6142a58cab0e\" />\n\nWhat would the setting do and what exact settings are you currently using to achieve your desired configuration. \n\nThanks in advance for the details. "
+  },
+  {
+   "author": "graphixillusion",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Right now if i need a notification sent through apprise (for example) for just one device i need to globally disable/filter everything else. Plus i have lost the notification inside the web app. I would like to keep the notification on for all devices inside the web app but i just want to have specific devices only mirrored through apprise. I was thinking about another flag next to the Alert events settings inside each device:\n\nAlert events [x] Configured Publisher [x] (in my case apprise) "
+  },
+  {
+   "author": "jokob-sk",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "So, you want pretty much a selector on a Device which enabled publishers should be used for that device? Or something different? Maybe can yo mock up the UI in paint or something?"
+  },
+  {
+   "author": "graphixillusion",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Yep exactly, i was thinking about an option that enable publisher only for that specific device."
+  },
+  {
+   "author": "jokob-sk",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "ok, let me think about it - won't promise it ... it owuld be easier have a per plugin setting I think implementation wise - by default all devices included, and you can select which devices to use it gfor... "
+  },
+  {
+   "author": "graphixillusion",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Yep, it's the same if you like more that way: you should be able to configure it inside settings ---> publishers ---> apprise settings ---> select the devices you want it to be enabled on"
+  },
+  {
+   "author": "jokob-sk",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-03",
+   "body": "Thansk for teh details and I'll message you if I need more info, but I have a good idea now of the functionality and value it would provide"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

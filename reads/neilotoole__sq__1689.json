@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/neilotoole/sq/issues/1689",
+ "repo": "neilotoole/sq",
+ "number": 1689,
+ "title": "JSON/JSONL ingest: tx rollback race can leave cache DB open on cancel (Windows)",
+ "state": "open",
+ "author": "neilotoole",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neilotoole"
+  },
+  {
+   "name": "windows",
+   "by": "neilotoole"
+  },
+  {
+   "name": "driver/json",
+   "by": "neilotoole"
+  }
+ ],
+ "assignees": [],
+ "body": "JSON and JSONL ingest have the same tx rollback race that #1463 fixed in `DBWriter` (#1474). Found by reading the code after #1474; no failure has been observed yet.\n\n## Problem\n\nBoth ingest paths begin their tx on a dedicated conn with the ingest's cancelable ctx, and roll back in a defer:\n\n- [`drivers/json/ingest_json.go:180`](https://github.com/neilotoole/sq/blob/14ee3a51f62e39904730b14eb4cf95c77b63f559/drivers/json/ingest_json.go#L174-L192)\n- [`drivers/json/ingest_jsonl.go:125`](https://github.com/neilotoole/sq/blob/14ee3a51f62e39904730b14eb4cf95c77b63f559/drivers/json/ingest_jsonl.go#L119-L137)\n\n```go\nconn, err := db.Conn(ctx)\n...\ndefer lg.WarnIfCloseError(log, lgm.CloseDB, conn)\n\ntx, err := conn.BeginTx(ctx, nil)\n...\ndefer func() {\n\tif !committed {\n\t\tlg.WarnIfError(log, \"Rollback JSON ingest tx\", errz.Err(tx.Rollback()))\n\t}\n}()\n```\n\nWhen ctx is canceled (Ctrl+C, or a sibling source failing in a cross-source join), database/sql's `Tx.awaitDone` goroutine also rolls back the tx, racing the deferred `tx.Rollback()`. When `awaitDone` wins, our `Rollback` returns `ErrTxDone` immediately and the ingest returns while that goroutine still holds (and then closes) the connection.\n\nThe ingest error then reaches [`OpenIngest`](https://github.com/neilotoole/sq/blob/14ee3a51f62e39904730b14eb4cf95c77b63f559/libsq/driver/grips.go#L457-L465), which closes the cache DB and runs \"Remove cache DB after failed ingest\". `sql.DB.Close` does not close a conn that is still in use, so on Windows the delete can fail with a sharing violation, the same failure mode as #1463.\n\n## Impact\n\n- Users (Windows): a warning and a leftover cache DB file. It self-heals because no ingest checksum is written, so the next run re-ingests.\n- Tests: a latent Windows flake for any test that cancels or fails a JSON/JSONL ingest partway through.\n\nCSV ingest goes through `DBWriter` and is already fixed by #1474.\n\n## Possible fix\n\nApply the `DBWriter` pattern from #1474: begin the tx with `context.WithoutCancel(ctx)` so the deferred rollback is the only thing that ends it, and check `ctx.Err()` before `tx.Commit()` so a late cancel still rolls back. The inserts keep using `ctx`, so cancellation still stops the ingest. A test along the lines of `TestDBWriter_cancelReleasesConnBeforeWait` (cancel mid-ingest, then assert no in-use conns and no \"already been committed or rolled back\" error) would cover it.\n\nRelated: #867 touches the same code (batching the inserts) and may be a natural place to fold this in.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

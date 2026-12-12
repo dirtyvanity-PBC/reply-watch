@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/newsboat/newsboat/issues/3502",
+ "repo": "newsboat/newsboat",
+ "number": 3502,
+ "title": "strprintf::fmt shouldn't copy string_view",
+ "state": "open",
+ "author": "Minoru",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Minoru"
+  }
+ ],
+ "assignees": [],
+ "body": "In https://github.com/newsboat/newsboat/pull/3495 it was noted that string_view doesn't necessarily have a terminating NUL character, and thus its contents can't be passed into `snprintf`. That PR worked around that by taking a copy of the string, but I wonder if we can do better.\n\nWhat follows is just an idea. It might turn out harder or uglier than I envision, in which case I probably won't merge it as it'd be hard to maintain, but I believe whoever tackles this will have a bunch of fun.\n\nstring_view has a pointer to the start of the string and its length, so `strpintf::fmt` could generate a format to pass it into `snprintf`. For example, assuming `s` is a `string_view` of length 5, a call `strprintf::fmt(\"Hello, %s\", s)` could turn into `strprintf::fmt(\"Hello, %.5s\", s.data())` or maybe `strprintf::fmt(\"Hello, %.*s\", s.data(), s.size())` (I don't know if this syntax is standard or a GNU extension though).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/neilotoole/sq/issues/1687",
+ "repo": "neilotoole/sq",
+ "number": 1687,
+ "title": "Base config options are ignored by sq diff: only some commands merge them into source options",
+ "state": "open",
+ "author": "neilotoole",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neilotoole"
+  },
+  {
+   "name": "config",
+   "by": "neilotoole"
+  },
+  {
+   "name": "cli",
+   "by": "neilotoole"
+  }
+ ],
+ "assignees": [],
+ "body": "An option set in base config (`sq config set OPTION VALUE`, without `--src`) only reaches a source's driver in commands that copy base config into `src.Options` via `applySourceOptions` or `applyCollectionOptions` in `cli/options.go`: `slq`, `sql`, `inspect`, `tbl` and the `db` commands. `sq diff` doesn't call either, so its drivers see only the source's own options, and base config is silently ignored. Found while working on #1610.\n\n## Repro: `ingest.header`\n\nOn master (`14ee3a51`):\n\n```text\n$ printf 'x\\na\\nb\\n' > c1.csv; printf 'x\\na\\nc\\n' > c2.csv\n$ sq add --handle @c1 c1.csv\n@c1  csv  c1.csv\n$ sq add --handle @c2 c2.csv\n@c2  csv  c2.csv\n$ sq config set ingest.header true\n$ sq @c1.data\nx\na\nb\n$ sq diff --data @c1.data @c2.data\n--- @c1.data\n+++ @c2.data\n@@ -1,3 +1,3 @@\n x\n a\n-b\n+c\n… (no usable primary key; rows aligned by position — inserts/deletes may cascade)\n```\n\n`sq @c1.data` uses `x` as the header and returns two rows. `sq diff` reads the same file with `x` as a data row (`@@ -1,3 +1,3 @@`), as if `ingest.header` were unset. Setting the option on each source instead (`sq config set --src @c1 ingest.header true`) works in both commands.\n\n## Repro: `conn.max-open`\n\nWith `conn.max-open 1` set in base config only, `sq diff --data @s.a @s.b` on two 5,000-row tables of one SQLite source completes. With the same value set on the source, it hangs (#1610). So under `sq diff`, a base config `conn.max-open` doesn't limit the pool at all.\n\n## Cause\n\nThere are two ways a source's options get merged with base config:\n\n1. `Grips.doOpen` merges the context's options (base config and flags) with `src.Options`, and passes the result to `Driver.Open` in the context.\n2. `applySourceOptions` writes that merge into `src.Options` itself.\n\nDriver code mostly reads `src.Options` directly, so it depends on the second, which only some commands do. For example:\n\n- `driver.ConfigureDB(ctx, db, src.Options)` in every SQL driver, which applies `conn.max-open`, `conn.max-idle`, `conn.max-idle-time` and `conn.max-lifetime`. `ConfigureDB` ignores its context.\n- `conn.open-timeout` in the Postgres, MySQL and SQL Server dialers.\n- CSV, JSON and XLSX ingest options, such as `ingest.header`, `ingest.sample-size`, `driver.csv.delim` and `driver.csv.empty-as-null`.\n- `tuning.errgroup-limit` in the Postgres, MySQL and SQL Server metadata code.\n\nSeveral drivers also replace the context's options with `options.NewContext(ctx, src.Options)` (Postgres, Oracle, ClickHouse, and the Postgres, MySQL and SQL Server metadata code). When `src.Options` wasn't merged, that drops base config and flags for everything those drivers call.\n\nBesides `sq diff`, reading `cli/cmd_*.go` suggests `sq ping` and the destination source of `sq sql --insert` (only the active source gets `applySourceOptions`) are affected too. I haven't checked those at runtime.\n\n## Possible fix\n\nMerge in one place instead of per command. `Grips.doOpen` already computes the merged options, so it could pass `Driver.Open` a clone of `src` whose `Options` is that merge. Every grip would then see base config whatever the command, and the per-command `applySourceOptions` calls would be redundant. A test should check a base config option through `sq diff`, such as the `ingest.header` repro above.\n\nIf the fix for #1610 lands first, its `connMaxOpen` in `cli/diff/connlimit.go` reads `src.Options` so that it matches the pool's actual limit, and needs to change along with this.\n\nRelated: #1165, where source options weren't processed on config load.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/neilotoole/sq/pull/1755",
+   "title": "Fix sq diff --data hang when conn.max-open is too low (#1610)",
+   "state": "open",
+   "author": "neilotoole",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "571459fee7cc4fa1cc805c5236f28622444688e9",
+   "repo": "neilotoole/sq",
+   "by": "neilotoole",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

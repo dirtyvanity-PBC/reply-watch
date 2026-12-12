@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/nexu-io/openmotion/issues/1287",
+ "repo": "nexu-io/openmotion",
+ "number": 1287,
+ "title": "Evaluate an optional Giky image-to-video provider for the Model Gateway",
+ "state": "open",
+ "author": "shisan12323",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "type/enhancement",
+   "by": "lefarcen"
+  }
+ ],
+ "assignees": [],
+ "body": "## Proposal\n\nWould an opt-in Giky API provider for the Model Gateway's existing asset generation path be in scope? I work on Giky API. I am proposing one native image-to-video route, with the regular BYOK configuration and stable remote task tracking. I read the gateway's [provider contribution guidance](https://github.com/nexu-io/openmotion/blob/main/.agents/skills/add-byok-provider/SKILL.md) before opening this.\n\nThe initial use case is a project-owned still turned into a short motion asset. The Gateway would need a dedicated provider adapter because the published Giky contract uses asynchronous `/v1/tasks`, whereas an OpenAI-compatible preset would not describe those submission and status operations. This would reuse the existing provider registry and persisted local jobs. The current paid action, asset validation, and import into the intended project remain in the existing path.\n\n## Source and proposed scope\n\n- [Public model catalog](https://gikyapi.com/api/catalog) is a keyless GET. The exact first model would be `wan-3-0`, with only the documented `image-to-video` fields. The catalog describes model support but does not prove the user's credentials or account access. The December 6 revision 4, five-second 720p row was USD 0.142858 per output second. Generation itself needs a Giky Bearer key and prepaid credits.\n- [The OpenAPI contract](https://gikyapi.com/openapi.json) documents `/v1/uploads` for the selected source image and `POST /v1/tasks` with a required idempotency key. Persist the returned task ID and use `GET /v1/tasks/{id}` on resume. A timeout before seeing an ID is an unresolved submission, and `needs_review` is neither a validated asset nor a reason to submit again. The adapter should avoid forwarding the bearer key to the returned media download origin.\n- An initial patch could stay fixture-backed and cover invalid input, original task polling, a missing bill, and use of a synthetic image. I have not installed an adapter, verified an OpenMotion credential, or called a paid endpoint. The current public REST schema and price row were checked by GET.\n\nIf a new built-in provider is outside the current roadmap, the fallback is to keep importing completed clips as ordinary assets.\n",
+ "comments": [
+  {
+   "author": "lefarcen",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "Hi @shisan12323 — the proposal is unusually well-scoped, especially the distinction between an unresolved submission and a task that needs review.\n\nThe repository’s BYOK-provider guidance calls for a dedicated adapter when a provider has its own submit/poll protocol, and it explicitly emphasizes persisting the remote task ID, avoiding duplicate paid submissions, and not forwarding credentials to unrelated output hosts. So the technical shape you describe fits the existing integration approach. Whether we want to add Giky as a built-in provider is still a product/maintenance decision; this issue gives maintainers a concrete basis to make that call. The catalog and pricing details are useful context, but as you note, they don’t establish account access or validate a live generation path.\n\nI’ve labeled this as an enhancement for triage. If maintainers decide to pursue it, the remaining review should focus on the documented idempotency and output-host behavior alongside the fixture-backed adapter tests.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}
