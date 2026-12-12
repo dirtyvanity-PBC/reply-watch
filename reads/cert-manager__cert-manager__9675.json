@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/cert-manager/cert-manager/issues/9675",
+ "repo": "cert-manager/cert-manager",
+ "number": 9675,
+ "title": "Track Merkle Tree Certificates (MTC) for post-quantum ACME issuance",
+ "state": "open",
+ "author": "FelixPhipps",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "cert-manager-prow[bot]"
+  },
+  {
+   "name": "area/acme",
+   "by": "cert-manager-prow[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Background.** cert-manager v1.22 adds ML-DSA private keys (alpha, `MLDSAPrivateKeys`) for private PKI. For publicly trusted certificates, Chrome isn't adding post-quantum X.509 certificates to its root store; it's moving to [Merkle Tree Certificates](https://datatracker.ietf.org/doc/draft-ietf-plants-merkle-tree-certs/), a new form of X.509 certificate with built-in transparency, developed in the IETF PLANTS working group. An MTC CA can also sign a site's *existing* classical key, so this matters even without ML-DSA keys.\n\n**Timeline** ([Chrome, Feb 2026](https://security.googleblog.com/2026/02/cultivating-robust-and-efficient.html)): Phase 1 (feasibility study with Cloudflare) is under way; Phase 2 (Q1 2027) bootstraps public MTCs with CT log operators; Phase 3 (Q3 2027) opens a Chrome Quantum-resistant Root Store that only supports MTCs and expects ACME-only workflows. Let's Encrypt is tracking staging support in letsencrypt/boulder#8738.\n\n**What the ACME issuer may need** (per the draft's ACME section and [Chromium's roadmap](https://www.chromium.org/Home/chromium-security/post-quantum-auth-roadmap/)):\n\n- Request MTCs by sending `Accept: application/pem-certificate-chain-with-properties`, and handle the returned trust anchor ID properties.\n- Support the new `acme-optional-alternate` link relation: the landmark-relative certificate arrives later (HTTP 202 + Retry-After) and must not block issuance.\n- Store and expose more than one certificate chain per Certificate (classical, standalone MTC, landmark-relative), since servers choose between them with TLS trust anchor negotiation, which a single `kubernetes.io/tls` Secret doesn't express.\n- Possibly ACME Profile Sets (two certificates for the same key); the embedded `id-alternateCertificateIssuer` approach may need no client changes.\n\nNothing to build yet; the draft is still changing. This issue collects progress so we're ready when public MTC CAs offer issuance over ACME. Related: Go's post-quantum roadmap, golang/go#64537.\n\n/kind feature\n/area acme\n",
+ "comments": [
+  {
+   "author": "hjoshi123",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "Thank you @FelixPhipps.. this is on my radar too.. We already have ACME profiles from upstream integrated... if you don't mind I can take this and work with you"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:53Z"
+}

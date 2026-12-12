@@ -1,0 +1,117 @@
+{
+ "url": "https://github.com/azerothcore/azerothcore-wotlk/issues/28624",
+ "repo": "azerothcore/azerothcore-wotlk",
+ "number": 28624,
+ "title": "Feature: give the codestyle scripts a test harness",
+ "state": "open",
+ "author": "sogladev",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "sogladev"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe your feature request or suggestion in detail\n\n`apps/codestyle/codestyle-sql.py` and `codestyle-cpp.py` have no tests. Every rule they enforce is only verified by running the script by hand over the repository's own files. That is how `semicolon_check` reported a pending world update as clean while the world DB import failed on it with `ERROR 1064`: the check only looked for a missing terminator on the file's literal last line, so a statement running into the next one was invisible.\n\nA rewrite is the starting point rather than an addition, for three reasons:\n\n- `codestyle-sql.py` calls `parsing_file(all_files)` at import time and its rules read paths from `os.getcwd()`, so the module cannot be imported to call one rule in isolation. A rule is only reachable by running the whole script.\n- Each rule prints and mutates the module globals `error_handler` and `results` instead of returning a verdict, so a test has to capture stdout to assert anything.\n- `semicolon_check` reads a file line by line through a state machine (open statement, open `VALUES` block, open block comment, a string literal spanning lines). Its edge cases are not observable from outside, in either direction: which broken files it catches, and which valid files it wrongly flags.\n\n### Describe a possible solution to your feature or suggestion in detail\n\nMake each rule a function of the content it checks, returning what it found, and move printing and result bookkeeping to the caller. A self-test can then feed each rule the shapes it has to handle and assert the verdict:\n\n- a statement left unterminated before the next one\n- the same at end of file, with and without a trailing blank line or comment\n- `INSERT ... SELECT`, `REPLACE ... SELECT` and a `UNION` branch, which are one statement\n- a multi-row `VALUES` block\n- help text written as a string literal over several lines\n- a block comment closing on the line it opens\n- a multi-line `UPDATE` with `SET` on its own line\n\nRun it in CI next to the linter.\n\n### Additional context\n\nFound while fixing the `semicolon_check` gap in #28267, whose TODO section points here.\n\nThe workflows leave the same kind of hole. `C++ Codestyle` (`.github/workflows/codestyle.yml`) triggers on `src/**` and `SQL Codestyle` (`.github/workflows/sql-codestyle.yml`) on `data/**`, so a pull request touching only `apps/codestyle/` runs neither. Adding `apps/codestyle/**` to their paths makes a change to a linter go through the job that uses it.\n\nRunning the SQL linter over all 3851 files under `data/sql` by hand, `semicolon_check` flagged 32 before the fix in #28267, 14 of them false positives on a multi-line `SET` statement. After it, 18 remain, all under `archive/`, which CI never runs this rule on. None of the 1197 files the rule does run on in CI are flagged.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/azerothcore/azerothcore-wotlk/pull/28625",
+   "title": "fix(Codestyle/SQL): catch a statement left unterminated mid-file",
+   "state": "closed",
+   "author": "sogladev",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "xSyrei/azerothcore-wotlk",
+   "pushed": "2026-12-12",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "WisdomK-ROK/azerothcore-wotlk",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "learning233/azerothcore-wotlk",
+   "pushed": "2026-12-09",
+   "commits": 25,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "rorshan/azerothcore-wotlk",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Fantik98/azerothcore-wotlk",
+   "pushed": "2026-12-08",
+   "commits": 13,
+   "mentions": [],
+   "files": [
+    "src/common/Utilities/Util.cpp",
+    "src/server/database/Database/Implementation/CharacterDatabase.cpp",
+    "src/server/database/Database/Implementation/CharacterDatabase.h",
+    "src/server/game/Cache/CharacterCache.cpp",
+    "src/server/game/Entities/Object/Object.cpp",
+    "src/server/game/Entities/Player/AllodsAttackSpells.h",
+    "src/server/game/Entities/Player/Player.cpp",
+    "src/server/game/Entities/Player/Player.h",
+    "src/server/game/Entities/Player/PlayerGossip.cpp",
+    "src/server/game/Entities/Player/PlayerStorage.cpp",
+    "src/server/game/Entities/Player/PlayerUpdates.cpp",
+    "src/server/game/Entities/Unit/Unit.cpp",
+    "src/server/game/Globals/ObjectAccessor.cpp",
+    "src/server/game/Globals/ObjectMgr.cpp",
+    "src/server/game/Globals/ObjectMgr.h",
+    "src/server/game/Handlers/CharacterHandler.cpp",
+    "src/server/game/Handlers/NPCHandler.cpp",
+    "src/server/game/Server/WorldSession.cpp",
+    "src/server/game/Server/WorldSession.h",
+    "src/server/game/Spells/Spell.cpp",
+    "src/server/game/Warden/Warden.cpp",
+    "src/server/game/Warden/Warden.h",
+    "src/server/game/Warden/WardenCheckMgr.cpp",
+    "src/server/game/Warden/WardenCheckMgr.h",
+    "src/server/game/Warden/WardenWin.cpp",
+    "src/server/scripts/Commands/cs_character.cpp"
+   ]
+  },
+  {
+   "fork": "WiJot07/WoW4Ever",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "AGENTS.md",
+    "docs/agents/AGENTS.md",
+    "docs/agents/_templates/handoff-issue.md",
+    "docs/agents/_templates/ledger-entry.md",
+    "docs/agents/_tools/LICENSE-icm-architect",
+    "docs/agents/_tools/links.py",
+    "docs/agents/handoff.md",
+    "docs/agents/ledger/CONTEXT.md",
+    "docs/agents/review-budget.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:52Z"
+}

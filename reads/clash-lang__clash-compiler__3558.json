@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/clash-lang/clash-compiler/issues/3558",
+ "repo": "clash-lang/clash-compiler",
+ "number": 3558,
+ "title": "(Opinion) DSignal should expose a delay function that offers the same behavior as register, but for DSignals (delaying 1 cycle)",
+ "state": "open",
+ "author": "enathang",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-30",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "martijnbastiaan"
+  }
+ ],
+ "assignees": [],
+ "body": "This might be bike-shedding, but in https://hackage-content.haskell.org/package/clash-prelude-1.10.4/docs/Clash-Signal-Delayed.html DSignal defines multiple delay functions. However, it does not define a function `delay` which delays the `DSignal` for 1 clock cycle.\n\nOf course, one could construct it easily using the other delay functions present. However, I believe this is undesirable for two reasons:\n1. It either requires massaging of values or extra parameters to make the typechecking work (in the case of delayed, delayedN) or the delay is inferred (in the case of delayedI, delayI) which is not always desirable.\n2. The fact that there is not a natural DSignal version of `register` will confuse users, when `register` is such a standard function in the signal world.\n\nI know the DSignal interface is probably due for an update anyway. But until that happens, this seems like a reasonable change imo.\n\nPlease let me know if I'm missing something.",
+ "comments": [
+  {
+   "author": "rowanG077",
+   "assoc": "MEMBER",
+   "date": "2026-11-30",
+   "body": "With https://github.com/clash-lang/clash-compiler/pull/3163 `DSignal` will start working with all the standard signal functions  as it will become a logical domain. We should still complete the zoo of synchronous functions that introduce delay. That includes some register definitions. But also `blockRAM` and co.  "
+  },
+  {
+   "author": "enathang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-30",
+   "body": "Having just read it, I think the overall change to domains is a great step forward, so thanks and congrats to @kleinreact (and everyone else) for the hard work there.\n\nI have a couple questions (concerns?) about the impact this change will have on DSignals (or the new version, which I'll also refer to as DSignals).\n\n1. Will the `register` function be updated to handle incrementing the delay on the domain iff it's a domain with delay? If yes, how will that typechecking work? If no (and you introduce a new function `registerDelay` or something), because `register` would still work with the signal with a domain delay (but without updating the delay), doesn't this offer quite the footgun to users?\n2. The type signature of functions like `moore` require the input and output domain to be the same. However, `moore` also delays the Signal by one cycle. So with the new domain proposal, the domains would not be equal and thus would fail to typecheck. The solution is to not increment the domain delay, but this obviously destroys the usefulness of DSignals. (which I guess is just question 1 put another way, but I also think there might be need for care with respect to loops and antiDelays).\n\nThe heart of the issue seems to be that DSignals are kinda signals and kinda not. Originally, they were a separate type, which was annoying because they wouldn't work with all the nice Signal functions. Now, they're the same type, which is nice because they work will all the signal functions, but is a pain because some of these functions typecheck (and thus offer compile-time guarantees to users) without acting how you would expect them to wrt delays.\n\nIt is quite possible these questions are answered somewhere within the PR; I'm still parsing all the details. Or it's an easy fix with some typefamily wizardry on these functions. I just wanted to pick your brain while I continue investigating on my end."
+  },
+  {
+   "author": "rowanG077",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "I think it's a balance. `DSignal` in it's current form is a terrible pain to use. With these changes it indeed becomes easier to misuse. On the other hand it makes a lot of things possible that were not possible before. I don't know a straightforward way to add this safety on top so if you have any idea I'm all ears. \n\nAnd yes it does mean we will still need to wrap most delay introducing functions in the `DSignal` module. With all of that said I'm not sure `DSignal` is such a worthwhile interface. I have used it in the past but every time I have stepped away from it because it was way more pain than it was worth. "
+  },
+  {
+   "author": "enathang",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "I agree that it's a difficult needle to thread. I certainly have newfound respect for language designers.\n\nI think DSignal has a lot of promise, at least theoretically. But it's also true its always played an awkward role within the Clash ecosystem because it never quite fit in (elegantly) with the rest of the language. I know the only way to solve that is to propose a change, which is then up to me to do :)\n\nI shall think on this topic and see if anything interesting comes up. In the mean time, thanks for the info!"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/clash-lang/clash-compiler/pull/3163",
+   "title": "Simplify `KnownDomain`",
+   "state": "open",
+   "author": "kleinreact",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:54Z"
+}

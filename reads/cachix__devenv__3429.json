@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/cachix/devenv/issues/3429",
+ "repo": "cachix/devenv",
+ "number": 3429,
+ "title": "devenv-proxy automatic teardown",
+ "state": "open",
+ "author": "nobe4",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nobe4"
+  }
+ ],
+ "assignees": [],
+ "body": "Currently, running `devenv up` with `process.proxy.enable = true` starts a `devenv-proxy` background job.\n\nThis is confusing to me because I expect to terminate it when the `devenv up` process ends.\n\nRight now, I am left with running `pkill devenv-proxy` when I want to open the `:80` port again.\n\nA better flow IMHO would be to disable the proxy when `devenv up` stops, or to at least allow for a configuration option to make that available.\n\n---\n\nSetting something like the following would have worked, but `.after` is not supported with the native process manager:\n\n```nix\n  process.after = ''\n    ${pkgs.procps}/bin/pkill devenv-proxy\n  '';\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "itsabdelrahman/devenv",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/src/content/docs/editor-support/intellij.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:52Z"
+}

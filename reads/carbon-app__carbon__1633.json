@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/carbon-app/carbon/issues/1633",
+ "repo": "carbon-app/carbon",
+ "number": 1633,
+ "title": "Proposal: optional Holm deployment target for self-hosted snippet saving",
+ "state": "open",
+ "author": "merinm488",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "merinm488"
+  }
+ ],
+ "assignees": [],
+ "body": "\nHi Carbon maintainers! Thanks for building Carbon. I like that I can go from a few lines of code to a polished screenshot without leaving the browser.\n\nI’m working with [Holm](https://holmhq.com), a self-hosted app platform that serves web apps and provides sign-in and storage on the same node. I’d like to add an optional Holm deployment target so people running their own copy of Carbon can save and reopen editable snippets.\n\nThe limitation I’m hoping to address is the one described in #1386: a self-hoster got Firebase sign-in working, but clicking Save returned a `404` because the snippet API wasn’t part of the public repo. The editor and browser image export already work; it’s the account-based snippet workflow I’d like to make available on a self-hosted install.\n\nI’d aim to cover that workflow in one PR. On the opt-in Holm target, users could:\n\n- Sign in through their Holm node without setting up a separate Firebase project for Carbon.\n- Save the original code and styling to a private snippet library on their own node.\n- Reopen a snippet in another browser, edit it, and save changes to the same snippet.\n- Explicitly publish a snippet to share a link from their own domain, without exposing the rest of their library.\n\n I’d keep the adapter in a `holm/` directory with minimal integration changes. The existing editor, browser image export, default build and Vercel deployment would stay unchanged. This wouldn’t require opening or replacing Carbon’s production snippet API.\n\nBefore I start:\n\n1. Would you be open to a PR adding this as an opt-in deployment target?\n2. I’d be happy to maintain the adapter. If you’d prefer not to carry it in this repo, would you consider a docs link to a separately maintained version once it’s tested?\n3. Are there parts of the snippet workflow or existing build you’d want me to preserve in a particular way?\n\nHappy to start small and follow your conventions. Thanks for considering it!\n\nMerin, Holm",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:53Z"
+}

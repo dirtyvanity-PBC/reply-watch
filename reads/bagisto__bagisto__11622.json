@@ -1,0 +1,104 @@
+{
+ "url": "https://github.com/bagisto/bagisto/issues/11622",
+ "repo": "bagisto/bagisto",
+ "number": 11622,
+ "title": "[2.5] Refactor of SearchEngine configurator code",
+ "state": "closed",
+ "author": "slavicd",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Enhancement",
+   "by": "devansh-webkul"
+  },
+  {
+   "name": "Refined",
+   "by": "devansh-webkul"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem to Solve\n\nIn `packages/Webkul/Product/src/Providers/ProductServiceProvider.php::boot()`:\n\n```PHP\n   app(SearchEngineConfigurator::class)->configure();\n```\nwhich, at least in the case of ElasticSearch requires settings from the database, which means any run of the application, such as `php artisan list` will result in a rather pointless database call.\n\nThe same goes for \n\n`packages/Webkul/Core/src/Providers/CoreServiceProvider.php::configureStorage()`.\n\n### Proposed Solution\n\nThese should be lazy-loaded until until actually used by the code.\n\n### Alternatives Considered\n\n_No response_\n\n### Additional Context\n\nI was just debugging why my `php artisan list` was taking 20 seconds to run on a system without a running db.",
+ "comments": [
+  {
+   "author": "kartikeywebkul9260",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "Thank you for reporting this, we will verify and update."
+  },
+  {
+   "author": "slavicd",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "The commit that closes this only addresses the CLI case specifically. Is there any reason to leave the other cases with old behaviour?"
+  },
+  {
+   "author": "devansh-webkul",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Thanks for following up. Only one of the two is still applied at boot, and only on web requests:\n\n- **Elasticsearch is lazy everywhere**: web requests, console commands and queued jobs alike (e386039730, 7a770f1a6b). Its settings are read the first time a request or job resolves the client or one of the search engine bindings, so a request that never searches reads none of them.\n- **Storage is lazy in console commands, the scheduler and queue workers** (51fe3eac6e), and is still applied at boot on web requests.\n\nKeeping web requests as they were is for backward compatibility on 2.5. A theme or extension written for v2.5.x may read `config('filesystems.default')` or `config('filesystems.disks.s3.*')` directly, for example to build image URLs. With a lazy disk, that code would quietly get the `.env` disk on every page view until something resolved `Storage`. Core now reads the disk through `Storage::getDefaultDriver()`, but we can't change third-party code in a patch release. On the console side that risk is narrower, and the upgrade guide documents it.\n\nThe next major release, on `master`, is where we can break that, so the disk will be applied on first use on web requests there too, with the change noted in its upgrade guide. A web request reads the database anyway, to resolve its channel, locale and currency, so on 2.5 the boot-time read costs very little there. The 20-second `php artisan list` you ran into is fixed on 2.5."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "51fe3eac6e858fcdd93e70312c0168def7ad1755",
+   "repo": "devansh-webkul/bagisto",
+   "by": "devansh-webkul",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "e3860397300de50d21deced526d4eea2fee5e5ae",
+   "repo": "devansh-webkul/bagisto",
+   "by": "devansh-webkul",
+   "date": "2026-12-08"
+  },
+  {
+   "sha": "7a770f1a6ba4df9a3a8fb28dada44ae282133d5a",
+   "repo": "devansh-webkul/bagisto",
+   "by": "devansh-webkul",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "aalihusni/bagisto",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "khemrajrathore/bagisto",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaxonXOXO/bagisto",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  },
+  {
+   "fork": "eztornado/bagisto-base",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/kody-auto-merge.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:52Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/caronc/apprise/issues/1978",
+ "repo": "caronc/apprise",
+ "number": 1978,
+ "title": "Add ClawdCall AI phone notifications",
+ "state": "closed",
+ "author": "dialgoodian",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "dialgoodian"
+  }
+ ],
+ "assignees": [],
+ "body": "## What is the name of the service?\nClawdCall\n\n## Proposed Apprise schema (service id)\n`clawdcall://` (HTTPS transport)\n\n## Proposed Appriseit service slug\n`clawdcall`\n\n## Provide details that help development\n- Homepage: https://clawdcall.com/\n- Official API docs: https://clawdcall.com/.well-known/openapi.json and https://clawdcall.com/agents/\n- Authentication method: Bearer API key; credentials must be protected and redacted from logs.\n- Rate limits: Account-specific; confirm with the service before implementation.\n- Message limits: To be confirmed against the current API contract.\n- Attachments supported: No (proposed first version).\n\n## Anything else?\nClawdCall would let Apprise deliver urgent notifications as conversational voice calls to a configured, consenting recipient. For example, an on-call engineer could receive a time-sensitive escalation when an automation remains blocked. See https://clawdcall.com/workflows/n8n/ai-workflow-human-escalation/ for a practical workflow.\n\nProposed initial scope: a single explicitly configured recipient, static trusted call instructions, title/body as notification context, secure authentication, and mocked HTTP tests. The service returns a call identifier; acceptance of the request does not imply the call was answered. Retry behavior needs particular care to avoid duplicate billable calls. No live calls in CI. Users should configure only their own number or a recipient who has opted in and use this for expected alerts rather than bulk or unsolicited calling.\n\nWould a focused provider implementation and accompanying apprise-docs page fit the project? We would be happy to follow the established plugin contribution process.\n\n## Documentation note\nIf accepted, the core implementation should be accompanied by a matching service page in https://github.com/caronc/apprise-docs.",
+ "comments": [
+  {
+   "author": "caronc",
+   "assoc": "OWNER",
+   "date": "2026-12-12",
+   "body": "Closing as resolved"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/caronc/apprise/pull/1987",
+   "title": "ClawdCall AI phone call notifications",
+   "state": "closed",
+   "author": "caronc",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:53Z"
+}

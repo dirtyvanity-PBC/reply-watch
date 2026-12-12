@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/bagisto/bagisto/issues/11631",
+ "repo": "bagisto/bagisto",
+ "number": 11631,
+ "title": "Product-Specific FAQ Section with Schema.org Rich Snippets (JSON-LD)",
+ "state": "closed",
+ "author": "skm15187",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "### Problem to Solve\n\n### Problem to Solve\n\nBagisto currently lacks a native, **per-product** Frequently Asked Questions (FAQ) feature on product detail pages. While general CMS pages work for store-wide policies (shipping, returns, payments), shoppers frequently have pre-sale questions specific to an individual product—such as compatibility, exact dimensions, care instructions, or warranty terms.\n\nWithout a dedicated per-product FAQ module:\n* **Cluttered Product Descriptions:** Merchants are forced to append Q&A blocks directly inside the main product description, hurting readability and layout consistency.\n* **Missed SEO Rich Snippets:** Search engines cannot reliably extract product-specific Q&A pairs to display `FAQPage` rich snippets in Search Engine Results Pages (SERPs) for individual product URLs, limiting click-through rates (CTR) and organic search visibility.\n* **Poor Scalability & Localization:** Workarounds like custom product attributes do not support repeatable Q&A pairs, drag-and-drop sorting, per-item status toggles, or clean multi-locale management.\n\n### Proposed Solution\n\n### Proposed Solution\n\nImplement a native **Per-Product FAQ** module scoped to individual products, spanning the Admin Panel, Storefront, and SEO structured data layers:\n\n#### 1. Database & Model Architecture\n* Introduce `product_faqs` (`id`, `product_id`, `sort_order`, `status`, timestamps) with a cascading foreign key to `products`, alongside `product_faq_translations` (`id`, `product_faq_id`, `locale`, `question`, `answer`) to align with Bagisto's multi-locale catalog architecture.\n* Update Bagisto's product duplication handler (`ProductRepository::copy`) to clone per-product FAQs when duplicating a product.\n\n#### 2. Admin Panel (`Catalog -> Products -> Edit`)\n* Add a dedicated **FAQs** section/tab inside the individual product edit screen so merchants can manage Q&As strictly for that specific product.\n* Support adding, editing, deleting, toggling status (`Active` / `Inactive`), and reordering (`sort_order`) multiple Question & Answer pairs per product.\n* Provide basic rich-text/HTML formatting for answers (links, bold text, lists) and respect the currently selected admin locale/channel.\n* Add global toggles under `Configure -> Catalog -> Products` to enable/disable the storefront FAQ section and `FAQPage` JSON-LD output independently.\n\n#### 3. Storefront Product Detail Page\n* Render active FAQs belonging to the current product inside a responsive, WCAG keyboard-accessible accordion component on the product page (e.g., alongside Description and Reviews).\n* Automatically hide the FAQ block when a product has no active FAQs assigned.\n\n#### 4. SEO Rich Snippets (`FAQPage` JSON-LD)\n* Inject valid `application/ld+json` markup into the product page `<head>` containing only that product's active Q&As (omitted if none exist), sanitizing HTML inside `acceptedAnswer.text` to comply with Google's structured data guidelines:\n\n```json\n{\n  \"@context\": \"[https://schema.org](https://schema.org)\",\n  \"@type\": \"FAQPage\",\n  \"mainEntity\": [\n    {\n      \"@type\": \"Question\",\n      \"name\": \"Is this compatible with the 2025 Pro model?\",\n      \"acceptedAnswer\": {\n        \"@type\": \"Answer\",\n        \"text\": \"Yes, it fits all 2024 and 2025 Pro series units.\"\n      }\n    }\n  ]\n}\n\n### Alternatives Considered\n\n_No response_\n\n### Additional Context\n\n_No response_",
+ "comments": [
+  {
+   "author": "devansh-webkul",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Thanks for the feedback! We will check this."
+  },
+  {
+   "author": "devansh-webkul",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Thanks but we have module for this and this can be customized. So this is not planned. I am closing this."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "aalihusni/bagisto",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "khemrajrathore/bagisto",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MaxonXOXO/bagisto",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:52Z"
+}
