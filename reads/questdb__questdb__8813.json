@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/questdb/questdb/issues/8813",
+ "repo": "questdb/questdb",
+ "number": 8813,
+ "title": "Support sub-queries in window PARTITION BY, ORDER BY and frame bounds",
+ "state": "open",
+ "author": "kafka1991",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "New feature",
+   "by": "kafka1991"
+  },
+  {
+   "name": "SQL",
+   "by": "kafka1991"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\nA sub-query written directly in a window clause is rejected:\n\n```sql\nCREATE TABLE px (ts TIMESTAMP, k SYMBOL, a INT) TIMESTAMP(ts) PARTITION BY DAY;\nINSERT INTO px VALUES (0, 'k1', 1), (1, 'k1', 3), (2, 'k2', 5);\n\nSELECT a, sum(a) OVER (PARTITION BY k IN (SELECT k FROM px WHERE a > 4)) s FROM px;\n-- [42] query is not allowed here\nSELECT a, sum(a) OVER (PARTITION BY a > (SELECT count() FROM px)) s FROM px;\n-- [41] query is not allowed here\nSELECT a, sum(a) OVER (ORDER BY k IN (SELECT k FROM px WHERE a > 4)) s FROM px;\n-- [38] query is not allowed here\nSELECT a, sum(a) OVER (PARTITION BY k ORDER BY ts ROWS BETWEEN (SELECT count() FROM px) PRECEDING AND CURRENT ROW) s FROM px;\n-- [64] query is not allowed here\n```\n\nThese errors were observed on `master` at 4aa1996daf83.\n\nThe SQL standard limits `PARTITION BY` to column references, but common databases accept any expression there, sub-queries included. DuckDB 2.0.1 and SQLite 3.43.2, run on the same data:\n\n| Query | DuckDB | SQLite |\n|---|---|---|\n| `sum(a) OVER (PARTITION BY k IN (SELECT k FROM px WHERE a > 4))` | `1→4, 3→4, 5→5` | `1→4, 3→4, 5→5` |\n| `sum(a) OVER (PARTITION BY a > (SELECT count(*) FROM px))` | `1→4, 3→4, 5→5` | `1→4, 3→4, 5→5` |\n| `sum(a) OVER (ORDER BY k IN (SELECT k FROM px WHERE a > 4), a)` | `1→1, 3→4, 5→9` | not run |\n| `sum(a) OVER (PARTITION BY k ORDER BY ts ROWS BETWEEN (SELECT count(*) FROM px) PRECEDING AND CURRENT ROW)` | `1→1, 3→4, 5→5` | not run |\n| `sum(a) OVER (PARTITION BY (SELECT count(*) FROM px p2 WHERE p2.k = px.k))` (correlated) | `1→4, 3→4, 5→5` | not run |\n\nThe PostgreSQL and SQL Server documentation also allow expressions in `PARTITION BY`; SQL Server names scalar sub-queries explicitly. These two were not run.\n\n### The declared-variable route is not a substitute\n\nA declared variable can carry the same sub-query into a window clause, and QuestDB compiles it. With a filtered sub-query it returns wrong values, though: see #8812. The two routes should share one code path.\n\n### Workarounds\n\nCompute the key first, then partition by it. Both queries return `1→4, 3→4, 5→5` on master:\n\n```sql\nSELECT a, sum(a) OVER (PARTITION BY is_hit) s\nFROM (SELECT a, k IN (SELECT k FROM px WHERE a > 4) is_hit FROM px);\n\nSELECT x.a, sum(x.a) OVER (PARTITION BY h.k IS NOT NULL) s\nFROM px x LEFT JOIN (SELECT DISTINCT k FROM px WHERE a > 4) h ON x.k = h.k;\n```\n\n### Notes for implementation (`logical-plan-migration`, 43d5f4faa18f)\n\nOn this branch, `WindowBinder` binds window keys through the general `FunctionBinder`, which binds a sub-query from its model into the logical plan. The legacy rule behind the parse-time rejection (\"A window spec never registers the sub-query for optimisation\") does not apply there.\n\nAn experiment switched `parseWindowExpr(..., false)` to `true` at the three callsites in `griffin/ExpressionParser.java`: the frame bound (~756), `PARTITION BY` (~2557) and `ORDER BY` (~2578). The legacy planner has its own parser in `legacy/griffin/` and keeps rejecting.\n\n- **Works, with DuckDB's results:** uncorrelated sub-queries in `PARTITION BY`, both `k IN (SELECT ...)` and `a > (SELECT count() ...)`, inline and in a named `WINDOW` clause. `EXPLAIN` shows `partition by [k in cursor ...]`.\n- **Existing tests:** only the 5 `SqlParserTest#testSubQueryNotAllowedIn*Window*` tests, which pin the rejection, fail. `DeclareTest`, `WindowFunctionTest`, `WindowArgumentSubQueryTest`, `NamedWindowFuzzTest` and `FunctionBinderWindowTest` pass.\n- **Still not working after the switch:**\n  - **Window `ORDER BY`:** it accepts no expressions at all yet. `ORDER BY a + 1` fails with `Invalid column: +`, so expression support comes first.\n  - **Frame bounds:** they take compile-time constants only. `1 + 1` works; a sub-query fails with `constant expression expected`.\n  - **Correlated sub-queries:** they fail with `Invalid table name or alias`. A correlated scalar sub-query in the SELECT list is not supported either (`query is not expected, did you mean column?`).\n\n### Expected\n\n- In-place sub-queries are supported in window `PARTITION BY` and named `WINDOW` clauses, with the same results as DuckDB. Window `ORDER BY`, frame bounds and correlated sub-queries can follow.\n- The in-place and declared forms behave the same.\n- Views using these forms record the columns the sub-queries read. A sub-query that reads a whole-row view (`SELECT DISTINCT *`, `UNION`, `GROUP BY` of all columns) records `*`; see the review of #8729.\n- A sqllogictest file under `core/src/test/resources/sqllogictest/test/` compares the results with DuckDB.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

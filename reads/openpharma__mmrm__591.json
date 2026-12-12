@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/openpharma/mmrm/issues/591",
+ "repo": "openpharma/mmrm",
+ "number": 591,
+ "title": "get_empirical() always builds g_mat even when method != \"Satterthwaite\"",
+ "state": "open",
+ "author": "tomonorioura",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "tomonorioura"
+  }
+ ],
+ "assignees": [],
+ "body": "## The issue\n\n[`get_empirical()`](https://github.com/openpharma/mmrm/blob/2dec33dc94430c0fd5633b57aa498eb3305d120c/src/empirical.cpp#L79-L87) unconditionally builds `g_mat` whenever `vcov` is one of the Empirical variants, regardless of `method`:\n\n```cpp\nmatrix<double> h = xt_g_simga_inv_chol.transpose() * beta_vcov_matrix * xt_g_simga_inv_chol;\nmatrix<double> imh = matrix<double>::Identity(n_observations, n_observations) - h;\nmatrix<double> ax_xtx =  ax * beta_vcov_matrix;\nmatrix<double> g = matrix<double>::Zero(n_observations, p * n_subjects);\nfor (int i = 0; i < n_subjects; i++) {\n  ...\n  g.block(0, i * p, n_observations, p) = imh.block(...) * ax_xtx.block(...);\n}\n```\n\nBut `g_mat` is only ever consumed by `h_df_1d_sat_empirical()` in `R/satterthwaite.R`, which is only reached when `method == \"Satterthwaite\"`. The branch in [`R/fit.R`](https://github.com/openpharma/mmrm/blob/2dec33dc94430c0fd5633b57aa498eb3305d120c/R/fit.R#L605-L612) that decides whether to call `h_get_empirical()` checks `control$vcov` only, not `control$method`, so for `method %in% c(\"Residual\", \"Between-Within\", \"Kenward-Roger\")` combined with an Empirical-type `vcov`, `g_mat` is built and never used.\n\nThis isn't just wasted memory: `h` is a dense `n_observations x n_observations` matrix, so building it costs `O(n_observations^2 * p)` FLOPs plus a per-subject loop on top. For a three-way I-mmrm (`p ~ n_trt x n_visits`, `n_observations ~ n_subjects x n_visits`), `g_mat` scales as `O(n_subjects x n_trt x n_visits^2)` — this can dominate runtime and exhaust memory for large Phase 3 studies with many visits.\n\n### Combinations affected\n\n| `vcov`                                  | `method`                        | `g_mat` built | `g_mat` used | Wasted? |\n|------------------------------------------|----------------------------------|----------------|--------------|---------|\n| Asymptotic                               | any                              | no             | —            | —       |\n| Empirical / -Bias-Reduced / -Jackknife   | **Satterthwaite**                | yes            | yes          | no (only valid use) |\n| Empirical / -Bias-Reduced / -Jackknife   | **Residual**                     | yes            | no           | **yes** |\n| Empirical / -Bias-Reduced / -Jackknife   | **Between-Within**               | yes            | no           | **yes** |\n| Empirical / -Bias-Reduced / -Jackknife   | **Kenward-Roger**                | yes            | no           | **yes** |\n\n(`vcov`'s default depends on `method` via `h_get_cov_default()`, so the wasted rows only occur when a user explicitly requests an Empirical-type `vcov` together with a non-Satterthwaite `method` — e.g. wanting a robust sandwich SE without paying for Satterthwaite's finite-sample df correction.)\n\n## Proposed fix\n\nThread a `need_g_mat` flag through `h_get_empirical()` / `get_empirical()`, set from `control$method == \"Satterthwaite\"` in `R/fit.R`, and skip the `g_mat` construction block entirely when it's `FALSE` (`cov` and `score_per_subject`, which come from the per-subject loop earlier in the function, are unaffected either way). Expected scope (~40-60 lines): `src/empirical.cpp` (add the parameter, wrap lines 79-87 in `if (need_g_mat)`), `src/exports.cpp` (hand-written `.Call` wrapper, needs the extra arg too), `R/empirical.R` and `R/fit.R` (plumbing), plus a couple of new tests and a `NEWS.md` line.\n\nBefore going further, I'd appreciate a sanity check on whether this kind of conditional skip inside the C++ `get_empirical()` is the right place for this change, given how sensitive that file is. I did check numerically that no other code path relies on `g_mat` when `method != \"Satterthwaite\"` (details below), but whether this is the right place to make the change is more of a design judgment call.\n\n### Tried locally\n\nI put together a local patch for the `need_g_mat` flag across all five files, on top of current `main`, and it builds cleanly. On `fev_data`, `method = \"Satterthwaite\"` vs. `method = \"Residual\"` (both `vcov = \"Empirical\"`) give bit-identical `cov`, `score_per_subject`, and `coef()`; `g_mat` is non-zero only in the Satterthwaite fit, confirming the two code paths are independent and safe to split. The full existing test suite (~2,862 tests) passes against the patched build with zero failures.\n\nHappy to open a PR with the patch.\n\n---\n\nCredit: the core idea — don't build `g_mat` when it isn't needed — was noticed by @jmiahjones-lilly and Richard Liu.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

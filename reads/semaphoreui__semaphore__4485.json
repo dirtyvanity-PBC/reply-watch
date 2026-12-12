@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/semaphoreui/semaphore/issues/4485",
+ "repo": "semaphoreui/semaphore",
+ "number": 4485,
+ "title": "Feature: Bump runtime base image to alpine:3.25 so the bundled OpenSSH client supports ssh-mldsa44-ed25519 (post-quantum SSH keys)",
+ "state": "open",
+ "author": "traktuner",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "traktuner"
+  }
+ ],
+ "assignees": [],
+ "body": "### Related to\n\nDocker\n\n### Impact\n\nsecurity improvements\n\n### Missing Feature\n\nThe server and runner images bundle the OpenSSH client that Ansible uses for SSH tasks. Both are based on `alpine:3.24`, which ships **OpenSSH 10.3p1**. Measured in a running `semaphoreui/semaphore:v2.20.24` container:\n\n```\n$ docker run --rm --entrypoint ssh semaphoreui/semaphore:v2.20.24 -V\nOpenSSH_10.3p1, OpenSSL 3.5.9 29 Sep 2026\n```\n\nOpenSSH 10.6 (2026-10-06) enabled the hybrid post-quantum signature key type `ssh-mldsa44-ed25519` (ML-DSA-44 + Ed25519). OpenSSH 10.3 does not support it, so a Semaphore controller cannot authenticate to hosts that use a post-quantum SSH user key.\n\nAfter the NSA post-quantum advisory (2026-12-02) and the joint statement of several AI labs, operators are migrating SSH keys to `ssh-mldsa44-ed25519`. The 10.3 client in the image blocks that migration for every host Semaphore manages.\n\nThe `mlkem768x25519-sha256` key exchange already works on 10.3, so only the signature key type is missing.\n\n### Implementation\n\nBump the runtime stage of both images from `alpine:3.24` to `alpine:3.25`. Alpine 3.25 (current `latest-stable`) ships OpenSSH 10.6p2.\n\n| Alpine | `openssh` package |\n| --- | --- |\n| 3.24 | 10.3_p1 |\n| 3.25 | 10.6_p2 |\n\nLines to change (permalinks to `develop`):\n\n- [`deployment/docker/server/Dockerfile` line 53](https://github.com/semaphoreui/semaphore/blob/e941228d85aa2efab7206efc713725f5b51a5a23/deployment/docker/server/Dockerfile#L53)\n- [`deployment/docker/runner/Dockerfile` line 53](https://github.com/semaphoreui/semaphore/blob/e941228d85aa2efab7206efc713725f5b51a5a23/deployment/docker/runner/Dockerfile#L53)\n\n### Version\n\n`v2.20.24` (also `latest`, `develop`).\n\n### Design\n\n_No response_\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

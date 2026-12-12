@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/selkies-project/selkies/issues/717",
+ "repo": "selkies-project/selkies",
+ "number": 717,
+ "title": "An encoded frame waits for its last slice before any of it is sent",
+ "state": "open",
+ "author": "ehfd",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ehfd"
+  },
+  {
+   "name": "encoding",
+   "by": "ehfd"
+  },
+  {
+   "name": "transport",
+   "by": "ehfd"
+  },
+  {
+   "name": "performance",
+   "by": "ehfd"
+  },
+  {
+   "name": "rust",
+   "by": "ehfd"
+  }
+ ],
+ "assignees": [],
+ "body": "An encoded frame goes to the wire only once all of it is out of the encoder. pixelflux does not use NVENC's sub-frame readback: there is no `enableSubFrameWrite` and no `nvEncLockBitstream` with `doNotWait`, and x264's `nalu_process` callback is not set. Both transports also take a frame whole: one WebSockets binary message, one RTP packetization.\n\n**How sending slices early works.** An encoder that splits a frame into slices finishes them one after another. If each slice goes to the wire as soon as it is done, the network carries the first part of the frame while the encoder still works on the rest. The client still decodes the frame whole, so the only gain is the encode time that overlaps with sending, and it grows with the picture. For example, with a hardware encoder handing out four HEVC slices at 80 Mbit/s (end to end, median / p95 / p99, in ms):\n\n| | whole frame | slices sent as they finish |\n|---|---|---|\n| 4K60 | 13.37 / 19.73 / 21.58 | 12.20 / 20.07 / 26.60 |\n| 4K60, three more pairs (medians) | 12.51, 12.72, 13.24 | 11.27, 11.39, 11.91 |\n| 4K60, paced at twice the bitrate | 18.82 / 25.95 / 32.08 | 17.83 / 23.98 / 27.50 |\n| 1440p120 | 6.40 / 7.83 / 9.11 | 6.08 / 7.64 / 9.97 |\n| 1080p60 | 6.59 / 12.80 / 15.96 | 6.29 / 13.79 / 22.08 |\n\nThere, at 4K the first slice was ready 3.6 to 4.5 ms before the whole frame. At 1080p the receiver's extra reassembly ate the gain and the tail got worse, so it is worth turning on only for large pictures, from about three quarters of 4K's pixels.\n\n**What it takes here:**\n\n1. **NVENC first.** It has `NV_ENC_CAPS_SUPPORT_SUBFRAME_READBACK` to probe, `enableSubFrameWrite` (data as each slice, or AV1 tile, completes), and polling `nvEncLockBitstream` with `doNotWait`. H.264 frames already carry 4 slices (`SLICES_PER_FRAME` in `encoders/nvenc.rs`). An HEVC frame is one slice and an AV1 frame one tile, so those would need more slices or tiles where this is on, and their bitrate cost measured (`gpu_bench_slices`). How sub-frame writes combine with the split encoding HEVC and AV1 use at high resolutions is to be checked.\n2. **The other encoders.** x264's `nalu_process` gives each NAL as it is written, but slice threads finish together, so little is expected. VA-API, libvpx and SVT-AV1 hand out a frame only when it is done.\n3. **WebRTC.** Packetize and pace each slice as it arrives, with the marker bit and FlexFEC's protection still covering the whole frame.\n4. **WebSockets.** Either send the frame as one message whose fragments go out as slices arrive (the browser still delivers it whole, so the client is unchanged; whether `tokio-websockets` can send fragments that way is open), or add a continuation frame type.\n5. **Per-frame accounting stays per frame:** acks, the wire stamps, the pacer's budget and the steer's delivery.\n\n**Done when:** on an NVENC host at 4K60, g2g p50/p90/p99 improves over whole frames on both transports, interleaved A/B with n >= 2. 1080p, where it should stay off, is unchanged. Loss recovery, reference invalidation and the congestion tests pass, and a GPU without the capability behaves as today.\n",
+ "comments": [
+  {
+   "author": "pullfrog[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Confirmed as an enhancement: pixelflux currently locks/copies each encoded frame whole before either transport sends it (`BITSTREAM_BUFFERS = 1`, blocking lock in `crates/pixelflux/src/encoders/nvenc.rs`), so network time cannot overlap encode time. The Rubylight numbers are a reasonable prior for what is available: about 1 ms median at 4K60 from overlapping ~3.6–4.5 ms of first-slice to last-slice encode time, with tail regressions at 1080p from receiver reassembly cost. That supports gating by picture size rather than enabling everywhere.\n\nRecommended fix: NVENC sub-frame delivery first, behind a capability probe and a pixel-area `auto` gate (on only at/above roughly three quarters of 4K pixels, off elsewhere), then extend to transports in this order:\n\n1. Probe `NV_ENC_CAPS_SUPPORT_SUBFRAME_READBACK`; only where present set `enableSubFrameWrite` and poll `nvEncLockBitstream` with `doNotWait`.\n2. Keep H.264 at its existing 4 slices; add slices/tiles for HEVC/AV1 only where the gate is on, and measure the bitrate cost with the existing `gpu_bench_slices` path before settling counts. Verify interaction with split-encode paths at high resolutions.\n3. WebRTC: packetize/pace each arriving slice with marker bit and loss-recovery/reference-invalidation still accounted per frame.\n4. WebSockets: prefer fragmented single-message sends if the stack supports emitting fragments as slices arrive, so the client stays unchanged; add a continuation frame type only if that proves unavailable.\n5. Keep acks, wire stamps, pacer budget, and steering per frame.\n\nNo change is recommended for x264 (`nalu_process`), VA-API, libvpx, or SVT-AV1 in a first step: they hand out complete frames or finish slice threads together, so little latency is available there.\n\nWorkaround meanwhile: there is no knob to enable partial-frame delivery today. Where end-to-end latency at 4K60 is the blocker, the available levers are lower pixels per frame (1440p/1080p), lower frame rate, or a lower-latency encode operating point, accepting the quality cost.\n\nImplementation plan:\n- Add sub-frame probe plus H.264-only sub-frame read path in `encoders/nvenc.rs` with whole-frame fallback on GPUs without the capability.\n- Add slice/tile count selection and bitrate measurement for HEVC/AV1 behind the same gate.\n- Add per-slice packetize/pace on one transport, then the other, keeping per-frame accounting.\n- Gate automatically by frame area with an explicit on/off override; acceptance is interleaved A/B g2g p50/p90/p99 at 4K60 on NVENC on both transports, 1080p unchanged, plus loss-recovery, reference-invalidation, and congestion suites.\n\n<!-- PULLFROG_DIVIDER_DO_NOT_REMOVE_PLZ -->\n<sup><a href=\"https://pullfrog.com\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://pullfrog.com/logos/frog-squircle-18px.png\"><img src=\"https://pullfrog.com/logos/frog-green-full-18px.png\" width=\"9px\" height=\"9px\" style=\"vertical-align: middle; \" alt=\"Pullfrog\"></picture></a>&nbsp;&nbsp;｜ [Implement a fix ➔](https://pullfrog.com/trigger/selkies-project/selkies/717?action=build) ｜ [View workflow run](https://github.com/selkies-project/selkies/actions/runs/48091388388/job/147565669953) ｜ via [Pullfrog](https://pullfrog.com) ｜ Using `muse-spark-1.3-contributor` (free via [Pullfrog for OSS](https://pullfrog.com/for-oss)) ｜ [𝕏](https://x.com/pullfrogai)</sup>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

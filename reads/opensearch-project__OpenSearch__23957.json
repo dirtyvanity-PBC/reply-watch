@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/opensearch-project/OpenSearch/issues/23957",
+ "repo": "opensearch-project/OpenSearch",
+ "number": 23957,
+ "title": "[BUG] Deleting a workload group with rules returns 500 and prints Rule objects instead of IDs",
+ "state": "open",
+ "author": "dzane17",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "dzane17"
+  },
+  {
+   "name": "Search:Resiliency",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Search:Workload Management",
+   "by": "dzane17"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nDeleting a workload group that still has auto-tagging rules fails with HTTP 500. The error message also lists Java object references instead of the rule IDs, so the user can't tell which rules to delete.\n\n```\n{\"error\":{\"root_cause\":[{\"type\":\"illegal_state_exception\",\"reason\":\"analytics workload group has rules with ids: [org.opensearch.rule.autotagging.Rule@c6945f22] .Please delete them first otherwise system will be an inconsistent state.\"}], ...},\"status\":500}\n```\n\nThe message comes from `TransportDeleteWorkloadGroupAction`, which appends the `Rule` objects instead of their IDs and throws an `IllegalStateException`.\n\n### Related component\n\nSearch:Resiliency\n\n### To Reproduce\n\n1. `PUT _cluster/settings {\"persistent\":{\"wlm.workload_group.mode\":\"enabled\"}}`\n2. `PUT _wlm/workload_group {\"name\":\"analytics\",\"resiliency_mode\":\"soft\",\"resource_limits\":{\"memory\":0.2}}`\n3. `PUT _rules/workload_group {\"description\":\"r1\",\"index_pattern\":[\"logs-*\"],\"workload_group\":\"<group _id>\"}`\n4. `DELETE _wlm/workload_group/analytics`\n\n### Expected behavior\n\nA 4xx response whose message lists the rule IDs (for example `ab21143c-16e6-3f00-b28c-cf135170dd92`).\n\n### Additional Details\n\n**Plugins**\nworkload-management\n\n**Host/Environment (please complete the following information):**\n - Version: main (3.11.0-SNAPSHOT)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/opensearch-project/OpenSearch/pull/23976",
+   "title": "Return 400 with rule IDs when deleting workload group with rules",
+   "state": "open",
+   "author": "realcapacitor",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/opensearch-project/OpenSearch/pull/23988",
+   "title": "Fix rule list returning a just-deleted rule",
+   "state": "closed",
+   "author": "dzane17",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

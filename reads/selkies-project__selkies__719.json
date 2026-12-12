@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/selkies-project/selkies/issues/719",
+ "repo": "selkies-project/selkies",
+ "number": 719,
+ "title": "Exact colour on a still screen needs 4:4:4 video for the whole session",
+ "state": "open",
+ "author": "ehfd",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ehfd"
+  },
+  {
+   "name": "encoding",
+   "by": "ehfd"
+  },
+  {
+   "name": "performance",
+   "by": "ehfd"
+  },
+  {
+   "name": "web",
+   "by": "ehfd"
+  }
+ ],
+ "assignees": [],
+ "body": "In a 4:2:0 session, coloured text and thin lines are never exact, even after the paint-over has cleaned a still screen at its finest quantizer (`video_paintover_crf`), because the chroma stays subsampled. Exact colour today means `--video-fullcolor` for the whole session. Every frame is then 4:4:4 in motion as well as at rest: on the encoder (software where the GPU's encoder lacks 4:4:4, which `lib/conditional-settings.ts` handles), and on the client, where browsers often decode 4:4:4 in software.\n\n**How a lossless refresh works.** The video stays 4:2:0, and a still screen additionally gets its exact pixels:\n\n- Once the screen has been still for a moment (300 ms, say), and at most every 500 ms or so, the host sends the captured picture losslessly (PNG, for example): full colour, every pixel exact.\n- After the first, only the smallest rectangle that changed since the last one goes. A picture too large compressed (several MB) is skipped, since video is good enough then.\n- The client keeps the lossless picture on top until the screen really changes. Video frames that only refine an unchanged picture are flagged as refinements, so they do not take it down.\n- For example, a still code editor at 1080p costs one PNG of the window once. Typing a word sends a rectangle around that line, and the video carries the motion in between as it does now.\n\n**For Selkies:** the paint-over already knows when a display went still and, through the damage tracking, where it changed. A lossless refresh could follow the paint-over:\n\n- The changed region's exact pixels (PNG, lossless WebP or QOI, whichever encodes fastest at these sizes) are drawn over the WebSockets canvas.\n- Over WebRTC they would need an overlay above the `<video>`, which is to be decided.\n- The overlay leaves a region the moment damage touches it, and the cursor stays above it.\n\n**To measure before choosing:** the host's encode time for a 4K still and for a typical changed rectangle; the burst each adds to the link, under the steer's budget; the client's decode and composite (`createImageBitmap`, drawing); and all of it against a full-colour session's host and client CPU while moving.\n\n**Done when:** on a 4:2:0 session, a still screen with coloured text matches the captured pixels exactly (screenshot diff) within a second of going still, over both transports or WebSockets first. Motion, latency and the paint-over's behaviour are unchanged, and the cost per still screen is measured.\n",
+ "comments": [
+  {
+   "author": "pullfrog[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Assessment confirmed: in a 4:2:0 session the paint-over (`video_paintover_crf`) can only refine luma and subsampled chroma toward the captured pixels, so coloured text and thin lines stay inexact at rest. Exact colour today does require `--video-fullcolor` for the whole session, with the costs named in the issue: software fallback where the GPU encoder lacks 4:4:4, and often software decoding in the browser.\n\nRecommended fix: the lossless-refresh overlay described in the issue, rather than extending full-colour video or tuning the paint-over quantizer further. No quantizer on a 4:2:0 stream restores the subsampled chroma, and running 4:4:4 continuously pays encode and decode cost on every motion frame to fix only the still picture. A still-gated lossless rectangle pays once per still screen and leaves motion, latency, and the paint-over path untouched, so it dominates on cost for the stated goal.\n\nWorkaround while blocked: enable `video_fullcolor` for sessions where exact still colour matters (text-heavy review, design check), and leave it off otherwise. Where the host or client falls back to software for 4:4:4, prefer JPEG or a software H.264 path for short still-reading bursts if motion performance drops, then switch back.\n\nImplementation plan:\n1. Add a still-gated lossless capture in pixelflux/Selkies behind the paint-over: trigger ~300 ms after damage quiesces, at most ~every 500 ms, emitting the changed rectangle (full frame for the first) encoded with the fastest lossless codec at these sizes per prior measurement (PNG vs lossless WebP vs QOI).\n2. Add size guard: skip pictures compressing above a budget (several MB) and leave video as the picture.\n3. WebSockets first: draw the decoded rectangle over the canvas; tag video frames that only refine an unchanged picture as refinements so they do not clear the overlay; clear a region on damage touching it, cursor stays composited above.\n4. WebRTC: decide overlay above `<video>` (DOM overlay element vs composited track) and implement the chosen form.\n5. Measure before locking parameters: host encode time (4K still, typical rectangle), added burst under pacing budget, client `createImageBitmap` decode plus composite cost, all against a full-colour session's host and client CPU while moving.\n6. Acceptance: screenshot diff of a still 4:2:0 screen with coloured text matches captured pixels exactly within ~1 s of stillness, over WebSockets first (both transports if the WebRTC overlay lands); motion, latency, and paint-over behaviour unchanged.\n\nOne question that would change the sizing: is WebSockets-first acceptable as the initial scope, with WebRTC following, or is same-release coverage of both transports required?\n\n<!-- PULLFROG_DIVIDER_DO_NOT_REMOVE_PLZ -->\n<sup><a href=\"https://pullfrog.com\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://pullfrog.com/logos/frog-squircle-18px.png\"><img src=\"https://pullfrog.com/logos/frog-green-full-18px.png\" width=\"9px\" height=\"9px\" style=\"vertical-align: middle; \" alt=\"Pullfrog\"></picture></a>&nbsp;&nbsp;｜ [Implement a fix ➔](https://pullfrog.com/trigger/selkies-project/selkies/719?action=build) ｜ [View workflow run](https://github.com/selkies-project/selkies/actions/runs/48091750525/job/147566959063) ｜ via [Pullfrog](https://pullfrog.com) ｜ Using `muse-spark-1.3-contributor` (free via [Pullfrog for OSS](https://pullfrog.com/for-oss)) ｜ [𝕏](https://x.com/pullfrogai)</sup>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

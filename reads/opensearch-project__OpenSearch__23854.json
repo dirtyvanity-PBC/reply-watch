@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/opensearch-project/OpenSearch/issues/23854",
+ "repo": "opensearch-project/OpenSearch",
+ "number": 23854,
+ "title": "[Feature Request] Limit geo_shape grid buckets to aggregation bounds",
+ "state": "open",
+ "author": "mykyta-nikiforov",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mykyta-nikiforov"
+  },
+  {
+   "name": "Search:Aggregations",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe\n\nI use `geotile_grid` to draw a heat layer from `LineString` geometries stored in a `geo_shape` field. I pass the map viewport as `bounds`, but when a line crosses the viewport, OpenSearch still returns buckets along its entire length. `geohash_grid` behaves the same way.\n\nA line that misses the viewport produces no buckets. The problem is that once a line intersects the viewport, the grid still covers the whole line.\n\n### Describe the solution you'd like\n\nWhen `bounds` is set on `geotile_grid` or `geohash_grid` for a `geo_shape` field, return only cells that overlap the box. A cell can extend past the edge, but it shouldn't count if it only touches the boundary.\n\nKeep the existing `bounds` parameter and leave unbounded requests and `geo_point` behavior unchanged.\n\nI’ve opened a PR for this: #23855.\n\n### Related component\n\nSearch:Aggregations\n\n### Describe alternatives you've considered\n\nA `geo_shape` query can select shapes that intersect the viewport, but it doesn't limit the cells they produce. I can discard off-screen buckets on the client, but OpenSearch still has to compute them.\n\n### Additional context\n\nI reproduced this on OpenSearch 3.10.1 using the official Docker image, with one node and one shard. The commands below assume a disposable local instance with security disabled.\n\n```sh\nOS=http://127.0.0.1:9200\nIDX=\"repro-grid-bounds-$(date +%s)-$$\"\n\ncurl -fsS -X PUT \"$OS/$IDX\" -H 'Content-Type: application/json' -d '\n{\n  \"settings\": {\"number_of_shards\": 1, \"number_of_replicas\": 0},\n  \"mappings\": {\"properties\": {\"shape\": {\"type\": \"geo_shape\"}}}\n}'\n\ncurl -fsS -X PUT \"$OS/$IDX/_doc/1?refresh=true\" \\\n  -H 'Content-Type: application/json' -d '\n{\"shape\":{\"type\":\"LineString\",\"coordinates\":[[10,50],[20,50]]}}'\n\ncurl -fsS -X POST \"$OS/$IDX/_search?size=0&filter_path=aggregations\" \\\n  -H 'Content-Type: application/json' -d '\n{\n  \"aggs\": {\n    \"tiles_unbounded\": {\"geotile_grid\": {\"field\":\"shape\",\"precision\":8}},\n    \"tiles_bounded\": {\"geotile_grid\": {\n      \"field\":\"shape\",\"precision\":8,\n      \"bounds\":{\"top_left\":{\"lat\":51,\"lon\":14},\"bottom_right\":{\"lat\":49,\"lon\":16}}\n    }},\n    \"hashes_unbounded\": {\"geohash_grid\": {\"field\":\"shape\",\"precision\":4}},\n    \"hashes_bounded\": {\"geohash_grid\": {\n      \"field\":\"shape\",\"precision\":4,\n      \"bounds\":{\"top_left\":{\"lat\":51,\"lon\":14},\"bottom_right\":{\"lat\":49,\"lon\":16}}\n    }}\n  }\n}'\n\ncurl -fsS -X DELETE \"$OS/$IDX\"\n```\n\nThe query returns the same 8 geotile buckets and 29 geohash buckets with or without `bounds`. The box spans 14°E to 16°E, but the geotile buckets span about 9.84°E to 21.09°E. Moving the box to 30°E–32°E so it misses the line gives zero buckets in both grids.",
+ "comments": [
+  {
+   "author": "msfroh",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "[Search Triage] @mykyta-nikiforov -- Can you please clarify a bit? I'm not very familiar with visualization of geotile aggregations. \n\nIs the idea that right now, if the bounds partially overlap with a bucket, we collect the bucket (even though it will extend beyond the viewport), and you're suggesting that we only collect buckets that fit entirely within the viewport? That is, instead of \"rounding up\", we should \"round down\"? Or am I misunderstanding the issue? Thanks!"
+  },
+  {
+   "author": "mykyta-nikiforov",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Hi @msfroh, thanks for the reply!\n\nNot quite, the PR doesn't change how partial overlaps are handled. Tiles that partially overlap `bounds` still get buckets, same as before.\n\nThe issue is with tiles that are completely outside `bounds`. For a `geo_shape` field, the current code only checks whether the shape intersects `bounds`, and if it does, `geotile_grid` collects buckets for tiles along the whole shape, however far it goes beyond `bounds`. With the PR only buckets for tiles that overlap `bounds` are kept (tiles that just touch the boundary don't count). Nothing is clipped, neither the tiles nor the shape. `geohash_grid` had the same problem and gets the same fix.\n\nIn the example from the issue the line goes from 10°E to 20°E, `bounds` is 14°E to 16°E, and precision is 8. Right now that gives 8 buckets, with the PR it's 3. Two of those 3 are for tiles that extend past `bounds`, so partial overlaps are still there.\n\nIt adds up when you have many long geometries at higher precision: a lot of the work goes into buckets for tiles outside the requested bounds, which slows the query down.\n\n<img width=\"2080\" height=\"1486\" alt=\"image\" src=\"https://github.com/user-attachments/assets/879ef8de-b904-4bdb-a074-3035fbcfc116\" />"
+  },
+  {
+   "author": "msfroh",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "> The issue is with tiles that are completely outside bounds. For a geo_shape field, the current code only checks whether the shape intersects bounds, and if it does, geotile_grid collects buckets for tiles along the whole shape, however far it goes beyond bounds.\n\nOoohhhh! That makes a lot of sense, and this sounds like a big improvement. Thanks for clarifying!"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/opensearch-project/OpenSearch/pull/23855",
+   "title": "Limit geo_shape grid buckets to aggregation bounds",
+   "state": "open",
+   "author": "mykyta-nikiforov",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

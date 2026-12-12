@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/openpharma/mmrm/issues/594",
+ "repo": "openpharma/mmrm",
+ "number": 594,
+ "title": "Performance Enhancements",
+ "state": "open",
+ "author": "gowerc",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "gowerc"
+  }
+ ],
+ "assignees": [],
+ "body": "Hey mmrm developers,\n\nWe currently use this package heavily within rbmi.  We recently tasked an AI to do a performance review to find any areas we could improve. One finding that came up was that the AI was able to write a pure R implementation of mmrm (for unstructured covariance matrices only) that was ~4 times faster than the mmrm package (at least in the data ranges we normally deal with). \n\nAs talked about with @danielinteractive [here](https://github.com/openpharma/rbmi/issues/636),  the ideal really would be if these improvements (if possible) could be upstreamed to mmrm for everyone to benefit rather than us just implementing alone. \n\nI also tasked the AI with looking through the mmrm code to try and work out where the performance differences are coming from and it provided a summary which I've uploaded here:\nhttps://github.com/gowerc/mmrm/blob/main/findings/proposal_suffstat_likelihood.md\n\nThere is also copies of the updated R and cpp files in that repo as well.\n\nApologies for not going further than this or fully vetting the AI output; I'll be transparent that the statistical and cpp implementation details that its discussing are well beyond my knowledge.\n\nI appreciate its generally poor form to dump AI generated stuff onto others without properly vetting it yourself first so no worries if you do decide to just close this issue.   \n\nThank you for your consideration at least ! ",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

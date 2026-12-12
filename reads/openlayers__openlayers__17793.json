@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/openlayers/openlayers/issues/17793",
+ "repo": "openlayers/openlayers",
+ "number": 17793,
+ "title": "Alternative positions for decluttered point labels",
+ "state": "open",
+ "author": "hyeonjun-L",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "hyeonjun-L"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nWith `declutter: true`, a point label that collides is hidden even when there is room on another side of the point. MapLibre and Mapbox GL have `text-variable-anchor` for this. It was asked for in #11449 (closed as stale) and openlayers/ol-mapbox-style#220. It is also mentioned in https://github.com/openlayers/openlayers/issues/14877#issuecomment-1707984118.\n\nThe workaround from those issues is an array with one text style per position. It draws a single label only when the positions overlap each other. Positions right and left of a point symbol do not overlap. The label is then drawn on both sides if both are free.\n\n**Describe the solution you'd like**\n\nAn option on `Text` with alternative positions. When the text collides, they are tried in order and the first free one is used. If none is free, the text is hidden like today.\n\n```js\nnew Text({\n  text: 'Berlin',\n  textAlign: 'left', // first choice: right of the point\n  offsetX: 7,\n  declutterAlternatives: [\n    {textAlign: 'right', offsetX: -7}, // left of the point\n    {textBaseline: 'top', offsetY: 7}, // below\n    {textBaseline: 'bottom', offsetY: -7}, // above\n    {textAlign: 'left', textBaseline: 'bottom', offsetX: 5, offsetY: -5}, // above right\n  ],\n});\n```\n\nAn alternative does not inherit from the `Text`. Properties that it leaves out use their defaults.\n\nThe name is only a suggestion. It would apply to point placement in the Canvas renderer, and ol-mapbox-style could map `text-variable-anchor` to it.\n\nI have a working prototype with tests and an example.\n\nThe same view without and with the option. Labels that use an alternative position are coloured blue here:\n\n<img width=\"1700\" height=\"852\" alt=\"issue-netherlands\" src=\"https://github.com/user-attachments/assets/8889b40f-ca7d-4ac1-bc7e-8434478201ac\" />\n\nA label can change its position while the view is zooming because decluttering runs for every frame.\n\nWould this be welcome? Happy to open a pull request.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

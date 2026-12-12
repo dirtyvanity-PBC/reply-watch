@@ -1,0 +1,90 @@
+{
+ "url": "https://github.com/seeARMS/keystone/issues/99",
+ "repo": "seeARMS/keystone",
+ "number": 99,
+ "title": "Manage multiple virtual AI Ports from one Keystone installation for 11+ cameras",
+ "state": "open",
+ "author": "seeARMS",
+ "assoc": "OWNER",
+ "created": "2026-12-04",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "seeARMS"
+  },
+  {
+   "name": "accepted",
+   "by": "seeARMS"
+  }
+ ],
+ "assignees": [],
+ "body": "## User story\n\nWhen my first virtual AI Port fills up, I want to add another from my existing Keystone installation, adopt it in Protect, and see which cameras each port serves in one Keystone dashboard.\n\n## What works today\n\nThe [standalone Compose template](https://github.com/seeARMS/keystone/blob/main/docker-compose.aiport.yml) supports extra AI-Port-only instances, each with its own LAN IP, TCP 443 listener and persistent state. A [TrueNAS field report](https://github.com/seeARMS/keystone/issues/86) confirms Protect 7.3.74 adopted a second port, paired two additional cameras, and received detections in a four-camera installation. Today the operator provisions each instance separately and checks each port’s own dashboard.\n\n## Proposed behavior\n\n- Add a named virtual AI Port from the primary Keystone configuration or dashboard using an available LAN IP. Show the address and next adoption step. The operator adopts each device and pairs its cameras in Protect.\n- Persist a distinct identity and adoption state for each port. Preserve the existing port and its pairings when adding or removing another. Keep one primary AI Key for console-wide search and captions.\n- Show adoption and connection status, paired cameras, and capacity used and available per port in one view. Surface address conflicts or an offline port without disrupting working ports.\n\n## Acceptance\n\nOn one Protect console, adopt two managed ports and pair at least 11 compatible cameras in total within each port’s resolution-based capacity budget. Verify detections from cameras on both ports appear against the correct cameras in Protect. Restart Keystone and verify both identities and pairings survive. Record camera resolutions, host hardware, resource usage and detection latency under simultaneous load so operators can judge practical capacity.\n",
+ "comments": [
+  {
+   "author": "rwinikates",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "Subscribing for a home assistant solution to this too, only able to adopt one camera for the AI Port made available."
+  },
+  {
+   "author": "seeARMS",
+   "assoc": "OWNER",
+   "date": "2026-12-04",
+   "body": "> Subscribing for a home assistant solution to this too, only able to adopt one camera for the AI Port made available.\n\n@rwinikates to clarify -- the AI port only made one camera available (but you had more)? Or you have 10+ cameras and thus are hitting the 10-camera-per-AI-port limitation?\n\nA single AI port exposed by Keystone today should support up to 10 cameras, so just want to clarify which limitation you're hitting"
+  },
+  {
+   "author": "rwinikates",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "I have 2 cameras that should be eligible to be added to the single AI port, but its only letting me configure a single camera. One camera is a g4 bullet and another is a tapo onvif camera. Both can be checked off individually when I have nothing configured, but once I add one, adding the second greys out the checkbox for the other. "
+  },
+  {
+   "author": "lcasale",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "> I have 2 cameras that should be eligible to be added to the single AI port, but its only letting me configure a single camera. One camera is a g4 bullet and another is a tapo onvif camera. Both can be checked off individually when I have nothing configured, but once I add one, adding the second greys out the checkbox for the other.\n\nI think that's a Protect limitation. I have a real AI Port and it does not let you mix and match Unifi and 3rd party onvif cameras"
+  },
+  {
+   "author": "casperninjacat",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Keen for multiple on unraid."
+  },
+  {
+   "author": "rwinikates",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "@lcasale great flag, thank you! Feature request stands, allowing multiple AI ports per keystone install to solve for that would be rad. "
+  },
+  {
+   "author": "jadenv",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "First off, thank you for Keystone! 🎉 Getting AI Key and AI Port features running on a Raspberry Pi through the Home Assistant add-on has been a blast, and it's amazing that this is open source.\n\nAdding a use case for multiple ports, from the HA add-on (v0.1.9, Raspberry Pi 5, Protect 7.3.74 on a UDM SE):\n\nMixed sites need a second port well before 11 cameras. I have 5 ONVIF cameras on the virtual AI Port and 5 G4s. Ubiquiti's [AI Port FAQ](https://help.ui.com/hc/en-us/articles/28315005177239-Protect-AI-Port-FAQs) says: \"Third party cameras cannot be mixed with Protect cameras.\" Protect enforces it: with the ONVIF cameras paired, the G4s are greyed out with the tooltip \"Maximum connected camera capacity reached.\" even though the capacity bar is only ~1/3 used. The `docker-compose.aiport.yml` workaround isn't available on HA OS, so for add-on users a second port has to come from Keystone itself.\n\nReally excited to see this one land. Thanks again for all the work you're putting into this! 🙌\n"
+  },
+  {
+   "author": "viscontituning",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "I could also use more than one AI Port, have 14 third party cams"
+  },
+  {
+   "author": "casperninjacat",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "I managed to get this working with a new docker.  Well multiple now.  Compose file below.  I'm using VAAPI Intel for decode on Intel with Ollama on Nividia GPU.  Spread the load and CPU on i9 13900 is nothing for 4 AI Ports.  I'm running Keystone/ Dedicated Ollama/ AI Port on br0 with fixed IP's.  You will need to get group of your Keystone and replace under group_add.  You may note need to specify devices, although wanted to force my config.\n\nCompose file below. \n\nservices:\n  keystone-aiport-1:\n    image: ghcr.io/seearms/keystone:latest-intel\n    container_name: keystone-aiport-1\n    hostname: keystone-aiport-1\n    restart: unless-stopped\n    user: \"10001:10001\"\n    _devices:\n      - /dev/dri/renderD129:/dev/dri/renderD129_\n    group_add:\n      - _\"100\"_\n    environment:\n      KEYSTONE_CONTROLLER_HOST: _replace with your unifi IP address_\n      KEYSTONE_STATE_DIR: /state\n      KEYSTONE_DEVICE_ENABLED: \"false\"\n      KEYSTONE_AIPORT_ENABLED: \"true\"\n      KEYSTONE_AIPORT_ADVERTISE_IP: _replace with your br0 ip address_\n      KEYSTONE_ACCEL_FFMPEG_HWACCEL: auto\n      KEYSTONE_ACCEL_FFMPEG_DEVICE: _/dev/dri/renderD129_\n    volumes:\n      - /mnt/user/appdata/keystone-aiport-1:/state\n    networks:\n      br0:\n        ipv4_address: _replace with your br0 ip address_\n\nnetworks:\n  br0:\n    external: true"
+  }
+ ],
+ "comment_count": 9,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

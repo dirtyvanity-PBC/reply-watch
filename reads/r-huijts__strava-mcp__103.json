@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/r-huijts/strava-mcp/issues/103",
+ "repo": "r-huijts/strava-mcp",
+ "number": 103,
+ "title": "Summarize activity streams with time buckets instead of picking points",
+ "state": "open",
+ "author": "r-huijts",
+ "assoc": "OWNER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "r-huijts"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nReplace point picking in `get-activity-streams` with **aggregation over time buckets**: split the activity into equal time intervals and return, per bucket and per stream, a time-weighted average plus the minimum and maximum. This gives the model an honest and complete summary of an activity, keeps all streams aligned by construction, and removes the class of bugs found in #93 and #100.\n\n## Why\n\n`max_points` currently works by **picking** samples, with extra samples near peaks and valleys. That idea comes from line-chart downsampling (LTTB, M4, MinMaxLTTB), where the goal is a chart that *looks* like the full data. A language model does not look at a chart; it reads and computes with the numbers. For that purpose point picking has three problems:\n\n1. **Bias.** Keeping extremes makes an activity look spikier than it was, and averages computed over the returned points are skewed. The points are also unevenly spaced in time.\n2. **Fragile heuristics.** The peak threshold `targetVal * 0.1` breaks for negative values (altitude below sea level) and for zeros (coasting at 0 W), and the selection order can drop most of the second half of an activity. See the measurements in #100.\n3. **Aliasing.** Even a uniform grid of picked samples (the minimal fix requested in #100) can turn fast changes into slow waves that never happened. Example: 30 s hard / 30 s easy intervals, sampled every 36 s. Signal processing avoids this by averaging (low-pass filtering) before reducing the number of samples.\n\nTwo further reasons:\n\n- The Strava `resolution` parameter (`low`, `medium`, `high`), which the tool uses by default, is **not officially documented** and has changed before, and Strava does not say how it reduces a stream. Downsampling locally from the full stream makes the result predictable and testable.\n- The same code can later be reused for streams from FIT, GPX or TCX files.\n\n## Proposed design\n\n### Input\n\n- Fetch the streams at full resolution (no `resolution` parameter, or `high`), always including `time`.\n- Keep `max_points` as the number of buckets. The current `resolution` parameter becomes an internal detail or is deprecated (see open questions).\n\n### Buckets\n\n- Split the **moving** part of the activity into `max_points` equal time intervals. The bucket boundaries come from the `time` stream, so every stream uses the same buckets, and item `i` is the same interval in every stream.\n- **Gaps are not data.** A jump in the `time` stream that is longer than a threshold (for example 10 s, or a gap where `moving` is false) is a pause. It is not filled in by interpolation. A bucket that falls fully inside a pause has no values (`null`). Optionally, give each bucket a `coverage` value (the share of the interval with data).\n\n### Values per bucket\n\n| Stream | Value(s) per bucket |\n|---|---|\n| `heartrate`, `watts`, `cadence`, `velocity_smooth`, `temp`, `grade_smooth` | time-weighted `avg`, plus `min` and `max` |\n| `altitude` | time-weighted `avg`, `min`, `max` (min/max show climbs and descents within a bucket) |\n| `distance` | value at the end of the bucket (cumulative) |\n| `time` | start of the bucket (seconds from start), plus the bucket length once in the metadata |\n| `latlng` | the recorded point closest to the middle of the bucket (averaging coordinates cuts corners) |\n| `moving` | share of the bucket that was moving (0 to 1) |\n\n**Time-weighted average:** each sample counts for the time until the next sample, instead of every sample counting the same. This is correct for irregular sampling (smart recording). Within a recording segment, use the last value until the next sample (LOCF) or linear interpolation; LOCF is simpler and matches how most devices record.\n\n**Measured zeros count.** A 0 W sample while coasting is a real measurement and is included. Only time without samples (a pause) is excluded.\n\n### Precision\n\nRound each value to a precision that makes sense for the stream, for example heart rate, power and cadence to whole numbers, speed to 0.1, altitude to 0.1 m, coordinates to 5 decimals (about 1 m). Fewer digits means fewer tokens, which probably saves more than any selection method.\n\n### Output\n\nExample in the compact format:\n\n```json\n{\n  \"bucket_seconds\": 60,\n  \"buckets\": 100,\n  \"method\": \"time-weighted mean, min and max per bucket; pauses longer than 10 s are excluded\",\n  \"time\":      [0, 60, 120],\n  \"heartrate\": { \"avg\": [112, 131, 145], \"min\": [104, 126, 139], \"max\": [121, 137, 152] },\n  \"watts\":     { \"avg\": [145, 210, 248], \"min\": [0, 182, 201], \"max\": [260, 245, 412] },\n  \"distance\":  [410.2, 980.5, 1620.0]\n}\n```\n\nThe `method` field states how the values were made, so the model (and the user) can explain the numbers.\n\n## Acceptance criteria\n\n- All streams in a response have the same number of items, and item `i` covers the same time interval in every stream.\n- The first and the last part of the activity are always represented; no gap between buckets is larger than one bucket, except for real pauses.\n- `avg` per bucket equals the time-weighted mean of the original samples in that interval (checked against an independent calculation in the tests).\n- A short spike survives as the `max` of its bucket.\n- Pauses are not interpolated.\n- Works for negative values, zeros and constant streams.\n- Statistics that are already computed on the full data (max, average, normalized power) stay unchanged.\n\n## Tests\n\nSynthetic fixtures for: noisy power, intervals that would alias with point picking (30/30 s), altitude below sea level, coasting at 0 W, irregular sampling (1 to 5 s), an activity with a 20-minute pause, and streams of slightly different lengths.\n\n## Open questions\n\n1. **Opt-in or new default?** This changes the response shape. Options: a new parameter (for example `aggregate: \"buckets\"`) first, and the default in a later minor release; or make it the behaviour of `max_points` right away.\n2. **The `resolution` parameter:** keep it for users who want raw samples, or deprecate it?\n3. **Pause threshold:** a fixed number of seconds, the `moving` stream, or both?\n4. **Interpolation inside a segment:** LOCF or linear?\n\n## Related\n\n- #93 and #100: the downsampling bug and the minimal fix (shared uniform grid). That fix can be merged first; this issue is the follow-up.\n- #94 and #99: normalized power on irregular data. The same rule applies there: do not interpolate across pauses.\n\n## Background\n\n- Steinarsson (2013), *Downsampling Time Series for Visual Representation* (LTTB); Van Der Donckt et al. (2023), [MinMaxLTTB](https://arxiv.org/abs/2305.00332); [Data Point Selection for Line Chart Visualization](https://arxiv.org/abs/2304.00900)\n- Jugel et al. (2014), [M4: A Visualization-Oriented Time Series Data Aggregation](https://datavis.cs.columbia.edu/files/papers/m4.pdf)\n- Keogh et al. (2001), [Piecewise Aggregate Approximation](https://www.cs.ucr.edu/~eamonn/kais_2000.pdf)\n- [Downsampling and aliasing](https://en.wikipedia.org/wiki/Downsampling_(signal_processing))\n- [Time-weighted averages (TimescaleDB)](https://docs.timescale.com/api/latest/hyperfunctions/time-weighted-averages)\n- Strava `resolution` is undocumented: [stravalib docs](https://stravalib.readthedocs.io/en/v2.4/get-started/activities.html)\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+ "comments": [
+  {
+   "author": "r-huijts",
+   "assoc": "OWNER",
+   "date": "2026-12-07",
+   "body": "**Maintainer decision on open question 1 (opt-in or new default):** this becomes the behaviour of `max_points` directly, without a new parameter.\n\n- Calls without `max_points` are not affected: they still return the raw samples, paginated.\n- With `max_points`, the current output is not something worth keeping: point picking misaligns streams (#93), and the uniform grid from #100 is only a stopgap.\n- The output is read by a language model, not parsed by code, and the `method` field explains how the values were made. Two similar parameters (`max_points` and `aggregate`) would make the tool harder for a model to use and leave the fragile code in place.\n\nIt will ship in a minor release (1.6.0) with a \"Changed\" entry in the CHANGELOG. _(Edited: this said 1.5.0 before. 1.5.0 is the release with the FTP, tool annotations and security fixes, see #104.)_ #100 can still be merged first as a quick fix once it uses a uniform grid.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+  },
+  {
+   "author": "r-huijts",
+   "assoc": "OWNER",
+   "date": "2026-12-07",
+   "body": "**Maintainer decisions on the remaining open questions:**\n\n**2. The `resolution` parameter:** keep it, but only for raw samples. When `max_points` is set, the server ignores `resolution` and always fetches the full stream, because the buckets need the full data. Calls without `max_points` keep the current `low` default, so their payload does not grow. The tool description should recommend `max_points` for analysis. If Strava drops the undocumented parameter, the full stream comes back and pagination handles it.\n\n**3. Pause threshold:** a pause is a gap in the `time` stream longer than 10 s or longer than 5 times the median sample interval, whichever is larger. The `moving` stream does not define pauses: a stop at a traffic light with the device still recording is real data (0 W, speed 0) and stays in. `moving` is reported per bucket as the share of time moving, so the model can still see stops. The same definition applies to normalized power in #99.\n\n**4. Interpolation inside a segment:** linear, through one shared helper that both the buckets and normalized power (#99) use. At 1 Hz LOCF and linear are identical, and there is no interpolation across pauses, so the choice only matters for short gaps, where linear does not add artificial steps.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+  },
+  {
+   "author": "r-huijts",
+   "assoc": "OWNER",
+   "date": "2026-12-07",
+   "body": "A note from the review of #99, so that the documentation for this issue covers it too.\n\nWith the pause rule agreed above, normalized power is computed per segment: the 30-second rolling window never spans a pause. As a result, **a segment between two pauses that is shorter than 30 seconds does not count towards normalized power.** A short sprint between two stops, for example at traffic lights, drops out of the value. When no segment holds a full 30-second window, the tool leaves `normalized_power` out of the response instead of reporting a number.\n\nThis is intended and follows from the rule. When the time buckets for this issue reuse `splitAtPauses()` and `resampleSegmentTo1Hz()` from #99, please state it in the tool description or the README, so that users know why a ride with many short stops can have no normalized power, or a lower one than they expect.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/r-huijts/strava-mcp/pull/99",
+   "title": "fix(streams): measure normalized power over 30 seconds of time, not 30 data points",
+   "state": "closed",
+   "author": "AmmarBasha2011",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "6c8a59a963b2d7a6cb101664dc5e11e59e85c61e",
+   "repo": "AmmarBasha2011/strava-mcp",
+   "by": "AmmarBasha2011",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/selkies-project/selkies/issues/715",
+ "repo": "selkies-project/selkies",
+ "number": 715,
+ "title": "A controller reaches the session as an Xbox 360 pad: no motion sensors, touchpad or PlayStation channels",
+ "state": "open",
+ "author": "ehfd",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ehfd"
+  },
+  {
+   "name": "web",
+   "by": "ehfd"
+  },
+  {
+   "name": "interface",
+   "by": "ehfd"
+  },
+  {
+   "name": "javascript",
+   "by": "pullfrog[bot]"
+  },
+  {
+   "name": "rust",
+   "by": "ehfd"
+  }
+ ],
+ "assignees": [],
+ "body": "The input interposer presents each of the four gamepad slots to applications as the standard Xbox 360 pad (`045e:028e`), through its joydev and evdev nodes (`addons/input-interposer`). Rumble goes back to the browser's `vibrationActuator`/`hapticActuators`. The Gamepad API carries only buttons and axes, so a DualSense, DualShock 4, Switch Pro or Steam Controller arrives as an Xbox pad:\n\n- no gyro or accelerometer (emulators, gyro aiming);\n- no touchpad;\n- no adaptive triggers, lightbar or player LEDs;\n- no PlayStation identity for games to pick their button glyphs from.\n\nThe phone touch gamepad has no motion input either.\n\n**What browsers give:**\n\n- **Gamepad API:** no motion data in any shipping browser.\n- **WebHID:** Chromium-based desktop browsers only, in a secure context, with one user grant per device. It gives the controller's raw HID input reports (DualSense and DualShock 4: gyro, accelerometer, touchpad contacts) and takes output reports (adaptive-trigger effects, lightbar, haptics).\n- **`DeviceMotionEvent`:** phone motion for the touch gamepad. iOS needs `DeviceMotionEvent.requestPermission()` on a gesture.\n\n**Ask:**\n\n1. A per-slot capability set (motion, touchpad, triggers, LEDs), negotiated from what the browser was granted. Unavailable is an explicit state, never a channel that appears to work and does nothing.\n2. On the server, a slot that has these channels presents the identity and the extra evdev nodes Linux's `hid-playstation` creates: the pad, a motion-sensor node (`INPUT_PROP_ACCELEROMETER`, accelerometer and gyro axes, `MSC_TIMESTAMP`) and a touchpad node. The interposer already serves userspace evdev devices (its slots and the uinput devices it intercepts), which fake-udev enumerates.\n3. Output channels (trigger effects, lightbar, player LEDs) go back to the browser as WebHID output reports, the way rumble goes back today.\n\n**Open question:** which consumers come first.\n\n- SDL pairs an accelerometer evdev node with its pad on Linux; the minimum SDL version still needs checking.\n- Steam Input and SDL's HIDAPI drivers read hidraw, which would need hidraw emulation of its own.\n\n**Done when:**\n\n- With WebHID granted in Chrome or Edge, SDL's `testcontroller` shows a DualSense's gyro, accelerometer and touchpad.\n- An Xbox pad, and every browser without WebHID, behaves exactly as today; the four-slot layout and rumble are unchanged.\n- The phone touch gamepad can feed gyro through `DeviceMotionEvent` where the platform allows it.\n",
+ "comments": [
+  {
+   "author": "pullfrog[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Assessment confirmed: the session-side pad is fixed to the Xbox 360 identity (`045e:028e`, `addons/input-interposer`) while the browser side only forwards Gamepad API buttons/axes (`web/selkies-web-core/lib/gamepad.ts`), so gyro, accelerometer, touchpad, adaptive triggers, lightbar/LEDs, and PlayStation identity cannot arrive today. The browser capability summary in the issue is accurate: Gamepad API has no motion channel, WebHID is Chromium-desktop-only with a per-device grant, and `DeviceMotionEvent` is the only phone motion source (with iOS gesture permission).\n\nRecommended fix: the WebHID-backed per-slot capability approach from the issue (ask items 1–3), not a wider emulation first:\n- Negotiate an explicit per-slot capability set (motion/touchpad/triggers/LEDs, with unavailable as an explicit state) from what the browser was actually granted.\n- For a slot with those channels, present the matching identity plus the extra evdev nodes `hid-playstation` creates (pad + `INPUT_PROP_ACCELEROMETER` motion node + touchpad node) through the interposer's existing userspace evdev path, enumerated by fake-udev.\n- Return output channels (trigger effects, lightbar, player LEDs) as WebHID output reports, mirroring how rumble returns today.\n- Keep the Xbox pad path byte-for-byte behavior (four-slot layout, rumble) for Xbox pads and non-WebHID browsers.\n\nWhy this ordering: it keeps the current default unchanged, matches what SDL already pairs (accelerometer evdev node + pad) without needing hidraw emulation, and isolates the privileged surface to an explicit user grant. Steam Input / SDL HIDAPI hidraw emulation should come second, only after SDL `testcontroller` shows gyro/accelerometer/touchpad over WebHID, since it is a separate emulation layer with its own attack surface.\n\nWorkaround while blocked: none carries motion or touchpad through Selkies today. The closest is mapping gyro to a stick outside Selkies (e.g. Steam Input gyro-to-stick on the client machine driving the browser's Gamepad API), which the session still sees as stick motion on the Xbox pad.\n\nImplementation plan:\n1. Web core: optional WebHID grant flow per physical pad; capability descriptor per slot; HID input-report parsing (DualSense/DualShock 4 gyro, accel, touchpad) alongside the existing Gamepad API poll; WebHID output-report path for triggers/lightbar/LEDs; `DeviceMotionEvent` source for the touch gamepad.\n2. Protocol: extend the slot handshake with capability set and the extra channel frames; unavailable stays explicit.\n3. Server + interposer: per-slot identity selection and the additional motion/touchpad evdev nodes; fake-udev enumeration; keep rumble path unchanged.\n4. Verification: SDL `testcontroller` shows DualSense gyro/accelerometer/touchpad in Chrome/Edge with WebHID granted; Xbox pads and non-WebHID browsers unchanged; touch-gamepad gyro where the platform allows.\n\nOne question that would change the recommendation: what minimum SDL version must the motion nodes work with, and is Steam Input hidraw support a must-have for the first cut or can it wait?\n\n<!-- PULLFROG_DIVIDER_DO_NOT_REMOVE_PLZ -->\n<sup><a href=\"https://pullfrog.com\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://pullfrog.com/logos/frog-squircle-18px.png\"><img src=\"https://pullfrog.com/logos/frog-green-full-18px.png\" width=\"9px\" height=\"9px\" style=\"vertical-align: middle; \" alt=\"Pullfrog\"></picture></a>&nbsp;&nbsp;｜ [Implement a fix ➔](https://pullfrog.com/trigger/selkies-project/selkies/715?action=build) ｜ [View workflow run](https://github.com/selkies-project/selkies/actions/runs/48085714729/job/147545528946) ｜ via [Pullfrog](https://pullfrog.com) ｜ Using `muse-spark-1.3-contributor` (free via [Pullfrog for OSS](https://pullfrog.com/for-oss)) ｜ [𝕏](https://x.com/pullfrogai)</sup>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/selkies-project/selkies/pull/736",
+   "title": "build(deps): Bump the native-crates group across 2 directories with 7 updates",
+   "state": "closed",
+   "author": "dependabot[bot]",
+   "merged": true,
+   "updated": "2026-12-11",
+   "head": "selkies-project:dependabot/cargo/native-crates-7a1541f140"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}

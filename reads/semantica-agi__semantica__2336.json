@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/semantica-agi/semantica/issues/2336",
+ "repo": "semantica-agi/semantica",
+ "number": 2336,
+ "title": "[FEATURE] MCP server: optional shared Neo4j graph backend and free-text memory tools",
+ "state": "open",
+ "author": "giovannimanzoni",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-05",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pkupt"
+  },
+  {
+   "name": "integration",
+   "by": "pkupt"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem Statement\n\n`semantica.mcp_server` keeps its graph in the memory of one process and persists it to a single local JSON file (`SEMANTICA_KG_PATH`). That has three consequences:\n\n- Several MCP clients (for example a few coding-agent sessions, or sessions on different machines) cannot share one graph. Each process has its own copy.\n- Parallel server processes that point at the same file overwrite each other unless `SEMANTICA_KG_AUTO_RELOAD` is set, and even then a concurrent change makes the losing write fail instead of being merged.\n- There is no place for free-text notes (\"we chose X because Y\") and no way to search them. `query_graph` search is a substring match on node id and content, and `record_decision` needs a structured decision.\n\n## Proposed Solution\n\nAn opt-in backend for the MCP server. Nothing changes unless it is enabled.\n\n- `SEMANTICA_KG_BACKEND=neo4j` makes Neo4j the source of truth for the MCP server graph. The `ContextGraph` stays in memory as the working model, so every existing tool behaves as before. `SEMANTICA_KG_PATH` becomes a local read cache.\n- `SEMANTICA_KG_NAMESPACE` isolates several graphs inside one Neo4j database (default `default`); it also names the Qdrant collection.\n- `SEMANTICA_ENV_FILE` loads a `KEY=VALUE` file into the environment at startup (variables that are already set win), so connection passwords do not have to live in the MCP client config.\n- Three new tools, available with the Neo4j backend:\n  - `remember(project, topic, text, tags?)` upserts a `Memory` node per project and topic and keeps a bounded history of earlier texts.\n  - `recall(query, project?, limit?)` searches memories with the Neo4j full-text index and Qdrant vector search (fastembed embeddings), merged by reciprocal rank fusion. An empty query lists the most recently updated memories. Without Qdrant it falls back to keyword search and says so in `warnings`.\n  - `forget(id)` soft-archives a memory and removes its vector.\n- `initialize` returns an `instructions` string so clients know to `recall` before starting on a topic, `remember` durable notes, and never store secrets.\n\n## Alternatives Considered\n\n- One shared JSON file with `SEMANTICA_KG_AUTO_RELOAD=true`: detects a concurrent change but rejects the write, works on one machine only, and adds no free-text search.\n- Using the library's `Neo4jStore` directly from each client: not reachable through MCP, and every client would need its own sync logic.\n\n## Use Cases\n\n- Several coding-agent sessions on one machine or across a LAN share one graph of decisions and notes, and each new session can `recall` what earlier sessions learned.\n- Notes are found by meaning, not only by exact words (\"which database did we pick\" finds a note that says \"we chose Postgres\").\n- The same graph is visible to other tools that read Neo4j.\n\n## Impact Assessment\n\n- With `SEMANTICA_KG_BACKEND` unset the server behaves exactly as before, and the existing MCP tests pass unchanged.\n- `neo4j`, `qdrant-client` and `fastembed` are optional and imported lazily, only when the backend or the memory tools are used. They are already available as the `graph-neo4j` and `vectorstore-qdrant` extras.\n- Connection settings reuse the existing `GRAPH_STORE_NEO4J_*` variable names and `QDRANT_URL` / `QDRANT_API_KEY`. The replication factor of the memory collection is `SEMANTICA_MEMORY_QDRANT_REPLICATION` (default 1).\n\n## Implementation Ideas\n\n- After a mutating tool runs, compute the difference between the graph before and after and write only that diff in one `MERGE`-based transaction. Nodes are `(:SemanticaNode:<Type> {ns, id, ...})`, edges are relationships typed with the sanitised edge type.\n- Every write bumps a revision counter on `(:SemanticaMeta {ns})`. Before each tool call the revision is read and the in-memory graph is reloaded when another process changed it. A write that loses a race is rolled back and redone on fresh data, so concurrent writers never lose each other's changes.\n- If Neo4j is unreachable, read tools serve the local cache with a warning and mutating tools return an error without writing anything.\n- New code in separate modules (`semantica/mcp_server/_neo4j_store.py`, `_neo4j_session.py`, `_memory.py`); `__init__.py` only gets the wiring, the three tools and the env-file loader.\n\n## Additional Context\n\n**Scope question.** This covers the stdio server in `semantica/mcp_server` (the `semantica-mcp` entry point). The package server in `semantica_mcp/mcp` has its own session and tools, and #1994 changed both servers. Would you like the same backend there as well, in the same pull request or as a follow-up? The store, session and memory modules are separate, so the package server could reuse them.\n\n**Related.** #1979 also edits `_tool_add_entity` (how the node is built). This change only touches how that handler saves the graph, on different lines; I will rebase if needed, whichever lands first.\n\n## Contribution\n\nI have a working implementation with unit tests (fake Neo4j and Qdrant) and integration tests that run against real Neo4j and Qdrant servers in a throwaway namespace. If this sounds good, please assign the issue to me and I will open the pull request.\n",
+ "comments": [
+  {
+   "author": "giovannimanzoni",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "I'd like to take this on. I have a branch ready for the stdio server in `semantica/mcp_server`, and I can open the PR once assigned. The scope question in the description still stands: should the package server in `semantica_mcp/mcp` get the same backend, here or as a follow-up?\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "giovannimanzoni"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:40Z"
+}
