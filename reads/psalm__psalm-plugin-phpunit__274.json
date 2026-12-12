@@ -1,29 +1,4 @@
 {
  "url": "https://github.com/psalm/psalm-plugin-phpunit/issues/274",
- "repo": "psalm/psalm-plugin-phpunit",
- "number": 274,
- "title": "InvalidArgument for `new ArrayIterator(...)` datasets passed to invariant generic parameters",
- "state": "open",
- "author": "alies-dev",
- "assoc": "MEMBER",
- "created": "2026-11-10",
- "updated": "2026-11-10",
- "labels": [
-  {
-   "name": "bug",
-   "by": "alies-dev"
-  }
- ],
- "assignees": [],
- "body": "A dataset value built with `new \\ArrayIterator(...)` is reported as `InvalidArgument` for an `ArrayIterator<array-key, T>` parameter, while Psalm accepts the same `new` expression in a direct call:\n\n```php\nfinal class T {}\n\nfinal class MyTestCase extends TestCase\n{\n    /**\n     * @return iterable<string, array{\\ArrayIterator<int<0, max>, T>}>\n     * @psalm-pure\n     */\n    public static function provide(): iterable\n    {\n        yield 'All' => [new \\ArrayIterator([new T()])];\n    }\n\n    /** @param \\ArrayIterator<array-key, T> $it */\n    #[DataProvider('provide')]\n    public function testSomething(\\ArrayIterator $it): void // InvalidArgument: ... expects ArrayIterator<array-key, T>, ArrayIterator<int<0, max>, T> provided by ...\n    {\n    }\n}\n```\n\n`ArrayIterator`'s templates are invariant, so Psalm also rejects a concrete `ArrayIterator<int<0, max>, T>` (`g(k())` with `k(): ArrayIterator<int<0, max>, T>`), but accepts `g(new \\ArrayIterator([new T()]))` because the `new` expression keeps its type variables open. The dataset check only sees the resolved, concrete type.\n\nFound by running dev-master with #269 on infection/infection: 6 reports in `tests/phpunit/TestFramework/Tracing/TestLocationBucketSorterTest.php` (`locationsArrayProvider()`). Low priority: the user's own `@return` type is what's invariant here.\n",
- "comments": [],
- "comment_count": 0,
- "prs": [],
- "claims": [],
- "commits": [],
- "forks": [],
- "errors": [],
- "reviews": [],
- "review_comments": [],
- "read_at": "2026-12-12T10:23Z"
+ "error": "HTTP 403"
 }
