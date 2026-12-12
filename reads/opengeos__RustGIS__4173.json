@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/opengeos/RustGIS/issues/4173",
+ "repo": "opengeos/RustGIS",
+ "number": 4173,
+ "title": "[Feature]: Graduated Colors: normalize by another field (rates per person or per area), and an unclassed option with a continuous ramp",
+ "state": "open",
+ "author": "elpidioassinaturas",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "elpidioassinaturas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before you start\n\n- [x] I searched the existing issues, the roadmap and `docs/user-guide/cartography.md`, and did not find a duplicate. Nothing mentions normalization or unclassed colours for vector layers.\n\n### What problem does this solve?\n\nMapping a count straight onto polygons misleads: big or populous areas come out dark because they are big. The usual fix is a rate, like people affected per inhabitant, or cases per km². ArcGIS Pro and QGIS both let a graduated renderer divide the field by another one (Pro's **Normalization**: by a field, by percentage of total, or by log). RustGIS can't do this:\n\n```\nlayer.symbology={\"layer\":\"regions_affected\",\"type\":\"graduated\",\"field\":\"affected\",\"normalization\":\"pop\"}\n  layer.symbology ignores 'normalization' (it reads layer, type, field, expression, classes, maxClasses, method, breaks, ramp, min, max, minSize, maxSize)\n\nlayer.symbology={\"layer\":\"regions_affected\",\"type\":\"graduated\",\"expression\":\"affected / pop\"}\n  layer.symbology: only Unique Values class by an expression\n```\n\nThe workaround is a new Double field filled with Calculate Field. That field has to be refilled every time the data changes, or after every re-run of a join. With joins kept on a layer (#4161), a calculated field wouldn't follow the joined table at all.\n\nA second, related gap: there is no **unclassed** (continuous) colour option for vector layers. Pro calls it Unclassed Colors. It maps values linearly onto a ramp, with a gradient legend, and lets readers see the variation that classes hide. `\"type\":\"unclassed\"` gives `unknown symbology 'unclassed'`.\n\nSeen in the Learn ArcGIS lesson \"Join tabular data to a spatial layer\" (https://learn.arcgis.com/en/projects/join-tabular-data-to-a-spatial-layer/), whose final map uses Unclassed Colors normalized by population estimate: both parts of this request in one step.\n\n### Proposed solution\n\n1. **`normalization` on Graduated Colors and Proportional Symbols:**\n   - a field name divides the value by that field;\n   - `\"percentOfTotal\"` and `\"log\"` follow Pro.\n   - Rows where the divisor is 0 or null go to the \"no data\" class with a count in the notes, not to an error.\n   - The breaks, the legend labels and the symbology pane all use the normalized value. The legend title can say \"affected / pop\".\n2. **Or, more general:** let Graduated Colors class by an `expression`, as Unique Values already does. Normalization then becomes `\"affected\" / \"pop\"`. If both are offered, `normalization` stays the simple path in the pane.\n3. **`\"type\":\"unclassed\"`:** a numeric field (optionally normalized), a ramp, `min` and `max` (defaulting to the data range, or a percentile clip), and a gradient bar in the legend and the layout legend.\n\n### Estimated scope\n\nMedium. The breaks code takes a value per feature already, so normalization is mostly in how that value is computed and labelled. Unclassed needs the gradient legend item.\n\n### Alternatives considered\n\n- A calculated field. It works for a one-off map, but it goes stale and doubles the fields.\n- `layer.symbolBy` with an expression gives a per-feature continuous fill today, e.g. `{\"fill\":\"color_rgb(255, scale_linear(\\\"affected\\\" / \\\"pop\\\", 0, 2.5, 255, 0), 0)\"}`. It works, but there is no named ramp, the range is typed by hand, and there is no gradient legend.\n\n<details><summary>regions_affected.geojson</summary>\n\n```json\n{\"type\":\"FeatureCollection\",\"features\":[\n{\"type\":\"Feature\",\"properties\":{\"name\":\"Alpha\",\"pop\":1000000,\"affected\":12345},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}},\n{\"type\":\"Feature\",\"properties\":{\"name\":\"Côte Nord\",\"pop\":2000000,\"affected\":6789},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[2,0],[3,0],[3,1],[2,1],[2,0]]]}},\n{\"type\":\"Feature\",\"properties\":{\"name\":\"Gamma Republic\",\"pop\":500000,\"affected\":1234567},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[4,0],[5,0],[5,1],[4,1],[4,0]]]}},\n{\"type\":\"Feature\",\"properties\":{\"name\":\"Delta\",\"pop\":250000,\"affected\":900},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[6,0],[7,0],[7,1],[6,1],[6,0]]]}},\n{\"type\":\"Feature\",\"properties\":{\"name\":\"Epsilon\",\"pop\":4000000,\"affected\":3000},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[8,0],[9,0],[9,1],[8,1],[8,0]]]}}]}\n```\n\n</details>\n\nChecked on main `d4dda13ae` and 0.10.0.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "khgeo/KHGIS",
+   "pushed": "2026-12-12",
+   "commits": 25,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:25Z"
+}

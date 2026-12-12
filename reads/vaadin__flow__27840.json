@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27840",
+ "repo": "vaadin/flow",
+ "number": 27840,
+ "title": "Grid multi-sorting change sort order when user change sort direction",
+ "state": "open",
+ "author": "WilliamFreau",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "components",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Impact: Low",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description of the bug\n\nI am not sure if this is a bug or a feature, but the behaviour is not 100% clear from user point of vite\n\nBy using any Grid with multi-sorting enable with `grid.setMultiSort(true);`\n\nIn the frontend, the user will place some sort on column.\n\nThe user will then sort by `firstName`, then `lastName`\n\n<img width=\"820\" height=\"185\" alt=\"image\" src=\"https://github.com/user-attachments/assets/dfba5503-eb60-4971-8ef2-fa8bc2ed93cb\" />\n\nAnd then for any reason, then user want to change the SortOrder for the FirstName column. Therefore the only way is to click on the column.\n\n<img width=\"824\" height=\"128\" alt=\"image\" src=\"https://github.com/user-attachments/assets/da4d01eb-d41d-4bbf-82b9-57678f4eaf66\" />\n\nIf you look closely, the sort direction as change as expected. But the sort order also change...\n\nThis situation is the same if you use any of the following\n```java\n        grid.setMultiSort(true);\n        grid.setMultiSort(true, Grid.MultiSortPriority.PREPEND);\n        grid.setMultiSort(true, Grid.MultiSortPriority.APPEND);\n```\n\n### Expected behavior\n\nI would except to only change the sorting direction and not the sorting order.\n\nThe sorting order should changer only when the column is no more sorted.\n\n### Minimal reproducible example\n\n```java\n@Route(\"\")\npublic class HomePage extends Div {\n    \n    public HomePage() {\n        super();\n        \n        Grid<Data> grid = new Grid<>(Data.class);\n        grid.setMultiSort(true);\n        grid.setItems(List.of(new Data(\"John\", \"Doe\"), new Data(\"Foo\", \"Bar\")));\n        add(grid);\n    }\n\n    public record Data(String firstName, String lastName){}\n}\n```\n\n### Versions\n\n- Vaadin / Flow version: 20+\n- As far as I remember, the problem is present since multi-sorting exist in Grid.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "**Triage: confirmed bug (for `APPEND`).** With `MultiSortPriority.APPEND`, changing a column's sort direction moves it to the end of the sort order, although the Javadoc says its priority stays unchanged.\n\n- **Affects:** `setMultiSort(true, MultiSortPriority.APPEND)` (or the `append` default set globally), when the user changes the direction of a column that is not already last in the sort order.\n- **Affected branches:** 24.4 and newer, including 25.x and main. 23.2–24.3 behave as documented.\n- **Regression:** yes, from vaadin/web-components#6981 (24.4), a refactoring of the grid sort logic.\n- **Severity:** minor — the data is sorted in a different order than the user expects, with no error.\n- **Workaround:** none in the component; the user can clear and re-apply sorts in the wanted order.\n- **Not a bug:** with the default `PREPEND` (and plain `setMultiSort(true)`), a column whose direction changes gets priority 1 by design. `APPEND` was added in 23.2 for exactly the behavior you expect (vaadin/web-components#1281).\n- **Root cause:** the client-side grid now always moves a changed column to the end in append mode, instead of only adding newly sorted columns there.\n- **Next step:** draft fix in vaadin/web-components#13643. Use `APPEND` to get the expected behavior once it is released.\n\n<details><summary>Root cause</summary>\n\n- Up to 24.3, `__appendSorter` only pushed a sorter that was not yet in the list, so a direction change kept its position.\n- The refactoring in vaadin/web-components@cbfe9dac7 replaced it with `this._sorters = [...restSorters, sorter]`, which always moves the sorter last: https://github.com/vaadin/web-components/blob/45547e613634bf41e2279dd9c6aa778721d76628/packages/grid/src/vaadin-grid-sort-mixin.js#L135-L137\n- The existing test for this case changed the direction of the sorter that was already last, so it did not catch the change.\n- The Flow side only passes the priority through; the logic is entirely in the `vaadin-grid` web component.\n\n</details>\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/vaadin/web-components/pull/13643",
+   "title": "fix: retain grid sort priority on direction change with append mode",
+   "state": "open",
+   "author": "totally-not-ai[bot]",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:26Z"
+}

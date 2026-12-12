@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/fossasia/voxbento/issues/1523",
+ "repo": "fossasia/voxbento",
+ "number": 1523,
+ "title": "feat(mission-control, booth): live coordinator notices and interpreter \"Signal Coordinator\" alerts",
+ "state": "open",
+ "author": "dhanusharer",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "dhanusharer"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a problem? Please describe.\n\nDuring live multi-room, multi-language events, there is currently no fast operational communication channel between **Mission Control** and **interpreter booths**:\n\n1. **Coordinators cannot broadcast instructions from Mission Control.** Mission Control (`portal/static/js/mission-control.js`) observes every booth via `/ws/booth/{booth_id}` without joining. When a coordinator needs to tell all booths in a room something urgent — e.g., *\"Keynote delayed 5 min\"*, *\"Speaker switching to French — use Relay\"*, or *\"Floor audio restarting, standby 30s\"* — or nudge a single booth (*\"Mic is clipping\"*), they have to open each booth in a separate tab, join as a participant, and type into each Booth Chat individually.\n2. **Live interpreters cannot signal technical issues to Mission Control.** An interpreter actively speaking cannot stop interpreting to open external chat apps when floor audio cuts out, has echo, or the speaker moves off-mic. Booth Chat (`portal/templates/interpreter_booth.html`) is booth-internal and is not visible in Mission Control.\n\n## Describe the solution you'd like\n\nAdd lightweight, two-way **live operational signaling** over the existing `/ws/booth/{booth_id}` WebSocket protocol (ephemeral in-memory state in `BoothRegistry`, no database migrations or external dependencies):\n\n### 1. Interpreter → Mission Control: One-click \"Signal Coordinator\" alert\n- In the interpreter booth console, add a non-intrusive **Signal Coordinator** button with 1-click presets (`Floor audio issue`, `Relay / monitor issue`, `Speaker off-mic / too fast`, `Need coordinator`) plus an optional short note (max ~140 chars).\n- Only joined booth members with `can_go_live` (server-enforced via `portal/roles.py`) can raise an alert; the raising interpreter or any coordinator/owner/Admin (`can_set_active`) can acknowledge/clear it.\n- In Mission Control, any booth with an active alert displays a high-contrast status badge, the alert reason, who raised it, and an **Acknowledge** button (plus a room-level alert indicator so coordinators monitoring many booths notice immediately).\n- When the coordinator acknowledges or clears the alert, the booth UI updates in real time (*\"Coordinator alerted\"* → *\"Acknowledged\"*).\n\n### 2. Mission Control → Booths: Room-wide & Per-booth Live Notice\n- In Mission Control, allow coordinators, event owners, and Admins (`can_set_active`, in observer mode without joining the booth) to send a short live notice (max ~240 chars) either:\n  - **To all booths in a room** (from the room header, with quick templates like *\"Starting in 2 min\"*, *\"Switch monitor to Relay\"*, *\"Floor audio recovering — standby\"*), or\n  - **To a single booth** (from that booth's card).\n- Active notices render as a clear, dismissible banner at the top of the interpreter booth stage (`role=\"status\"`, `aria-live=\"polite\"`), without stealing focus from mic/handover controls or interrupting audio.\n- Coordinators can update or **Clear** the active notice at any time.\n\n### Protocol & Invariant Alignment\n- **WebSocket events on `/ws/booth/{booth_id}`:**\n  - `booth:raise-alert`, `booth:clear-alert` (or `booth:ack-alert`)\n  - `booth:send-notice`, `booth:clear-notice`\n- **Reconnect resilience:** Carry `active_alert` and `coordinator_notice` in the authenticated booth `booth:state` snapshot so reconnecting booths or Mission Control tabs immediately sync current status.\n- **Privacy boundary preserved:** Keep `active_alert` and `coordinator_notice` strictly out of the public `/ws/captions/{booth_id}` `booth:state` payload so attendees never see internal coordinator or tech alerts.\n- **Authorization:** Enforce permissions exclusively from `session.granted_role` via `portal/roles.py` (`can_go_live` / `can_set_active`), never from client-supplied claims.\n- **Frontend:** Plain ES modules, `textContent` rendering (no `innerHTML` XSS risk), shared `--vb-*` design tokens, no inline `<script>` blocks.\n\n## Describe alternatives you've considered\n\n- **Opening Booth Chat inside every Mission Control card:** Clutters the Mission Control matrix (especially with 6–12 booths across rooms), mixes private boothmate coordination with coordinator ops, and still lacks a 1-click room-wide broadcast or structured alert state.\n- **Using external chat tools (Slack/WhatsApp/Matrix):** Forces interpreters to look away from the console and monitor another app while interpreting, and requires onboarding every ad-hoc/invite-link interpreter to an external workspace.\n- **Persisting notices/alerts in the database:** Unnecessary complexity — operational notices and tech alerts are ephemeral to the live session and belong in `BoothRegistry` alongside handoff state and booth chat.\n\n## Additional context\n\n- Builds directly on the Mission Control observer WebSocket architecture already established by #1338 (`observer_set_active` / `booth:set-active` without joining).\n- Complements upcoming booth UX improvements (#1385 turn timer, #1395 cough button, #1375 interpreter assist) without overlapping with them.\n- Primary files involved: `portal/booth_state.py`, `portal/websockets/handlers.py`, `portal/websockets/manager.py`, `portal/templates/mission_control/grid.html`, `portal/static/js/mission-control.js`, `portal/templates/interpreter_booth.html`, `portal/static/js/interpreter-booth.js`, plus unit/WebSocket tests.",
+ "comments": [
+  {
+   "author": "man-iishkr",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Hi! I'd like to contribute to #1523.\n\nTo keep the first PR focused and reviewable, would it be acceptable if I start with the interpreter --Mission Control alert flow?\n\nMy proposed scope is ephemeral booth alert state, role-checked WebSocket events, reconnect/state synchronization, Mission Control acknowledgement UI, and regression tests.\n\nThe coordinator -- booth live-notice functionality could then be handled in a follow-up PR.\n\nI'll first trace the existing observer and booth-state flow to ensure the implementation follows the current architecture. Please let me know if this split fits the intended design."
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Hi @man-iishkr, thanks for your interest in contributing to VoxBento!\n\nWe don't assign issues to external or new contributors in this repository. Anyone is welcome to work on open issues without waiting for an assignment.\n\nPlease check this issue thread and existing pull requests to ensure nobody else is actively working on it, leave a comment stating you are working on it, and feel free to submit a pull request when ready!\n\n<!-- voxbento-contributor-assignment-notice -->"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/fossasia/voxbento/pull/1536",
+   "title": "feat(mission-control, booth): live coordinator notices and interpreter signal alerts (#1523)",
+   "state": "open",
+   "author": "dhanusharer",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "github-actions[bot]"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:24Z"
+}

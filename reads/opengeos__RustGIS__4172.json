@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/opengeos/RustGIS/issues/4172",
+ "repo": "opengeos/RustGIS",
+ "number": 4172,
+ "title": "[Feature]: Numbers with thousands separators in CSV: read them as numbers (or say why not), and let Convert Field turn text into numbers",
+ "state": "open",
+ "author": "elpidioassinaturas",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "elpidioassinaturas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before you start\n\n- [x] I searched the existing issues and the roadmap and did not find a duplicate.\n  - The docs already say that \"thousands separators are not read\" for text coordinates in XY Table To Point (`docs/user-guide/data.md`).\n  - Nothing covers CSV columns in general.\n\n### What problem does this solve?\n\nPublished tables often write counts with thousands separators, e.g. `\"4,835,259\"`. This shows up in statistics offices, disaster databases, and spreadsheets saved as CSV. RustGIS reads such a column as **Text**, without a notice, and then the numeric steps refuse it or drop values:\n\n```\nrustgis-cli info points.csv\n  \"affected (Text)\"\n\nlayer.symbology={\"layer\":\"points\",\"type\":\"graduated\",\"field\":\"affected\"}\n  layer.symbology: 'affected' is not a numeric field\n\nedit.addField={\"layer\":\"points\",\"name\":\"n\",\"type\":\"double\"}\nedit.calculateField={\"layer\":\"points\",\"field\":\"n\",\"expression\":\"\\\"affected\\\" + 0\"}\n  Calculate Field: 'n' is null in 2 rows, whose result isn't a Double value\n\nedit.convertField={\"layer\":\"points\",\"field\":\"affected\",\"type\":\"double\"}\n  edit.convertField: 'double' isn't a type a field converts to: date or datetime\n```\n\nThe way out is an Add Field plus `to_real(replace(\"affected\", ',', ''))`. It works, but nothing points to it. Convert Field, the obvious tool, converts only to dates.\n\nSeen in the Learn ArcGIS lesson \"Join tabular data to a spatial layer\" (https://learn.arcgis.com/en/projects/join-tabular-data-to-a-spatial-layer/): the CSV's affected-population column is written this way. The lesson maps that column after the join.\n\n### Proposed solution\n\n1. **On reading a CSV:** if every non-empty value of a column matches a strict grouped-number pattern, read the column as a number and say so in a note. For example, the pattern could be `^-?\\d{1,3}(,\\d{3})+(\\.\\d+)?$`, or the same with `.` as the group separator and `,` as the decimal one, plus plain integers. A note would read: \"'affected': read as numbers, ',' taken as thousands separator (3 values)\". If the column mixes patterns, keep it Text and say why: \"'affected' kept as text: 2 values look like grouped numbers and 1 doesn't ('n/a')\".\n2. **Convert Field text → number:** `edit.convertField` with `\"type\":\"integer\"` or `\"double\"`, plus `thousands` and `decimal` keys (defaults `,` and `.`). It reports how many values couldn't be read, as Calculate Field does today.\n3. The ambiguity matters: `1,234` is 1.234 for XY Table To Point. A whole column agreeing isn't enough, since a column of `1,234` and `5,678` fits both readings. Reading on import should need the whole column to agree **and** at least one value that only one reading allows (two or more groups, such as `1,234,567`, or both separators, such as `1,234.5`). Otherwise keep Text and add a note that names the ambiguity.\n\n### Estimated scope\n\nSmall to medium: one column-level check in the CSV type sniffing, and one new conversion target in Convert Field.\n\n### Alternatives considered\n\n- Leave reading as it is and only add the Convert Field conversion. That would be the smallest change, but people would still face a silent Text column with no hint.\n- Fix the CSV in a spreadsheet first. This works, but it's outside RustGIS and easy to get wrong with locales.\n\n<details><summary>points.csv</summary>\n\n```csv\nname,lon,lat,affected\nA,0.5,0.5,\"12,345\"\nB,2.5,0.5,\"1,234,567\"\nC,4.5,0.5,900\n```\n\n</details>\n\nChecked on main `d4dda13ae` and 0.10.0.\n",
+ "comments": [
+  {
+   "author": "YusufMntm",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "I'd like to work on this, I'll open a PR soon."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/opengeos/RustGIS/pull/4246",
+   "title": "feat(data): read CSV columns of numbers with thousands separators as numbers, or say why not",
+   "state": "open",
+   "author": "YusufMntm",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "YusufMntm"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "khgeo/KHGIS",
+   "pushed": "2026-12-12",
+   "commits": 25,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:26Z"
+}

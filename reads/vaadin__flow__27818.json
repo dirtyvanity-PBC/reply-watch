@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/vaadin/flow/issues/27818",
+ "repo": "vaadin/flow",
+ "number": 27818,
+ "title": "Can not read scheme 'nested' for resource jar:nested:/myApp.war/!WEB-INF/classes/!/META-INF/VAADIN/webapp/sw.js and will determine this as not a folder",
+ "state": "open",
+ "author": "thomn9",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "spring",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Impact: Low",
+   "by": "mshabarov"
+  },
+  {
+   "name": "Severity: Minor",
+   "by": "mshabarov"
+  },
+  {
+   "name": "ai-triaged",
+   "by": "totally-not-ai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description of the bug\n\nHi,\nI repeatedly receive this log entry during an application run that otherwise appears to be problem-free:\n\n`11:20:30.681 DEBUG [http-nio-9090-exec-8] c.v.flow.server.StaticFileServer - failed to read jar file contents\njava.io.IOException: Can not read scheme 'nested' for resource jar:nested:/myApp.war/!WEB-INF/classes/!/META-INF/VAADIN/webapp/sw.js and will determine this as not a folder\nat com.vaadin.flow.server.StaticFileServer.getFileSystem(StaticFileServer.java:193)\nat com.vaadin.flow.server.StaticFileServer.resourceIsDirectory(StaticFileServer.java:136)\nat com.vaadin.flow.server.StaticFileServer.serveStaticResource(StaticFileServer.java:378)\nat com.vaadin.flow.server.VaadinServlet.service(VaadinServlet.java:391)\nat com.vaadin.flow.spring.SpringServlet.service(SpringServlet.java:113)\nat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:710)\n...`\n\nIt unnecessarily pollutes the log.\n\n### Expected behavior\n\nThe error should not occur. Is there any way to suppress this log entry entirely without changing my logging framework configuration?\n\n### Minimal reproducible example\n\nAccording to the consultation with KI, it has something to do with the way the Java application is runned. I do run it in docker like this:\n`ENTRYPOINT [\"sh\", \"-c\", \"exec java -jar /myApp.war\"]`\n\n### Versions\n\n- Vaadin / Flow version: 25.3.6\n- Java version: 25\n- OS version: Windows / Linux (Docker)\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "**Triage: valid, low-impact bug.** With an executable Spring Boot jar/war, every static file request from `META-INF/VAADIN/webapp` logs a DEBUG message with a full stack trace. The file is still served correctly.\n\n- **Affects:** apps started with `java -jar` from a Spring Boot fat jar/war (`nested:` URLs in Spring Boot 3.2+, `war:` in older versions), and only when DEBUG is on for `com.vaadin.flow.server`.\n- **Affected branches:** the same code is on main, 25.3 and 24.9.\n- **Regression:** no. The check has never supported these URLs. Spring Boot 3.2 made `nested:` URLs the default, so more people see the message now.\n- **Severity:** cosmetic. The message is only noise. One side effect: a folder inside such a jar is not recognized as a folder.\n- **Workaround:** set `logging.level.com.vaadin.flow.server.StaticFileServer=INFO` in `application.properties`. The message only appears because DEBUG is on for that package.\n- **Related:** #15286, the same message for `war:` URLs, closed because it couldn't be reproduced.\n- **Root cause:** the \"is this a folder?\" check only reads jars that sit directly on disk, so it fails, and logs the failure, for a jar nested in another jar.\n- **Next step:** handle nested jars properly instead of failing: ask the jar URL connection whether the entry is a folder. This changes one behaviour: 1. A folder URL inside a nested jar would no longer be served as an empty file. OK? (recommended: yes). 2. If the check still fails, log one line without the stack trace? (recommended: yes). One reply from a maintainer on this issue mentioning `@totally-not-ai` (e.g. `@totally-not-ai do it`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- [`resourceIsDirectory`](https://github.com/vaadin/flow/blob/219851f851432fd5b1fa4e79ebb47eb7cc26d014/flow-server/src/main/java/com/vaadin/flow/server/StaticFileServer.java#L116-L149) opens the jar as a zip `FileSystem` to check whether the entry is a folder.\n- [`getFileSystem`](https://github.com/vaadin/flow/blob/219851f851432fd5b1fa4e79ebb47eb7cc26d014/flow-server/src/main/java/com/vaadin/flow/server/StaticFileServer.java#L187-L206) only supports `jar:file:` URLs. For `jar:nested:` or `jar:war:` it throws an `IOException`, which `resourceIsDirectory` logs at DEBUG with the stack trace on every request.\n- The caller then treats the resource as a file. That is correct for `sw.js` and every other real file. A folder URL without a trailing slash is still served as content. The existing test `isStaticResource_jarWarFileScheme_detectsAsStaticResources` pins this as a known limitation.\n- Spring Boot's jar URL handlers return a `java.net.JarURLConnection`. Its `getJarEntry().isDirectory()` works for nested jars, so no zip `FileSystem` is needed there.\n\n</details>\n"
+  },
+  {
+   "author": "Artur-",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "Isn't that a DEBUG level log line? How can that pollute logs as it's meant to provide debugging information?"
+  },
+  {
+   "author": "thomn9",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Yes, it is logged at the DEBUG level, but it is actually an exception: _java.io.IOException: Failed to read JAR file contents._\n\nThe problem is that:\n- There is no way to prevent this message from being logged.\n- The same exception is logged repeatedly."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:26Z"
+}
