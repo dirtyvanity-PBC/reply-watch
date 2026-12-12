@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/istio/istio/issues/63246",
+ "repo": "istio/istio",
+ "number": 63246,
+ "title": "Offload gateway RBAC filters to ECDS to eliminate LDS filter-chain duplication",
+ "state": "open",
+ "author": "rudrakhp",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "istio-policy-bot"
+  },
+  {
+   "name": "area/networking",
+   "by": "istio-policy-bot"
+  },
+  {
+   "name": "area/security",
+   "by": "istio-policy-bot"
+  },
+  {
+   "name": "area/perf and scalability",
+   "by": "istio-policy-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the feature request**\n\nOffload Istio gateway (`model.Router`) RBAC filter configurations from inline LDS filter chains to **ECDS (Extension Config Discovery Service)**, gated behind an opt-in feature flag (e.g., `PILOT_ENABLE_GATEWAY_RBAC_ECDS`, default `false`).\n\n### Current flow (why RBAC is duplicated in LDS)\n1. For a gateway proxy, `istiod` builds `AuthorizationPolicy` filters **once per gateway** from all policies targeting the gateway workload (plus root-namespace policies). Per-host, per-port, and per-path matchers are compiled inside the merged RBAC rules rather than split per listener or filter chain.\n2. Policies are grouped by action (`AUDIT`, `DENY`, `ALLOW`) into at most 3 HTTP RBAC filters (`envoy.filters.http.rbac`) and 3 TCP RBAC filters (`envoy.filters.network.rbac`).\n3. `istiod` then **inlines an identical serialized copy** of those RBAC filter(s) into **every** HTTP/HTTPS filter chain's `HttpConnectionManager` and **every** TCP/TLS-passthrough filter chain on the gateway.\n4. As a result, LDS size scales as `O(N_filter_chains × size(all_gateway_RBAC_policies))`.\n\n### Live cluster impact data\nFrom a live ingress gateway config dump (**272 MB** compact JSON: **183.8 MB** LDS, 84.4 MB RDS, 2.2 MB CDS, 1.6 MB SDS) with **273 HTTPS filter chains** and **1,706 TCP/TLS-passthrough filter chains**:\n\n| Filter | Unique configs | Single-copy size | Duplication | Total LDS size | Share of LDS |\n|---|---:|---:|---:|---:|---:|\n| `envoy.filters.http.rbac` (`DENY` + `ALLOW`) | 2 | 261.1 KB | 273× | 69.6 MB | 37.9% |\n| `envoy.filters.network.rbac` (`DENY` + `ALLOW`) | 2 | 62.8 KB | 1,706× | 104.6 MB | 56.9% |\n| **Total RBAC** | **4** | **323.9 KB** | — | **174.3 MB** | **94.8%** |\n\n**324 KB** of unique RBAC configuration expands to **174.3 MB** in LDS (**94.8% of LDS**, **64% of the entire Envoy config**).\n\n### Proposed flow\n1. **LDS:** For gateway `Local` RBAC policies (`AUDIT`, `DENY`, `ALLOW`), emit lightweight ECDS `ConfigDiscovery` references (`HttpFilter` and `listener.Filter` over ADS, with `InitialFetchTimeout: 0` so listener warming remains fail-closed until RBAC configs arrive) using distinct per-protocol/per-action resource names:\n   - Preserve per-route RBAC naming (`PILOT_ENABLE_GATEWAY_API_HTTPROUTE_AUTH`): reuse `istio.authorization.allow` for workload HTTP `ALLOW` so RDS `typed_per_filter_config` continues to match, and keep empty synthetic placeholder filters (`istio.authorization.route.deny`, and `istio.authorization.allow` when no workload `ALLOW` policy exists) inline.\n2. **ECDS:** Serve each gateway RBAC filter config **once** via ECDS and push ECDS updates on `AuthorizationPolicy` changes:\n   - Scope `AuthorizationPolicy` ECDS push filtering (including mixed `AuthorizationPolicy` + `Secret` updates) to gateways watching RBAC ECDS resource names so unrelated Wasm ECDS proxies are not regenerated.\n   - Return an empty no-op RBAC config if a draining listener still subscribes to a removed action so Envoy never stalls.\n3. **Tooling:** Update `istioctl x authz check` to resolve RBAC filters referenced via ECDS from the Envoy config dump alongside inline LDS filters.\n4. **Metadata & `CUSTOM` ext-authz verification:** Verify with regression tests that dry-run tracing dynamic metadata (`envoy.filters.http.rbac` key) and inline `CUSTOM` `ext_authz` metadata matching continue to work when `Local` RBAC filters use ECDS names.\n\n### Expected impact\nTotal RBAC bytes drop from `N × size(RBAC)` to `1 × size(RBAC) + N × ~150 B`. On the live gateway above:\n- **LDS:** `183.8 MB → ~10 MB` (**-94.5%**)\n- **ECDS:** `~324 KB` (4 configs pushed once)\n- **Total gateway config:** `272 MB → ~98 MB` (**-64%**)\n- Significant CPU/memory savings on both `istiod` (serialization) and Envoy (config parsing/memory) with no authorization behavior change.\n\n**Describe alternatives you've considered**\n\n- **Per-filter-chain RBAC rule pruning (by SNI/port):** Reduces per-chain rule count and runtime evaluation cost, but still duplicates hostless/wildcard policies (such as global `DENY` rules) across all filter chains and requires complex rule-splitting logic. ECDS eliminates ~99.6% of RBAC wire bloat with zero policy semantics risk, and pruning could still be layered later if needed.\n\n**Affected product area (please put an X in all that apply)**\n\n[ ] Ambient\n[ ] Docs\n[ ] Dual Stack\n[ ] Installation\n[X] Networking\n[X] Performance and Scalability\n[ ] Extensions and Telemetry\n[X] Security\n[ ] Test and Release\n[ ] User Experience\n[ ] Developer Infrastructure\n\n**Affected features (please put an X in all that apply)**\n\n[ ] Multi Cluster\n[ ] Virtual Machine\n[ ] Multi Control Plane\n\n**Additional context**\n\n- **Opt-in feature flag (`default: false`) due to `EnvoyFilter` limitations:**\n  - Listener/filter-chain `HTTP_FILTER` / `NETWORK_FILTER` `MERGE` operations require an inline `TypedConfig` and are skipped on `ConfigDiscovery` filters.\n  - Existing `EXTENSION_CONFIG` patching supports `ADD` only (not `MERGE`/`REPLACE` on Istio-generated ECDS resources), and proxy-global ECDS RBAC resources cannot express listener- or filter-chain-scoped RBAC customizations.\n  - Listener/filter-chain-scoped RBAC `EnvoyFilter` `MERGE` patches are therefore unsupported when `PILOT_ENABLE_GATEWAY_RBAC_ECDS` is enabled.\n- `CUSTOM` (`ext_authz`) policies and `UseFilterState` internal listeners remain inline in the initial scope.",
+ "comments": [
+  {
+   "author": "ramaraochavali",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Another idea that @wujiaqi tried [here](https://github.com/istio/istio/pull/60968) especially for RBAC"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nebius/istio",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dodopizza/infra.k8s.istio-cce-sber",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:26Z"
+}

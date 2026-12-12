@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/ice-cube-ruby/ice_cube/issues/582",
+ "repo": "ice-cube-ruby/ice_cube",
+ "number": 582,
+ "title": "Date-only UNTIL in iCal rules drops the last day and cannot be serialized",
+ "state": "open",
+ "author": "pacso",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "pacso"
+  },
+  {
+   "name": "ical",
+   "by": "pacso"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nRFC 5545 ([§3.3.10](https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.10)) allows the `UNTIL` part of an `RRULE` to be either a DATE or a DATE-TIME, and defines it as an inclusive bound. ice_cube does not handle the DATE form correctly:\n\n1. **Parsing:** `UNTIL=20160622` is parsed as midnight in the system time zone and converted to UTC, so the final day is dropped for any event that starts after midnight.\n2. **Serializing:** a rule whose `until` is a `Date` raises `NoMethodError` in `to_ical`.\n\nThis replaces #343, which reported the parsing problem in 2016.\n\n## 1. Date-only `UNTIL` drops the last day\n\n```ruby\nENV[\"TZ\"] = \"America/New_York\"\n\nrule = IceCube::Rule.from_ical(\"FREQ=DAILY;UNTIL=20160622\")\nrule.until_time # => 2016-06-22 04:00:00 UTC\nrule.to_ical    # => \"FREQ=DAILY;UNTIL=20160622T040000Z\"\n\nschedule = IceCube::Schedule.new(Time.local(2016, 6, 20, 9, 0, 0))\nschedule.add_recurrence_rule(rule)\nschedule.all_occurrences.last # => 2016-06-21 09:00:00 -0400\n```\n\nThe expected last occurrence is 2016-06-22 09:00, because the `UNTIL` date is inclusive.\n\nThe parsed value also depends on the system time zone, so the same iCal string produces a different rule on different machines:\n\n| `TZ` | Parsed `until_time` | Last occurrence | Expected |\n|---|---|---|---|\n| America/New_York | 2016-06-22 04:00 UTC | 06-21 | 06-22 |\n| UTC | 2016-06-22 00:00 UTC | 06-21 | 06-22 |\n| Asia/Tokyo | 2016-06-21 15:00 UTC | 06-21 | 06-22 |\n\nThe cause is in `lib/ice_cube/parsers/ical_parser.rb`:\n\n```ruby\nwhen \"UNTIL\"\n  params[:until] = TimeUtil.deserialize_time(value).utc\n```\n\n`deserialize_time` calls `Time.parse`, which reads an 8-digit value as local midnight. The date-only meaning is lost at that point, and the round trip through `to_ical` emits a DATE-TIME rather than the original DATE.\n\n## 2. `to_ical` raises for a `Date`-valued `until`\n\n```ruby\nIceCube::Rule.daily.until(Date.new(2016, 6, 22)).to_ical\n# NoMethodError: undefined method 'utc' for an instance of Date\n```\n\n`Validations::Until::Validation#build_ical` passes the value straight to `IcalBuilder.ical_utc_format`, which calls `time.dup.utc`.\n\nPassing a `Date` to `until` is otherwise supported. `to_hash`, `to_yaml` (including the round trip) and `to_s` all work, and occurrence generation treats it as inclusive: `Validation#validate` calls `TimeUtil.ensure_time(time, start_time, true)`, which resolves a `Date` to 23:59:59 on that day in the start time's zone.\n\n```ruby\nschedule = IceCube::Schedule.new(Time.local(2016, 6, 20, 9, 0, 0))\nschedule.add_recurrence_rule(IceCube::Rule.daily.until(Date.new(2016, 6, 22)))\nschedule.all_occurrences.last # => 2016-06-22 09:00:00 (in every zone tested)\n```\n\n## Suggested fix\n\nSince a `Date`-valued `until` already has the right semantics, the parser should produce one, and the builder should be able to write it back out.\n\n**Parser** (`lib/ice_cube/parsers/ical_parser.rb`): keep a date-only value as a `Date`.\n\n```ruby\nwhen \"UNTIL\"\n  params[:until] = if /\\A\\d{8}\\z/.match?(value)\n    Date.strptime(value, \"%Y%m%d\")\n  else\n    TimeUtil.deserialize_time(value).utc\n  end\n```\n\n**Builder** (`lib/ice_cube/validations/until.rb`): emit the DATE form for a `Date`.\n\n```ruby\ndef build_ical(builder)\n  builder[\"UNTIL\"] << if time.is_a?(Date)\n    time.strftime(\"%Y%m%d\")\n  else\n    IcalBuilder.ical_utc_format(time)\n  end\nend\n```\n\n**Specs:**\n\n- `Rule.from_ical(\"FREQ=DAILY;UNTIL=20160622\")` gives a `Date`-valued `until`.\n- Occurrences include the final day, across several time zones and with a start time after midnight.\n- `to_ical` round-trips to `UNTIL=20160622`.\n- `Rule.daily.until(Date.new(...)).to_ical` no longer raises.\n\n## Why not the approach in #343\n\n#343 proposed `Date.parse(value).to_datetime.to_time.utc`, which pins the cutoff to midnight UTC. That removes the dependence on the system zone but still drops the last day at UTC and west of it (it only includes it east of UTC), and it still serializes back as a DATE-TIME.\n\n## Compatibility note\n\nAfter this change, `until_time` returns a `Date` rather than a `Time` for rules parsed from a date-only `UNTIL`. Callers that build rules in Ruby with `until(Date)` already see this. It should be mentioned in the changelog.\n\nVerified on master at fcd7d71 (0.18.0), Ruby 3.4.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/ice-cube-ruby/ice_cube/pull/343",
+   "title": "iCal spec defines UNTIL as either a date or date-time.",
+   "state": "closed",
+   "author": "alexdilley",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:23Z"
+}

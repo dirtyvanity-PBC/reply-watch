@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/hydra-ecosystem/omegaconf/issues/1470",
+ "repo": "hydra-ecosystem/omegaconf",
+ "number": 1470,
+ "title": "Track remaining native container features: list repetition, sequence ordering, reverse mapping iteration",
+ "state": "open",
+ "author": "omry",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-28",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "omry"
+  }
+ ],
+ "assignees": [],
+ "body": "**2.5 development has not started yet. Pull requests for 2.5 work are not currently accepted.**\n\nTrack three verified compatibility feature gaps for 2.5. These are missing operations, separate from the container correctness bugs.\n\n- [ ] **List repetition.**\n  `[1, 2] * 2` returns `[1, 2, 1, 2]`; `OmegaConf.create([1, 2]) * 2` raises `TypeError`. TupleConfig already supports repetition. Decide nested-value semantics explicitly: native list repetition shares references, while OmegaConf nodes have ownership/copying constraints.\n- [ ] **Lexicographic list/tuple ordering.**\n  `[1, 2] < [1, 3]` and `(1, 2) < (1, 3)` return `True`; corresponding ListConfig/TupleConfig comparisons raise `TypeError`. Specify behavior around interpolation, missing values, and mixed operand types before implementation.\n- [ ] **Reverse mapping iteration.**\n  For `d = {\"a\": 1, \"b\": 2}`, `list(reversed(d))` returns `[\"b\", \"a\"]` and `list(reversed(d.values()))` returns `[2, 1]`. Both equivalent DictConfig operations raise `TypeError`. Preserve lazy value access and normal iterator behavior when designing support.\n\nThis is a feature-parity backlog, not a commitment to implement every item in one PR or to redesign container ownership, copying, equality, or mapping views. Existing intentional differences, including snapshot `items()` and config deep-copy behavior, remain outside this issue.\n\nReproduced with Python 3.13.18 on local committed revision `680ff59e7b5c3e3b65587312f90f9de56f896673` during a container-API audit.\n",
+ "comments": [
+  {
+   "author": "anlonely",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Could I take the reverse mapping iteration item for 2.5? I reproduced both cases on main at `7d57abc` with Python 3.13.13. For `OmegaConf.create({\"a\": 1, \"b\": 2})`, `reversed(cfg)` and `reversed(cfg.values())` each raise `TypeError`. The equivalent `dict` yields `b`, `a` for keys and `2`, `1` for values.\n\nI'd keep the change to `DictConfig` and its values view. In particular, creating a reverse values iterator should leave interpolations unresolved until their value is requested, and changing the mapping's size during iteration should behave as it does with `dict`. I'd cover both in tests and leave `items()` as it is. I'm using OpenAI Codex for the reproduction and would use it for the patch if this scope works for you.\n"
+  },
+  {
+   "author": "omry",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-06",
+   "body": "Hi Anlonely,\nThanks for suggesting. 2.5 work did not start yet."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "anlonely"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:23Z"
+}

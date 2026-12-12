@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/indico/indico/issues/7965",
+ "repo": "indico/indico",
+ "number": 7965,
+ "title": "Fine-grained permissions for Personal Access Tokens",
+ "state": "open",
+ "author": "Isaac-Kwon",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Isaac-Kwon"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\nRight now, personal access tokens at `/user/tokens/` only have very broad scopes (`Classic API`, `Event registrants`, `Everything`, etc.).\n\nI want to automate some on-site conference management with external scripts/devices: pulling participant & registration details, checking payment status (including manual payment verification), handling check-in, and checking whether speakers have uploaded their slides/materials. Having all of these combined lets me actually tell if a speaker has registered, paid, arrived at the venue, and uploaded their talk, instead of manually cross-checking separate pages.\n\nBecause `Event registrants` isn't enough for this, the only option is to use `Classic API` or `Everything`, which grants read/write access across all events and categories on my account. Putting a token with that level of access on an external or shared desk device is a security concern.\n\n### Describe the solution you'd like\nSupport fine-grained Personal Access Tokens (similar to GitHub's), controlling both which entries and which actions a token can access:\n- Scope by entry: restrict a token to specific event(s) or category/categories instead of the whole account.\n- Scope by action: granular read/write permissions per feature, ideally breaking down what's currently bundled under `Classic API` and `Everything` (especially registration details, check-in, payments/manual payment check, and contribution materials).\n\n### Describe alternatives you've considered\n- Checking registration, payment, check-in, and uploaded materials manually in the Indico UI person by person (every big conference has to deal with this), which gets messy during a live conference.\n- Using a separate service account for the event, but even with a dedicated account, the token scopes themselves are still too coarse to restrict read/write access to just the specific actions I need.\n- Running a proxy server to wrap an `Everything` token, which doesn't actually solve the security problem since the proxy server itself still has to hold an `Everything` token. The permissions need to be scoped properly at the token level from the start.\n\n### Additional context\nnan",
+ "comments": [
+  {
+   "author": "ThiefMaster",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "While I agree that this would be nice, it's quite complex and not something happening any time soon.\n\nIt would also add a completely separate permission system to the current one, which would not be pleasant to maintain.\n\nHence, for now please consider using a proxy for this - as long as you keep this safe this is a perfectly good option."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Kingnoobs2009/indico",
+   "pushed": "2026-12-09",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    "indico/modules/events/registration/templates/pdf/participants_book.css",
+    "indico/modules/events/registration/templates/pdf/participants_book.html",
+    "indico/modules/events/registration/templates/pdf/participants_table.css",
+    "indico/modules/events/registration/templates/pdf/participants_table.html",
+    "indico/modules/events/registration/util.py"
+   ]
+  },
+  {
+   "fork": "findyourmechaniclk/indico",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/labeler.yml",
+    ".github/workflows/pypi.yml",
+    ".github/workflows/zizmor.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:24Z"
+}

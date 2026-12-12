@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/iamaisim/ProjectAirSim/issues/253",
+ "repo": "iamaisim/ProjectAirSim",
+ "number": 253,
+ "title": "Evaluate global and per-robot weather support within the same simulation",
+ "state": "open",
+ "author": "jonyMarino",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jonyMarino"
+  },
+  {
+   "name": "weather",
+   "by": "jonyMarino"
+  }
+ ],
+ "assignees": [],
+ "body": "**Goal**\n\nEvaluate and validate support for different weather conditions per robot within the same simulation, while retaining global configuration and allowing future weather systems that operate exclusively at a global scope.\n\n**Context**\n\nThe discussion in [PR #243](https://github.com/iamaisim/ProjectAirSim/pull/243) highlighted the current behavior:\n\n- One `WeatherActor` is created per robot, but all of them consume the same global parameters.\n- The PR hides other robots' emitters from each robot's cameras; it does not provide different weather intensities per robot.\n- `RoadWetness`, `RoadSnow`, and `RoadLeaf` modify shared materials and currently support global configuration only.\n\n**Desired behavior**\n\nAllow a global configuration as the default, with per-robot overrides for effects that support a local scope, such as rain, snow, leaves, dust, and particle-based fog.\n\nFor example, two robots could capture images simultaneously under different conditions: one with rain and no fog, and another with fog and no rain. Changing one robot's settings should not affect the conditions assigned to the other.\n\nRobots without overrides should use the global configuration. Removing an override should restore inheritance from the global configuration.\n\nThe `Road*` effects would remain global-only within this scope.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/iamaisim/ProjectAirSim/pull/243",
+   "title": "unreal: hide other robots' weather actors from each robot's cameras",
+   "state": "closed",
+   "author": "kuanting",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:23Z"
+}

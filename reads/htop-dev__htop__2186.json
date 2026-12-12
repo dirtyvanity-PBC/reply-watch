@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/htop-dev/htop/issues/2186",
+ "repo": "htop-dev/htop",
+ "number": 2186,
+ "title": "following process inverts up/down navigation",
+ "state": "open",
+ "author": "pobrn",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "BenBE"
+  },
+  {
+   "name": "support request",
+   "by": "BenBE"
+  }
+ ],
+ "assignees": [],
+ "body": "# Info\n\nhtop version: 3.5.3-1-arch\n\n# Steps to reproduce\n\n1. select a process (tree / list view does not make a difference)\n2. press <kbd>shift</kbd>+<kbd>F</kbd> to follow it\n3. press up/down arrows\n4. observe that the direction in which the view moves is inverted compared to the state where no process is followed\n\n# Additional info\n\nI'm not sure if this is expected, but it's really throwing me off every time I run into this.\n\nA quick git bisect seems to show that it was caused by bbec22d7592ea6cf26dfd615be649855a4e0f22b (#1957) (but maybe not). In any case, the commit does not seem to mention anything related to the above observed behaviour, so not sure if this was intentional in the first place.",
+ "comments": [
+  {
+   "author": "fasterit",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "When `follow` is active, the up and down arrows pan the whole process list panel. So you don't move the selection bar any more (htop keeps it visible for you as you requested), you can just move the panel a bit to see more processes up or down from the focused one.\n\nSo that behavior is intended and seems correctly implemented to me, too.\n\nYou can disable `Sticky follow` in Setup -> Display options and the cursor keys will unfollow as they did in older versions of `htop`."
+  },
+  {
+   "author": "pobrn",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Thanks, I did not realize there was an option. But is there no way to keep the followed process and not change the navigation direction? So, e.g. pressing \"down\" should reveal more processes at the bottom of the list and remove ones at the top; if a process is selected, I think it should be possible navigate the same way, but keep the followed process in view.\n\nFor example, when searching, the first hit is generally at the bottom of the screen, and it is selected for follow; so now if I want to explore the child processes, I need to mentally reverse which buttons I press. It's a bit annoying to be honest, but maybe I haven't understood the idea behind this. And the mouse wheel also does not anything if a process is selected to be followed."
+  },
+  {
+   "author": "fasterit",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "No, there is no option for this. If it would be more than a personal itch, we can make one, of course.\nNot sure about how many people would want to have inverted panning. I know many touchpads allow to configure the direction preference. So ... it is a thing.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:23Z"
+}

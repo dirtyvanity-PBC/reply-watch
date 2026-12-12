@@ -1,0 +1,86 @@
+{
+ "url": "https://github.com/ingelibre/ingetrazo/issues/1867",
+ "repo": "ingelibre/ingetrazo",
+ "number": 1867,
+ "title": "Intersect Faces: split pieces can come out with inward normals, so the volume depends on the order",
+ "state": "open",
+ "author": "tuxiasumari",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "tuxiasumari"
+  },
+  {
+   "name": "area: tools",
+   "by": "tuxiasumari"
+  }
+ ],
+ "assignees": [],
+ "body": "Found in the engine drawing battery for 0.6.5 (Windows, 0.6.4.2 and the 0.6.5 candidate, both engines; same in both versions, so not a regression of #1768).\n\nAfter **Intersect Faces ▸ With Model** on two crossing boxes, 6–7 of the split faces keep their normal pointing inwards: the split pieces do not inherit the orientation of their mother face. The result can still count as a solid, but its volume changes with the order of the faces:\n\n- boxes of different heights: 10.5, 11.33 or 8.0 m³ (correct: 10.5);\n- boxes offset 0.5 m in Z: 10.42, 13.75 or 14.58 m³ (correct: 13.75).\n\nAlso seen: two boxes offset 1 m in X and 0.5 m in Y with coplanar caps never close into a solid (14–21 faces), and intersecting two **groups** leaves 6 edges at the root while the groups themselves are not split (plus 2 loose faces when one is turned 45°).\n\nExpected: each split piece keeps the orientation of the face it came from; the same faces and volume whatever the order.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/ingelibre/ingetrazo/pull/1877",
+   "title": "Intersect Faces: the pieces inside an overlap keep their wall's side (#1867)",
+   "state": "open",
+   "author": "Leeyuno0419",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "BastelBaus/ingetrazo",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "SteBuTOS/ingetrazo",
+   "pushed": "2026-12-10",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    "formats/stl.py",
+    "i18n/ar.json",
+    "i18n/bg.json",
+    "i18n/ca.json",
+    "i18n/de.json",
+    "i18n/el.json",
+    "i18n/en.json",
+    "i18n/es.json",
+    "i18n/eu.json",
+    "i18n/fr.json",
+    "i18n/id.json",
+    "i18n/it.json",
+    "i18n/ja.json",
+    "i18n/ko.json",
+    "i18n/lo.json",
+    "i18n/mk.json",
+    "i18n/pl.json",
+    "i18n/pt-BR.json",
+    "i18n/ro.json",
+    "i18n/ru.json",
+    "i18n/sr.json",
+    "i18n/th.json",
+    "i18n/tr.json",
+    "i18n/uk.json",
+    "i18n/vi.json",
+    "i18n/zh-CN.json",
+    "i18n/zh-TW.json",
+    "tests/test_stl_export_unit.py",
+    "views/main_window.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:24Z"
+}

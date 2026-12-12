@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/istio/istio/issues/63230",
+ "repo": "istio/istio",
+ "number": 63230,
+ "title": "Support parent-based trace ID ratio sampling for the OpenTelemetry tracing provider",
+ "state": "open",
+ "author": "chlunde",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "istio-policy-bot"
+  },
+  {
+   "name": "area/perf and scalability",
+   "by": "istio-policy-bot"
+  },
+  {
+   "name": "area/extensions and telemetry",
+   "by": "istio-policy-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the feature request**\n\nWe recently switched from zipkin and x-b3-* headers to OpenTelemetry, with w3c propagation headers. To our surprise, with the OpenTelemetry tracing provider, the sidecar's sampling decision comes from `x-request-id`. Not many of our apps forward that header, and even with OTEL instrumentation in place we dont get propagation of that header automatically.\n\nwith OTEL, Envoy encodes the decision in the UUID. The sampled flag in an incoming `traceparent` can turn sampling off, but never on. At any sampling rate below 100 %, a trace breaks at every hop where the application forwards `traceparent` but not `x-request-id`. The next sidecar generates a new request ID, makes a new random decision, and sends flag `00` downstream.\n\nWe ask for `ParentBased(root=TraceIdRatioBased(p))` from the OpenTelemetry SDK spec. The first proxy (usually the ingress gateway) samples by trace ID ratio. Every later proxy follows the sampled flag of its parent. Envoy has had both samplers since 1.35 (envoyproxy/envoy#37787), but `istio/proxy` does not build them and the mesh API does not expose them.\n\nThree changes are needed:\n\n1. **istio/proxy**: add two entries to the OpenTelemetry samplers block of `bazel/extension_config/extensions_build_config.bzl`:\n   ```\n   \"envoy.tracers.opentelemetry.samplers.parent_based\":         \"//source/extensions/tracers/opentelemetry/samplers/parent_based:config\",\n   \"envoy.tracers.opentelemetry.samplers.trace_id_ratio_based\": \"//source/extensions/tracers/opentelemetry/samplers/trace_id_ratio_based:config\",\n   ```\n   Without these, an `EnvoyFilter` that sets the sampler is rejected with `Sampler factory not found` (LDS NACK).\n\n2. **istio/api**: add a sampler to `OpenTelemetryTracingProvider.sampling` in `mesh/v1alpha1/config.proto`. Naming is open:\n   ```proto\n   oneof sampling {\n     DynatraceSampler dynatrace_sampler = 6;\n     TraceIdRatioBasedSampler trace_id_ratio_based_sampler = 9;\n   }\n\n   message TraceIdRatioBasedSampler {\n     // Percentage of new traces to sample, 0.0 to 100.0.\n     double sampling_percentage = 1;\n     // If true (default), requests with an incoming trace context follow the parent's sampled flag.\n     google.protobuf.BoolValue parent_based = 2;\n   }\n   ```\n\n3. **istio/istio** (`pilot/pkg/networking/core/tracing.go`):\n   - In `otelConfig()`, add a case that builds `TraceIdRatioBasedSamplerConfig` (`FractionalPercent` over `MILLION`). Unless `parent_based` is false, wrap it in `ParentBasedSamplerConfig`.\n   - In `configureTracingFromTelemetry()`, set `UseRequestIDForTraceSampling = spec.UseRequestIDForTraceSampling && !useCustomSampler`. This is needed and is described below.\n   - Validate the 0 to 100 range in `ValidateExtensionProviderTracingOpentelemetry`.\n\n   `configureTracingFromTelemetry()` already forces HCM random sampling to 100 % when a custom sampler is set, so every request reaches the sampler.\n\n**Why `use_request_id_for_trace_sampling` must be off with a custom sampler**\n\n`Driver::startSpan` in Envoy's OpenTelemetry tracer applies `applyTracingDecision`, which sets `sampled=false` when the HCM decision is not traced. A custom sampler cannot override that. With request-ID sampling on, `mutateTracingRequestHeader` returns `NotTraceable` for an `x-request-id` that is not a UUID, so such requests are never sampled, at any percentage. In our test, 0 of 400 requests were sampled with the sampler alone, and 7 of 400 (3 % expected) with request-ID sampling off. The existing Dynatrace sampler has the same problem today.\n\n**Tests**\n\nWith all three changes applied on current master, traces where apps forward only `traceparent` are complete at 3 %. Results are from 400 requests per variant through a 4-hop chain:\n\n| Config | App forwards | Complete | Partial |\n|---|---|---|---|\n| Current (no sampler, `randomSamplingPercentage: 3`) | `traceparent` | 0 | 6 |\n| Current | `traceparent,tracestate,x-request-id` | 12 | 0 |\n| Parent-based ratio 3 % | `traceparent` | 12 | 0 |\n| Parent-based ratio 3 % | `traceparent,tracestate,x-request-id` | 11 | 0 |\n| Ratio only (`parent_based: false`) | `traceparent` | 15 | 0 |\n| Parent-based, hop-b on the old config | `traceparent` | 0 | 9 |\n| Parent-based, Envoy 1.39.6 | `traceparent` | 16 | 0 |\n\nTwo limits:\n\n- Parent-based sampling follows a client's sampled flag: 200 of 200 requests with a client-supplied `traceparent` (flag `01`) were traced. Gateways should keep removing client trace headers. Ratio-only ignored the flag (7 of 200), but a client that chooses its trace ID can still reuse a sampled ID.\n- In a mixed-version mesh, a trace is cut at the first old sidecar it passes. That is no worse than today.\n\n<details>\n<summary>Test setup and more results</summary>\n\nWe applied the three changes on current master (istio/istio main, istio/api `d3422e9`, istio/proxy pinning Envoy `15e605f`). The new unit tests and all of `pilot/pkg/networking/core/...` and `pkg/config/validation/...` pass. We dumped the HCM tracing config that the patched istiod generates and ran it in upstream Envoy `dev-548f4fe`, 3 commits before the `istio/proxy` pin, with no tracing changes in between. The chain was client → hop-a → hop-b → hop-c. Each hop had an inbound and an outbound HCM like a sidecar, and each app forwarded only a chosen set of headers. Spans went over OTLP gRPC to an OpenTelemetry Collector. We ran 400 requests per variant at 3 %. A trace counts as complete when all four services exported spans under one trace ID.\n\nMore results:\n\n- The gateway's own outbound span works as the root. The client proxy had no incoming context, its ratio sampler decided, and all later proxies followed.\n- With the sampler, apps that forward only `x-request-id` no longer get the same decision on every hop, because each hop hashes its own new trace ID. They need to forward `traceparent`.\n- Envoy 1.39.6 gives the same results, so this needs no Envoy change.\n\nWe did not build `istio/proxy` itself or test in a real mesh. The lab copies only the tracing and request-ID parts of the generated HCM.\n\n</details>\n\n**Describe alternatives you've considered**\n\n- `EnvoyFilter` that sets the `parent_based` sampler: rejected, because the extension is not built into `istio/proxy`.\n- `useRequestIdForTraceSampling: false` in `Telemetry` without a sampler: traces stay connected, but the rate is lost. 383 of 400 requests were sampled at a 3 % setting.\n- Have gateways remove client trace headers, `randomSamplingPercentage: 100`, and the node-local Collector runs `probabilistic_sampler` at 3 %. Traces are complete, but every sidecar creates and exports a span for every request. In one mesh, aggregate sidecar CPU rose by about 27 %, and Collector CPU rose from near zero to about 40m per node.\n- Taking the ratio from `Telemetry.randomSamplingPercentage` instead of MeshConfig, through a switch such as `samplingMode: PARENT_BASED`. That would allow a per-workload ratio. With parent-based sampling only the root's ratio matters, so a MeshConfig field seems enough. We are open to either.\n\n**Affected product area (please put an X in all that apply)**\n\n[ ] Ambient\n[ ] Docs\n[ ] Dual Stack\n[ ] Installation\n[ ] Networking\n[X] Performance and Scalability\n[X] Extensions and Telemetry\n[ ] Security\n[ ] Test and Release\n[ ] User Experience\n[ ] Developer Infrastructure\n\n**Affected features (please put an X in all that apply)**\n\n[ ] Multi Cluster\n[ ] Virtual Machine\n[ ] Multi Control Plane\n\n**Additional context**\n\n- Related: istio/proxy#6514 (CEL sampler, open) and istio/istio#57321 (CEL sampler, closed as stale) use the same pattern for another sampler.\n- envoyproxy/envoy#48711 adds B3 propagation to the OpenTelemetry tracer. It is not in Envoy 1.39.",
+ "comments": [
+  {
+   "author": "chlunde",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Two alternatives are ready now, because I realized you can already configure the sample rate many places.\n\n**B (preferred):** `traceIdRatioBasedSampler: {parentBased}` with no percentage of its own. It applies the existing Telemetry `randomSamplingPercentage` by trace ID, so per-workload rates keep working and there is no new way to set the rate. The percentage applies where a trace starts: A at 10 % calling B at 20 % gives 10 %.\n- api: https://github.com/istio/api/compare/master...chlunde:istio-api:otel-trace-id-ratio-sampler-telemetry-rate\n- istio: https://github.com/istio/istio/compare/master...chlunde:istio:otel-trace-id-ratio-sampler-telemetry-rate\n\n**A:** `traceIdRatioBasedSampler: {samplingPercentage, parentBased}` on the provider; Telemetry `randomSamplingPercentage` is ignored, as for the Dynatrace sampler.\n- api: https://github.com/istio/api/compare/master...chlunde:istio-api:otel-trace-id-ratio-sampler\n- istio: https://github.com/istio/istio/compare/master...chlunde:istio:otel-trace-id-ratio-sampler\n\nBoth need the two Envoy samplers in istio-proxy (istio/proxy#7495) and are gated on 1.33 proxies. Both have unit and integration tests and were run in kind with sidecars (A also behind an ambient waypoint): with apps forwarding only `traceparent` at 10 %, 0 partial traces out of 500, against 45–47 with random sampling.\n\nI'm running some additional manual tests for approach B, with ambient, and will be ready tomorrow. @zirain what do you think, should I open PR for approach B?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/istio/proxy/pull/7495",
+   "title": "Build OpenTelemetry parent_based and trace_id_ratio_based samplers",
+   "state": "closed",
+   "author": "chlunde",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "880e7c8c4de5242e8b23d31cbfb064869ac1c3df",
+   "repo": "istio/proxy",
+   "by": "istio-testing",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "nebius/istio",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dodopizza/infra.k8s.istio-cce-sber",
+   "pushed": "2026-12-10",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:26Z"
+}

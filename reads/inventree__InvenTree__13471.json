@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/inventree/InvenTree/issues/13471",
+ "repo": "inventree/InvenTree",
+ "number": 13471,
+ "title": "[FR] Accept OAuth2 access tokens for `/media/` (the `/auth/` check)",
+ "state": "open",
+ "author": "mzachar",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mzachar"
+  },
+  {
+   "name": "triage:not-checked",
+   "by": "mzachar"
+  }
+ ],
+ "assignees": [],
+ "body": "### Please verify that this feature request has NOT been suggested before.\n\n- [x] I checked and didn't find a similar feature request\n\n### Problem statement\n\nAllow OAuth2 `Bearer <token>` on `/media/...` endpoint.\n\nA client that signs in through InvenTree's OAuth2 provider cannot fetch media files.\nEvery request to `/media/…` with`Authorization: Bearer <oauth2 access token>` is answered with 401\n\nBefore 1.7.0 the workaround was to mint an API token and use that for media. Which is no longer possible so it would be nice to have the `Bearer <token>` accepted at the `/media/...` endpoint as well - either with dedicated scope or just `g:read`.\n\n\n**Steps to reproduce**\n\n1. Enable the OAuth2 provider, register a public application (authorization code + PKCE).\n2. Obtain an access token with scope `g:read`.\n3. `GET /api/user/me/` with `Authorization: Bearer <token>` → 200.\n4. `GET /media/part_images/<any image>` with the same header → 401.\n\n\n### Suggested solution\n\nA valid OAuth2 access token is accepted for media files, the same way an API token is.\n\n### Describe alternatives you've considered\n\nI think if I modify the nginx config a bit I could point the  sub-request at `/api/user/me/` for bearer tokens that do not start with `inv-`, and at `/auth/` for everything else\n\ne.g.: something like this\n```nginx\nmap $http_authorization $media_auth_uri {\n    default            /auth/;\n    \"~*^Bearer inv-\"   /auth/;\n    \"~*^Bearer \"       /api/user/me/;\n}\n```\n\n### Examples of other systems\n\n_No response_\n\n### Do you want to develop this?\n\n- [ ] I want to develop this.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "qihang518887/InvenTree",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "icors2/InvenTree",
+   "pushed": "2026-12-09",
+   "commits": 55,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:25Z"
+}

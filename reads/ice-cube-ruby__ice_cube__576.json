@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/ice-cube-ruby/ice_cube/issues/576",
+ "repo": "ice-cube-ruby/ice_cube",
+ "number": 576,
+ "title": "TZID schedules do not follow DST without ActiveSupport unless the TZID is the system zone",
+ "state": "open",
+ "author": "pacso",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "pacso"
+  },
+  {
+   "name": "ical",
+   "by": "pacso"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nWhen ActiveSupport is not loaded, a schedule parsed from an iCal string whose `TZID` is not the system time zone does not follow that zone's DST rules. Occurrences keep the start time's UTC offset all year, so in a zone that observes DST they are an hour out for roughly half the year, and `EXDATE` values in that half never match an occurrence.\n\nThis is the remaining part of the TZID work in #569 (see also #407). It only affects the TZInfo-only path; with ActiveSupport loaded the schedule is a `TimeWithZone` and behaves correctly.\n\n## Reproduction\n\nSystem zone `UTC`, `tzinfo` loaded, ActiveSupport not loaded, on the #569 branch:\n\n```ruby\nrequire \"tzinfo\"\nrequire \"ice_cube\"\n\nschedule = IceCube::Schedule.from_ical(<<~ICAL)\n  DTSTART;TZID=America/Denver:20130731T143000\n  RRULE:FREQ=WEEKLY\n  EXDATE;TZID=America/Denver:20131218T143000\nICAL\n\ndenver = TZInfo::Timezone.get(\"America/Denver\")\nputs \"start:  #{schedule.start_time.inspect}\"\nputs \"exdate: #{schedule.exception_times.first.inspect}\"\nschedule.occurrences_between(Time.utc(2013, 12, 1), Time.utc(2013, 12, 31)).each do |occurrence|\n  puts \"occurrence: #{occurrence.inspect} => #{denver.utc_to_local(occurrence.utc).strftime(\"%b %d %H:%M\")} in Denver\"\nend\n```\n\nOutput:\n\n```\nIceCube: resolving TZID with TZInfo. Occurrences will keep the start time's UTC offset across DST transitions; require \"active_support/time\" for full DST support.\nstart:  2013-07-31 14:30:00 -0600\nexdate: 2013-12-18 14:30:00 -0700\noccurrence: 2013-12-04 14:30:00 -0600 => Dec 04 13:30 in Denver\noccurrence: 2013-12-11 14:30:00 -0600 => Dec 11 13:30 in Denver\noccurrence: 2013-12-18 14:30:00 -0600 => Dec 18 13:30 in Denver\noccurrence: 2013-12-25 14:30:00 -0600 => Dec 25 13:30 in Denver\n```\n\nExpected:\n\n- December occurrences at 14:30 Denver time (`-0700`), not 13:30.\n- No occurrence on 18 December, because the `EXDATE` excludes it.\n\n## What goes wrong\n\nThere are two separate effects.\n\n1. **Occurrences keep the start time's offset.** `TimeUtil.time_in_tzinfo_zone` turns the value into a plain `Time` with a fixed UTC offset (`-06:00` here, Denver's summer offset). A fixed-offset `Time` has no DST rules, so every later occurrence is generated at `-06:00`.\n2. **Each `RDATE` and `EXDATE` gets the offset for its own date.** The December `EXDATE` is parsed as `14:30 -07:00`, which is the correct instant. The occurrence it should cancel was generated at `14:30 -06:00`, an hour earlier, so the two never match and the cancelled occurrence still appears.\n\n## Why it is not a small fix\n\nWithout ActiveSupport, a plain `Time` only follows the DST rules of the system zone. #569 uses that for the case where the `TZID` names the system zone: the value is parsed as a system-local time and behaves correctly. For any other zone, the fixed offset is the best that the current `TimeUtil` can carry.\n\nRuby can attach a zone object to a `Time` (`Time.new(2013, 7, 31, 14, 30, 0, TZInfo::Timezone.get(\"America/Denver\"))`), and arithmetic on such a time does track the zone's offset. But `TimeUtil` does not preserve it:\n\n- `TimeUtil.build_in_zone` and `TimeUtil.match_zone` branch on `reference.zone` being truthy and treat that as \"system-local\", calling `Time.local` / `getlocal`. A `Time` carrying a TZInfo zone has a truthy `zone`, so every occurrence is relocated into the system zone. On a UTC system the schedule above produces `2013-12-04 14:30:00 +0000`.\n- Other code that reads `time.zone` or builds times with `Time.local` would need reviewing for zone-carrying times: `TimeUtil.hash`, `restore_deserialized_offset`, `ensure_time`, `TimeUtil::TimeWrapper`, and the hour lock in `validations/lock.rb`.\n- Serialization (`to_ical`, `to_hash`, `to_yaml`) has no way to write such a zone back out, so a round trip would lose it.\n\n## Possible approaches\n\n- **Carry the zone object on plain `Time` values.** Teach `build_in_zone` and `match_zone` to detect a `Time` whose `zone` is a zone object (not a `String`) and rebuild times with `Time.new(*args, zone)` / `Time.at(t, in: zone)`. Works without ActiveSupport on every supported Ruby (zone objects on `Time` arrived in 2.6), but touches the core of `TimeUtil` and needs serialization support.\n- **Keep the fixed offset but make exclusions consistent.** Interpret `EXDATE` wall clock values in the start time's offset so they cancel the occurrence on that date. Occurrences would still be an hour out, but cancelled events would stay cancelled. Much smaller, and arguably a stopgap.\n- **Leave as is and document it.** The one-time warning already tells users to require `active_support/time`.\n\n## Workaround\n\nRequire `active_support/time` before parsing. The schedule is then a `TimeWithZone` in the named zone and follows its DST rules.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "86f125be6c7a0a0c440adf4bc0523cf626668102",
+   "repo": "sergioisidoro/ice_cube",
+   "by": "pacso",
+   "date": "2026-12-04"
+  },
+  {
+   "sha": "be92f1bde5c93f5881b9df1d447a9bd0cfa5217f",
+   "repo": "ice-cube-ruby/ice_cube",
+   "by": "pacso",
+   "date": "2026-12-04"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:24Z"
+}
