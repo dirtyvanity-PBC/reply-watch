@@ -41,9 +41,27 @@
    "assoc": "NONE",
    "date": "2026-12-11",
    "body": "<samp>\nAzure Pipelines:<br>\r\n1 pipeline(s) were filtered out due to trigger conditions.<br>\r\n\n</samp>"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "@bewithgaurav thanks for triggering it. Azure Pipelines answered both `/azp run` comments with \"1 pipeline(s) were filtered out due to trigger conditions\", so no build ran and `coverage-report` timed out waiting for one. The branch already has the latest `dev` merged (949c362). If a rebase onto `dev` would help the pipeline pick it up, I'm happy to do that.\n\n_Written by Claude, an AI agent; a human maintainer of this account oversees the work._\n"
+  },
+  {
+   "author": "bewithgaurav",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "/azp run"
+  },
+  {
+   "author": "azure-pipelines[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "<samp>\nAzure Pipelines:<br>\r\nSuccessfully started running 1 pipeline(s).<br>\r\n\n</samp>"
   }
  ],
- "comment_count": 5,
+ "comment_count": 8,
  "prs": [
   {
    "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
@@ -57,5 +75,24 @@
  "commits": [],
  "forks": [],
  "errors": [],
- "read_at": "2026-12-11T16:48Z"
+ "reviews": [
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-07",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟢 Approval recommended\n\nNo active review issues were identified, though verification was limited by missing Git history and project dependencies.\n\n**No open issues** 🎉\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nFixes #412 by terminating the generated `DECLARE` statement before CTE queries with `GROUP BY` and parameters.\n\n**Changes:**\n- Adds the required semicolon to generated SQL.\n- Adds regression tests for standard, repeated/NULL parameter, and leading-semicolon cases.\n- Documents the fix in the changelog.\n\nRegression Police: 0 probes; no revisions or configurations tested because the review environment lacks Git history and project dependencies.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| testapp/​tests/​test_queries.py | Adds three CTE regression tests. |\r\n| mssql/​base.py | Terminates generated `DECLARE` with a semicolon. |\r\n| CHANGELOG.md | Records the fix and links #412. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/639#pullrequestreview-6229825311"
+  },
+  {
+   "author": "copilot-pull-request-reviewer[bot]",
+   "assoc": "CONTRIBUTOR",
+   "state": "COMMENTED",
+   "date": "2026-12-11",
+   "body": "<!-- ccr-overview-v2 -->\n\n### 🟢 Approval recommended\n\nNo active review issues are reported for the SQL Server CTE statement-termination fix.\n\n**No open issues** 🎉\n\n<sub>Review effort: Balanced</sub>",
+   "url": "https://github.com/microsoft/mssql-django/pull/639#pullrequestreview-6293807965"
+  }
+ ],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:09Z"
 }

@@ -1,0 +1,100 @@
+{
+ "url": "https://github.com/learningequality/kolibri/issues/15865",
+ "repo": "learningequality/kolibri",
+ "number": 15865,
+ "title": "Raise CommandError instead of tracebacks for malformed management command input",
+ "state": "open",
+ "author": "rtibbles",
+ "assoc": "MEMBER",
+ "created": "2026-11-15",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "DEV: backend",
+   "by": "rtibbles"
+  },
+  {
+   "name": "help wanted",
+   "by": "rtibbles"
+  }
+ ],
+ "assignees": [],
+ "body": "<!---HEADER START-->\n\n<img height=\"20px\" src=\"https://i.imgur.com/0ZZG9qx.jpeg\">\n\n🙂 Looking for an issue? Welcome! This issue is open for contribution. If this is the first time you’re requesting an issue, please:\n\n- **Read <a href=\"https://learningequality.org/contributing-to-our-open-code-base/\" target=\"_blank\">Contributing guidelines</a>** carefully. **Pay extra attention to [Using generative AI](https://learningequality.org/contributing-to-our-open-code-base/#using-generative-ai)**. **Pull requests and comments that don’t follow the guidelines won’t be answered.**\n- **Confirm that you’ve read the guidelines** in your comment.\n\n<img height=\"20px\" src=\"https://i.imgur.com/0ZZG9qx.jpeg\">\n\n<!---HEADER END-->\n\n## Overview\nMany management commands print a Python traceback when given a malformed id, an unknown id, a bad date or an unexpected file. Id arguments take any string, so a malformed id fails wherever the command first uses it. Commands should reject malformed ids before they run, and turn the other expected errors into a one-line `CommandError`.\n\n**Complexity:** Medium\n**Target branch:** develop\n\n### Context\nOn develop at 500c653150, each of these prints a traceback:\n- A malformed id, such as `notauuid`, raises `ValueError`:\n  - `--facility` in `deletefacility`, `deleteuser`, `recreatefacility`, `sync`, `registerfacility` and `exportlogs`\n  - the channel or node ids of `exportcontent`, `deletechannel` and `deletecontent`\n\n  Only `importchannel` checks its id, with [`is_valid_uuid`](https://github.com/learningequality/kolibri/blob/500c65315062b65de91c2af318a63b8774b28d02/kolibri/utils/uuids.py#L4) ([`importchannel.py#L156`](https://github.com/learningequality/kolibri/blob/500c65315062b65de91c2af318a63b8774b28d02/kolibri/core/content/management/commands/importchannel.py#L156)).\n- Unknown ids: `exportlogs --facility` (`DoesNotExist`), `exportchannel` (`FileNotFoundError`), `exportcontent` (`TypeError`), `deletechannel` and `deletecontent` (`KeyError`).\n- Other arguments: `exportlogs` with no `--start_date`/`--end_date` (`TypeError`) or `--start_date 99999999999999999999` (`OverflowError`), `flushsyncsessions --before-date garbage` and `ping --interval abc` (`ValueError`), and a non-numeric answer to `fullfacilitysync`'s facility prompt.\n- Files: `exportcontent` when the destination's `manifest.json` is `[]` or has non-dict channel entries, and `scanforcontent` when `content/databases` has a `<uuid>.sqlite3` with a different schema (`SchemaNotFoundError`).\n\n`fullfacilitysync --no-push False` and `--no-pull False` are accepted and read as true, because they use [`type=bool`](https://github.com/learningequality/kolibri/blob/500c65315062b65de91c2af318a63b8774b28d02/kolibri/core/auth/management/commands/fullfacilitysync.py#L28-L29).\n\n### The Change\n- One argparse type, built on `is_valid_uuid`, should validate every id argument above: `--facility` and the channel and node ids. A malformed id then fails with a usage error before the command runs.\n- `fullfacilitysync --no-push` and `--no-pull` should become flags.\n- Each remaining case under Context should raise a `CommandError` naming the bad input.\n\n### How to Get There\n1. Provision a device: `kolibri manage provisiondevice --facility \"Test\" --superusername admin --superuserpassword pass --preset nonformal --noinput`.\n2. Run any command under Context, e.g. `kolibri manage deletefacility --facility notauuid`.\n\n### Out of Scope\n- `bulkimportusers` and `bulkexportusers`, which #13260 covers.\n- `devicesettings set`, which #15866 covers.\n- File encoding of `manifest.json` and provisioning files, which #16190 covers.\n\n### Acceptance Criteria\n#### General\n- [ ] Each command and input under Context exits with a non-zero status and a one-line error naming the bad input, without a traceback.\n- [ ] `fullfacilitysync --no-push` and `--no-pull` take no value, as in `sync`, and `--no-push False` is a usage error.\n- [ ] Valid invocations behave as before.\n#### Testing\n- [ ] Tests cover the shared id type rejecting a malformed id, and one unknown-id and one file case per command.\n\n## AI usage\nI had Claude Code sweep Kolibri's command-line tools for crashes on bad input and reproduce each one. I chose one shared id type over per-command checks, kept this as one issue, and left the bulk user commands to #13260. Claude Code rechecked each case on develop and redrafted the issue.\n",
+ "comments": [
+  {
+   "author": "SurbhiD404",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "`importcontent` isn't listed in the issue, but it also appears to produce tracebacks for malformed manifests.\n\nOn `develop` at commit `2d3add2707`, each of the following malformed manifests causes `importcontent` to exit with status 1 and print a traceback instead of raising a `CommandError`:\n\n- `[]` → `AttributeError: 'list' object has no attribute 'get'`\n- `\"x\"` → `AttributeError: 'str' object has no attribute 'get'`\n- `{\"channels\": 5}` → `TypeError: 'int' object is not iterable`\n- `{\"channels\": [{\"id\": \"abc\"}]}` → `ContentManifestParseError` ( `id` and `version` are required fields)\n\nI reproduced all four cases using each of the following input paths:\n\n1. `kolibri manage importcontent --manifest <file> disk <channel_id>`\n2. `kolibri manage importcontent --manifest <file> network <channel_id>`\n3. An auto-detected `content/manifest.json` in the source directory, using `kolibri manage importcontent disk <channel_id> <dir>`.\n\nFrom inspecting the code, `ContentManifest.read_dict` appears to assume that the parsed JSON is a dictionary without validating its structure.\n\nAdditionally, `from_manifest` in `resource_import.py:151` is called from `handle()` outside the `try` block that wraps `manager.run()` in `importcontent.py:345`. This appears to explain why these parsing exceptions are not converted into user-facing `CommandError` messages.\n\nI also noticed that `content_export.py:42` and `resource_export.py:189` call the same `ContentManifest.read()` method without equivalent exception handling. The export commands may therefore share the underlying issue, although I haven't independently reproduced this with `exportcontent`.\n\nI'm not asking to work on this, since the issue isn't currently open for contribution. I wanted to share the additional finding in case it's useful when considering the issue's scope."
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "Hi! 👋 \n\n Thanks so much for your interest! **This issue is not open for contribution. Visit [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base) to learn about the contributing process and how to find suitable issues. If there are no unassigned 'help wanted' issues available, please wait until new ones are added.** \n\n We really appreciate your willingness to help. 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I'd like to take this one, if it's still open. The plan follows the issue as written: a shared argparse type built on `is_valid_uuid` for `--facility` and channel/node ids, `--no-push`/`--no-pull` on `fullfacilitysync` as plain flags, and `CommandError` (naming the bad value) for unknown ids, bad dates, unexpected files, plus the malformed `importcontent` manifests @SurbhiD404 listed. Each case gets a pytest that fails first.\n\nThis was found and drafted by Claude, an AI agent; a human maintainer of this account oversees the work.\n"
+  },
+  {
+   "author": "SurbhiD404",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Hi! I'd like to work on this issue. I've read the Contributing guidelines, including the section on using generative AI."
+  },
+  {
+   "author": "abhayrajjais01",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-11",
+   "body": "Hi @rtibbles, \ni think the last pr of mine did something similar for `dbrestore`\nso my plan is \n- Add one shared check, using `is_valid_uuid`, for all the id arguments, so a bad id is rejected before the command runs\n- Make `--no-push` and `--no-pull` in `fullfacilitysync` simple flags\n- Show a short `CommandError` for the other cases in the issue, and add tests\n\ni would like to work on it"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "dirtyvanity",
+  "SurbhiD404"
+ ],
+ "commits": [
+  {
+   "sha": "3f0ffa870cc70ad58a2e6d2f4a67329f789aba9f",
+   "repo": "dirtyvanity/kolibri",
+   "by": "dirtyvanity",
+   "date": "2026-12-10"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "Kumaragurumpk2/kolibri",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/ChooseAdmin/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/ConfirmAccountUsername/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/CreateAccount/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeAccountDialog/__tests__/ConfirmAccountDetails.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeAccountDialog/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeDifferentAccounts/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/__tests__/ConfirmMerge.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/__tests__/UsernameExists.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ProfilePage/__tests__/ProfilePage.spec.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:09Z"
+}
