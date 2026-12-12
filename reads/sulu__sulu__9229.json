@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/sulu/sulu/issues/9229",
+ "repo": "sulu/sulu",
+ "number": 9229,
+ "title": "Refresh URL button of a page_tree_route field posts to /admin/undefined",
+ "state": "open",
+ "author": "draconivis",
+ "assoc": "MEMBER",
+ "created": "2026-11-04",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "draconivis"
+  }
+ ],
+ "assignees": [],
+ "body": "| Q | A\n| --- | ---\n| Sulu Version | 2.6.27\n| PHP Version | 8.5.12\n| DB Version | MySQL 8.4\n| Browser Version | Chromium 156.0.8078.4\n\n# Actual Behavior\n\nThe \"Refresh URL\" button of a `page_tree_route` field sends `POST /admin/undefined` (404) and nothing changes.\n\n`page_tree_route` is registered in `RouteBundle/Resources/js/index.js` without `generationUrl`, and `PageTreeRoute` only passes these field type options on to the inner `ResourceLocator`, so `Requester.post(generationUrl, …)` gets `undefined`. The `route` type registered next to it sets `generationUrl`.\n\n# Expected Behavior\n\nThe URL is regenerated, like it is for `route` and `resource_locator` fields.\n\n# Steps to Reproduce\n\n1. Use `<property name=\"routePath\" type=\"page_tree_route\" mandatory=\"true\">` in an article template.\n2. Open an existing article and change the text of the slug input next to the page selection. The \"Refresh URL\" button becomes enabled.\n3. Click \"Refresh URL\".\n\n# Possible Solutions\n\nPass `generationUrl: resourceRouteRegistry.getUrl('list', 'routes', {action: 'generate'})` for `page_tree_route` as well, or disable the button when there is no `generationUrl`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/sulu/sulu/pull/9235",
+   "title": "Pass the route generation url to the page_tree_route field type",
+   "state": "open",
+   "author": "Amoifr",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:29Z"
+}

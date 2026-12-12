@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/streetcomplete/StreetComplete/issues/7359",
+ "repo": "streetcomplete/StreetComplete",
+ "number": 7359,
+ "title": "Allow specifying that card payment is only accepted above a minimum amount",
+ "state": "open",
+ "author": "esilja",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-03",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "westnordost"
+  }
+ ],
+ "assignees": [],
+ "body": "**Use case**\n\nAt least in Germany, I often see shops (e.g. bakeries) advertising that you can only pay by card above a certain minimum charge of 5€ or 10€. When I encounter this, I don't know how I should answer the \"Are credit or debit cards accepted here?\".\n\n**Proposed Solution**\n\nAllow specifying a minimum amount via the \"uh…\" menu. Tag it using [`payment:*:min_payment`](https://wiki.openstreetmap.org/wiki/Key:payment:*#Minimum_Payment).\n",
+ "comments": [
+  {
+   "author": "esilja",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "I'd be interested in implementing this in case it's wanted."
+  },
+  {
+   "author": "paulklie",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-03",
+   "body": "Would this normally be the same for both debit and credit cards?"
+  },
+  {
+   "author": "esilja",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "I think the only place I saw that cared about credit card vs debit card at all was local government offices (which accepted GiroCards? but no other cards. I found this article that describes what the government offices do in Berlin: https://stefan-ziller.eu/2023/vision-einheitliche-zahlungsmoeglichkeiten-in-allen-berliner-aemtern/). All others (as far as I could tell) always accept both credit cards and debit cards or no cards at all. Maybe someone else from Germany could comment on whether this is true according to their experience?\n\nAnd thus I think that the limit would usually be the same for both debit and credit cards."
+  },
+  {
+   "author": "westnordost",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "It used to be somewhat common, but it is becoming rarer. I am not sure if it is worth it to provide such an option to users. The tag is barely in use, too.\n\nIn any case, to the question, I'd say the correct answer would be \"yes\", it accepts payment via cards, generally. Although, I agree, *if* the information about the minimum payment is added, then right when asking about whether it accepts cards or not would be the right moment."
+  },
+  {
+   "author": "westnordost",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "On the other hand, if the current situation causes confusion, it'd make sense to allow the user to give a clarifying answer."
+  },
+  {
+   "author": "matkoniecz",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "> It used to be somewhat common, but it is becoming rarer.\n\nit went extinct in Poland, 10+ years ago it was very common"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TaskarCenterAtUW/GoInfoGame-Android",
+   "pushed": "2026-11-19",
+   "commits": 14,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:29Z"
+}

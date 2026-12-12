@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/sepinf-inc/IPED/issues/3069",
+ "repo": "sepinf-inc/IPED",
+ "number": 3069,
+ "title": "Incorrect interpretation of some EXIF timestamps",
+ "state": "open",
+ "author": "wladimirleite",
+ "assoc": "MEMBER",
+ "created": "2026-11-10",
+ "updated": "2026-11-15",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "wladimirleite"
+  }
+ ],
+ "assignees": [],
+ "body": "As discussed in https://github.com/sepinf-inc/IPED/issues/2934#issuecomment-6016220969:\n\nOne example, out of hundreds of misinterpreted dates found using a filter like `modToInternalTimeDiff: [10799 TO 10801]`.\nAll dates extracted by ExifTool matched.\n\n[sample-image.zip](https://github.com/user-attachments/files/33105199/sample-image.zip)\n\n<img width=\"500\" src=\"https://github.com/user-attachments/assets/f2dcdb51-6c7a-4205-8304-b6e0e29e0ca7\" />\n<img width=\"500\" src=\"https://github.com/user-attachments/assets/cfe0b514-13c3-43fb-819f-fbd635251ad9\" />\n\n<img width=\"500\" src=\"https://github.com/user-attachments/assets/21b2d7b4-b27f-4d7f-a0fd-35d56023bc13\" /> \n",
+ "comments": [
+  {
+   "author": "joaocarlos2002",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-12",
+   "body": "I could reproduce this, and it looks like it's not an EXIF parsing error: the dates stored by IPED depend on the time zone of the machine that processed the case.\n\n**Test:** I processed the sample image (`IMG_20240725_155757.jpg`, moto g23) twice on the same machine (UTC-3), changing only the JVM time zone (`JAVA_TOOL_OPTIONS=-Duser.timezone=UTC` for the second run). The EXIF has `DateTimeOriginal = 2024:07:25 15:57:59`, with no `OffsetTime*` tags.\n\n| Property | JVM in UTC | JVM in UTC-3 |\n|---|---|---|\n| `Exif IFD0:Date/Time` | 15:57:59 UTC | 18:57:59 UTC (+3 h) |\n| `common:dcterms:created` | 15:57:59 UTC | 21:57:59 UTC (+6 h) |\n| `common:dcterms:modified` | 15:57:59 UTC | 21:57:59 UTC (+6 h) |\n| `modToInternalTimeDiff` | 1 | 10801 |\n\nThe 10801 in the UTC-3 run falls exactly in the `[10799 TO 10801]` filter used to find these items, and the +3 h / +6 h pattern would also explain the \"exactly 3 or 6 hours\" cases mentioned in #2934.\n\n**Cause:** EXIF dates have no time zone, and `IndexItem.addMetadataKeyToDoc()` converts date-typed metadata with `DateUtil.tryToParseDate()`. For the formats without time zone (`yyyy:MM:dd HH:mm:ss`, `yyyy-MM-dd'T'HH:mm:ss`, ...), `DateUtil` creates the `SimpleDateFormat` with a `null` time zone, so the JVM default is used, and the result is stored as a UTC instant. As far as I can see IPED never sets the default time zone, so the same file produces different metadata on machines with different time zones. ExifTool doesn't convert anything, which is why its values match the file system time.\n\nThe script computing `modToInternalTimeDiff` (`RefineMetadataTask.js`) just compares those already shifted values, so fixing it alone wouldn't help.\n\n**Not verified:** the extra +3 h in `dcterms:created`/`dcterms:modified`. My guess is that Tika (2.4.0-p1) already returns that date shifted by the JVM zone and IPED applies it a second time, but I haven't confirmed that in Tika's code.\n\n**Possible fix:** treat dates without time zone as UTC in `DateUtil`. That changes how all such values are read, so it could affect other parsers and cases already processed. Is that the convention you want for time-zone-less dates, or is there a reason they follow the JVM default?"
+  },
+  {
+   "author": "wladimirleite",
+   "assoc": "MEMBER",
+   "date": "2026-11-15",
+   "body": "> I could reproduce this, and it looks like it's not an EXIF parsing error: the dates stored by IPED depend on the time zone of the machine that processed the case.\n\nHi @joaocarlos2002!\nOther parsers process timestamps correctly.\nAs far as I know, EXIF timestamps usually don't have timezone information, as you pointed out. What I meant by \"EXIF parser error\" is that the parser that extracts timestamps from images is not correct. \nSo I am not sure if I agree with the comment above.\nThere are a few ways to deal with timestamps without timezones, but the current implementation is clearly producing inconsistent dates.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:28Z"
+}

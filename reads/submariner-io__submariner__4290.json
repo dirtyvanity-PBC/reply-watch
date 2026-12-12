@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/submariner-io/submariner/issues/4290",
+ "repo": "submariner-io/submariner",
+ "number": 4290,
+ "title": "Option to limit the gateway's connections to selected clusters (hub and spoke)",
+ "state": "open",
+ "author": "jdaln",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jdaln"
+  }
+ ],
+ "assignees": [],
+ "body": "**What would you like to be added**:\n\nAn optional setting that restricts which remote clusters the local gateway connects to. For example, a field on the `Submariner` resource such as `connectivityPolicy` with `mode: mesh | selected` and a list of cluster IDs, or a label selector over the `Cluster` objects on the broker. The default `mesh` keeps today's behaviour.\n\nWith `selected`, the gateway installs cable connections only for endpoints of the selected clusters. Endpoints of other clusters are still synced to the local datastore, but no tunnel is attempted and the route agent does not route their CIDRs. `subctl show connections` reports them as not connected by policy instead of `connecting`, and health checks do not count them as failures.\n\nQuestions before we writing a possible PR:\n\n1. Should the setting live on the joining cluster (the `Submariner` resource, `subctl join` flag, Helm value) or centrally on the broker?\n2. How should Lighthouse treat services exported by unselected clusters: not imported locally, or imported but not answered?\n3. Are there interactions with Globalnet to take into account?\n\n\n**Why is this needed**:\n\nOur deployment has one central cluster with a public gateway address, joined by several single-node remote clusters at different sites, most of them behind NAT. Each site keeps its data. Only the central cluster talks to the remote clusters, and the remote clusters belong to separate organisations that must not reach each other.\n\nSubmariner connects every gateway to every other gateway in the clusterset. What we observed with the libreswan cable driver:\n\n- Between two remote clusters behind NAT, the connection never completes. Both gateways retry and log the failure continuously, and `subctl show connections` lists the other remote permanently as `connecting`, which hides real problems. Every additional remote cluster adds this noise on every existing one.\n- Between a remote cluster with a public address and a remote cluster behind NAT, the connection can come up. After one remote cluster was upgraded to 0.25.0, its gateway initiated IKEv2 to the NAT address of the other remote (still on 0.24.1), the connection became `connected` and the gateways' health checks passed through it. That is direct connectivity between two sites, which this deployment must not have.\n\nWe now keep the remote clusters apart outside Submariner: a host firewall that allows UDP 500, 4500 and 4490 only with the central gateway's LoadBalancer address, and NetworkPolicies on the remote workloads that admit only the central cluster's networks. The gateways still try to connect to every other remote, keep logging the failures, and report misleading connection states.\n\nRelated discussions: #3154 confirmed the full-mesh design and suggested smaller clustersets, which does not fit here: a cluster can belong to one clusterset only, and the central cluster must share a clusterset with every remote cluster. The enhancement proposal submariner-io/enhancements#4  on finer-grained connectivity was closed for lack of real-life use cases; this is one.\n\nEnvironment: Submariner 0.25.0 on the central cluster (RKE2, Kubernetes 1.35, Calico) and on one remote cluster, 0.24.1 on the other (both will move to 0.25.0 and more clusters will join); remote clusters are MicroK8s 1.33 with Calico VXLAN on Ubuntu 24.04; libreswan cable driver; the central gateway is exposed through a MetalLB LoadBalancer.",
+ "comments": [
+  {
+   "author": "jdaln",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "Hello @yboaron .\nWould you have any feedback on this please?"
+  },
+  {
+   "author": "yboaron",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Thanks for raising this @jdaln,  this requirement has come up several times in the past, but it wasn't implemented.\n\nFor context, you can check out similar proposals that were explored previously:\n\n* **[[Enhancement PR #72](https://github.com/submariner-io/enhancements/pull/72)](https://github.com/submariner-io/enhancements/pull/72)** – Proposed multiple cable drivers and fine-grained connectivity controls.\n* **[[Enhancement PR #4](https://github.com/submariner-io/enhancements/pull/4)](https://github.com/submariner-io/enhancements/pull/4)** – Proposed fine-grained connectivity and multiple drivers per cluster pair.\n\nBoth proposals were closed or stalled after community review due to unresolved design philosophy, policy complexity, and scope, alongside insufficient use-case justification at the time.\n\nI assume that implementing cluster-level connectivity policies would require changes across many Submariner components , careful handling of backward compatibility, and testing complexity.\n\nAs you noted, users who need to restrict direct connectivity inside the clusterset currently rely on solutions like multiple clustersets, or blocking traffic using network/firewall policies, service export filtering, or K8S NetworkPolicies.\n\ncc @tpantelis "
+  },
+  {
+   "author": "jdaln",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "@yboaron , understood.\n\nWould a simple logging change be welcome otherwise? We can live with the solutions outlined but it would probably be good to at least not have the logs filling up (old behaviour, I have not checked if it has changed since)"
+  },
+  {
+   "author": "yboaron",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-19",
+   "body": ">Would a simple logging change be welcome otherwise?\n\nYep, sounds good to me,  reducing log spam would improve the operational experience.\n\nmaybe we can go with simple approach controlled via a GW node annotation,\nGW agent could check for this annotation on the local node and suppress tunnel negotiation logs (e.g: stopping the repeated logging of \"Connecting\" status messages).\n\nWould this approach work for your use case?"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:29Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/stenolabs/stenoai/issues/600",
+ "repo": "stenolabs/stenoai",
+ "number": 600,
+ "title": "Whisper models: download verification, setup, progress and memory use",
+ "state": "open",
+ "author": "Optic00",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-11",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Optic00"
+  }
+ ],
+ "assignees": [],
+ "body": "Three related gaps on main:\n\n- **The main Whisper download is not pinned or verified.** `src/whisper_models.py:85` fetches `resolve/main/ggml-<name>.bin`, so the file can change upstream at any time and nothing checks a hash. #591 adds a commit pin and SHA-256 check for the Hebrew model only. The same should apply to every Whisper model.\n- **Whisper can be the selected engine with no Whisper model installed.** An installed Parakeet model currently makes the app appear ready even when Whisper is selected and no Whisper model is installed. Setup has no way to download a Whisper model, so a stricter readiness check (as in #492) sends the user to a screen that cannot fix the problem.\n- **A running Whisper download is not picked up again after leaving Settings.** Coming back shows no progress although the download continues.\n\nOne more point for after #591: with the language pinned to Hebrew, both the standard model and the Hebrew fine-tune stay loaded, about 3.7 GB instead of 1.9 GB.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:29Z"
+}

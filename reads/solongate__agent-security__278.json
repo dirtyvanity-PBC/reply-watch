@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/solongate/agent-security/issues/278",
+ "repo": "solongate/agent-security",
+ "number": 278,
+ "title": "sandbox (linux): RuntimeWrite directories get implicit execute rights via landlock RWDirs/RWFiles",
+ "state": "open",
+ "author": "codeyevsky",
+ "assoc": "MEMBER",
+ "created": "2026-11-02",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "codeyevsky"
+  },
+  {
+   "name": "help wanted",
+   "by": "codeyevsky"
+  }
+ ],
+ "assignees": [],
+ "body": "packages/sandbox/linux.go:94-173, workspaceRules and allowRules grant RuntimeWrite paths read/write access through landlock.RWDirs/RWFiles, both of which include execute permission bits in the underlying landlock ABI even though only read+write was intended. packages/sandbox/seatbelt.go:75-81 (the macOS equivalent) correctly withholds exec rights on RuntimeWrite paths, and seatbelt_test.go:237-239 asserts this. The Linux implementation has no equivalent restriction, so a RuntimeWrite directory on Linux is both writable and executable to the confined agent, letting it write a script or binary into a scratch directory and then execute it directly, something the sandbox model elsewhere assumes is not possible for write-only paths. Fix: use landlock access-right constants that exclude execute for RuntimeWrite paths, matching the seatbelt behavior, and add a Linux test mirroring seatbelt_test.go's coverage.",
+ "comments": [
+  {
+   "author": "sharmis-tp",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Granting implicit execute on writable directories is a privilege escalation vector — an attacker could write a binary and then run it. I'll separate the landlock access rights for RWDirs/RWFiles to only grant what's explicitly requested."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Ipsita-Mondal-30/agent-security",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    ".vscode/settings.json",
+    ".vscode/tasks.json",
+    "packages/crypto/cmd/sign-release/public/fonts/README.md",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.eot",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.svg",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.woff",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.woff2",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.eot",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.svg",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.woff",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.woff2",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-600.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.eot",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.svg",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.woff",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.woff2"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:28Z"
+}

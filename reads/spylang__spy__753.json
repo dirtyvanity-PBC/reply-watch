@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/spylang/spy/issues/753",
+ "repo": "spylang/spy",
+ "number": 753,
+ "title": "Document WIP/unsupported syntax",
+ "state": "open",
+ "author": "setop",
+ "assoc": "NONE",
+ "created": "2026-11-03",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "antocuni"
+  }
+ ],
+ "assignees": [],
+ "body": "```\nParseError: not implemented yet: IfExp\n  | /home/user/Documents/spylang/a.spy:2\n  |   a = 2 if 2 == 4 else 1\n  |       |________________| this is not supported\n```\n\n```\nParseError: not implemented yet: chained comparisons\n  | /home/user/Documents/spylang/a.spy:2\n  |   if 12 < t < 23:\n  |               ^^ this is not supported\n```\n\n```\nTraceback (most recent call last):\n  * a::main at /home/user/Documents/spylang/a.spy:10\n  |   b = True * 2\n  |       |______|\n\nTypeError: cannot do `bool` * `i32`\n  | /home/user/Documents/spylang/a.spy:10\n  |   b = True * 2\n  |       |__| this is `bool`\n\n  | /home/user/Documents/spylang/a.spy:10\n  |   b = True * 2\n  |              ^ this is `i32`\n\n  | /home/user/Documents/spylang/a.spy:10\n  |   b = True * 2\n  |       |______| operator::MUL called here\n```\n\n\nIs there a way to know which python syntax are supported or not ?",
+ "comments": [
+  {
+   "author": "antocuni",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "unfortunately not. We _could_ try to document them in the docs, but I fear the docs would become out of date very soon as thus would be more harmful than helpful.\nThe way we chose was to emit very clear error messages to guide the user.\nDo you think it's good enough or you think we should/could improve the error?\n"
+  },
+  {
+   "author": "setop",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Errors are great :)\nBut I'd like to prevent them.\nIf I write ten times the same pattern and then get ten errors, I prefer not to write it in the first place.\n\nFor chained comparison, I have been able to patch my code source using a bespoke tool similar to [ast-grep](https://ast-grep.github.io/), transforming `a < b < c` into `a < b and b < c`. But \"if expression\" are more complicated to automate.\n\nI agree it is cumbersome to align documentation and code. But maybe there is a roadmap somewhere with a task list of what is and what will be implemented. It is easier to maintain a todo list than a full documentation.\n\nI've tried to poke the source code, greping for 'not implemented yet', 'WIP(', 'not supported yet' and 'unsupported('. It gives some hints but is not a great DX.\n\nCheers\n"
+  },
+  {
+   "author": "antocuni",
+   "assoc": "MEMBER",
+   "date": "2026-11-18",
+   "body": "I agree it would be nice to have.\nI renamed the issue an marked it as `Help wanted`, in case anybody wants to try to tackle it."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:29Z"
+}

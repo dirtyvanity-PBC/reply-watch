@@ -1,0 +1,76 @@
+{
+ "url": "https://github.com/streetsidesoftware/cspell/issues/9535",
+ "repo": "streetsidesoftware/cspell",
+ "number": 9535,
+ "title": "[Bug]: repMap runs cspell out of memory on words with many matching letters",
+ "state": "open",
+ "author": "Jason3S",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-05",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Jason3S"
+  },
+  {
+   "name": "Needs Investigating",
+   "by": "Jason3S"
+  },
+  {
+   "name": "new issue",
+   "by": "Jason3S"
+  }
+ ],
+ "assignees": [],
+ "body": "### Kind of Issue\n\nCrash / Error\n\n### Tool or Library\n\ncspell, cspell-lib\n\n### Version\n\n10.4.0\n\n### Supporting Library\n\nOther (`cspell-dictionary`)\n\n### OS\n\nmacOS\n\n### OS Version\n\nDarwin 25.6.0, Node 26.9.0, 4 GB default heap limit\n\n### Description\n\nA word with many letters that match a dictionary's `repMap` crashes cspell. One such word in a file is enough. Out of memory ends the whole run. The `RangeError` ends the check of that file.\n\nThe cause is in [`applyEdits`](https://github.com/streetsidesoftware/cspell/blob/6bff882bca410a96c72b47a7904dbd9bbc0f0107/packages/cspell-dictionary/src/util/repMap.ts#L134-L166). It builds every replacement form of a word before any form is looked up, so the number of forms grows exponentially with the number of matches:\n\n```ts\n157:            for (const s of nSfx) {\n158:                sfx.push(pfx + s);\n159:            }\n```\n\n```ts\n163:    const results = new Set(letterEdits[0].suffixes);\n```\n\n### Steps to Reproduce\n\n1. Create `words.txt`:\n\n   ```text\n   blåbær\n   ```\n\n2. Create the `cspell.json` shown below.\n\n3. Create `sample.txt`, with 18 of the letter `a`:\n\n   ```text\n   aaaaaaaaaaaaaaaaaa\n   ```\n\n4. Run `cspell lint --no-cache sample.txt`.\n\n```text\nFATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\n```\n\nResults for a run of the letter `a`:\n\n| `repMap`                     | Letters | Result                                                     |\n| ---------------------------- | ------- | ---------------------------------------------------------- |\n| `[\"a\", \"æ\"]`, `[\"a\", \"å\"]`   | 12      | Passes in about 1 second                                   |\n| `[\"a\", \"æ\"]`, `[\"a\", \"å\"]`   | 14      | Passes in about 5 seconds                                  |\n| `[\"a\", \"æ\"]`, `[\"a\", \"å\"]`   | 16      | `Failed to process`: `RangeError: Set maximum size exceeded` |\n| `[\"a\", \"æ\"]`, `[\"a\", \"å\"]`   | 18      | Out of memory                                              |\n| `[\"aa\", \"å\"]`                | 30      | Passes in about 2 seconds                                  |\n| `[\"aa\", \"å\"]`                | 34      | Passes in about 11 seconds                                 |\n| `[\"aa\", \"å\"]`                | 38      | Out of memory                                              |\n| None                         | 38      | Passes in about 1 second                                   |\n\n### Expected Behavior\n\ncspell finishes the run, whatever the word and the `repMap`. A word that matches no form is reported as an unknown word.\n\n### Additional Information\n\nPublished dictionaries with a two-letter `repMap` already crash this way:\n\n- `@cspell/dict-da-dk`, with `[\"aa\", \"å\"]`, on 38 of the letter `a`.\n- `@cspell/dict-de-de`, with `[\"ss\", \"ß\"]`, on 38 of the letter `s`.\n\nA `repMap` with single letters crashes on much shorter input. [cspell-dicts#6017](https://github.com/streetsidesoftware/cspell-dicts/pull/6017) adds `nb-no-alt` and `nn-no-alt`, opt-in dictionaries whose `repMap` maps `a` to `æ` and `å`. With `nb-no-alt`, 16 of the letter `a` or `A` crash cspell, such as a run of `A` in base64 data.\n\n### cspell.json\n\n```jsonc\n{\n  \"dictionaryDefinitions\": [\n    {\n      \"name\": \"words\",\n      \"path\": \"./words.txt\",\n      \"repMap\": [[\"a\", \"æ\"], [\"a\", \"å\"]]\n    }\n  ],\n  \"dictionaries\": [\"words\"]\n}\n```\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct\n",
+ "comments": [
+  {
+   "author": "G26karthik",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "@Jason3S I can take this if you are not already on it. My plan is to generate the forms lazily and drop prefixes the dictionary cannot match, so a word with no match finishes quickly. Does that fit what you had in mind?"
+  },
+  {
+   "author": "peremunoz",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "Hi @G26karthik @Jason3S, sorry for the overlap! I had already started working on this before your comment was posted and just opened #9543.\n\nSince `createRepMapper` / `remapWord(word): string[]` is part of the `SpellingDictionary` interface and runs independently of the trie, #9543 bounds the suffix expansion directly in `applyEdits` (`defaultMaxSubWordEdits = 256`) so any word with up to 8 binary (or 5 ternary) `repMap` matches still produces the exact same forms, while pathological runs like `'a'.repeat(18)` or `'s'.repeat(38)` stay bounded in memory and time. \nHappy to adjust the approach if @Jason3S prefers wiring prefix pruning into the trie lookup as well! :)"
+  },
+  {
+   "author": "G26karthik",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-05",
+   "body": "No problem, thanks for the heads-up @peremunoz. I'll leave this to #9543."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/streetsidesoftware/cspell/pull/9543",
+   "title": "fix: Avoid running out of memory on words with many repMap matches",
+   "state": "closed",
+   "author": "peremunoz",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/streetsidesoftware/cspell/pull/9559",
+   "title": "chore: Prepare Release v10.5.0 (auto-deploy)",
+   "state": "closed",
+   "author": "github-actions[bot]",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "G26karthik",
+  "peremunoz"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:29Z"
+}

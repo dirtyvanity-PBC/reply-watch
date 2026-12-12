@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/rauc/rauc/issues/2063",
+ "repo": "rauc/rauc",
+ "number": 2063,
+ "title": "Include pre-install handler output in error messages",
+ "state": "open",
+ "author": "Feilner",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Feilner"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nI'm using the pre-install handler to detect and prevent downgrades in certain situations.\n\nWhen the pre-install handler rejects an installation, RAUC currently reports only the handler's exit status, for example:\n`Error: Pre-install handler error: Child process exited with code 1`\n\nThis makes it difficult to determine why the handler rejected the installation, even if the handler writes a descriptive error message to stderr.\n\n**Describe the solution you'd like**\nI would like RAUC to include the last line written by the pre-install handler to stderr in the reported error message, similar to the behavior of other hooks. e.g\n`Error: Install-check hook failed: <last stderr line from hook>: Child process exited with code 1`\n\nThis would allow handlers to provide a meaningful reason for rejecting an installation while still preserving the original process error.\n\n**Describe alternatives you've considered**\n\nAs a workaround, I currently patch RAUC to remember the last output line from the handler and prepend it to the subprocess error if the handler exits unsuccessfully:\n\n```\nIndex: rauc-1.15.2/src/install.c\n===================================================================\n--- rauc-1.15.2.orig/src/install.c\n+++ rauc-1.15.2/src/install.c\n@@ -827,6 +827,7 @@ static gboolean launch_and_wait_handler(\n        GInputStream *instream = NULL;\n        g_autoptr(GDataInputStream) datainstream = NULL;\n        gchar *outline;\n+       g_autofree gchar *last_output = NULL;\n\n        g_return_val_if_fail(args, FALSE);\n        g_return_val_if_fail(handler_name, FALSE);\n@@ -861,16 +862,24 @@ static gboolean launch_and_wait_handler(\n                        continue;\n\n                handler_message = parse_handler_output(outline);\n-               if (handler_message != NULL)\n+\n+               g_free(last_output);\n+               last_output = g_strdup(handler_message ?: outline);\n+\n+               if (handler_message != NULL) {\n                        install_args_update(args, \"%s\", handler_message);\n+               }\n\n                g_free(outline);\n        } while (outline);\n\n        res = g_subprocess_wait_check(handleproc, NULL, &ierror);\n        if (!res) {\n-               g_propagate_error(error, ierror);\n-               goto out;\n+               if (last_output) {\n+                       g_propagate_prefixed_error(error, ierror, \"%s: \", last_output);\n+               } else {\n+                       g_propagate_error(error, ierror);\n+               }\n        }\n\n        res = TRUE;\n```\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:25Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/redhat-developer/yaml-language-server/issues/1375",
+ "repo": "redhat-developer/yaml-language-server",
+ "number": 1375,
+ "title": "Apply a schema association only where a marker file exists, such as `dbt_project.yml`",
+ "state": "open",
+ "author": "dobsontom",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "datho7561"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your enhancement related to a problem? Please describe.\n\ndbt projects keep their YAML under `models/`, `seeds/`, and so on beside a `dbt_project.yml`. Those names are too generic to claim everywhere, so most of SchemaStore's dbt entries only match under a directory with `dbt` in its name (SchemaStore/schemastore#3948, SchemaStore/schemastore#3977). A project in a folder without it, such as dbt Labs' own [`jaffle-shop`](https://github.com/dbt-labs/jaffle-shop), gets no schema for its model YAML.\n\nA pattern in `yaml.schemas` can't close the gap either. `FilePatternAssociation` drops a leading `/` and puts `**/` before every pattern, so `models/**/*.yml` and `/models/**/*.yml` both match any `models` folder.\n\n### Describe the solution you would like\n\nAn association that only applies under a directory holding a given file, with its patterns relative to that directory. For example:\n\n```json\n\"yaml.schemas\": {\n  \"https://raw.githubusercontent.com/dbt-labs/dbt-jsonschema/main/schemas/latest_fusion/dbt_yml_files-latest-fusion.json\": {\n    \"marker\": \"dbt_project.yml\",\n    \"fileMatch\": [\"models/**/*.yml\", \"seeds/**/*.yml\"]\n  }\n}\n```\n\n### Describe alternatives you have considered\n\n- A `dbt` directory name in the catalogue's patterns, which misses projects that don't follow the convention.\n- A `# yaml-language-server: $schema=` modeline, which means editing every YAML file in every project.\n- An editor plugin that adds the project's full path to `yaml.schemas` when it finds the marker, which [dbt-ft.nvim](https://github.com/dobsontom/dbt-ft.nvim) does for Neovim as of v1.1.0. It works, but every editor needs its own plugin.\n\n### Additional context\n\nSchemaStore/schemastore#3965 asks for the same in the catalogue, and a catalogue field would only work once language servers read it.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:25Z"
+}

@@ -1,0 +1,109 @@
+{
+ "url": "https://github.com/semantica-agi/semantica/issues/2201",
+ "repo": "semantica-agi/semantica",
+ "number": 2201,
+ "title": "[FEATURE] Erasure receipt reports `complete` while derived data is still stored",
+ "state": "open",
+ "author": "sakshi04-ui",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-04",
+ "updated": "2026-11-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "sakshi04-ui"
+  },
+  {
+   "name": "needs-discuss",
+   "by": "sakshi04-ui"
+  },
+  {
+   "name": "deep-work",
+   "by": "sakshi04-ui"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem Statement\n\n`ErasureCoordinator` (`semantica/context/erasure.py`) erases an entity from three stores: the `ContextGraph`, `AgentMemory` and a vector store. Its module docstring says the property that matters is honest partial reporting, and that \"a bare `True` is a compliance liability\".\n\nSemantica also derives data from what it ingests, and the coordinator cannot reach any of it. So the receipt can report `complete: True` while content derived from the erased subject is still stored:\n\n| Derived data | Where it lives | Reachable by `ErasureCoordinator` |\n|---|---|---|\n| Facts written back by the reasoner | `AssertAction(write_back=True)` → `_write_fact_to_graph` (`reasoning/reasoner.py:149`), into a `KnowledgeGraph` or a custom fact target | No. The coordinator takes only `graph`, `memory` and `vector_store`, and write-back cannot target a `ContextGraph` (see repro, case 1). |\n| Facts derived in a `TruthMaintenanceSession` | `reasoning/truth_maintenance.py` | No |\n| GraphRAG community reports | `CommunitySummarizer`, cached on disk under a hash key (`kg/community_summarizer.py:597`). `invalidate()` takes only that key, so the reports that mention an entity cannot be found by entity. | No |\n| Extraction results | `ExtractionCache`, optionally persisted to SQLite (`semantic_extract/cache.py`), keyed by a SHA-256 of the input text | No |\n\nThe graph leg itself is fine. `purge_node` cascades to every incident edge by default and leaves a tombstone. The gap is everything Semantica derived from that node.\n\n### Reproduction\n\nChecked on `main`\n\n```python\nfrom semantica.context import ContextGraph\nfrom semantica.context.erasure import ErasureCoordinator\nfrom semantica.kg.knowledge_graph import KnowledgeGraph\nfrom semantica.reasoning.reasoner import _write_fact_to_graph\n\n# 1. Write-back cannot target the graph that erasure works on\ntry:\n    _write_fact_to_graph(ContextGraph(), \"HighChurnRisk(region_east)\")\nexcept ValueError as e:\n    print(e)  # ... does not expose a supported write-back API ...\n\n# 2. Inferred facts live in another store, and the receipt still says complete\ncg = ContextGraph()\ncg.add_node(\"customer-4471\", \"Customer\", content=\"Jane churned\")\ncg.add_node(\"region_east\", \"Region\", content=\"East\")\ncg.add_edge(\"customer-4471\", \"region_east\", \"located_in\")\n\nkg = KnowledgeGraph()  # what AssertAction(write_back=True) writes into\n_write_fact_to_graph(kg, \"AtRisk(customer-4471)\")\n_write_fact_to_graph(kg, \"HighChurnRisk(region_east)\")\n\nreceipt = ErasureCoordinator(graph=cg).erase_entity(\"customer-4471\", reason=\"Art. 17 #882\")\nprint(receipt.complete)  # True\nprint(kg.entities)       # both facts still there, one naming the erased id\n```\n\nThe second fact matters more than the first. `HighChurnRisk(region_east)` doesn't contain the erased id, so a search for the id would never find it. Yet it exists only because of the erased customer's data.\n\n## Proposed Solution\n\nThis issue asks for step 1 only. Steps 2–4 show where it leads, and each would be its own issue once step 1 is agreed. Every step is opt-in.\n\n1. **Report residue (read-only). This is the ask.** Accept the optional derived stores on `ErasureCoordinator` and add a `residue` section to `ErasureReceipt`, describing what each store still holds about the erased entity. Delete nothing. `complete` turns False when residue is found, so the receipt stops overstating what it reached.\n   - **Write-back targets:** facts that name the erased id.\n   - **TMS session:** facts that would lose their only support if the entity's supports were withdrawn. This is computed on a copy of the session, so the live session is unchanged.\n   - **Community reports and extraction cache:** these cannot be searched by entity today, so they report `unsearchable` rather than `clean`, in the same spirit as the vector leg's `unsupported`.\n2. **Lineage-aware cascade for inferred facts.** Withdraw the erased entity's `FactSupport` entries from a `TruthMaintenanceSession`. The session already removes exactly the facts left with no other support and keeps those with independent support. A run on `main`: with two customers supporting `HighChurnRisk(region_west)`, withdrawing one customer's supports keeps the fact, and `HighChurnRisk(region_east)` is removed with its only source. The receipt lists removed and retained facts separately. For write-back targets there is no record of premises today (`AssertAction.execute` writes only the concrete fact), so this step either records the derivation at write time or limits itself to TMS sessions and says so.\n3. **Invalidate derived summaries and caches.** Keep an entity → cache-key index for community reports and extraction results, so erasure can invalidate or regenerate them. Relates to #2199 (community report cache invalidation).\n4. **Provenance: an open question, not a proposal.** Provenance rows can hold the erased subject's data, and the provenance store is an append-only hash chain, so removing a row breaks verification. Should erasure reach provenance at all? If yes, possible directions are tombstoning the payload while keeping the hash, or per-subject keys with crypto-shredding. If no, the docs should say so. This interacts with #2156, so it is your call rather than something to build here.\n\n## Alternatives Considered\n\n- **Docs only.** State in `erasure.py` and the guides that derived data is out of scope. This is cheap but leaves `complete: True` overstating what was reached, which is what the module was written to avoid.\n- **Erase everything that mentions the id.** This misses derived facts that don't contain the id (`HighChurnRisk(region_east)` above). It also over-deletes facts that have independent support.\n\n## Use Cases\n\n1. A GDPR Art. 17 request where the operator needs the receipt to reflect derived data, not just the source node.\n2. A GraphRAG deployment where a community summary keeps quoting an erased person.\n3. Auditing a long-lived graph: \"what did we infer from this subject's data?\"\n\n## Impact Assessment\n\n- **Who would benefit?** Anyone using `ErasureCoordinator`, reasoning write-back or GraphRAG summaries on personal data\n- **Priority**: Medium\n- **Breaking Changes**: No. New stores are optional constructor arguments. Behaviour with the current three arguments is unchanged, apart from the new `residue` field.\n- **Dependencies**: None (stdlib only). Related: #957 (`purge_node` scope), #1374–#1378 (erasure fixes), #2199, #2156 (provenance integrity, relevant to step 4)\n\n## Implementation Ideas\n\nStep 1 only. The new arguments are inspected, never modified.\n\n```python\ncoordinator = ErasureCoordinator(\n    graph=graph,\n    memory=memory,\n    vector_store=vectors,\n    derived_stores={\n        \"knowledge_graph\": kg,\n        \"tms\": session,\n        \"community_reports\": community_summarizer,\n        \"extraction_cache\": cache,\n    },\n)\nreceipt = coordinator.erase_entity(\"customer-4471\", reason=\"Art. 17 #882\")\nreceipt.complete  # False\nreceipt.residue\n# {\"knowledge_graph\":   {\"status\": \"residue\", \"mentions\": [\"AtRisk(customer-4471)\"]},\n#  \"tms\":               {\"status\": \"residue\", \"depends_only_on_erased\": [\"HighChurnRisk(region_east)\"]},\n#  \"community_reports\": {\"status\": \"unsearchable\"},\n#  \"extraction_cache\":  {\"status\": \"unsearchable\"}}\n```\n\n## Additional Context\n\nOut of scope here: request intake, approval workflows, legal holds and retention schedules. Those belong in tooling built on top of the coordinator.\n\nSince this is a feature, I'd like to agree the direction here before opening anything. If step 1 sounds right, I'm happy to take it, starting with tests that reproduce the case above. If you'd rather treat derived data as out of scope, a docs note in `erasure.py` and the erasure guide would at least stop the receipt from overstating what it reached.\n\n## Contribution\n\n- [x] I'm willing to help implement this feature\n- [x] I can help with documentation\n- [x] I can help with testing\n",
+ "comments": [
+  {
+   "author": "charan-rathore",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-04",
+   "body": "I am withdrawing my assignment request because the original report already offers to implement the scoped first step. I missed that ownership detail when checking the unassigned issue. I have not started implementation and will leave the work with the original contributor to avoid duplication."
+  },
+  {
+   "author": "sakshi04-ui",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-04",
+   "body": "Thanks @charan-rathore, the scope you describe matches what I had in mind. I opened this issue and said in it that I'd like to take step 1, and I'm ready to start on it, so I'd like to keep this one myself.\n\n@KaifAhmad1 could you assign step 1 to me once you're happy with the direction? I'll wait for your go-ahead before opening a PR. "
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Silow9/semantica",
+   "pushed": "2026-12-12",
+   "commits": 29,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "mssnzxm/semantica",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JKZhang/semantica",
+   "pushed": "2026-12-11",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "docs/decision-models.md",
+    "docs/docs.json",
+    "docs/graph_stores/dialects.md",
+    "docs/graph_stores/nebula.md",
+    "docs/reference/graph_store.md",
+    "pyproject.toml",
+    "semantica/cli.py",
+    "semantica/context/__init__.py",
+    "semantica/context/agent_context.py",
+    "semantica/context/causal_analyzer.py",
+    "semantica/context/context_retriever.py",
+    "semantica/context/decision_methods.py",
+    "semantica/context/decision_model_client.py",
+    "semantica/context/decision_query.py",
+    "semantica/context/decision_recorder.py",
+    "semantica/context/policy_engine.py",
+    "semantica/core/config_manager.py",
+    "semantica/graph_store/__init__.py",
+    "semantica/graph_store/config.py",
+    "semantica/graph_store/dialect.py",
+    "semantica/graph_store/graph_store.py",
+    "semantica/graph_store/methods.py",
+    "semantica/graph_store/mutation_plan.py",
+    "semantica/graph_store/nebula_mutations.py",
+    "semantica/graph_store/nebula_store.py",
+    "semantica/graph_store/neo4j_store.py",
+    "semantica/graph_store/operations.py",
+    "semantica/graph_store/portable_query.py",
+    "semantica/graph_store/publication.py",
+    "semantica/kg/graph_builder.py",
+    "tests/context/test_decision_model_client.py",
+    "tests/graph_store/test_graph_dialects.py",
+    "tests/graph_store/test_nebula_store.py",
+    "tests/test_cli_commands.py",
+    "uv.lock"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:27Z"
+}

@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/release-drafter/release-drafter/issues/1896",
+ "repo": "release-drafter/release-drafter",
+ "number": 1896,
+ "title": "Stacked pull requests merged as a stack: only the bottom PR is reliably listed",
+ "state": "open",
+ "author": "okbear",
+ "assoc": "NONE",
+ "created": "2026-11-11",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "type: feature",
+   "by": "cchanche"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nWhen a GitHub stacked pull request stack (A → B → C, only A targets `main`) is merged in one operation with the merge-commit method, only A is reliably listed in the release notes. B and C either disappear or are listed only by accident, depending on `commitish` and on how many other pull requests were updated recently.\n\n## Environment\n\n- release-drafter v7.10.0 (GitHub Action)\n- Stack merged with \"Create a merge commit\"\n\n## What GitHub records for such a merge\n\n- A single merge commit is created on `main` for the whole stack. A, B and C all report that same commit as their `mergeCommit`.\n- B and C keep their original base (the branch of the PR below), and are marked as merged.\n- For every commit the stack brought into `main`, `associatedPullRequests` (and REST `GET /commits/{sha}/pulls`) returns only A. This includes the commits authored in B and C, and the merge commit itself, whose headline is \"Merge pull request #C\".\n\nThis is permanent, not an indexing lag.\n\nFor comparison, stacked branches merged one by one into their parent branch each get their own merge commit, and `associatedPullRequests` returns each PR. Those are listed correctly.\n\n## What release-drafter does\n\nThe main comparison query finds only A. B and C are picked up only by the recovery query added in #1604, which was designed for the `associatedPullRequests` lag:\n\n- With `commitish: main`, B and C are recovered right after the merge.\n- The recovery looks at the 5 most recently updated merged PRs. Since the draft is recomputed on every run, B and C drop out of the draft once enough other PRs are merged or updated before the release. A stack with more than 5 upper layers never fits.\n- With `commitish: refs/tags/vX`, the recovery is skipped, so B and C are always missing. We hit this when regenerating the body at tag push with `dry-run: true`.\n\n## Expected\n\nAll merged PRs of the stack are listed under the categories matching their labels, and their labels are counted by the version resolver.\n\n## Possible approach\n\n`PullRequest.stack` is available in both the GraphQL and REST APIs. For each PR found by the comparison query, `stack.entries` returns every PR of the same stack. Adding the entries that are merged and whose `mergeCommit` is within the comparison range would cover this case without a lookback window:\n\n```graphql\npullRequest(number: N) {\n  stack {\n    entries(first: 100) {\n      nodes { position pullRequest { number merged mergeCommit { oid } } }\n    }\n  }\n}\n```\n\n## Notes\n\n- `POST /repos/{owner}/{repo}/releases/generate-notes` for the same tag range lists A, B and C.\n- Searching PRs by the merge commit SHA (`is:pr is:merged <sha>`) also returns A, B and C.\n- Only the merge-commit method was observed. Squash and rebase merges of a stack were not tested.\n- Another repository hit the same problem and replaced drafting with a custom script: https://github.com/craftsamo/turborepo-starter/pull/62\n",
+ "comments": [
+  {
+   "author": "cchanche",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-12",
+   "body": "Thank you for this @okbear ! This is not trivial to implement, but repo is open to contributions"
+  },
+  {
+   "author": "okbear",
+   "assoc": "NONE",
+   "date": "2026-11-14",
+   "body": "Thanks! I'll look into whether I can contribute this."
+  },
+  {
+   "author": "corbalsoftware",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Thanks for comparing this with GitHub’s generated notes. Since that comparison includes the whole stack, is the remaining problem for your releases the version bump from labels on the upper PRs? Or do you also have to correct the draft by hand before publishing?"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rmd-actions/release-drafter",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "geoadmin/action-release-drafter",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:26Z"
+}

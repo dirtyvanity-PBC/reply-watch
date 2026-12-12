@@ -1,0 +1,200 @@
+{
+ "url": "https://github.com/shinyquagsire23/OpenJKDF2/issues/527",
+ "repo": "shinyquagsire23/OpenJKDF2",
+ "number": 527,
+ "title": "RenderDroid rasterizer & other missing parts",
+ "state": "open",
+ "author": "AndywinXp",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "shinyquagsire23"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi folks! This is not an issue per se, but I saw on the progress tracker that there are parts missing from RenderDroid. \n\nI'm a ScummVM developer and I happen to be working on a personal 1:1 reimplementation fork of the GrimE engine, which currently targets Grim Fandango (demo&retail). Just like this project, I'm following Grim Remastered symbols as a main guide, but I disassembled and labeled the entirety of the demo and '98 retail version executables on IDA. This of course includes the std library and RenderDroid. I'm currently working towards Escape From Monkey Island, but Grim Fandango is 100% complete and accurate.\n\nSince I won't be merging this on ScummVM's main tree for a variety of reasons, I'd like to put this here for anyone who might find this useful, no strings attached!\nhttps://github.com/AndywinXp/scummvm/tree/grime-engine/engines/grim/renderdroid\n\nHave a great day!\n\nP.S.: Upon request I can share the .i64 IDA 9.0 files, if you'd like. Let me know!",
+ "comments": [
+  {
+   "author": "shinyquagsire23",
+   "assoc": "OWNER",
+   "date": "2026-12-05",
+   "body": "ooh, yeah the software rasterizer as it is is definitely only partial so I might pull this in instead, thx"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "CodaLilitari/OpenJKDF2-MotS-Fixes",
+   "pushed": "2026-12-12",
+   "commits": 112,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "tristamus/OpenJKDF2",
+   "pushed": "2026-12-12",
+   "commits": 195,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "LadyEebs/OpenJKDF2-Experimental",
+   "pushed": "2026-12-09",
+   "commits": 50,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "matthew-kerle/OpenJKDF2",
+   "pushed": "2026-12-07",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ubuntu.yml",
+    "CMakeLists.txt",
+    "README.md",
+    "cmake_modules/config_platform_deps.cmake",
+    "docs/droidworks-hd-menus.md",
+    "docs/droidworks-hd-movies.md",
+    "docs/droidworks-hd-textures.md",
+    "docs/droidworks-hd-ui.md",
+    "src/Dw/dwAnim.cpp",
+    "src/Dw/dwCursor.cpp",
+    "src/Dw/dwDisplay.cpp",
+    "src/Dw/dwDisplay.h",
+    "src/Dw/dwDroidView.cpp",
+    "src/Dw/dwFont.c",
+    "src/Dw/dwFont.h",
+    "src/Dw/dwGui3DView.cpp",
+    "src/Dw/dwGui3DView.h",
+    "src/Dw/dwGuiButton.cpp",
+    "src/Dw/dwGuiInGame.cpp",
+    "src/Dw/dwGuiInvBar.cpp",
+    "src/Dw/dwGuiMission.cpp",
+    "src/Dw/dwGuiQuickView.cpp",
+    "src/Dw/dwGuiScreen.cpp",
+    "src/Dw/dwGuiScreen.h",
+    "src/Dw/dwGuiStatsPart.cpp",
+    "src/Dw/dwGuiStatus.cpp",
+    "src/Dw/dwGuiTextMisc.cpp",
+    "src/Dw/dwGuiViewBox.cpp",
+    "src/Dw/dwGuiWidgetBar.cpp",
+    "src/Dw/dwGuiWidgets.cpp",
+    "src/Dw/dwHdMenu.cpp",
+    "src/Dw/dwHdMenu.h",
+    "src/Dw/dwHdUi.cpp",
+    "src/Dw/dwHdUi.h",
+    "src/Dw/dwHdVideo.cpp",
+    "src/Dw/dwHdVideo.h",
+    "src/Dw/dwHdVideo.mm",
+    "src/Dw/dwHelp.cpp",
+    "src/Dw/dwImage.cpp",
+    "src/Dw/dwMain.cpp",
+    "src/Dw/dwMovie.cpp",
+    "src/Dw/dwMovie.h",
+    "src/Dw/dwRef.cpp",
+    "src/Dw/dwRendererSelect.c",
+    "src/Dw/dwRendererSelect.h",
+    "src/Dw/dwWorkshopCtrl.cpp",
+    "src/Dw/dwWorkshopDroidEditor.cpp",
+    "src/Dw/stdBitmapRle2.cpp",
+    "src/Engine/rdroid.c",
+    "src/Engine/rdroid.h",
+    "src/Main/InstallHelper.c",
+    "src/Main/Main.c",
+    "src/Platform/D3D/std3D.c",
+    "src/Platform/Dreamcast/std3D.c",
+    "src/Platform/GL/std3D.c",
+    "src/Platform/GL11/std3D.c",
+    "src/Platform/TWL/std3D.c",
+    "src/Platform/std3D.h",
+    "src/Raster/rdCache.c",
+    "src/Tests/dwHdMenu_test.cpp",
+    "src/Tests/dwHdUi_test.cpp",
+    "src/Tests/dwRendererSelect_test.c",
+    "src/external/stb/stb_truetype.h"
+   ]
+  },
+  {
+   "fork": "dleer/OpenJKDF2_ARMv7-A",
+   "pushed": "2026-12-07",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    ".github/workflows/android-armv7.yml",
+    ".github/workflows/macos.yml",
+    ".github/workflows/ubuntu.yml",
+    ".github/workflows/win64.yml",
+    ".gitignore",
+    "BUILDING.md",
+    "CMakeLists.txt",
+    "README.md",
+    "build_android_armv7.sh",
+    "cmake_modules/build_openal.cmake",
+    "cmake_modules/plat_android_armv7.cmake",
+    "cmake_modules/target_android_all.cmake",
+    "cmake_modules/toolchain_android_armv7.cmake",
+    "packaging/android-project/app/build.gradle",
+    "packaging/android-project/app/src/main/java/org/openjkdf2/app/GameActivity.java",
+    "src/Dss/sithMulti.h",
+    "src/General/stdMath.c",
+    "src/Platform/SDL2/stdControl.c",
+    "src/Win95/Window.c",
+    "src/stdPlatform.c"
+   ]
+  },
+  {
+   "fork": "tib-kpl/OpenJKDF2",
+   "pushed": "2026-12-07",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "SuperDonRobb/GeoSith",
+   "pushed": "2026-12-05",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "mrself-de-struct/OpenJKDF2",
+   "pushed": "2026-12-05",
+   "commits": 26,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "domdino/OpenJKDF2",
+   "pushed": "2026-11-29",
+   "commits": 184,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "PepePondo/OpenJKDF2",
+   "pushed": "2026-11-26",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/porthub.yml",
+    "packaging/android-project/app/build.gradle",
+    "packaging/android-project/app/src/main/AndroidManifest.xml",
+    "packaging/android-project/app/src/main/java/org/openjkdf2/app/PortHubLauncher.java",
+    "packaging/android-project/app/src/main/res/values/strings.xml",
+    "packaging/android-project/app/src/main/res/xml/shortcuts.xml",
+    "src/Main/InstallHelper.c"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:28Z"
+}

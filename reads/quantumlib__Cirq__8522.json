@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/quantumlib/Cirq/issues/8522",
+ "repo": "quantumlib/Cirq",
+ "number": 8522,
+ "title": "Potential missed optimization: `CZTargetGateset` misses three-qubit SWAP and CNOT network reductions",
+ "state": "open",
+ "author": "jangyoujin0917",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-10",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "triage/discuss",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "kind/feature-request",
+   "by": "jangyoujin0917"
+  },
+  {
+   "name": "triage/needs-more-evidence",
+   "by": "mhucka"
+  },
+  {
+   "name": "area/gatesets",
+   "by": "mhucka"
+  },
+  {
+   "name": "area/optimization",
+   "by": "mhucka"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a use case or problem? Please explain\n\nWe found this while testing equivalent circuit rewrites. With `cirq.CZTargetGateset()`, a network of three SWAPs that implements a single `SWAP(a, c)` compiles to 9 CZ, while the single SWAP compiles to 3 CZ. The same happens with CNOTs: `CNOT(a, c); CNOT(c, b); CNOT(a, c)` has the same unitary as `CNOT(c, b); CNOT(a, b)`, but compiles to 3 CZ instead of 2.\n\n```python\nimport cirq\nimport numpy as np\n\na, b, c = cirq.LineQubit.range(3)\npairs = {\n    \"SWAP network\": (\n        cirq.Circuit(cirq.SWAP(a, b), cirq.SWAP(b, c), cirq.SWAP(a, b)),\n        cirq.Circuit(cirq.SWAP(a, c)),\n    ),\n    \"CNOT network\": (\n        cirq.Circuit(cirq.CNOT(a, c), cirq.CNOT(c, b), cirq.CNOT(a, c)),\n        cirq.Circuit(cirq.CNOT(c, b), cirq.CNOT(a, b)),\n    ),\n}\n\nfor name, (longer, shorter) in pairs.items():\n    same = np.allclose(longer.unitary(qubit_order=[a, b, c]), shorter.unitary(qubit_order=[a, b, c]))\n    counts = []\n    for circuit in (longer, shorter):\n        out = cirq.optimize_for_target_gateset(circuit, gateset=cirq.CZTargetGateset())\n        counts.append(sum(1 for op in out.all_operations() if op.gate == cirq.CZ))\n    print(f\"{name}: same unitary: {same}, CZ count {counts[0]} vs {counts[1]}\")\n```\n\nOutput:\n\n```\nSWAP network: same unitary: True, CZ count 9 vs 3\nCNOT network: same unitary: True, CZ count 3 vs 2\n```\n\n## Describe the solution you would prefer\n\nIdeally, optimization of linear reversible gate networks across three qubits could reduce both examples: the three-SWAP network to a single SWAP (3 CZ instead of 9), and the CNOT network to two CNOTs (2 CZ instead of 3).\n\n## How urgent is this for you? Is it blocking important work?\n\n**P3** – I'm not really blocked by it; it's an idea I'm proposing based on principle.\n\n## Provide additional information or context (e.g., screenshots)\n\n### Environment\n\n- Cirq version: cirq-core 1.7.0 (same output on `main` at `7221f80`)\n- Python version: 3.11.16\n- Operating system: Ubuntu 22.04.5 LTS (WSL2)\n\n### Where does this come from?\n\n`CZTargetGateset` merges operations acting on at most two qubits (`merge_k_qubit_unitaries` with `k=2`) and resynthesizes them using `two_qubit_matrix_to_cz_operations`.\n\nBoth examples require reasoning across three qubits, so the two-qubit blocks do not expose these reductions. The default pipeline does not perform the corresponding multi-qubit SWAP or CNOT network simplifications.",
+ "comments": [
+  {
+   "author": "mhucka",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-11",
+   "body": "Discussed during Cirq Cynq 2026-11-11: \n\n* Current optimization function is technically doing what it should do, although it is true that it is perhaps not producing the most optimized output.\n\n* We should check whether this is something that is already implementable using a Transformer. If so, we could steer people towards using a Transformer to optimize these cases.\n\nAdded the tag `triage/needs-more-evidence` but left `triage/discuss` to remind us to revisit this issue again.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DocGrok1/cirq",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "uiucdisruptionlab/Cirq_fa26",
+   "pushed": "2026-12-02",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:25Z"
+}

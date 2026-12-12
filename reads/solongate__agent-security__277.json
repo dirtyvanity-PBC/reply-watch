@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/solongate/agent-security/issues/277",
+ "repo": "solongate/agent-security",
+ "number": 277,
+ "title": "tui: setup wizard's advance/probe treat any non-nil m.call as proof of a fresh verification",
+ "state": "open",
+ "author": "codeyevsky",
+ "assoc": "MEMBER",
+ "created": "2026-11-02",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "codeyevsky"
+  },
+  {
+   "name": "help wanted",
+   "by": "codeyevsky"
+  }
+ ],
+ "assignees": [],
+ "body": "packages/tui/setup.go:265-269 (advance()) and :208 (probe()) treat any non-nil m.call as evidence that a verification call just completed successfully. m.call is populated by NewestEvalRecord() (packages/core/config/evalring.go:30-53), which scans the entire machine for the single newest eval-ring entry with no lower time bound. If a stale eval record exists from a previous, unrelated run (or another project on the same machine), probe() can pick it up and advance() will treat it as fresh confirmation of the current setup step, letting the wizard silently skip ahead on stale data instead of waiting for an actual new verification. Fix: have NewestEvalRecord accept a lower time bound (e.g. the time the current wizard step started) so only records created after that point count.",
+ "comments": [
+  {
+   "author": "sharmis-tp",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Treating a stale m.call as fresh verification could skip the actual check. I'll add a timestamp or generation counter to the call result so the wizard can distinguish a fresh verification from a cached one."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Ipsita-Mondal-30/agent-security",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    ".vscode/settings.json",
+    ".vscode/tasks.json",
+    "packages/crypto/cmd/sign-release/public/fonts/README.md",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.eot",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.svg",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.woff",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-brands-400.woff2",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.eot",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.svg",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.woff",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-regular-400.woff2",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-600.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.eot",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.svg",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.ttf",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.woff",
+    "packages/crypto/cmd/sign-release/public/fonts/fa-solid-900.woff2"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:28Z"
+}

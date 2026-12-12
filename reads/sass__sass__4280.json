@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/sass/sass/issues/4280",
+ "repo": "sass/sass",
+ "number": 4280,
+ "title": "Better handle namespaces that overlap with Sass reserved words",
+ "state": "open",
+ "author": "nex3",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-07",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nex3"
+  },
+  {
+   "name": "requires deprecation",
+   "by": "nex3"
+  }
+ ],
+ "assignees": [],
+ "body": "Currently, you can declare a namespace for a module that uses a reserved word such as `true`, `not`, or `red`, but you can't actually use members from it—the parser will preferentially consume it as its reserved word meaning ([for example](https://sass-lang.com/playground/#eJwzNHQoLU5VUC9OLC62ysksLlFXSCxWyMsvsebickhJTSpNB3H08koyNAwVjBSMdRQMNQG4dA+W?s=L1C1-L3C25)). We should address this one of two ways:\n\n* Make these namespaces invalid, or\n* make namespaces references work with them.\n\nThe latter is preferable unless it's infeasible from an implementation standpoint. It *shouldn't* be a breaking change, because there's no circumstance where one of these identifiers followed by `.` is valid syntax to begin with.",
+ "comments": [
+  {
+   "author": "stof",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "it could be a BC break if you import a module with `@use` for which default namespace would be such a reserved word (making the `@use` invalid, requiring to alias it).\nSuch used module won't allow accessing members today, but it still works to use the CSS output of that module."
+  },
+  {
+   "author": "nex3",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "That's a breaking change for the first option, but the first option is already breaking anyway, since `@use \"foo\" as red` is valid today. The second option would keep `@use \"red\"` valid and also make references like `red.$var` valid as well."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "masrulmallick014-cpu/sass",
+   "pushed": "2026-11-20",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "CODE_OF_CONDUCT.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:27Z"
+}

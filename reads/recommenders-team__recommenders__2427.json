@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/recommenders-team/recommenders/issues/2427",
+ "repo": "recommenders-team/recommenders",
+ "number": 2427,
+ "title": "[BUG] More than 2 hours are taken to build testing Docker image",
+ "state": "open",
+ "author": "SimonYansenZhao",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-04",
+ "updated": "2026-11-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SimonYansenZhao"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n<!--- Describe your issue/bug/request in detail -->\n\nBuilding Docker image in testing workflows took more than 2 hours:\n* Downloading CUDA Docker image took 4439s.  See https://github.com/recommenders-team/recommenders/actions/runs/41724262012/job/126224976968#step:8:2436\n\n  <img width=\"832\" height=\"102\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/08ea320e-27f8-4284-999a-380ddaa3db6b\" />\n\n* Downloading Python packages from PyPI took 3179s.  See https://github.com/recommenders-team/recommenders/actions/runs/41724262012/job/126224976968#step:8:4105\n\n  <img width=\"315\" height=\"121\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/a5bad63d-0c0c-44a4-9f06-06ad8097a1c0\" />\n\n  + where NVIDIA packages took up the most.\n\n    <img width=\"405\" height=\"424\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/56c0135a-41c1-48bd-876f-fade5372b754\" />\n\n### In which platform does it happen?\n<!--- Describe the platform where the issue is happening (use a list if needed) -->\n<!--- For example: -->\n<!--- * Azure Data Science Virtual Machine. -->\n<!--- * Azure Databricks.  -->\n<!--- * Other platforms.  -->\n\n### How do we replicate the issue?\n<!--- Please be specific as possible (use a list if needed). -->\n<!--- For example: -->\n<!--- * Create a conda environment for pyspark -->\n<!--- * Run unit test `test_sar_pyspark.py` with `pytest -m 'spark'` -->\n<!--- * ... -->\n\n### Expected behavior (i.e. solution)\n<!--- For example:  -->\n<!--- * The tests for SAR PySpark should pass successfully. -->\n\n### Willingness to contribute\n<!--- Go over all the following points, and put an `x` in the box that apply. -->\n- [ ] Yes, I can contribute for this issue independently.\n- [ ] Yes, I can contribute for this issue with guidance from Recommenders community.\n- [ ] No, I cannot contribute at this time.\n\n### Other Comments\n",
+ "comments": [
+  {
+   "author": "SimonYansenZhao",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-04",
+   "body": "Using [the PyPI mirror from Alibaba Cloud](https://developer.aliyun.com/mirror/pypi) (http://mirrors.cloud.aliyuncs.com/pypi/simple/) can reduce the time for downloading Python packages from 3179s to 147s.  And it is now added to the env variable [`CLOUD_SERVICE_ENVS `](https://github.com/recommenders-team/recommenders/settings/variables/actions)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:25Z"
+}
