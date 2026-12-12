@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/linagora/cozy-stack/issues/5573",
+ "repo": "linagora/cozy-stack",
+ "number": 5573,
+ "title": "Files blocked by antivirus not filtered from a shared drive changes feed",
+ "state": "open",
+ "author": "taratatach",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "taratatach"
+  },
+  {
+   "name": "back Stack ☁️",
+   "by": "taratatach"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nThe changes feed of the personal files hides from a desktop client the\nfiles the antivirus policy forbids to download. The changes feed of a shared\ndrive does not: a desktop client receives changes for files it cannot\ndownload.\n\n## Steps to reproduce\n\n1. Enable the antivirus on the context of the owner's instance, with a\n   policy that forbids the download of infected files.\n2. Share a drive with a member and upload an infected file to it.\n3. As the member, with an OAuth client of kind `desktop`, read\n   `GET /sharings/drives/:id/_changes`.\n\n## Expected behavior\n\nThe change of the blocked file is filtered, as it is in\n`GET /files/_changes` for a desktop client.\n\n## Actual behavior\n\nThe change of the blocked file is returned. Its download answers `451`\nwith the code `antivirus_blocked`.\n\n## Environment\n\ncozy-stack `master`.\n\n## Frequency\n\nAlways.\n\n## Impact on data\n\nNone.\n\n## Root cause and fix\n\n- `changesFeed` (`web/files/files.go`) calls `FilterAntivirusBlockedDocs`\n  only when `middlewares.GetOAuthClient` finds an OAuth client of kind\n  `desktop`.\n- A member reads the feed of a drive through the proxy of their stack\n  (`web/sharings/drives.go`), which replaces their token by the credentials\n  of the drive. On the owner's instance the request has no OAuth client, so\n  the filter is not applied.\n- The member's stack authenticated the client: it can tell the owner's\n  instance the kind and the identifier of that client when it relays the\n  request, on the same stack and between two stacks.\n- To define: what identifies the client that uploaded a file through the\n  proxy, as the filter keeps a blocked change for the client that uploaded\n  its content.\n\nThe exclusions of a client are in the same situation, see\nlinagora/cozy-stack#5470. The desktop client is going to synchronize\nreceived shared drives (linagora/twake-drive#4034).\n\n---\n\n## For LLM agents reading this issue\n\n- `##` headings are section delimiters; fenced code blocks delimit logs.\n- Do not infer data loss unless \"Impact on data\" says so.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:28Z"
+}

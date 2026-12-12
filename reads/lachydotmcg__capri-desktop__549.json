@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/lachydotmcg/capri-desktop/issues/549",
+ "repo": "lachydotmcg/capri-desktop",
+ "number": 549,
+ "title": "Updating from 1.0 wipes your points",
+ "state": "open",
+ "author": "lachydotmcg",
+ "assoc": "OWNER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "lachydotmcg"
+  }
+ ],
+ "assignees": [],
+ "body": "Updating from 1.0 to 1.0.1 or 1.0.1.1 sets your points back to 0, and the titles and frame you bought are gone too.\n\n**Why:** 1.0 kept points only on the PC. 1.0.1 added the points server, and the first time a PC talks to it the server starts that PC at 0. `PointsShop.ApplyServerState` then copies the 0 over the local balance, lifetime and owned looks. Nothing sends the 1.0 points up first.\n\n**Should:** points earned on 1.0 carry over once.\n\n**Lead:** a one-time signed carry on the first sync, only while the server row is untouched, capped at what 1.0 could have earned in its one day out. PCs that already updated can't get the old numbers back from settings, because they're saved without a backup.\n\nWindows, 1.0.1 and 1.0.1.1.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "YunoTheAlien/capri-abliterated-desktop",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:27Z"
+}

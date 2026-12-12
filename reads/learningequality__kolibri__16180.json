@@ -1,0 +1,130 @@
+{
+ "url": "https://github.com/learningequality/kolibri/issues/16180",
+ "repo": "learningequality/kolibri",
+ "number": 16180,
+ "title": "Hide search History on another device's library",
+ "state": "closed",
+ "author": "amritraj7237",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "amritraj7237"
+  },
+  {
+   "name": "help wanted",
+   "by": "rtibbles"
+  },
+  {
+   "name": "good first issue",
+   "by": "rtibbles"
+  },
+  {
+   "name": "community-contribution-in-progress",
+   "by": "learning-equality-bot[bot]"
+  }
+ ],
+ "assignees": [
+  "amritraj7237"
+ ],
+ "body": "<!---HEADER START-->\n\n<img height=\"20px\" src=\"https://i.imgur.com/0ZZG9qx.jpeg\">\n\n🙂 Looking for an issue? Welcome! This issue is open for contribution. If this is the first time you’re requesting an issue, please:\n\n- **Read <a href=\"https://learningequality.org/contributing-to-our-open-code-base/\" target=\"_blank\">Contributing guidelines</a>** carefully. **Pay extra attention to [Using generative AI](https://learningequality.org/contributing-to-our-open-code-base/#using-generative-ai)**. **Pull requests and comments that don’t follow the guidelines won’t be answered.**\n- **Confirm that you’ve read the guidelines** in your comment.\n\n<img height=\"20px\" src=\"https://i.imgur.com/0ZZG9qx.jpeg\">\n\n<!---HEADER END-->\n\n## Overview\nOn another device's library, the search bar's History group lists this device's in-progress resources with links under the other device's id. Reloading a resource opened from there shows \"Resource not found\". History should be hidden there, the same as the Recent section on the Library page.\n\n**Complexity:** Low\n**Target branch:** develop\n\n### Context\n- `historyItems` in [`LibrarySearchBar.vue#L169-L174`](https://github.com/learningequality/kolibri/blob/9fbdf1b801/kolibri/plugins/learn/frontend/views/LibraryPage/LibrarySearchBar.vue#L169-L174) builds each link without a `deviceId`, so [`_makeNodeLink`](https://github.com/learningequality/kolibri/blob/9fbdf1b801/kolibri/plugins/learn/frontend/composables/useContentLink.js#L13-L20) takes the route's. History always lists this device's resources.\n- `LibrarySearchBar` renders on the Library page and on TopicsPage (\"Search in folder\"), and both take a `deviceId` route param.\n- `LibraryPage` hides the Recent section with `v-if=\"!deviceId\"` ([`index.vue#L95-L99`](https://github.com/learningequality/kolibri/blob/9fbdf1b801/kolibri/plugins/learn/frontend/views/LibraryPage/index.vue#L95-L99)).\n- After a reload, the resource page requests the resource from the other device:\n  ```\n  GET /api/content/contentnode/e9a18cd5dbdc48caabdba07f3b06d2c6/?baseurl=http://<device B>:8081/  404 Not Found\n  ```\n- @amritraj7237 reported it, with screenshots of [History on device B's library](https://github.com/user-attachments/assets/0a5ca9d4-641c-40ec-9edb-c4a11843944b) and [the page after reload](https://github.com/user-attachments/assets/e3c0da0b-bd6f-4862-a71d-afa35e1f6c06).\n\n### The Change\n- `LibrarySearchBar` should take a `deviceId` prop, and LibraryPage and TopicsPage should pass theirs to it.\n- `historyItems` should be empty when `deviceId` is set.\n\n### How to Get There\n1. Run two Kolibri devices on one network, A and B, e.g. `pnpm devserver` for A and `kolibri start --port 8081` with its own `KOLIBRI_HOME` for B.\n2. On A, sign in as a learner with resources in progress, so they show under Recent on **Learn > Library**.\n3. Open **Library**, then B under **Other libraries**. History only appears if A's library loaded first in the session.\n4. Focus the search bar. History lists A's resources. Select one: the URL is `#/topics/<B's id>/c/<resource id>`.\n5. Reload the page: \"Resource not found\".\n\n### Out of Scope\n- `_makeNodeLink`'s fallback to the route's `deviceId` in `useContentLink`.\n\n### Acceptance Criteria\n#### General\n- [ ] On another device's library, and on a channel from that device, focusing the search bar shows no History items. Recent searches still show.\n- [ ] On this device's Library page, History lists in-progress resources as before.\n\n#### Testing\n- [ ] A `LibrarySearchBar.spec.js` test renders it with a `deviceId` and finds no History options. The same test without a `deviceId` finds them.\n\n## AI usage\nI rewrote @amritraj7237's report as a task with Claude Code. I chose the fix and the `deviceId` prop. Claude Code checked the code on develop and drafted the sections. The original report used ChatGPT for research and Claude for minor assistance.\n",
+ "comments": [
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "🔍 **Thanks for opening this issue!** @rtibblesbot will check it against the code and comment with its findings.\n\n**What happens next:**\n\n- The `community-issue-review` label stays on until the review comment is posted.\n- The comment identifies the files, lines, or commits examined so you can follow the reasoning and respond if you disagree.\n- If the check confirms the issue, @rtibblesbot may also correct the title and description. GitHub preserves the edit history, so the original text remains available.\n- @rtibblesbot's comments are LLM-generated, so please evaluate them critically.\n\nA maintainer decides what happens next. This check does not close the issue."
+  },
+  {
+   "author": "rtibblesbot",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "<!-- ISSUE_VALIDATION -->\n\n**Verdict:** claim holds\n**Evidence:** `kolibri/plugins/learn/frontend/views/LibraryPage/LibrarySearchBar.vue:165-174` and `kolibri/plugins/learn/frontend/composables/useContentLink.js:18` on `develop` at 382b09e01b\n\n- `historyItems` builds each link with `genContentLinkBackLinkCurrentPage(id, true, undefined, ...)`. With `deviceId` undefined, `_makeNodeLink` uses `route.params.deviceId`.\n- History comes from `resumableContentNodes`. `fetchResumableContentNodes` (`useLearnerResources.js:334-342`) asks only this device, with no baseurl.\n- `LibrarySearchBar` is rendered on `LibraryPage` and on `TopicsPage`, and both routes accept `/:deviceId?` (`routes/index.js:42,76,126-155`). On another device's pages, History items therefore link to `/topics/<that device id>/c/<id>`.\n- `LibraryPage/index.vue:96-97` hides `ResumableContentGrid` when `deviceId` is set. The search bar applies no such check.\n- `_resumableContentNodes` is module-level state (`useLearnerResources.js:24`). It is filled only when the local library loads (`LibraryPage/index.vue:293-295`), so whether History appears on another device's page depends on where the learner navigated from, as the report says.\n- No open issue, or issue closed in the last 30 days, reports this.\n\n---\n_Written by [rtibblesbot](https://github.com/rtibblesbot), an LLM-based coding agent._"
+  },
+  {
+   "author": "ArpitaSamanta10",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "@rtibbles \n/assign \n"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi! 👋 \n\n Thanks so much for your interest! **This issue is not open for contribution. Visit [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base) to learn about the contributing process and how to find suitable issues. If there are no unassigned 'help wanted' issues available, please wait until new ones are added.** \n\n We really appreciate your willingness to help. 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "Varshar21-07",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "/assign"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi! 👋 \n\n Thanks so much for your interest! **This issue is not open for contribution. Visit [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base) to learn about the contributing process and how to find suitable issues. If there are no unassigned 'help wanted' issues available, please wait until new ones are added.** \n\n We really appreciate your willingness to help. 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "<!-- ASSIGN_GUIDANCE -->\n\nHi! 👋\n\nThis issue is available for contribution and supports **self-assignment**. Here's how to get started:\n\n- **Comment `/assign` to assign yourself** to this issue\n- You can have up to **2 issues** assigned at a time across all community repos\n- Dropping an issue has a **7-day cooldown** before the slot opens up\n- **Link your pull request** to this issue when you submit it\n\n📖 **Read the [Contributing guidelines](https://learningequality.org/contributing-to-our-open-code-base/) before starting.**\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  },
+  {
+   "author": "rtibbles",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "@ArpitaSamanta10 @Varshar21-07 the bot refused your `/assign` because this issue was missing the `help wanted` label; that's fixed now. You're both currently at the 2-issue limit, so I haven't assigned either of you. Once a slot opens up, comment `/assign` again."
+  },
+  {
+   "author": "amritraj7237",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "/assign\n\n\n"
+  },
+  {
+   "author": "learning-equality-bot[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Hi! 👋\n\nYou've been assigned to this issue. Here's what to do next:\n\n- **Read the issue description** carefully and make sure you understand the requirements\n- **Link your pull request** to this issue when you submit it\n- If you can no longer work on this, **unassign yourself** so others can pick it up\n\nGood luck! 😊\n\n**Are you preparing for Google Summer of Code? See our [GSoC guidelines.](https://learningequality.org/contributing-to-our-open-code-base/#google-summer-of-code)**"
+  }
+ ],
+ "comment_count": 10,
+ "prs": [
+  {
+   "url": "https://github.com/learningequality/kolibri/pull/16248",
+   "title": "Hide search History on another device's library",
+   "state": "closed",
+   "author": "amritraj7237",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Kumaragurumpk2/kolibri",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/ChooseAdmin/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/ConfirmAccountUsername/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/CreateAccount/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeAccountDialog/__tests__/ConfirmAccountDetails.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeAccountDialog/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeDifferentAccounts/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/__tests__/ConfirmMerge.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/__tests__/UsernameExists.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ProfilePage/__tests__/ProfilePage.spec.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:27Z"
+}

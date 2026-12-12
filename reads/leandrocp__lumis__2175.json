@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/leandrocp/lumis/issues/2175",
+ "repo": "leandrocp/lumis",
+ "number": 2175,
+ "title": "Java: the jbang script reimplements language detection",
+ "state": "open",
+ "author": "leandrocp",
+ "assoc": "OWNER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "leandrocp"
+  },
+  {
+   "name": "priority:P2",
+   "by": "leandrocp"
+  },
+  {
+   "name": "category:parsers",
+   "by": "leandrocp"
+  },
+  {
+   "name": "java",
+   "by": "leandrocp"
+  }
+ ],
+ "assignees": [],
+ "body": "`packages/java/lumis/jbang/lumis4j.java` reimplements language detection. It has its own `EXT_TO_LANG` table (83 extensions), its own Dockerfile and Makefile rules, and its own name normalization (`parseLang` tries `-` → `_` and stripped spellings). `languages.toml` has about 280 extension globs plus filenames and shebangs, so the script disagrees with every other runtime:\n\n| Input | jbang | `lumis` CLI / Rust `guess` |\n| --- | --- | --- |\n| `index.mts` | plaintext | typescript |\n| `core.cljs` | plaintext | clojure |\n| `CMakeLists.txt` | plaintext | cmake |\n| `page.mdx` | markdown | mdx |\n| `script` starting with `#!/usr/bin/env python` | plaintext | python |\n\nAGENTS.md: \"Before writing logic in JavaScript, Elixir, the CLI, or a build script, check whether `crates/lumis-core`, `crates/lumis` … already owns it, and extend that crate instead.\"\n\n## Proposal\n\nDelete `EXT_TO_LANG`, `guessLang` and `parseLang`. Resolve both the file and `--lang` with `lumis.languages().guess(name, source)` from #2174, as the `lumis` CLI does.\n\nTwo smaller fixes in the same loop:\n\n- It builds a new `Lumis` for every file, and each build takes seconds. Build one per run.\n- It prints `result.string()` without checking `failure()`, so a failed highlight throws `NullPointerException` instead of reporting the error and exiting non-zero.\n\n## Done when\n\nEvery row of the table above matches the CLI.\n\nDepends on #2174.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:27Z"
+}

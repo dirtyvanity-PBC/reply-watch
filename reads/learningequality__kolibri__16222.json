@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/learningequality/kolibri/issues/16222",
+ "repo": "learningequality/kolibri",
+ "number": 16222,
+ "title": "No visible focus indicator on the file selector in Facility > Data > Import users",
+ "state": "open",
+ "author": "radinamatic",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "radinamatic"
+  },
+  {
+   "name": "P1 - important",
+   "by": "radinamatic"
+  },
+  {
+   "name": "TAG: a11y",
+   "by": "radinamatic"
+  },
+  {
+   "name": "DEV: frontend",
+   "by": "radinamatic"
+  }
+ ],
+ "assignees": [],
+ "body": "<!---HEADER START-->\n\n<img height=\"20px\" src=\"https://i.imgur.com/c7hUeb5.jpeg\">\n\n❌ **This issue is not open for contribution. Visit <a href=\"https://learningequality.org/contributing-to-our-open-code-base/\" target=\"_blank\">Contributing guidelines</a>** to learn about the contributing process and how to find suitable issues.\n\n<img height=\"20px\" src=\"https://i.imgur.com/c7hUeb5.jpeg\">\n\n<!---HEADER END-->\n\n**Target branch:** release-v0.20.x\n\n## Observed behavior\nOn *Facility > Data > Import* (\"Import users from spreadsheet\"), the native file selector `Choose file` under \"To proceed, select a CSV file:\" can be reached with the Tab key but shows no visible focus indicator. Its computed style is `outline: none` and nothing else changes when it is focused, so a keyboard user cannot tell where focus is. Other controls on the same page (the \"View spreadsheet format reference\" link and the **Cancel** button) do show the standard blue focus outline.\n\n## Errors and logs\nNone.\n\n## Expected behavior\nThe file selector shows the same visible focus indicator as the other focusable controls on the page (WCAG 2.4.7 Focus Visible).\n\n## User-facing consequences\nKeyboard-only and screen-magnifier users cannot see when the file selector has focus, which makes it hard to start a CSV user import.\n\n## Steps to reproduce\n1. Sign in as an admin or super admin.\n2. Go to *Facility > Data* and click **Import** under \"Import and export users\".\n3. Click on a blank area of the page, then press Tab until focus reaches the file selector (after the \"View spreadsheet format reference\" link and before the **Cancel** button).\n4. Observe that no focus outline appears around the control.\n\n## Context\n- Kolibri 0.20.0b0\n- OS: Windows 11\n- Windows app, Firefox and Chrome\n\n\n## AI usage\nI encountered the issue while testing in the Windows VM, Claude replicated in the headless browser, drafted the issue wording that I reviewed prior to filing.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Kumaragurumpk2/kolibri",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/ChooseAdmin/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/ConfirmAccountUsername/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/CreateAccount/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeAccountDialog/__tests__/ConfirmAccountDetails.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeAccountDialog/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/MergeDifferentAccounts/__tests__/index.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/__tests__/ConfirmMerge.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ChangeFacility/__tests__/UsernameExists.spec.js",
+    "kolibri/plugins/user_profile/frontend/views/ProfilePage/__tests__/ProfilePage.spec.js"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:28Z"
+}

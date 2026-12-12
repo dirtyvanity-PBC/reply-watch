@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/linagora/cozy-stack/issues/5557",
+ "repo": "linagora/cozy-stack",
+ "number": 5557,
+ "title": "Moving a directory to a shared drive returns another directory when its name is already taken",
+ "state": "open",
+ "author": "taratatach",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "taratatach"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nWhen a directory is moved to a shared drive with\n`POST /sharings/drives/move` and its name is already taken in the\ndestination, the moved directory is created under a unique name, but the\nresponse describes the directory that already had the name.\n\n## Steps to reproduce\n\nEstablished by reading the code, not by running these steps.\n\n1. Instance A owns a shared drive, and a member on instance B has write\n   access. The drive contains a directory `Reports`.\n2. On instance B, create a directory `Reports` with a file in the\n   personal space.\n3. As the member, call `POST /sharings/drives/move` with the personal\n   `Reports` as source and the root of the drive as destination.\n\n## Expected behavior\n\nThe response describes the directory that was just created in the drive,\n`Reports (2)`, with its identifier.\n\n## Actual behavior\n\nThe move is done: `Reports (2)` is created in the drive with the file,\nand the source is deleted. The response describes the directory `Reports`\nthat was already in the drive.\n\n## Environment\n\n- App / component: cozy-stack, `moveDirToSharedDrive` in\n  `web/sharings/move.go`, `master` at `4732ef934`\n- OS & version: <!-- not relevant -->\n- Instance / URL: <!-- not relevant -->\n\n## Frequency\n\nalways, when the name of the moved directory is taken in the destination\n\n## Impact on data\n\nnone on the instances; the caller is given the identifier of the wrong\ndirectory, and a client that trusts it works on a directory it did not\nmove\n\n## Root cause and fix\n\n`moveDirToSharedDrive` creates the destination directories with\n`ensureRemoteChildDir`, which falls back to a unique name when the name is\ntaken and returns the identifier of the created directory. The\nidentifiers are kept in `srcToDstDirID`.\n\nTo build the response, the function does not use that identifier. It\nreads the directory by path with the original name:\n\n    movedDir, err := dstClient.GetDirByPath(dstDir.Attrs.Fullpath + \"/\" + srcRoot.DocName)\n\nReading the moved root by identifier, with `srcToDstDirID[srcRoot.DocID]`,\nwould return the right directory.\n\nWhen the name is taken by a file and not by a directory, this read may\nfail after the move is done and the source deleted. This case was not\nchecked.\n\n---\n\n## For LLM agents reading this issue\n\n- `##` headings are section delimiters; fenced code blocks delimit logs.\n- Do not infer data loss unless \"Impact on data\" says so.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:28Z"
+}

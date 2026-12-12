@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/longhorn/longhorn/issues/14717",
+ "repo": "longhorn/longhorn",
+ "number": 14717,
+ "title": "[BUG] Test case `Crash Instance Manager While RWX Workload Pod Is Starting` might fail with v2 data engine because a volume/PV is left behind after PVC is removed",
+ "state": "open",
+ "author": "yangchiu",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "yangchiu"
+  },
+  {
+   "name": "reproduce/rare",
+   "by": "yangchiu"
+  },
+  {
+   "name": "priority/1",
+   "by": "yangchiu"
+  },
+  {
+   "name": "area/volume-rwx",
+   "by": "yangchiu"
+  },
+  {
+   "name": "severity/2",
+   "by": "yangchiu"
+  },
+  {
+   "name": "area/v2-data-engine",
+   "by": "yangchiu"
+  },
+  {
+   "name": "area/resilience",
+   "by": "yangchiu"
+  },
+  {
+   "name": "require/qa-review-coverage",
+   "by": "yangchiu"
+  },
+  {
+   "name": "require/backport",
+   "by": "yangchiu"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\n\nTest case `Crash Instance Manager While RWX Workload Pod Is Starting` might fail with v2 data engine on master-head (longhorn-manager f6c4622) and v1.13.x-head (longhorn-manager 3962e45) because a volume/PV is left behind after PVC is removed.\n\nThe storage class reclaim policy is `Delete`, and the PVC has been removed, so the corresponding PV and Longhorn volume should be deleted automatically. But sometimes the PV remains in `Released` state and the Longhorn remains attached and healthy:\n\n<img width=\"1515\" height=\"287\" alt=\"image\" src=\"https://github.com/user-attachments/assets/5f61fd1c-b18c-41ae-ad2f-1aa32fbdc05d\" />\n\n```\n# kubectl get volumes -n longhorn-system -oyaml\napiVersion: v1\nitems:\n- apiVersion: longhorn.io/v1beta2\n  kind: Volume\n  metadata:\n    annotations:\n      test.longhorn.io/data-checksum-data.txt: 8c487a8c8b31613d8ca1930b08ec25de\n      test.longhorn.io/last-recorded-checksum: 8c487a8c8b31613d8ca1930b08ec25de\n    creationTimestamp: \"2026-12-07T13:22:09Z\"\n    finalizers:\n    - longhorn.io\n    generation: 8\n    labels:\n      backup-target: default\n      longhornvolume: pvc-50a67465-27f1-4f81-b804-8539c2df8f0c\n      recurring-job-group.longhorn.io/default: enabled\n      setting.longhorn.io/replica-auto-balance: ignored\n      setting.longhorn.io/snapshot-data-integrity: ignored\n    name: pvc-50a67465-27f1-4f81-b804-8539c2df8f0c\n    namespace: longhorn-system\n    resourceVersion: \"70605\"\n    uid: c2849786-8cf1-4b7a-9213-a680da4ea9b9\n  spec:\n    Standby: false\n    accessMode: rwx\n    backingImage: \"\"\n    backupBlockSize: \"2097152\"\n    backupCompressionMethod: lz4\n    backupTargetName: default\n    dataEngine: v2\n    dataLayout:\n      mode: \"\"\n      type: \"\"\n    dataLocality: disabled\n    dataSource: \"\"\n    disableFrontend: false\n    diskSelector: []\n    encrypted: false\n    engineNodeID: \"\"\n    freezeFilesystemForSnapshot: ignored\n    fromBackup: \"\"\n    frontend: blockdev\n    image: longhornio/longhorn-instance-manager:v1.13.x-head\n    lastAttachedBy: \"\"\n    migratable: false\n    migrationNodeID: \"\"\n    nodeID: ip-10-0-1-54\n    nodeSelector: []\n    numberOfReplicas: 3\n    offlineRebuilding: ignored\n    rebuildConcurrentSyncLimit: 0\n    replicaAutoBalance: ignored\n    replicaDiskSoftAntiAffinity: ignored\n    replicaRebuildingBandwidthLimit: 0\n    replicaSoftAntiAffinity: ignored\n    replicaZoneSoftAntiAffinity: ignored\n    restoreVolumeRecurringJob: ignored\n    revisionCounterDisabled: true\n    size: \"3221225472\"\n    snapshotDataIntegrity: ignored\n    snapshotMaxCount: 250\n    snapshotMaxSize: \"0\"\n    staleReplicaTimeout: 30\n    unmapMarkSnapChainRemoved: disabled\n  status:\n    actualSize: 233832448\n    cloneStatus:\n      attemptCount: 0\n      nextAllowedAttemptAt: \"\"\n      snapshot: \"\"\n      sourceVolume: \"\"\n      state: \"\"\n    conditions:\n    - lastProbeTime: \"\"\n      lastTransitionTime: \"2026-12-07T13:22:09Z\"\n      message: \"\"\n      reason: \"\"\n      status: \"False\"\n      type: WaitForBackingImage\n    - lastProbeTime: \"\"\n      lastTransitionTime: \"2026-12-07T13:22:09Z\"\n      message: \"\"\n      reason: \"\"\n      status: \"False\"\n      type: TooManySnapshots\n    - lastProbeTime: \"\"\n      lastTransitionTime: \"2026-12-07T13:22:09Z\"\n      message: \"\"\n      reason: \"\"\n      status: \"True\"\n      type: Scheduled\n    - lastProbeTime: \"\"\n      lastTransitionTime: \"2026-12-07T13:22:10Z\"\n      message: \"\"\n      reason: \"\"\n      status: \"False\"\n      type: OfflineRebuilding\n    - lastProbeTime: \"\"\n      lastTransitionTime: \"2026-12-07T13:22:10Z\"\n      message: \"\"\n      reason: \"\"\n      status: \"False\"\n      type: Restore\n    currentEngineNodeID: ip-10-0-1-54\n    currentImage: longhornio/longhorn-instance-manager:v1.13.x-head\n    currentMigrationNodeID: \"\"\n    currentNodeID: ip-10-0-1-54\n    expansionRequired: false\n    frontendDisabled: false\n    isStandby: false\n    kubernetesStatus:\n      lastPVCRefAt: \"2026-12-07T13:38:42Z\"\n      lastPodRefAt: \"2026-12-07T13:38:42Z\"\n      namespace: default\n      pvName: pvc-50a67465-27f1-4f81-b804-8539c2df8f0c\n      pvStatus: Released\n      pvcName: e2e-test-claim-0\n      workloadsStatus:\n      - podName: e2e-test-deployment-0-5b9747d7f7-8bnx6\n        podStatus: Running\n        workloadName: e2e-test-deployment-0-5b9747d7f7\n        workloadType: ReplicaSet\n    lastAutoSalvagedAt: \"\"\n    lastBackup: \"\"\n    lastBackupAt: \"\"\n    lastDegradedAt: \"\"\n    ownerID: ip-10-0-1-54\n    remountRequestedAt: \"2026-12-07T13:34:06Z\"\n    restoreInitiated: false\n    restoreRequired: false\n    robustness: healthy\n    shareEndpoint: nfs://10.43.161.100/pvc-50a67465-27f1-4f81-b804-8539c2df8f0c\n    shareState: running\n    state: attached\n    switchoverState: \"\"\nkind: List\nmetadata:\n  resourceVersion: \"\"\n```\n\n```\n# kubectl get pv -oyaml\napiVersion: v1\nitems:\n- apiVersion: v1\n  kind: PersistentVolume\n  metadata:\n    annotations:\n      longhorn.io/volume-scheduling-error: \"\"\n      pv.kubernetes.io/provisioned-by: driver.longhorn.io\n      volume.kubernetes.io/provisioner-deletion-secret-name: \"\"\n      volume.kubernetes.io/provisioner-deletion-secret-namespace: \"\"\n    creationTimestamp: \"2026-12-07T13:22:10Z\"\n    finalizers:\n    - external-provisioner.volume.kubernetes.io/finalizer\n    - kubernetes.io/pv-protection\n    - external-attacher/driver-longhorn-io\n    name: pvc-50a67465-27f1-4f81-b804-8539c2df8f0c\n    resourceVersion: \"70604\"\n    uid: 1eb2331f-b9ee-4642-99ae-c7841b4f68ca\n  spec:\n    accessModes:\n    - ReadWriteMany\n    capacity:\n      storage: 3Gi\n    claimRef:\n      apiVersion: v1\n      kind: PersistentVolumeClaim\n      name: e2e-test-claim-0\n      namespace: default\n      resourceVersion: \"67082\"\n      uid: 50a67465-27f1-4f81-b804-8539c2df8f0c\n    csi:\n      driver: driver.longhorn.io\n      fsType: ext4\n      volumeAttributes:\n        dataEngine: v2\n        numberOfReplicas: \"3\"\n        share: \"true\"\n        staleReplicaTimeout: \"30\"\n        storage.kubernetes.io/csiProvisionerIdentity: 1796632950172-7142-driver.longhorn.io\n      volumeHandle: pvc-50a67465-27f1-4f81-b804-8539c2df8f0c\n    persistentVolumeReclaimPolicy: Delete\n    storageClassName: longhorn-test\n    volumeMode: Filesystem\n  status:\n    lastPhaseTransitionTime: \"2026-12-07T13:38:42Z\"\n    phase: Released\nkind: List\nmetadata:\n  resourceVersion: \"\"\n```\n\n```\n# kubectl get pvc\nNo resources found in default namespace.\n```\n\n### To Reproduce\n\nRun robot test case `Crash Instance Manager While RWX Workload Pod Is Starting` repeatedly:\n\n```\n-t \\\"Crash Instance Manager While RWX Workload Pod Is Starting\\\" -v RETRY_COUNT:259200 -v DATA_ENGINE:v2 --count 30\n```\n\n### Expected Behavior\n\nN/A\n\n### Support Bundle for Troubleshooting\n\n[supportbundle_8c16a58d-201c-4fcc-988a-ba8aa05df5af_2026-12-08T00-44-33Z.zip](https://github.com/user-attachments/files/36010772/supportbundle_8c16a58d-201c-4fcc-988a-ba8aa05df5af_2026-12-08T00-44-33Z.zip)\n\n### Environment\n\n- Longhorn version: master-head, v1.13.x-head\n- Impacted volume (PV): <!-- PLEASE specify the volume name to better identify the cause -->\n- Installation method (e.g. Rancher Catalog App/Helm/Kubectl): kubectl\n- Kubernetes distro (e.g. RKE/K3s/EKS/OpenShift) and version: v1.37.2+k3s1\n  - Number of control plane nodes in the cluster:\n  - Number of worker nodes in the cluster:\n- Node config\n  - OS type and version: sles 16.0\n  - Kernel version:\n  - CPU per node:\n  - Memory per node:\n  - Disk type (e.g. SSD/NVMe/HDD):\n  - Network bandwidth between the nodes (Gbps):\n- Underlying Infrastructure (e.g. on AWS/GCE, EKS/GKE, VMWare/KVM, Baremetal):\n- Number of Longhorn volumes in the cluster:\n\n\n### Additional context\n\n_No response_\n\n### Workaround and Mitigation\n\n_No response_",
+ "comments": [
+  {
+   "author": "derekbit",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "No a blocker for v1.13.1"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:28Z"
+}

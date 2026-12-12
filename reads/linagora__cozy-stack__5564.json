@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/linagora/cozy-stack/issues/5564",
+ "repo": "linagora/cozy-stack",
+ "number": 5564,
+ "title": "bug: A non-owner creator cannot manage the members of a nested shared drive",
+ "state": "open",
+ "author": "taratatach",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "taratatach"
+  },
+  {
+   "name": "back Stack ☁️",
+   "by": "taratatach"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nA member who creates a nested shared drive through the delegated route `POST /sharings/drives/:id/:file-id/drives` cannot afterwards remove its recipients or change their role: no route lets them do it.\n\n## Steps to reproduce\n\n1. Alice owns a shared drive; Bob is a non-read-only member of it.\n2. Bob creates a subfolder and shares it with Charlie through `POST /sharings/drives/:driveId/:fileId/drives` (from his instance).\n3. From his instance, Bob calls `DELETE /sharings/:nestedId/recipients/1` or `POST /sharings/:nestedId/recipients/1/readonly`.\n\n## Expected behavior\n\nAny member with write access on the nested sharing itself or on one of its parent sharings can remove the recipients of the nested sharing and change their role. Bob, who has write access on the parent drive, can therefore manage the members of the nested sharing he created, through a drive-scoped route proxied to the owner, the same way he created it (see the authorization rule below).\n\n## Actual behavior\n\n- The calls fail at `sharing.FindSharing` (`web/sharings/revoke.go:42`, `web/sharings/readonly.go`): Bob's instance holds no `io.cozy.sharings` document for the nested sharing. `createDriveForMember` (`web/sharings/drives.go:291-320`) creates it on the owner's instance with members = owner + recipients; the creator is neither a member nor recorded anywhere (`drives_permissions_test.go:1795` asserts 3 members).\n- Calling the owner's instance directly is not possible either: Bob's only credential there is the parent drive's share-interact token, which `checkCreatePermissions` and `hasSharingWritePermissions` reject.\n- `drivesRoutes` (`web/sharings/drives.go:1631-1694`) has no route to manage members.\n- Misleading signal: `GET /sharings/drives/:id/recipients/:file-id` runs on the owner, where `EffectiveRecipients` computes `canManage` with `s.MemberFor(r.inst)` (`model/sharing/effective_recipients.go:60-84`). On the owner `MemberFor` returns `Members[0]` (`model/sharing/member.go:849-855`), so `manageable: true` is reported for every recipient, whoever calls.\n\n## Environment\n\n- App / component: cozy-stack, shared drives (`web/sharings/drives.go`, `model/sharing`)\n- Instance / URL: <!-- unknown -->\n\n## Frequency\n\nalways (deterministic, from code)\n\n## Impact on data\n\nnone\n\n## Root cause and fix\n\nNested creation was made delegatable (19f36e28b, 2a038d613) but member management was not. Proposed:\n1. Drive-scoped routes in `drivesRoutes`, wrapped in `proxy(…, true)`: `DELETE /sharings/drives/:id/:file-id/recipients/:index` and `POST|DELETE /sharings/drives/:id/:file-id/recipients/:index/readonly`, with `:file-id` the nested root (check that they don't collide with `DELETE /:file-id/:version-id`).\n2. Owner-side handler: find the nested sharing whose root is `:file-id`; require `Drive`, `Owner`, `Active`; check the root is inside the parent drive (`checkFileInsideDrive`) and allowed by the token (`loadDirOrFileFromParam`, as in 237fe5e90); check `index != 0` and in range; refuse provisioned drives; then `RevokeRecipient` / `AddReadOnlyFlag` / `RemoveReadOnlyFlag` and `NotifyRecipients`.\n3. Authorization rule (decided): any member with write access on the nested sharing itself or on one of its parent sharings may remove recipients of the nested sharing and change their role. Read-only members may not. Being the creator gives no specific right, and the creator is not added as a member: Bob's right comes from his write access on the parent drive. This matches the additive model of `docs/adr/001-adr-nested-shared-folders.md` (the highest right across scopes wins) and needs no new persisted data.\n   - Members whose write access comes from a parent sharing only (Bob) use the new drive-scoped routes: the existing guard (share-interact member + `checkEffectiveAccessForMember` with write on `:file-id`) checks effective write across the scopes.\n   - Direct members of the nested sharing with write access use the existing routes from their own instance (local sharing document, delegated to the owner). Check that these routes refuse read-only members: `authorizeRevokeRecipient` (`web/sharings/revoke.go:105-122`) has no explicit read-only check.\n   - Document the rule in `docs/shared-drives.md` (it is documented neither there nor in the ADR).\n4. Compute `manageable` from the calling member's effective write access (nested sharing or parent sharings, via `GetSharedDriveMember` on drive routes) rather than from `MemberFor(owner)`.\n5. Document the nested creation route (missing today) and the new routes; tests like `runCreateNestedSharedDriveTests` (`drives_permissions_test.go:1733`).\n\nFront counterpart: linagora/cozy-libs#3195.\n\n---\n\n## For LLM agents reading this issue\n\n- `##` headings are section delimiters; fenced code blocks delimit logs.\n- Do not infer data loss unless \"Impact on data\" says so.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:28Z"
+}

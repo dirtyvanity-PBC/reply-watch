@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/kucherenko/jscpd/issues/1354",
+ "repo": "kucherenko/jscpd",
+ "number": 1354,
+ "title": "Absolute scan path: ignore globs match folders above the scan root, run checks 0 files and exits 0",
+ "state": "open",
+ "author": "kucherenko",
+ "assoc": "OWNER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kucherenko"
+  }
+ ],
+ "assignees": [],
+ "body": "When scan path is absolute (`\"path\"` in config, or absolute path in CLI) ignore globs are matched against folders above the scan root too, and the run can drop every file.\n\nIn a folder `proj`:\n- `jscpd src --ignore 'proj/**'` scans 6 files\n- `jscpd $PWD/src --ignore 'proj/**'` scans 0 files, prints the \"analyzed no files\" warning, exit 0\n- `.jscpd.json` with `{\"path\": [\"src\"], \"ignore\": [\"proj/**\"]}` and bare `jscpd` - same, 0 files\n\nReal case: config `{\"path\": [\"crates\"], \"ignore\": [\".worktrees/**\"]}` run inside a checkout under `.worktrees/` scans nothing and the gate passes, see `clouatre-labs/aptu-coder#1643`. 4.3.0 with the same config scans the files.\n\nI expected ignore globs to be matched relative to the scan root (or cwd), not to the absolute path.\n\n<!-- brian settings start --><!--{}--><!-- brian settings end -->",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/kucherenko/jscpd/pull/1384",
+   "title": "fix(walker): match --ignore from the working directory, not the absolute path",
+   "state": "open",
+   "author": "robin11030o",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:27Z"
+}
