@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/zip-rs/zip2/issues/1278",
+ "repo": "zip-rs/zip2",
+ "number": 1278,
+ "title": "Preallocate and Truncate traits",
+ "state": "open",
+ "author": "Pr0methean",
+ "assoc": "MEMBER",
+ "created": "2026-11-07",
+ "updated": "2026-11-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Pr0methean"
+  }
+ ],
+ "assignees": [],
+ "body": "Having a PreallocateTruncate trait that built on top of Write would allow us to avoid emitting trailing garbage after abort_file was called, and having a trait would let us ensure we had enough space before writing an uncompressed or raw file or extracting a file.\n\nSince File::set_len() pads with zeroes, we'd need to make sure there was a check of the real size and a truncation after every preallocation. Drop guards aren't very reliable for that and have no way to report errors, so we'd probably have to pass in a closure that operated on the Write instance. The trait could look something like this:\n```\ntrait PreallocateTruncate: Write {\n    type Error: From<std::io::Error> = std::io::Error;\n    /// Returns the size including the preallocation, if successful.\n    fn preallocate(&mut self, growth: u64) -> Result<u64, impl Into<Self::Error>>;\n    fn truncate(&mut self, shrinkage: u64, max_new_size: u64) -> Result<(), impl Into<Self::Error>>;\n    fn with_preallocation<T, F: FnOnce(&mut countio::Counter<&mut Self> -> Result<T, Self::Error>>(&mut self, growth: u64, rollback_on_error: bool, fallback_without_preallocation: bool, operation: F) {\n        let prealloc_result = self.preallocate(growth)?;\n        if prealloc_result.is_err() && !fallback_without_preallocation {\n            return prealloc_result.into();\n        }\n        let mut write_counter = countio::Counter::new(self);\n        let result = operation(write_counter);\n        if let Ok(size_after_prealloc) = prealloc_result {\n            if rollback_on_error && result.is_err() {\n                if let let Err(e) = self.truncate(size_after_prealloc.saturating_sub(growth)) {\n                    eprintln!(\"Error rolling back write after failure\", e);\n                }\n            } else {\n                let shrinkage = growth.saturating_sub(write_counter.writer_bytes());\n                if shrinkage > 0 {\n                    let shrink_result = self.truncate(shrinkage, size_after_prealloc.saturating_sub(shrinkage));\n                    if shrink_result.is_ok() || result.is_err() {\n                        result.into()\n                    } else {\n                        shrink_result.into()\n                    }\n                }\n            }\n        }\n        result.into()\n    }\n}\nimpl PreallocateTruncate for io::Sink {\n    fn preallocate<E: Into<Self::Error>>(&mut self, _growth: u64) -> std::io::Result<u64> {\n        Ok(0) // lets us constant-fold the saturating_sub's\n    }\n    fn truncate<E: Into<Self::Error>>(&mut self, _shrinkage: u64, _max_new_size: u64) -> std::io::Result<()> {\n        Ok(())\n    }\n}\nimpl PreallocateTruncate for Vec {\n    fn preallocate<E: Into<Self::Error>>(&mut self, growth: u64) -> std::io::Result<u64> {\n        self.try_reserve_exact(growth.try_into().unwrap_or_else(|| Error::new(OutOfMemory))?).map_err(|| Error::new(OutOfMemory))?;\n        Ok(self.capacity() as u64)\n    }\n    fn truncate(&mut self, _shrinkage: u64, max_new_size: u64) -> std::io::Result<()> {\n        if max_new_size <= usize::MAX as u64 {\n            let max_new_size = max_new_size as usize;\n            Vec::truncate(self, max_new_size);\n            self.shrink_to(max_new_size);\n        }\n        Ok(())\n    }\n}\nimpl PreallocateTruncate for File {\n    fn preallocate(&mut self, growth: u64) -> std::io::Result<u64> {\n        self.set_len(self.metadata()?.len().checked_add(growth).ok_or_else(|| Error::new(ErrorKind::FileTooLarge))?)\n    }\n    fn truncate(&mut self, _shrinkage: u64, max_new_size: u64) -> std::io::Result<()> {\n        self.set_len(max_new_size)\n    }\n}\nimpl <W: PreallocateTruncate> PreallocateTruncate for BufWriter<W> {\n    fn preallocate(&mut self, growth: u64) -> std::io::Result<u64> {\n        let capacity = self.capacity();\n        let free_space = capacity - self.buf().len();\n        if free_space as u64 < growth {\n            self.flush()?;\n        }\n        if let Some(inner_preallocate) = growth.checked_sub(capacity as u64) {\n            Ok(self.get_ref().preallocate(inner_preallocate)?.saturating_add(capacity))\n        }\n    }\n    fn truncate<E: Into<Self::Error>>(&mut self, shrinkage: u64, max_new_size: u64) -> std::io::Result<()> {\n        if self.buf().len() > 0 {\n            replace_with_or_abort_and_return(self, |old_self| {\n                let (buf, inner) = old_self.into_parts();\n                let inner_shrinkage = shrinkage.saturating_sub(buf.len());\n                let left_in_buffer = buf.len().saturating_sub(shrinkage.min(usize::MAX) as usize);\n                let mut result = if inner_shrinkage > 0 {\n                    inner.truncate(inner_shrinkage, max_new_size.saturating_sub(buf.capacity()))\n                } else {\n                    Ok(())\n                };\n                let mut new_self = BufWriter::with_capacity(buf.capacity(), inner);\n                if result.is_ok() && left_in_buffer > 0 {\n                    result = new_self.write_all(buf[0..left_in_buffer]);\n                }\n                (result, new_self)\n            })\n        } else {\n            self.get_ref().truncate(shrinkage, max_new_size)\n        }\n    }\n}\n```\nThe trait should be exported, so users can add their own implementations for third-party Write types.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}

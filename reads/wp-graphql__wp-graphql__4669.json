@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/wp-graphql/wp-graphql/issues/4669",
+ "repo": "wp-graphql/wp-graphql",
+ "number": 4669,
+ "title": "The preview header drops a recognized key with the wrong value type, without saying why",
+ "state": "open",
+ "author": "jasonbahl",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "effort: low",
+   "by": "jasonbahl"
+  },
+  {
+   "name": "impact: low",
+   "by": "jasonbahl"
+  }
+ ],
+ "assignees": [],
+ "body": "The `X-GraphQL-Preview` header parser keeps a recognized key only when its value is an Integer or String, and drops it otherwise. When another recognized key is present, nothing says so, even with `GRAPHQL_DEBUG` on. For example, `X-GraphQL-Preview: database_id=123, post_format=video` previews the published post format, because `video` without quotes is a Token, and `nonce=abc123` is dropped the same way. A value that makes it past the parser but has the wrong type for its key, like `database_id=\"123\"`, is then treated as absent by `get_preview_context()`, also silently.\n\nThe docs do say which type each key takes, but these are easy mistakes to make. And the parser already explains the other two ways a header gets ignored under `GRAPHQL_DEBUG`: when it doesn't parse, and when it carries no recognized keys.\n\n### What we'd like\n\nWith `GRAPHQL_DEBUG` on, add a debug notice naming the key and the type it expects whenever a recognized key is dropped, or treated as absent, because of its value's type. #4619 already does this for members registered by extensions (`PREVIEW_CONTEXT_MEMBER_INVALID`), so core's keys should get the same notice.\n\nWhether `post_format` should also accept a Token is worth deciding at the same time.\n\nFollow-up to #4617. Since #4617 and #4619 both change the parser, this is best done after both merge.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}

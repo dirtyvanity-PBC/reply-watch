@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/zizmorcore/zizmor/issues/2519",
+ "repo": "zizmorcore/zizmor",
+ "number": 2519,
+ "title": "New audit: Manual insecure `persist-credentials: true`",
+ "state": "open",
+ "author": "hashcatHitman",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-03",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "hashcatHitman"
+  },
+  {
+   "name": "new-audit",
+   "by": "woodruffw"
+  }
+ ],
+ "assignees": [],
+ "body": "### Pre-submission checks\n\n- [x] I am **not** reporting a bug (crash, false positive/negative, etc). These must be filed via the bug report template.\n- [x] I have looked through both the [open](https://github.com/zizmorcore/zizmor/issues?q=is%3Aissue+is%3Aopen+) and [closed](https://github.com/zizmorcore/zizmor/issues?q=is%3Aissue%20state%3Aclosed) issues for a duplicate request.\n- [x] I affirm that I have followed the [AI policy](https://github.com/zizmorcore/.github/blob/main/AI_POLICY.md) and that this request constitutes my own words and understanding. <!-- @@NUDNIK NEUTRALIZER@@ -->\n\n### What's the problem this feature will solve?\n\nWell, I think I've just realized I may have been making a silly mistake. When addressing `artipacked`, I usually don't have any issues just disabling `persist-credentials`. But sometimes, it does break workflows. To fix these workflows, I'd do something like:\n\n```bash\ngit config remote.origin.url \"https://git:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\"\n```\n\nBut I think I've come to realize... isn't that just *manually* implementing the pre-6.0.0 behavior of `actions/checkout`, more or less?\n\nIt's pretty embarrassing I didn't realize this. The authentication error I'd get:\n\n```text\nfatal: could not read Username for 'https://github.com/': No such device or address\n```\n\n...will sometimes have something similar suggested as the remediation on sites like StackOverflow. This \"token in git URL\" pattern seems mildly common, though the exact means of implementing it varies. Some examples:\n\n- https://github.com/jellyflix-app/jellyflix/blob/6f25b17934aabedc3c63d5fe837a35a10725ec3f/.github/workflows/deploy.yml#L23-L26\n- https://github.com/ArkScript-lang/Ark/blob/768a6e340b90e854bdb0d9d621092b41e694cac4/.github/workflows/benchmarks.yml#L69-L79\n- https://github.com/ganga-devs/ganga/blob/d186f2233f4aa0071a5e3fc46c4d2ffd9186ca14/.github/workflows/release_workflow.yml#L16\n\nIn hindsight, it should have been pretty obvious that I should have just enabled persist-credentials in these situations, but I'm *very* used to it not breaking anything, so when it does, I just kind of assume it was something else.\n\n### Describe the solution you'd like\n\nI'd *assume* in these situations, it would probably be preferable to use `persist-credentials: true` on `actions/checkout` >= v6.0.0. It seems like it might be possible to have a lint that can detect this pattern of configuring the remote URL with a token manually. There is the question of whether this should apply to tokens retrieved via `actions/create-github-app-token` as well, or if that's the way one would go about using them with `git` normally.\n\n### Additional context\n\nIn https://github.com/rust-lang/miri/pull/5522, I broke a job that uses a GitHub App to open a PR. I thought it was because the wrong token was being used, so I fixed it with https://github.com/rust-lang/miri/pull/5539. ~~Now I'm trying to figure out if I've got to go back and do something else entirely...~~ I've opened https://github.com/rust-lang/miri/pull/5549, which I believe is more secure (most secure?) for my particular situation.",
+ "comments": [
+  {
+   "author": "woodruffw",
+   "assoc": "MEMBER",
+   "date": "2026-11-07",
+   "body": "Hi @hashcatHitman, thanks for filling this.\n\nYeah, zizmor won't flag `persist-credentials: true` for exactly that reason: we assume the user is intentionally (rather than accidentally) configuring their git creds for subsequent use.\n\nUnless you need a different identity (like an app token) then yeah, I'd recommend most users stick with `persist-credentials: true` rather than shoehorning the cred via `git config` or similar. This also has the benefit of being slightly misuse resistant with `>=v6` as you note 🙂 \n\n> It seems like it might be possible to have a lint that can detect this pattern of configuring the remote URL with a token manually\n\nYeah, I've long wanted this! I'm not sure if there's a \"blessed\" pattern with `create-github-app-token` or not, but one option here would be to only flag these kinds of manual patterns when the job lacks a `create-github-app-token` step. That would be a rough heuristic but probably good enough in most cases."
+  },
+  {
+   "author": "hashcatHitman",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-07",
+   "body": "> I'm not sure if there's a \"blessed\" pattern with `create-github-app-token` or not, but one option here would be to only flag these kinds of manual patterns when the job lacks a `create-github-app-token` step. That would be a rough heuristic but probably good enough in most cases.\n\nThe solution I went with in https://github.com/rust-lang/miri/pull/5549 is based on [the documented way to set up Git for bot users](https://github.com/actions/create-github-app-token#configure-git-cli-for-an-apps-bot-user), if that's \"blessed\" enough for you?\n\nMy understanding is that running `gh auth setup-git` will configure `gh` as a credential helper for git, which will read the token from the `GH_TOKEN` environment variable. I'm not sure if that's necessarily *better* than the behavior in `actions/checkout` >= v6.0.0 or not, but it at least seems better than the pre-v6.0.0 behavior. (I *think* it's even better than the >= v6.0.0 behavior, since it doesn't persist credentials to disk at all?)"
+  },
+  {
+   "author": "jessehouwing",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "> > I'm not sure if there's a \"blessed\" pattern with `create-github-app-token` or not, but one option here would be to only flag these kinds of manual patterns when the job lacks a `create-github-app-token` step. That would be a rough heuristic but probably good enough in most cases.\n> \n> The solution I went with in [rust-lang/miri#5549](https://github.com/rust-lang/miri/pull/5549) is based on [the documented way to set up Git for bot users](https://github.com/actions/create-github-app-token#configure-git-cli-for-an-apps-bot-user), if that's \"blessed\" enough for you?\n> \n> My understanding is that running `gh auth setup-git` will configure `gh` as a credential helper for git, which will read the token from the `GH_TOKEN` environment variable. I'm not sure if that's necessarily _better_ than the behavior in `actions/checkout` >= v6.0.0 or not, but it at least seems better than the pre-v6.0.0 behavior. (I _think_ it's even better than the >= v6.0.0 behavior, since it doesn't persist credentials to disk at all?)\n\nThat's what I use as well. And then just make that environment variable only available to the steps that need to perform the push."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}

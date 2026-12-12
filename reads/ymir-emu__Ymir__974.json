@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/ymir-emu/Ymir/issues/974",
+ "repo": "ymir-emu/Ymir",
+ "number": 974,
+ "title": "Enhancement: 128 MB System RAM",
+ "state": "open",
+ "author": "RajamaPants",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "emu-core",
+   "by": "StrikerX3"
+  },
+  {
+   "name": "feature-request",
+   "by": "StrikerX3"
+  },
+  {
+   "name": "sh2",
+   "by": "StrikerX3"
+  }
+ ],
+ "assignees": [],
+ "body": "Please increase the total system RAM to 128 MB\n\nSaturn can address up to 128 MB of system RAM. \n\nPlease add a toggle for additional system RAM for homebrew developers for use on the emulator. Similar to CPU overclock.\n\nSource:\n\n> The SH7604 has a 32-bit address space. Of this, the lower 27 bits are mapped to the address bus, which give it a 128MB physical address space.\n\nhttps://wiki.yabause.org/index.php5?title=SH-2CPU\n\nThanks\n",
+ "comments": [
+  {
+   "author": "StrikerX3",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-10",
+   "body": "128 MB total system memory is not possible because [several chunks of it are already allocated](https://github.com/ymir-emu/Ymir/blob/main/docs/dev-notes/system-info/sh2-memory-map.txt#L40-L77) to hardware registers, the system ROM (IPL/BIOS) and other assorted things. The best we can do is:\n- Expand low work RAM from 1 MB to 2 MB spanning from 0x0200000 to 0x03FFFFF, or possibly all the way up to 0x0FFFFFF for a total of 14 MB\n- Expand high work RAM from 1 MB to 32 MB spanning from 0x6000000 to 0x7FFFFFF\n- Create a 48 MB DRAM cartridge spanning from 0x2000000 to 0x4FFFFFF"
+  },
+  {
+   "author": "RajamaPants",
+   "assoc": "NONE",
+   "date": "2026-11-10",
+   "body": "Extra RAM is always a good thing. \n\nThat is a total of 34 to 46 MB of system RAM. That is a monstrous amount of RAM to work with in comparison to stock Saturn specs. \n\nAnd the 48 MB DRAM cartridge is a giant!\n\nEven if the extra RAM is marked as \"Experimental\" then it can start to be used and tested by homebrew devs.\n\nThanks again."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}

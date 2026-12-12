@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/zip-rs/zip2/issues/1265",
+ "repo": "zip-rs/zip2",
+ "number": 1265,
+ "title": "Backward-compatibility wrappers for older versions",
+ "state": "open",
+ "author": "Pr0methean",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Pr0methean"
+  }
+ ],
+ "assignees": [],
+ "body": "Currently the most-downloaded versions of this crate are 0.6.6, 2.4.2, 8.6.0, 4.6.1 and 3.0.0. None of these have the latest performance and security improvements.\n\nIt would be useful if we had \"versions\" of this crate that were backward-compatibility wrappers around the latest version, but maintained the API of the above old versions. Some users have asked for backport releases of security fixes, but given how many security fixes there are and how many versions would be needed, it will probably be easier to maintain wrappers than backports.\n\nPRs that create these wrappers should target branches called e.g. \"backport/8.x\" and \"backport/0.6.x\". The major version in Cargo.toml should be the same as the one they're designed to be compatible with, as should the minor version when the major version is 0.x, and their `.github/workflows/ci.yml` should use the same `cargo-semver-checks` CI job we have in master.",
+ "comments": [
+  {
+   "author": "Its-Just-Nans",
+   "assoc": "MEMBER",
+   "date": "2026-11-05",
+   "body": "Another solution is to make a MR to zip for these package.\nAlso, we have some user that uses a fixed version with `=VERSION` that will not be affected"
+  },
+  {
+   "author": "Its-Just-Nans",
+   "assoc": "MEMBER",
+   "date": "2026-11-05",
+   "body": "only packages **updated in 2026**\n\nzip ^0.6: **55** packages (a3s-code-core,a8e-core,agent-d..)\nzip ^2: **196** packages (a3s-office,a3s-use,a3s-use-bro..)\n"
+  },
+  {
+   "author": "Its-Just-Nans",
+   "assoc": "MEMBER",
+   "date": "2026-11-05",
+   "body": "My bad, I had a partially cloned crates.io registery https://github.com/rust-lang/crates.io-index/\n\nScript is here https://github.com/Its-Just-Nans/can-be-useful/blob/main/python-filter-crates-io/main.py\n\nOnly packages updated in 2026\n\nSTATS\n| version | number of package | example of packages |\n|---------|-------------------|---------------------|\n| `5.*` | 1 | mdd_api |\n| `8.*` | 1 | solrcopy |\n| `8.6.*` | 1 | nahpu_archive |\n| `<9.0` | 1 | gtfs-generator |\n| `=0.6.6` | 3 | argui-cli,rustt.. |\n| `=1.0.1` | 2 | sheetkit,sheetk.. |\n| `=2.4.1` | 1 | dprint |\n| `=2.4.2` | 6 | jelven-rustdx-c.. |\n| `=4.2.0` | 1 | cmtrace-open |\n| `=4.6.1` | 1 | smysl-text |\n| `=5.1.1` | 2 | obadh_engine,ph.. |\n| `=6.0.0` | 1 | stack-diagram-c.. |\n| `=7.1.0` | 6 | bundle-standard.. |\n| `=7.2.0` | 1 | quiet-crab |\n| `=8.2.0` | 1 | arcthis |\n| `=8.5.1` | 2 | openpack,zugrif.. |\n| `=8.6.0` | **14** | actl-uia,chipbr.. |\n| `=9.0.1` | 1 | taurimd |\n| `=9.0.3` | 1 | kernal-api |\n| `=9.0.4` | 8 | actinv-cli,acti.. |\n| `=9.0.5` | 4 | ai-stp-cli,cpef.. |\n| `=9.2.2` | 3 | exarch-cli,exar.. |\n| `>=2.0, <3.0` | 1 | embeddenator-te.. |\n| `>=2.4.2, <10` | 3 | dsk-imz,fs-tar,.. |\n| `>=4.0, <=4.2` | 1 | unlab-gpu |\n| `>=7, <10` | 1 | webgraph |\n| `>=7.0.0` | 2 | kreuzberg,kreuz.. |\n| `>=7.0.0, <8.6.0` | 1 | kreuzberg |\n| `>=9.0.0, <10` | 1 | cellrune |\n| `^0.4.0` | 3 | sootmark-collec.. |\n| `^0.5` | 4 | foreman,ibm_db,.. |\n| `^0.5.10` | 1 | thirdpass-core |\n| `^0.5.11` | 2 | grin_util,wally |\n| `^0.5.5` | 1 | cargo-skyline |\n| `^0.6` | **166** | a3s-code-core,a.. |\n| `^0.6.0` | 2 | add-determinism.. |\n| `^0.6.2` | 1 | aurora-db |\n| `^0.6.4` | 3 | aiken-project,m.. |\n| `^0.6.5` | 2 | doe,php-install.. |\n| `^0.6.6` | **30** | aagt-core,aurex.. |\n| `^1` | 2 | lla,rage |\n| `^1.1` | 1 | jvmc |\n| `^1.1.1` | 1 | dfhack-proto-sr.. |\n| `^1.1.4` | 2 | memfaultd,memfa.. |\n| `^2` | **641** | a3s-office,a3s-.. |\n| `^2.0` | **11** | ARGenus,datashe.. |\n| `^2.1` | **31** | anyrender_seria.. |\n| `^2.1.0` | 1 | fnm |\n| `^2.1.2` | 1 | geckodriver |\n| `^2.1.3` | 3 | krustyk,yomicha.. |\n| `^2.1.5` | 1 | uranium-rs |\n| `^2.1.6` | 1 | netscanner |\n| `^2.2` | **123** | acctl,acp-proto.. |\n| `^2.2.0` | 9 | aaahhh,ankiforg.. |\n| `^2.2.1` | 3 | daikoku,mcpack,.. |\n| `^2.2.2` | **11** | aurelia-steam,a.. |\n| `^2.2.3` | 5 | convex-autoback.. |\n| `^2.3.0` | 3 | draviavemal-ope.. |\n| `^2.4` | **41** | a3s,a3s-updater.. |\n| `^2.4.1` | 1 | deno |\n| `^2.4.2` | **35** | TransJLC,agent-.. |\n| `^2.6` | 2 | jan-cli,synra-s.. |\n| `^2.6.1` | 2 | trusty-audit,tr.. |\n| `^3` | 3 | lib,reglow,sh4d.. |\n| `^3.0` | 3 | influxive,marki.. |\n| `^3.0.0` | 10 | lexactivator,ni.. |\n| `^4` | **47** | a13n-envd,ai-mo.. |\n| `^4.0` | 3 | aware-tectonic,.. |\n| `^4.0.0` | 7 | klever-sc-meta,.. |\n| `^4.1` | 1 | pineflip |\n| `^4.2` | 2 | nexcore-publish.. |\n| `^4.2.0` | 8 | bevy_typst_text.. |\n| `^4.3` | 3 | agentport,aillo.. |\n| `^4.3.0` | 9 | async_zip,axiom.. |\n| `^4.5` | 1 | archival |\n| `^4.5.0` | 2 | frontwork,lumen.. |\n| `^4.6` | 9 | bevy_zeroverse_.. |\n| `^4.6.1` | **19** | adoctra-docx,bo.. |\n| `^5` | 8 | docxdriver-core.. |\n| `^5.0.0` | 2 | hyprshell-hyprl.. |\n| `^5.1` | 1 | refpack |\n| `^5.1.1` | **16** | bambam,bambam-g.. |\n| `^6` | **31** | aai-cli,aai-cli.. |\n| `^6.0` | **18** | aardvark-core,b.. |\n| `^6.0.0` | **42** | adpt,askrypt,bo.. |\n| `^7` | **52** | bookworm,bookwo.. |\n| `^7.0` | 6 | astudios,calami.. |\n| `^7.0.0` | **17** | bonsai-cli,cove.. |\n| `^7.1` | 3 | memvid-core,rus.. |\n| `^7.1.0` | 3 | dver,emergent-e.. |\n| `^7.2` | **24** | a3s-okf,ankit-b.. |\n| `^7.2.0` | **36** | anyreader-walke.. |\n| `^7.3` | 1 | zipfs-ng |\n| `^7.3.0` | 1 | cutrail |\n| `^7.4` | 1 | mojxml-reader |\n| `^7.4.0` | 3 | gal-cli,jirust-.. |\n| `^8` | **326** | Thirtyfour-chro.. |\n| `^8.0` | **29** | accent,artifact.. |\n| `^8.0.0` | **13** | autoagents-tool.. |\n| `^8.1` | **21** | amproj,bokai,cz.. |\n| `^8.1.0` | **33** | anesis,assignme.. |\n| `^8.2` | **14** | azure_core_test.. |\n| `^8.2.0` | **33** | agent-browser,a.. |\n| `^8.3` | 4 | cardea,cardea,i.. |\n| `^8.3.0` | 2 | hbackup,hyper-j.. |\n| `^8.3.1` | 1 | any-version-man.. |\n| `^8.4` | 5 | devboy-cli,ezcp.. |\n| `^8.4.0` | **13** | acp-agent,bette.. |\n| `^8.5` | **11** | emuman,gdenv-li.. |\n| `^8.5.0` | 5 | easy-imgui-file.. |\n| `^8.5.1` | **30** | acorn-lib,acpr,.. |\n| `^8.6` | **135** | addr-symbolizer.. |\n| `^8.6.0` | **338** | alix,android-do.. |\n| `^9` | **373** | agent-mainframe.. |\n| `^9.0` | **91** | aic-sdk-sys,aic.. |\n| `^9.0.0` | **18** | arduino-compile.. |\n| `^9.0.0-pre2` | 1 | es3 |\n| `^9.0.0-pre3` | 1 | rust_launcher_l.. |\n| `^9.0.1` | **17** | asimov-installe.. |\n| `^9.0.2` | 10 | egui_bench,maji.. |\n| `^9.0.3` | **50** | acativa,allwrig.. |\n| `^9.0.4` | **50** | annatto,armatur.. |\n| `^9.0.5` | **115** | agentrecorder,a.. |\n| `^9.1` | **53** | adif_io,anytomd.. |\n| `^9.1.0` | **23** | acorde-io,cargo.. |\n| `^9.1.1` | 5 | rustack-cli,rus.. |\n| `^9.1.2` | **15** | azdocli,baudela.. |\n| `^9.1.3` | **42** | almiladoc,ardui.. |\n| `^9.2` | 6 | agent-framework.. |\n| `^9.2.0` | 8 | cargo-pwrs,craw.. |\n| `^9.2.1` | **12** | ariad-cli,ariad.. |\n| `^9.2.2` | 6 | dihardts_omicst.. |\n| `^9.3` | **11** | ara2,convkit-co.. |\n| `^9.3.0` | **20** | boko,c2pa,epubs.. |\n| `~8` | 1 | scpr |\n| `~9.1` | 1 | rustylink |\n\n\n\nSo\n\n^0.6: **166** packages (a3s-code-core,a..)\n ^2: 641 packages (a3s-office,a3s-..)"
+  },
+  {
+   "author": "Pr0methean",
+   "assoc": "MEMBER",
+   "date": "2026-11-06",
+   "body": "0.6 is a particularly thorny one, because extra fields were written as raw bytes, which we'd have to parse in order to populate FileOptions but would then have to serialize back. It also allowed arbitrary differences between the extra fields in the local header and the ones in the central directory."
+  },
+  {
+   "author": "Pr0methean",
+   "assoc": "MEMBER",
+   "date": "2026-11-06",
+   "body": "> Another solution is to make a MR to zip for these package. Also, we have some user that uses a fixed version with `=VERSION` that will not be affected\n\nUnfortunately, I suspect a substantial number of our downloads are actually used  to build closed-source code."
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}

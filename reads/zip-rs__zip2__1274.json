@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/zip-rs/zip2/issues/1274",
+ "repo": "zip-rs/zip2",
+ "number": 1274,
+ "title": "Integrate compcol compressors for Deflate64, LZMA",
+ "state": "open",
+ "author": "Pr0methean",
+ "assoc": "MEMBER",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Pr0methean"
+  }
+ ],
+ "assignees": [],
+ "body": "https://docs.rs/compcol/latest/compcol/ says it has compressors for the LZMA and Deflate64 compression methods. (It doesn't implement a compressor or decompressor for any other method that's listed in #675 and that we don't already have one for.)\n\nBeing able to write all three of these compression methods that are currently read-only would improve the round-trip test coverage provided by fuzz_write, and probably also allow our unit and integration tests that iterate over round-trippable compression methods to cover corner cases they currently miss.\n\nNB: I don't think Deflate64 can be recommended as a compression algorithm for new archives when Zopfli is an option. An LZMA writer, however, might be a practical improvement.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}

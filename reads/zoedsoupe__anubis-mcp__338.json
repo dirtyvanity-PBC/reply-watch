@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/zoedsoupe/anubis-mcp/issues/338",
+ "repo": "zoedsoupe/anubis-mcp",
+ "number": 338,
+ "title": "Streamable HTTP: Origin validation missing (spec MUST), plus two WWW-Authenticate gaps",
+ "state": "open",
+ "author": "tiagodavi",
+ "assoc": "NONE",
+ "created": "2026-11-04",
+ "updated": "2026-11-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "tiagodavi"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi evaluating Anubis for a hosted MCP server and reading the 2026-07-28 spec alongside the code. Three findings, one of them a spec `MUST`. Happy to send PRs for any of them.\n\n### 1. No `Origin` validation on the Streamable HTTP transport (MUST)\n\n[Transports / Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http):\n\n> Servers **MUST** validate the `Origin` header on all incoming connections to prevent DNS rebinding attacks. If the `Origin` header is present and invalid, servers **MUST** respond with HTTP 403 Forbidden.\n\nI could not find any handling of the request `Origin` header in `lib/`. `lib/anubis/server/transport/streamable_http/plug.ex` dispatches on method at lines 167-171 with no origin check, and the only `origin` matches in the tree are the client-side URL helpers in `lib/anubis/client/authorization/url.ex`.\n\nThe reference `everything` server rejects non-local origins with 403. Without this, a web page a user visits can drive their local MCP server.\n\n**Suggested shape:** an allowlist option on the plug, defaulting to `localhost`, `127.0.0.1` and `[::1]`, plus whatever hosts the app configures.\n\n### 2. `scope` missing from the 401 challenge (SHOULD)\n\n[Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index):\n\n> MCP servers **SHOULD** include a `scope` parameter in the `WWW-Authenticate` header as defined in RFC 6750 Section 3 to indicate the scopes required for accessing the resource.\n\n`lib/anubis/server/authorization.ex:138-141` emits only `realm` and `resource_metadata`. Without `scope`, a client has to fall back to `scopes_supported` and may request more than the operation needs.\n\n### 3. `resource_metadata` missing from the 403 insufficient-scope challenge (SHOULD)\n\nSame page, on runtime scope errors, lists `resource_metadata` among the parameters,\n\"for consistency with 401 responses\".\n\n`lib/anubis/server/authorization.ex:143-145` emits `realm`, `error` and `scope`, but not `resource_metadata`.\n\n### 4. Question rather than a finding: `tasks/update`\n\nThe tasks extension in 2026-07-28 uses `tasks/get`, `tasks/update` and `tasks/cancel`, where `tasks/update` carries `inputResponses` back to an `input_required` task. I see `tasks/get`, `tasks/cancel`, `tasks/list` and `tasks/result` the latter two being the 2025-11-25 core functions. Is `tasks/update` planned, or is the current surface deliberately the older one?\n\nSeparately, `lib/anubis/server/task_store/local.ex` is a single in-memory GenServer, while the extension says a task \"must be durably created before the response is sent\". Would a PR adding a persistent `TaskStore` adapter be welcome?\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/zoedsoupe/anubis-mcp/pull/336",
+   "title": "chore: release 2.2.1",
+   "state": "open",
+   "author": "zoedsoupe",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:31Z"
+}
