@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit/issues/4120",
+ "repo": "MaterialDesignInXAML/MaterialDesignInXamlToolkit",
+ "number": 4120,
+ "title": "5.4.0 Breaking Change: PackIconKind names changed",
+ "state": "open",
+ "author": "red-things",
+ "assoc": "NONE",
+ "created": "2026-11-03",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "corvinsz"
+  },
+  {
+   "name": "evaluation required",
+   "by": "red-things"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug explanation\n\nPackIconKind names were changed in 5.4.  \n\nQuick scan shows me 5.4.0 removed 438 names and added 438 matching ones with underscores, for example:\n\nBattery0 -> Battery_0\nCash100 -> Cash_100\nNetworkStrength4Cog -> NetworkStrength_4Cog\n\nIf you use the old names, seems like a breaking change to me.   I haven't found any heads up on it anywhere that I might have missed either. The 5.4 release notice doesn't mention it.  But yet my app crashed...\n\n\n### Version\n\n5.4.0",
+ "comments": [
+  {
+   "author": "corvinsz",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "@red-things This is intentional. We don't consider icon changes to be breaking changes. There are simply too many of them to treat each one as a breaking change.\n\nThe icon changes for each release are documented in the wiki: https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit/wiki/PackIcon-ReleaseNotes\n\nI think the best we could _theoretically_ do is provide a PowerShell script with each release that scans your projects for deleted or renamed icon names, helping you identify potential issues after upgrading.\n\nOf course, even such a script cannot guarantee that your application will continue to work flawlessly. There are several ways to define and use icons in this library: through the `PackIcon` component, the `PackIcon` markup extension, C# code, or even external sources such as databases or files. A script can only cover some of these scenarios.\n\nEdit:\nEven when using the markup extension (see the `Button` example below), a warning is shown.\nThis could be elevated to an error by setting `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` (if applicable to your project).\n```xaml\n<!--  Warning only  -->\n<Button Content=\"{materialDesign:PackIcon Kind=Battery0}\" /> \n\n<!--  Warning and Error  -->\n<materialDesign:PackIcon Kind=\"Battery0\" /> \n```"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ramitha1111/MaterialDesignInXamlToolkit",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build_artifacts.yml",
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/generate_contributors.yml",
+    ".github/workflows/get_versions.yml",
+    ".github/workflows/icon_update.yml",
+    ".github/workflows/nightly_release.yml",
+    ".github/workflows/pr_verification.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/stale_issues_and_prs.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:39Z"
+}

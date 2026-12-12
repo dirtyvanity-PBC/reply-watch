@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/GoogleCloudPlatform/cloud-sql-proxy/issues/2717",
+ "repo": "GoogleCloudPlatform/cloud-sql-proxy",
+ "number": 2717,
+ "title": "Add command line option to specify custom dial host",
+ "state": "open",
+ "author": "tvk111",
+ "assoc": "NONE",
+ "created": "2026-11-06",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "tvk111"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Description\n\nWe are using Zscaler as a corporate VPN, and it achieves its routing through DNS names only. This means that Private IP Cloud SQL instances are not reachable from our laptops using `--private-ip`, as the IP cannot be dialed directly. Unfortunately it's also not possible for us to let the `sql.goog` DNS names be routed through Zscaler.\n\nThe proposed feature is to add an extra command line argument (e.g. `--dial-host`) which can be used to set the hostname to be dialed, instead of the instance's private IP.\n\nI've made this change in a local clone of the repo and tested it in our setup, and it works as expected. I do have to specify both `--private-ip` and `--dial-host` for it to work, but that's fine by me.\n\nI am OK to contribute the code myself, but then I have to look into what a CLA is exactly and how to use it to accompany the PR.\n\nIn general, the code changes to make this happen are quite small.\n\n### Sample code\n\n* Add the flag to `cmd/root.go`\n* In `internal/proxy/proxy.go`\n  * Add a `DialHost` to the config\n  * When it is set, `opts = append(opts, cloudsqlconn.WithOneOffDialFunc(dialHostFunc(h)))`\n  * New function `dialHostFunc` which returns a dial function taking the port of `addr` and joining it with the `DialHost`\n\n### Alternatives Considered\n\nIn our case, we looked at using the `sql.goog` DNS names, but weren't able to route them through our Zscaler corporate VPN. The other alternative is people manually creating and using certificates and temporary login tokens, which is a lot of work for something the Cloud SQL proxy does automatically.\n\n### Additional Details\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:37Z"
+}

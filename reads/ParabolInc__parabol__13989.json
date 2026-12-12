@@ -1,0 +1,108 @@
+{
+ "url": "https://github.com/ParabolInc/parabol/issues/13989",
+ "repo": "ParabolInc/parabol",
+ "number": 13989,
+ "title": "Org admins can manage templates and Quick Start",
+ "state": "open",
+ "author": "jordanh",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-06",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jordanh"
+  },
+  {
+   "name": "design",
+   "by": "jordanh"
+  }
+ ],
+ "assignees": [],
+ "body": "Org admins have no way to manage their org's templates. Quick Start in the Activity Library is the same five Parabol templates for every org, and the only way to delete an old custom template is to be on the team that made it and find it in the template editor. A customer asked to show only their own retro templates in Quick Start and to clean out old ones, and today we can't do either.\n\nAdd a Templates page to the Org Admin area, after Members. It lists every template made by the org's teams (owner team, creator, sharing, last used), with a filter for templates not used in 90+ days. From there an admin can change a template's sharing (and optionally lock it so the team can't change it back), hide any template from the library, including Parabol's built-in ones, create a new template for any team, delete old ones, and set the org's own ordered Quick Start list in place of Parabol's defaults. Sharing (who can use a template) and visibility (whether it shows up in the library at all) stay separate, because hiding is the only way to take Parabol's templates out of an org's library.\n\nScreens and states to design: the template list (an empty state, plus orgs with hundreds of templates), the sharing popover with lock, the Quick Start editor with a preview of what members see, the new-template flow, the delete confirmation that warns when recurring meetings or team defaults still use the template, the locked control in the team's template editor, and Quick Start for someone in more than one org. Open questions: should hiding also stop the owning team from using a template, and is this Enterprise-only?\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DataPromptTest/parabol",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/alternative-licenses/commercial-self-hosted/LICENSE",
+    "docs/images/20160207_Action_Snapshot.gif",
+    "docs/images/20160813_Action_Snapshot.gif",
+    "docs/images/20161121_Action_Snapshot.gif",
+    "docs/images/20180116_Action_Snapshot.gif",
+    "docs/images/20180718_Action_Snapshot.gif",
+    "docs/images/d1.gif",
+    "docs/images/d2.gif"
+   ]
+  },
+  {
+   "fork": "yoonka/parabol",
+   "pushed": "2026-11-25",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".env.example",
+    "packages/client/Atmosphere.ts",
+    "packages/client/components/DeleteAccountReAuthStep.tsx",
+    "packages/client/components/EmailPasswordAuthForm.tsx",
+    "packages/client/components/GenericAuthentication.tsx",
+    "packages/client/components/OIDCOAuthButtonBlock.tsx",
+    "packages/client/components/SubmittedForgotPasswordPage.tsx",
+    "packages/client/mutations/EmailPasswordResetMutation.ts",
+    "packages/client/mutations/LoginWithOIDCMutation.ts",
+    "packages/client/mutations/ReAuthWithOIDCMutation.ts",
+    "packages/client/types/constEnums.ts",
+    "packages/client/utils/OIDCClientManager.ts",
+    "packages/server/__tests__/gitLabTaskIntegration.test.ts",
+    "packages/server/database/types/AuthIdentity.ts",
+    "packages/server/database/types/AuthIdentityOIDC.ts",
+    "packages/server/email/createEmailVerficationForExistingUser.ts",
+    "packages/server/graphql/mutations/helpers/attemptLogin.ts",
+    "packages/server/graphql/private/mutations/updateEmail.ts",
+    "packages/server/graphql/public/mutations/emailPasswordReset.ts",
+    "packages/server/graphql/public/mutations/loginWithOIDC.ts",
+    "packages/server/graphql/public/mutations/loginWithPassword.ts",
+    "packages/server/graphql/public/mutations/signUpWithPassword.ts",
+    "packages/server/graphql/public/permissions.ts",
+    "packages/server/graphql/public/typeDefs/AuthIdentityOIDC.graphql",
+    "packages/server/graphql/public/typeDefs/AuthIdentityTypeEnum.graphql",
+    "packages/server/graphql/public/typeDefs/Mutation.graphql",
+    "packages/server/graphql/public/typeDefs/UserErrorCode.graphql",
+    "packages/server/graphql/public/types/AuthIdentityOIDC.ts",
+    "packages/server/postgres/types/index.d.ts",
+    "packages/server/utils/OIDCServerManager.ts",
+    "packages/server/utils/applyEnvVarsToClientAssets.ts",
+    "packages/server/yoga.ts",
+    "packages/types/globals/index.d.ts",
+    "scripts/webpack/dev.client.config.mts",
+    "scripts/webpack/prod.servers.config.js",
+    "scripts/webpack/utils/getCommitHash.js"
+   ]
+  },
+  {
+   "fork": "nguthiru/parabol",
+   "pushed": "2026-11-25",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "homewizard/parabol",
+   "pushed": "2026-11-17",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:41Z"
+}

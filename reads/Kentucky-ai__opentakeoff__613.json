@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/Kentucky-ai/opentakeoff/issues/613",
+ "repo": "Kentucky-ai/opentakeoff",
+ "number": 613,
+ "title": "Framing suite (Division 06): studs, plates, headers, joists and sheathing from wall lines and floor fields",
+ "state": "open",
+ "author": "QuisutDeus1",
+ "assoc": "MEMBER",
+ "created": "2026-11-11",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "QuisutDeus1"
+  },
+  {
+   "name": "help wanted",
+   "by": "QuisutDeus1"
+  },
+  {
+   "name": "trade-suite",
+   "by": "QuisutDeus1"
+  }
+ ],
+ "assignees": [],
+ "body": "`open_suite {division: \"06\"}` finds no suite. Framing is the trade most residential and light-commercial contributors bid, and it is all derivation: a wall line and a spacing become studs, plates, headers and sheathing.\n\n## Behavior\n\nA `framing` suite (Division 06) with a method, default tags and `framing_takeoff`.\n\n- **Tags:** `FR-WALL-<type>` (line, with the condition's height), `FR-OPEN-<type>` (count or line on the wall, openings), `FR-FLOOR` and `FR-ROOF` (area, joist or rafter fields), `FR-BEAM-<type>` (line).\n- **Walls:** studs from length at a stated spacing plus stated extras per corner, intersection and opening; plates as LF x a stated number of plates; headers by opening width plus stated bearing; wall sheathing SF and sheets.\n- **Floors and roofs:** joists or rafters from the field's width at a stated spacing and span direction; rim and blocking LF; deck sheathing sheets. Roof rafters use the pitch math the roofing suite already has.\n- **Buy list:** pieces grouped by stated stock lengths, as material rows on the conditions.\n\n## Constraints\n\n- Spacing, plate count, extras per corner and opening, stock lengths and sheet size are arguments. The suite ships no \"rule of thumb\" stud count as a silent default: any allowance it carries is labelled and overridable.\n- It counts members. It does not size them, check spans or stand in for an engineer.\n- A derive with `undo_steps`, safe to re-run. No prices, species or grades.\n\n## Finish line\n\n- A 40 ft wall, 8 ft high, studs at 16 in on center with one stated 3 ft opening gives the hand-checked stud count, 120 LF of plate at three plates, and 10 sheets of 4 x 8 sheathing before waste.\n- A 20 x 30 ft floor at 16 in on center gives the hand-checked joist count and rim LF.\n- A missing spacing refuses with the argument named.\n\n## Who we need\n\nIf you bid this trade, you are the scarce input here, not the code. Tell us in a comment what the method above gets wrong, what a takeoff in your trade must catch that it misses, and which numbers you would never accept as a default. A hand-checked count from a real set (redact what you need to) becomes the acceptance fixture, the way #261 did for electrical. Commenting needs no agreement; building it needs the one line in [CLA.md](../blob/main/CLA.md).\n\nHow suites work: [docs/wiki/suites.md](../blob/main/docs/wiki/suites.md). Registry: `web/src/lib/tradeSuites.ts`. Math: `web/src/lib/suiteMath.ts`. Tools: `mcp/src/suites.ts`. The open list of trades is in #318.\n",
+ "comments": [
+  {
+   "author": "sharmis-tp",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Stud counts from wall lengths at standard spacing is straightforward. Headers and joists need opening/span data — does the wall line format carry door/window metadata I can key off of?"
+  },
+  {
+   "author": "mosiahjames-ui",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Hey! I'd like to tackle a first slice of this. I've got hands-on residential framing experience, so the wall math is right in my wheelhouse. I'm thinking of starting with a small PR for a framingWallQuantities() helper covering studs, plates, and wall sheathing, plus tests for the 40 ft × 8 ft wall case no UI changes yet. Does that scope sound good, and should I include the Python side in the same PR or keep it separate?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "mosiahjames-ui"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "PolRSN/opentakeoff",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".dockerignore",
+    ".gitattributes",
+    "Dockerfile",
+    "deploy/lxc/deploy_opentakeoff_lxc.sh",
+    "docker-compose.yml",
+    "docker.env.example"
+   ]
+  },
+  {
+   "fork": "doriclaudino2/opentakeoff",
+   "pushed": "2026-12-06",
+   "commits": 56,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "tyjohn090712/opentakeoff",
+   "pushed": "2026-12-06",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:39Z"
+}

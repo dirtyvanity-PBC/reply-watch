@@ -1,0 +1,96 @@
+{
+ "url": "https://github.com/OpenCPN/OpenCPN/issues/5508",
+ "repo": "OpenCPN/OpenCPN",
+ "number": 5508,
+ "title": "Ability to undo a track deletion",
+ "state": "open",
+ "author": "svMigration",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "svMigration"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nSince the waypoints, tracks, and routes were moved into SQL, there is no longer a rollback database in case of a problem with the data, or an accidental deletion. Deleting a track cannot be undone.\n\n**Describe the solution you'd like**\n1. An undo option for track deletions (it already exists for waypoints...)\n2. Rollback databases for route/wp manager.\n\n**Describe alternatives you've considered**\nNot being a doofus and deleting tracks I want to keep.\n\n",
+ "comments": [
+  {
+   "author": "rgleason",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-03",
+   "body": "Ctrl-Z makes sense."
+  },
+  {
+   "author": "Hakansv",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "See [note here](https://www.cruisersforum.com/forums/f134/feature-requests-30931-245.html#post4107408)"
+  },
+  {
+   "author": "soggygeek",
+   "assoc": "NONE",
+   "date": "2026-11-03",
+   "body": "I like CTRL-Z.  I make regular backups. But a quick and easy way to recover from \"OMG I can't believe I just did that.\" would be very welcome."
+  },
+  {
+   "author": "svMigration",
+   "assoc": "NONE",
+   "date": "2026-11-03",
+   "body": "> \"OMG I can't believe I just did that.\" \nYep! \nSomeone thought of it for waypoints and coded it. Seems it would be nice for the other navigation objects as well."
+  },
+  {
+   "author": "Hakansv",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "> \"OMG I can't believe I just did that.\"\n\nI guess if you had enabled the approval message then you shouldn't accidentally delete that track?\n\n<img width=\"503\" height=\"101\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/1008fe87-eb85-4572-bcd3-4c990d9e950d\" />"
+  },
+  {
+   "author": "soggygeek",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "I DO have that \"confirm deletion\" enabled.  However, since 98% of my deletions are intentional, I am used to just breezing past the confirmation. Yes, that's on me.  But a ctrl-z would be pretty useful, and save an hour or two of futzing around to recover that one accidentally deleted track (if I have a backup).  Typically, this occurs (as Bruce said here or in the discussion on Cruisers Forum), when the day's trip is completed, and I'm making sure the track is ended and has been named, I then delete the route because I don't need it anymore.  I, too, have accidentally deleted the track instead of the route.  It is very easy to do.  And no backup has been made, because I JUST finished the track."
+  },
+  {
+   "author": "svMigration",
+   "assoc": "NONE",
+   "date": "2026-11-21",
+   "body": "Thanks, Sherry. Well-said. Exactly what happens to me.\nBruce"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "douwefokkema/OpenCPN",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "model/src/comm_drv_n2k_net.cpp"
+   ]
+  },
+  {
+   "fork": "transmitterdan/OpenCPN",
+   "pushed": "2026-11-21",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "buildwin/winConfig.bat",
+    "buildwin/win_deps.bat",
+    "libs/IXWebSocket/ixwebsocket/IXSocket.h",
+    "libs/libdnet/CMakeLists.txt",
+    "libs/libdnet/cmake/PatchFile.cmake",
+    "libs/libdnet/os.h-ssize_t.patch"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:40Z"
+}

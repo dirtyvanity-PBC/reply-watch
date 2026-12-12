@@ -1,0 +1,87 @@
+{
+ "url": "https://github.com/HelpCode-ai/anythingmcp/issues/1507",
+ "repo": "HelpCode-ai/anythingmcp",
+ "number": 1507,
+ "title": "Management API tokens + /api guard: foundation for a management CLI",
+ "state": "open",
+ "author": "helpcodeai",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-04",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Coding-Professional"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nAdd a **management-scoped API credential** and a guard that lets it authorize the\n`/api/*` management endpoints, as the foundation for a full management CLI\n(configure connectors, MCP servers, roles, users, SSO, code mode, settings,\nmemory/skills/knowledge-graph from the terminal — and by a connected agent).\n\nThis is a **discussion-first** issue per `AGENTS.md` (it changes authentication\nand the Prisma schema). No code until the approach here is agreed.\n\n## Problem (verified in source)\n\nThere are two auth realms:\n\n- **MCP realm** — the MCP API key is authenticated by `McpAuthMiddleware` /\n  `McpCombinedAuthGuard`, bound only to `.forRoutes('mcp')`, and resolves to a\n  user pinned to one `mcpServerId` + `mcpRoleId` (a tool allow-list). It exists\n  to call tools.\n- **Management realm** — every `/api/*` controller is guarded by\n  `AuthGuard('jwt')` (browser session cookie) + `@Roles('ADMIN')` on sensitive\n  routes. The MCP key cannot reach it, and cookie+CSRF is unusable from a CLI/CI.\n  Cloud SSO users have no username/password login at all.\n\nSo a CLI cannot manage an instance today with the existing credential.\n\n## Proposal\n\nExtend the existing API-key machinery rather than build a parallel system:\n\n1. **Scope on the credential** — add a scope to `McpApiKey`\n   (`mcp` | `management-read` | `management-admin`). The key carries the user's\n   identity and role; the scope is a **downward cap, never an elevation**.\n   Effective power = min(user role, key scope). A non-admin's key still gets the\n   same `@Roles('ADMIN')` 403s as in the dashboard.\n2. **Guard** — a guard that accepts a valid session JWT **or** a management\n   key on `/api/*`, composing with the existing `RolesGuard`.\n3. **Rate limiting** — apply the existing per-principal rate-limit\n   (`mcp-principal-rate-limit.guard` / `mcp-rate-limit.middleware`) to `/api/*`\n   keyed to the management key, plus a per-key daily op cap. Protects against a\n   looping tool/agent hammering the backend.\n4. **Self-service minting** — `/api/mcp-keys` is already JWT-only and\n   user-scoped, so any user mints their own key; add the scope selector (offer\n   only scopes <= the user's role). **Agent-issued keys default to read-only.**\n\n## Deployment behavior\n\nSame feature on Cloud and self-hosted. Self-hosted gets it for free; on Cloud it\nis the only non-interactive path for SSO users. No Cloud operator procedures are\npart of this change.\n\n## Security\n\nLeast privilege (read vs admin scope), revocation, per-principal rate limit +\nper-key quota, every management mutation already lands in the audit log, and\nregistration / forgot-password stay off the CLI (launcher-only to the web page,\nno API call, no email).\n\n## Schema change + migration\n\nNew scope column (enum) on `McpApiKey`; migration included with the\nimplementation PR. Open to a separate `ManagementApiKey` table instead if we\nprefer to keep MCP and management credentials fully distinct — a design question\nfor this thread.\n\n## Pre-work found\n\nOpenAPI coverage audit: **179 / 207** management routes already carry\n`@ApiOperation`. The gap is almost entirely **File Search** (`file-search` 3/23,\n`file-share` 0/8, ~29 routes). Those two controllers need annotation before we\ngenerate a typed CLI client from `/api/docs`.\n\n## Out of scope (follow-ups)\n\n- Browser OAuth `login` for human ergonomics / SSO (fast-follow; reuses the\n  OAuth2 server already in the repo).\n- The CLI command surface itself (225 management commands mapped; one command\n  per controller route) and public npm distribution.\n- Declarative `apply` / `export` (\"instance as code\").\n\n## Tasks\n\n- [ ] Agree credential shape (scope on `McpApiKey` vs separate table)\n- [ ] Define scope semantics (read = GET only; admin = all, role-capped)\n- [ ] Guard design (JWT-or-management-key) + tests\n- [ ] Apply per-principal rate limit + per-key quota to `/api/*`\n- [ ] Prisma migration\n- [ ] Mint UI + `/api/mcp-keys` scope selector (cap to role; agent default read-only)\n- [ ] Annotate File Search / file-share controllers for OpenAPI\n",
+ "comments": [
+  {
+   "author": "Coding-Professional",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-24",
+   "body": "The foundation is already in main via b26c477d: scoped keys and migration, JWT-or-key guard, role checks, mint/revoke UI, OpenAPI annotations and the management CLI. The guard currently limits requests per key per minute; I could not find the per-key daily operation cap proposed here. Leaving this open for that scope decision, rather than treating the shipped foundation as new work."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/HelpCode-ai/anythingmcp/pull/1508",
+   "title": "Add management-scoped API keys and an amcp management CLI",
+   "state": "closed",
+   "author": "helpcodeai",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "1e85097f7b9b371eeab94042e1ac569ee9ff7c17",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "10b73fad0c86a0847e8b131456f6b01e2582a8e6",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "67118e828a4ade8dad5a36fa98cbb8bff925f955",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "5d5b2343777942dd72f7502c3ba5b567a7768585",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "a235c090fe89debdabc0483a95b77aa78f55bf19",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "63070450bcd57aeb409821755ecf8d2f84cc74f0",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "b26c477d9031d7166444bb2189568d081c135413",
+   "repo": "HelpCode-ai/anythingmcp",
+   "by": "helpcodeai",
+   "date": "2026-11-04"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:38Z"
+}

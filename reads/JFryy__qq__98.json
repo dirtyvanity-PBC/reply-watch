@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/JFryy/qq/issues/98",
+ "repo": "JFryy/qq",
+ "number": 98,
+ "title": "release: sign releases with cosign and publish an SBOM",
+ "state": "open",
+ "author": "JFryy",
+ "assoc": "OWNER",
+ "created": "2026-11-03",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "JFryy"
+  },
+  {
+   "name": "help wanted",
+   "by": "JFryy"
+  }
+ ],
+ "assignees": [],
+ "body": "yq signs its release checksums with cosign. qq publishes archives and checksums without signatures.\n\n**Proposal:** use GoReleaser's `signs` with keyless cosign (GitHub OIDC) for the checksum file, and `sboms` (syft) for each archive. Document how to verify a download in the README.\n\n**Acceptance:** release workflow has `id-token: write`, `goreleaser check` passes, verification instructions tested against a snapshot or pre-release.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "edsilegxrepo/qq",
+   "pushed": "2026-12-10",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:38Z"
+}
