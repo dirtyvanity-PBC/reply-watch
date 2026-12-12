@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/librenms/docker/issues/616",
+ "repo": "librenms/docker",
+ "number": 616,
+ "title": "environment variable app_key",
+ "state": "open",
+ "author": "donmart85",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "donmart85"
+  },
+  {
+   "name": "status/triage",
+   "by": "donmart85"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nHi,\ni have deployed LibreNMS docker with multiple poller cluster located in different branch offices. \n\n<img width=\"1792\" height=\"855\" alt=\"librenms\" src=\"https://github.com/user-attachments/assets/9f4a5191-5764-4610-9fa3-7300fc43fe4c\" />\n\nFrom last release (18 November), i have an error on polled devices\n\n Failed to decrypt credentials for snmp polling. Verify that APP_KEY matches the primary installation.\n\n<img width=\"1862\" height=\"612\" alt=\"image\" src=\"https://github.com/user-attachments/assets/d4e45677-f0a2-4c0a-b321-133a601578c3\" />\n\nI have seen some GUI changes on SNMP part of the last LibreNMS version, so i think that the \"problem\" was introduced in last version.\n\nThanks.\n\nBest Regards.",
+ "comments": [
+  {
+   "author": "donmart85",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "i have entered in master librenms container and i copied the string APP_KEY=base64:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \ni have changed manually the string on others containers and it works, i haven't the error. \nI have modified the 2 files:\n \n/data/.env \n/opt/librenms/.env\n\nIs it possible define environment variable app_key for using on multiple pollers?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

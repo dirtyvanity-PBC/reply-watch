@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/libnyanpasu/clash-nyanpasu/issues/6493",
+ "repo": "libnyanpasu/clash-nyanpasu",
+ "number": 6493,
+ "title": "MCP：由应用经 streamable HTTP 提供 MCP 服务",
+ "state": "open",
+ "author": "greenhat616",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "T: Feature",
+   "by": "greenhat616"
+  },
+  {
+   "name": "C: Backend",
+   "by": "greenhat616"
+  }
+ ],
+ "assignees": [],
+ "body": "## 背景\n\nfb9bfa77e 删除了 `nyanpasu-cli` 里的 stdio MCP 服务器。删除的理由写在 `backend/nyanpasu-cli/src/lib.rs:24` 的 `TODO(mcp)`：\n\n- 服务器放在 CLI 二进制里，agent 就被绑定到一个会被应用更新替换掉的 CLI 上。\n- 服务端分不出 MCP 连接和其他调用方，所以所有限制只能在客户端做。\n\n旧实现做了这些事（`fb9bfa77e^:backend/nyanpasu-cli/src/mcp.rs`、`commands.rs`）：\n\n- 一张手工挑选的工具表，每个工具标注所需的 scope。读配置原文（`read_profile_file`）和读内核日志（`query_core_logs`）标为 `sensitive_read`。\n- 默认只提供 `read` 级别的工具；`sensitive_read` 等需要用 `--scope` 显式开启，再与连接的能力求交，永远不给 `remote_admin`。\n- 兜底的 `call_method` 也按同样的规则限制。\n- MCP 注解 `readOnlyHint` / `destructiveHint` 只由命令的效果推出。\n- 不做脱敏，只决定提供哪些工具。\n\n## 方向\n\n由应用通过 streamable HTTP 提供 MCP，走统一 RPC 管线：\n\n- 连接的参与者是 `Mcp`，敏感响应经数据共享层确认（依赖数据共享层的子 issue）。\n- 默认授权由服务端收窄（依赖 E-2 的子 issue）。\n- 工具从 `RESOURCES` / `rpc_describe` 推出，或者保留手工挑选的表（待定）。\n\n## 待设计的问题\n\n1. 端点放在哪里：复用远程访问的 HTTP 监听加一个路径，还是单独监听；HTTP 监听默认关闭时怎么办。\n2. 认证：用 token，还是 MCP 专用的凭证；怎么建立 `Mcp` 参与者。\n3. 工具集：从生成表推出，还是手工挑选；方法名在 E-1 之后会变成路径。\n4. CLI 的角色：只负责写入 agent 配置或安装 skill，不再自己运行服务器。\n5. 设置界面：开关、连接说明、可触达的敏感命令列表（相关：#5929）。\n\n## 验收\n\n- 设计文档给出裁定。\n- 常见 agent 能经 streamable HTTP 连接，调用只读工具。\n- 带标记的工具在用户确认前拿不到内容。\n- 写操作的工具受服务端授权约束，不依赖客户端。\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/libnyanpasu/clash-nyanpasu/pull/6516",
+   "title": "docs(spec): add the MCP streamable HTTP entry spec",
+   "state": "open",
+   "author": "greenhat616",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

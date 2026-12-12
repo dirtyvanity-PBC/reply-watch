@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/liquidmetal-dev/flintlock/issues/1379",
+ "repo": "liquidmetal-dev/flintlock",
+ "number": 1379,
+ "title": "feat(snapshot): snapshot microVMs with raw additional volumes",
+ "state": "open",
+ "author": "richardcase",
+ "assoc": "MEMBER",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "richardcase"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the solution you'd like:**\n\nA microVM with additional volumes can be snapshotted and restored. In #1358 such a microVM is refused (#1373): only the root can be an `overlay` volume, and an additional volume is a container image in `full` mode, presented to Firecracker by the absolute path of its containerd snapshot. Firecracker stores that path in the snapshot, so every clone would open the same device.\n\nflintlock has no raw (file or block device) volume source today: `VolumeSource` has `container` and `virtiofs_source` only (`core/models/volumes.go`). Virtiofs stays unsupported (SNAP-CRT-004).\n\n**Requirements:** [requirements](https://github.com/liquidmetal-dev/flintlock/blob/snapshotrestore/docs/proposals/26-09-25-snapshot-restore/0204-snapshot-restore-requirements.md): SNAP-VOL-001, 003, 007, 008, 009, 010, 012.\n**Not part of:** #1358. This is for a later milestone, after #1358 is done.\n\n**Scope (to be refined when the milestone is planned):**\n\n- Choose one of: allow `overlay` mode for additional container volumes (then capture and restore are those of #1363, per volume); or add a raw volume source (a writable disk file made by flintlock) that is presented by a relative path `volumes/<id>` and captured by reflink. The first reuses the most code.\n- Present each additional volume to Firecracker by a relative path under the state directory of the microVM, as the overlay root already is (`infrastructure/microvm/shared/overlay.go`), so that a restored process opens its own copy.\n- Capture every volume while the microVM is paused, in the pause budget; restore each before the VMM starts, in the order of `shared.BuildDrives`.\n- Lift the rejection of additional volumes in `CreateSnapshot` for the supported kind only.\n\n**Blocked by:** #1358 (the whole milestone).\n**Blocks:** none.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/liquidmetal-dev/flintlock/pull/1446",
+   "title": "feat: snapshot, restore and clone microVMs on one host",
+   "state": "open",
+   "author": "richardcase",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

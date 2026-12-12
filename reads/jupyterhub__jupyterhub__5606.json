@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/jupyterhub/jupyterhub/issues/5606",
+ "repo": "jupyterhub/jupyterhub",
+ "number": 5606,
+ "title": "Using/exposing stable IDs from external authenticators",
+ "state": "open",
+ "author": "minrk",
+ "assoc": "MEMBER",
+ "created": "2026-11-20",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "minrk"
+  }
+ ],
+ "assignees": [],
+ "body": "External identity providers often have stable/immutable user ids. OIDC, for example, dictates that `sub` should not be a mutable value.\n\nThis presents a challenge when an external identity provider identifier like username or email is _mutable_. What happens if an upstream account username or email is changed when the user logs in again? The current situation is that JupyterHub treats this as a whole new account. In some situations, that might even mean account takeover (not really in practice, if a reasonable account id is used).\n\nBut most identity providers already have a solution for this: a stable, unique id that _cannot_ ever be changed or reused for each given account. OAuthenticator deployments can already choose to use this stable id as the JupyterHub username, but then usernames and URLs are opaque, meaningless strings, leading to lots of bad experiences.\n\n### Proposed change\n<!-- Use this section to describe the feature you'd like to be added. -->\n\nSupport tracking stable identifiers from the external provider, such that subsequent logins with a new username and existing userid result in a _rename_ of the user rather than creation of a new user.\n\nI'm not sure if userid should be supported anywhere else in the APIs, other than including it in our user model.\n\n### Alternative options\n<!-- Use this section to describe alternative options and why you've decided on the proposed feature above. -->\n\nUse stable, immutable integer IDs in more places, such as usernames, URLs, etc. I think this gives a really bad experience, and we shouldn't do this.\n\nWe do have a stable internal id with similar characteristics, but that doesn't help solve the problem of the upstream identity changing its username. Plus, I like it being an internal implementation detail where recreating the database from scratch doesn't usually cause that much disruption. Relying extensively on internal ids would break that.\n\n\n### Who would use this feature?\n<!-- Describe who would benefit from using this feature. -->\n\nDeployments with external identity providers with mutable logins (e.g. many institutional providers, just about anything that uses email)\n\n\n### (Optional): Suggest a solution\n<!-- Describe what you think needs to be done. Doing that is an excellent first step to get the feature implemented. -->\n\nThe first step: add `user_id` field to the authentication model, and make it available more places. Add a step to login: if `user_id` exists and `username` does not, handle the rename event to avoid creating a new JupyterHub user",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/jupyterhub/jupyterhub/pull/5577",
+   "title": "Make JupyterHub an OIDC provider",
+   "state": "open",
+   "author": "minrk",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

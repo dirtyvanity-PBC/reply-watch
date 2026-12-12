@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/k8sgpt-ai/k8sgpt/issues/1935",
+ "repo": "k8sgpt-ai/k8sgpt",
+ "number": 1935,
+ "title": "perf: parallelize pod log retrieval in LogAnalyzer",
+ "state": "open",
+ "author": "subratojec",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-12",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AlexsJones"
+  }
+ ],
+ "assignees": [],
+ "body": "## Is your feature request related to a problem?\nCurrently, `LogAnalyzer` fetches pod logs one by one in a sequential loop. In clusters with many pods and containers, waiting for each log request to finish before starting the next one causes noticeable delays.\n\n## Describe the solution you'd like\nFetch pod logs in parallel using a bounded semaphore (e.g. 10 workers) with `sync.WaitGroup`, and use a `sync.Mutex` to safely update the `preAnalysis` map.\n\n## Describe alternatives you've considered\n- Leaving it sequential is too slow for large clusters.\n- Unbounded goroutines could send too many requests to the API server at once.\n\n## Additional context\nAdded a 100-pod benchmark in `log_test.go`:\n- Sequential: 3.93 ms/op\n- Concurrent (10 workers): 2.70 ms/op (~31% faster in memory, and much faster over a real network).\n\n## Would you be willing to help implement this?\nYes, I have already opened PR #1934 for this.",
+ "comments": [
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-11-13",
+   "body": "Thanks for writing this up alongside the PR, @subratojec. Bounded parallel log fetches make sense in principle. I've left a review on #1934. The main open question is how much it gains on a real cluster, since client-go's default rate limit (5 QPS, burst 10) applies to these requests too and the fake-client benchmark can't show that. Let's carry on there.\n"
+  },
+  {
+   "author": "beiryu",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "Hi, I'd like to work on this issue."
+  },
+  {
+   "author": "AlexsJones",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "Thanks for offering, @beiryu! This one already has a PR in flight from @subratojec (#1934), so it's taken for now.\n\nIf you'd like something to pick up, issues labelled `good first issue` or `help wanted` are open for anyone. Just say which one on the issue before you start, so two people don't end up on the same fix.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "beiryu"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/loft-sh/vcluster/issues/4292",
+ "repo": "loft-sh/vcluster",
+ "number": 4292,
+ "title": "Support a structured authorization config (--authorization-config) for the vCluster API server",
+ "state": "open",
+ "author": "dtclxy64",
+ "assoc": "NONE",
+ "created": "2026-11-23",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "dtclxy64"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem?\n\nWe need to configure a webhook authorizer for the vCluster API server through the [structured authorization configuration](https://kubernetes.io/docs/reference/access-authn-authz/authorization/#using-configuration-file-for-authorization) (`AuthorizationConfiguration`, `--authorization-config`, GA in Kubernetes 1.32), instead of the legacy `--authorization-webhook-*` flags. The config file gives us:\n\n- `matchConditions`, so only the requests that need the webhook are sent to it.\n- A per-webhook `timeout` and `failurePolicy`, so a slow or hung webhook can't stall the control plane.\n\nWith the legacy flags, every request goes through the webhook. In our tests, a hung webhook made the vCluster API server stop answering and the control plane restart.\n\nvCluster always passes `--authorization-mode=Node,RBAC` to the API server ([k8s.go#L57](https://github.com/loft-sh/vcluster/blob/v0.38.0/pkg/k8s/k8s.go#L57)). The API server [refuses to start](https://kubernetes.io/docs/reference/access-authn-authz/authorization/#choice-of-authz-config) when `--authorization-config` and `--authorization-mode` are both set. Since #2815 (v0.26.0), `MergeArgs` lets `extraArgs` replace a default flag of the same name, which works well for most flags, but it can't drop a default flag that conflicts with a different one, so `--authorization-config` can't be set through `extraArgs`.\n\n### Which solution do you suggest?\n\nExtend `MergeArgs` so that `--authorization-config` in `extraArgs` also removes the default `--authorization-mode`, with a test in `command_test.go`. The user mounts the config file with the existing volume options. Nothing changes for anyone who doesn't set it.\n\nWe plan to raise a PR for this with tests and docs, since it builds on the `MergeArgs` behaviour from #2815. If the alternative below fits vCluster better, let us know and we'll go that way instead.\n\n### Which alternative solutions exist?\n\nA first-class field such as `controlPlane.distro.k8s.apiServer.authorization` that takes an `AuthorizationConfiguration`. vCluster writes it to a file, passes `--authorization-config`, and leaves out `--authorization-mode`. The `Node` and `RBAC` authorizers would have to be listed in the config, or vCluster could add them by default. As with the suggestion above, nothing changes for anyone who doesn't set it.\n\n### Additional context\n\n- [Kubernetes docs: configuring the API server using an authorization config file](https://kubernetes.io/docs/reference/access-authn-authz/authorization/#using-configuration-file-for-authorization)\n\n- The check in kube-apiserver: [pkg/kubeapiserver/options/authorization.go](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/kubeapiserver/options/authorization.go#L116-L119) (`--authorization-config` can not be specified when `--authorization-mode` or `--authorization-webhook-*` flags are defined)\n\n- #2815, which added `MergeArgs`",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

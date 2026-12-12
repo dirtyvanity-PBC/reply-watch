@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/keplergl/kepler.gl/issues/4334",
+ "repo": "keplergl/kepler.gl",
+ "number": 4334,
+ "title": "[Feat] Represent signed elevations on H3 relief and align Surface Fog to the same datum",
+ "state": "open",
+ "author": "igorDykhta",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "igorDykhta"
+  }
+ ],
+ "assignees": [],
+ "body": "## Use case\n\nThe Hawaiʻi bathymetry map used a display floor 5,900 m below sea level. The H3 column path suppresses negative elevation values, and the native Surface Fog elevation control bottoms out at −200 m. The map retained signed source elevation for analysis while supplying positive floor-relative values to the renderer. Water settings of 5,900 → 900 thus stood in for a drawdown of 0 → −5,000 m.\n\n## Acceptance criteria\n\n- Allow H3 relief tops above and below a common geographic datum. Allow a base or display floor independent of the measured elevation field.\n- With fixture elevations of −1,000 m, 0 m and +1,000 m, render the three tops correctly relative to a water surface at zero. Support a deep-water drawdown and preserve signed tooltip, filter and saved-map values.\n- Expose the setting in saved maps and MCP for a reproducible map. Preserve existing behavior for maps that use ordinary nonnegative column heights. Related effects work is in #4324.\n\n[H3 rendering](https://github.com/keplergl/kepler.gl/blob/2b2ae14ba0af4f10933ebb77737c2bcbc1fbc8be/src/layers/src/h3-hexagon-layer/h3-hexagon-layer.ts) · [Surface Fog height range](https://github.com/keplergl/kepler.gl/blob/2b2ae14ba0af4f10933ebb77737c2bcbc1fbc8be/src/constants/src/default-settings.ts#L1881)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/keplergl/kepler.gl/pull/4345",
+   "title": "feat(h3): support signed elevations with a display floor",
+   "state": "closed",
+   "author": "igorDykhta",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

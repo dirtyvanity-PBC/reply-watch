@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/kafbat/kafka-ui/issues/2125",
+ "repo": "kafbat/kafka-ui",
+ "number": 2125,
+ "title": "Cluster configuration wizard: support SASL/OAUTHBEARER with OAuth client credentials",
+ "state": "open",
+ "author": "maxfortun",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "type/feature",
+   "by": "kapybro[bot]"
+  },
+  {
+   "name": "area/wizard",
+   "by": "kapybro[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Issue submitter TODO list\n\n- [x] I've searched for an already existing issues [here](https://github.com/kafbat/kafka-ui/issues)\n- [x] I'm running a supported version of the application which is listed [here](https://github.com/kafbat/kafka-ui/blob/main/.github/SECURITY.md) and the feature is not present there\n\n### Is your proposal related to a problem?\n\nClusters that authenticate with OAuth client credentials (for example, Amazon Cognito or another OIDC provider) can be configured through the YAML or environment variable cluster properties, as answered in #1504. They can't be configured through the cluster configuration wizard, though. Its \"SASL/OAUTHBEARER\" option only offers \"Unsecured Login String Claim_sub\", which is Kafka's unsecured test login. Its \"SASL/JAAS\" option has no way to set the token endpoint URL or the login callback handler. Choosing an authentication method also replaces the cluster's properties, so they can't be added separately. As a result, anyone who manages clusters through the wizard (with `DYNAMIC_CONFIG_ENABLED`) can't add an OAuth cluster.\n\n### Describe the feature you're interested in\n\nA new authentication method in the wizard, \"SASL/OAUTHBEARER (client credentials)\", with fields for Token Endpoint URL, Client ID, Client Secret and an optional Scope. It would produce the same properties that work in the YAML config:\n\n- `sasl.mechanism=OAUTHBEARER`\n- `sasl.login.callback.handler.class=org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginCallbackHandler`\n- `sasl.oauthbearer.token.endpoint.url=<Token Endpoint URL>`\n- `sasl.jaas.config=org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required clientId=\"...\" clientSecret=\"...\" [scope=\"...\"];`\n\nThe existing unsecured option stays as it is. Only the frontend changes, because the backend already passes cluster properties through to the Kafka client.\n\nThe Kafka client also requires the token endpoint to be listed in the JVM system property `org.apache.kafka.sasl.oauthbearer.allowed.urls`. That's JVM-wide and has to be set at startup (for example, via `JAVA_OPTS`), so the wizard can't set it. The form would show a short note about this above the fields.\n\n### Describe alternatives you've considered\n\n- YAML or environment variable config (#1504): works, but not for wizard-managed clusters.\n- A generic \"extra properties\" section in the wizard: more flexible, but a bigger change, and users would still need to know the right property names.\n\n### Version you're running\n\nv1.5.1\n\n### Additional context\n\nRelated: #1504.\n\nA working implementation of this proposal is available as a branch on my fork, as a reference for whoever picks this up:\nhttps://github.com/kafbat/kafka-ui/compare/main...maxfortun:kafka-ui:feature/oauthbearer-client-credentials\n",
+ "comments": [
+  {
+   "author": "kapybro[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "**AI Summary**\n\nClusters using OAuth client credentials cannot currently be configured through the cluster configuration wizard because the UI lacks the necessary fields for production-grade OAUTHBEARER settings. To resolve this, a new \"SASL/OAUTHBEARER (client credentials)\" authentication method should be added to the wizard, allowing users to input the Token Endpoint URL, Client ID, Client Secret, and Scope. This frontend update will generate the required JAAS and SASL properties natively within the dynamic configuration interface."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

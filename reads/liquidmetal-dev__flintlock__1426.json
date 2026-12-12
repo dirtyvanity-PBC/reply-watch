@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/liquidmetal-dev/flintlock/issues/1426",
+ "repo": "liquidmetal-dev/flintlock",
+ "number": 1426,
+ "title": "test(e2e): a restored guest read a synced file as empty once",
+ "state": "closed",
+ "author": "richardcase",
+ "assoc": "MEMBER",
+ "created": "2026-11-17",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "richardcase"
+  }
+ ],
+ "assignees": [],
+ "body": "**What happened**\n\nIn the hosted e2e of #1424 ([run 44073098597](https://github.com/liquidmetal-dev/flintlock/actions/runs/44073098597)), the second of two restores of one Firecracker snapshot read its marker file as empty. `cat /var/tmp/flintlock-e2e/marker` through `ExecCommand` exited 0 with no stdout. The first restore of the same snapshot, 2 seconds earlier, read the full 48 bytes. Every other check of both restores passed.\n\nThe firecracker.log of each restore shows the guest's reply on the vsock connection of that exec:\n\n- restore 1: a 5-byte frame header, 48 bytes of stdout, then the exit frame (5 + 10 bytes);\n- restore 2: only the exit frame.\n\nSo the guest agent sent no stdout. It is not output that the host dropped.\n\n**Why it is odd**\n\nThe marker was written with `sync` before the snapshot. Each restore gets its own reflink clone of the snapshot's `root.rw`, and both restores map the same memory file. Both guests should therefore have the file both on disk and in the page cache.\n\n**So far**\n\nIt did not happen again in three later runs (44075273804, 44077142019, 44077164414). The test now logs, when the marker differs, a second `cat`, `stat`, `wc -c`, `md5sum`, `findmnt` and `dmesg` from the guest. The next failure will show whether the file really is empty in the guest (a restore or filesystem problem) or whether the guest agent lost the output of a short command (an agent race).\n\n**Possible causes to rule out**\n\n- The guest agent's exec reports the exit before it drains the stdout pipe of a fast command.\n- The ext4 state in the restored page cache does not agree with the cloned `root.rw`.\n\nPart of #1358.\n",
+ "comments": [
+  {
+   "author": "phoban01",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "The cause is the guest agent, not the restore.\n\nThe e2e root image `ghcr.io/liquidmetal-dev/ubuntu:24.04` pins guest-agent 0.4.0 (mikrolite-images `ubuntu/Dockerfile`). In v0.4.0, `cmd.Wait` can close the stdout pipe before the agent has read it, so a short command answers exit 0 with no stdout (liquidmetal-dev/guest-agent#22). That is what the firecracker.log shows for the second restore: the exit frame and no stdout frame. guest-agent v0.5.0 has the fix (liquidmetal-dev/guest-agent#18).\n\n- liquidmetal-dev/mikrolite-images#43 moves the image to guest-agent 0.5.0.\n- After it merges, the \"Ubuntu - Build and publish\" workflow has to be run by hand to push `ubuntu:24.04`.\n\n#1424 needs no change. Its extra logging on a mismatch is still useful.\n"
+  },
+  {
+   "author": "richardcase",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "Fixed by liquidmetal-dev/mikrolite-images#43 (bumping `guest-agent` to v0.5.0). The updated `ghcr.io/liquidmetal-dev/ubuntu:24.04` image published in https://github.com/liquidmetal-dev/mikrolite-images/actions/runs/48643677191 and hosted e2e passed cleanly in https://github.com/liquidmetal-dev/flintlock/actions/runs/48644221159."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/liquidmetal-dev/flintlock/pull/1424",
+   "title": "test(e2e): snapshot a microvm and restore it twice on Firecracker",
+   "state": "closed",
+   "author": "richardcase",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/liquidmetal-dev/mikrolite-images/pull/43",
+   "title": "fix(ubuntu): guest-agent 0.5.0, for the exec stdout race fix",
+   "state": "closed",
+   "author": "phoban01",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

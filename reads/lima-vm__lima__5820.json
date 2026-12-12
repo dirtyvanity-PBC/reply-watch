@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/lima-vm/lima/issues/5820",
+ "repo": "lima-vm/lima",
+ "number": 5820,
+ "title": "Egress rules for the user-mode network (e.g. blocking traffic to VPN ranges)",
+ "state": "open",
+ "author": "AlbertDoesProgramming",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AkihiroSuda"
+  },
+  {
+   "name": "expert",
+   "by": "AkihiroSuda"
+  },
+  {
+   "name": "component/network/user-v2",
+   "by": "AkihiroSuda"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nHello!\n\nI'm running AI agents in a Lima VM on a laptop, that's intermittently connected to a work VPN. I'd like the to be able to set the egress policies on the VM, such that it will not be able to reach anything over that VPN, or my LAN, but will be able to reach the internet generally.\n\nAs far as I can tell, with the default user-mode network the guest's connections are made by the hostagent on the host, so they follow the host's routing table, VPN routes included. DNS goes through the host resolver too, so internal names resolve inside the guest as well.\n\nAt the moment the options seem to be a firewall inside the guest, which root in the guest can just turn off, or a per-app firewall on the host like LuLu, which can't tell one instance from another. On a mac, we can also use pf to block access to a specific user and run Lima under that, but that's not ideal. `networkOpts.hostLoopback: false` in 2.3 already handles the host loopback side of this, so it would be nice to have something similar for outbound traffic generally. Something roughly like:\n\n```yaml\nnetworkOpts:\n  hostLoopback: false\n  egress:\n    defaultAction: allow\n    rules:\n      - action: deny\n        cidrs: [\"10.0.0.0/8\", \"172.16.0.0/12\", \"192.168.0.0/16\"]\n```\n\nOne thing that would be handy for the VPN case is matching on where the host would route the traffic, e.g. deny anything going out via `utun*`, so you don't have to keep a list of ranges up to date when the VPN pushes new routes. Not sure how practical that is though. Domain allowlisting would be a bonus, but CIDRs alone would cover what I need.\n\nI know there's already #4326 for user-v2 (and the gRPC filter idea discussed there), plus containers/gvisor-tap-vsock#609 and #631 upstream, so this might be better folded into one of those. Mainly wanted to open this up for discussion.",
+ "comments": [
+  {
+   "author": "AkihiroSuda",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "This can be probably experimented as network driver plugins\n- https://github.com/lima-vm/lima/issues/5464\n- https://github.com/lima-vm/lima/issues/5812"
+  },
+  {
+   "author": "AlbertDoesProgramming",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Thanks for taking a look @AkihiroSuda, and for pointing at #5464 and #5812. Either would sort this nicely for us.\n\nControlling the network from outside the VM is the bit that matters: a firewall in the guest only holds until something gets root in there. We considered reaching for Docker Sandboxes for agent work for this reason, but it's closed source, so we can't inspect or change it. Lima with an external daemon would give us the same shape with something we can read, contribute to and engage with at a deeper level.\n\nTwo things from our side, in case they're useful for the meeting:\n- Failing closed matters most. If the daemon isn't there, we'd much rather the instance refused to start than came up on the default network, as #5464 describes.\n- CIDR rules in whatever sits behind it would cover us. Matching on the host's outgoing interface would be a bonus. \n\nHappy to test a build on macOS with vz and report back, and to help out where we can."
+  },
+  {
+   "author": "yjjnls",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "State of the pieces referenced above, checked on master (2026-11-23):\n\n- Fail-closed already has an open PR: #5818 (`external: true`, closes #5464) makes `limactl start` fail when the external daemon socket is missing, instead of silently booting on Lima's own unfiltered usernet.\n- The filter side is #4326, still the only in-tree filter implementation (CIDR/port/domain rules with DNS snooping), but it is a draft and a maintainer said they were inclined to close it (2026-10-05). It waits on containers/gvisor-tap-vsock#687, which is still open (updated 2026-11-20).\n\nVerified on master: `limactl validate` accepts `networkOpts.hostLoopback: false` but warns `unknown field \"egress\"` for the proposed block, so an egress config surface is new in any case.\n\nInterested in contributing the filter/policy side (e.g. a POC filter plugin on top of the external-daemon model) unless someone is already on it — happy to coordinate.\n"
+  },
+  {
+   "author": "yjjnls",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Status update on my earlier offer (the filter/policy side of user-v2 egress): still gated on the upstream direction settling — #4326 has not moved since early October, and containers/gvisor-tap-vsock#687 is still open. No work started on my end; happy to pick it up once the direction lands, or to review if someone takes it first."
+  },
+  {
+   "author": "yjjnls",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "Dependency-chain status check: containers/gvisor-tap-vsock#687 (the outgoing-connection filter) was rebased onto #750 on 11-20 and CI still asked for another rebase as of 11-29 — the upstream piece is moving, but not merged yet. lima#4326 has not moved since early October. My offer on the filter/policy side stands; nothing further to add from my side until one of these lands.\n"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

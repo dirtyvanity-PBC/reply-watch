@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/jupyterhub/jupyterhub/issues/5600",
+ "repo": "jupyterhub/jupyterhub",
+ "number": 5600,
+ "title": "Service fixture takes",
+ "state": "open",
+ "author": "minrk",
+ "assoc": "MEMBER",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "minrk"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Thank you for contributing. These HTML comments will not render in the issue, but you can delete them once you've read them if you prefer! -->\n\nThe `mockservice` fixture (and mockservice_url, and a couple of other variations) starts a new service and goes through the full process of launching and waiting for the service to be ready. This costs substantial time, around a second or two, for each test that uses these fixtures, of which there are quite a few.\n\n\n### Proposed change\n\nImplement some amount of caching/re-use of the service fixture(s) to avoid the need to startup a whole service for each test. These services are the same each time, so there's no real reason to keep starting and stopping. Service lifetime should logically match that of the MockHub (module scope, I believe), and then we can add them to the state dict in the fixture.\n\nIt would probably also be useful to be able to _add_ services. The way adding services works - by patching hub state and running `init_services` is not amenable to runtime additions. But we now have a rest API for adding services, which should make it easier to add them for individual tests.\n\n### Alternative options\n<!-- Use this section to describe alternative options and why you've decided on the proposed feature above. -->\n\nDon't do this - the current fixture ensures most realistic code is exercised, but it's slow and repetitive.\n\nWe could also reduce the number of tests that rely on _running_ services, carving off more unittests.\n\n\n### Who would use this feature?\n<!-- Describe who would benefit from using this feature. -->\n\nFolks running tests, waiting for CI\n\n\n### (Optional): Suggest a solution\n<!-- Describe what you think needs to be done. Doing that is an excellent first step to get the feature implemented. -->\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

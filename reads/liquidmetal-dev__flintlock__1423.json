@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/liquidmetal-dev/flintlock/issues/1423",
+ "repo": "liquidmetal-dev/flintlock",
+ "number": 1423,
+ "title": "feat(api): report the daemon's features and provider capabilities in ServerInfo",
+ "state": "open",
+ "author": "phoban01",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "phoban01"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the solution you'd like:**\n\n`ServerInfo` could report what this flintlockd supports, so a client can check before it creates a microVM.\n\n- A list of API features that the daemon knows, for example `balloon`, `pause-resume` and `snapshot`. Each name is added in the release that adds the feature.\n- Each enabled provider, with the capabilities from its `Capabilities()`, for example `vsock`, `macvtap`, `virtiofs`, `metadata-service` and `kvm-capabilities-disable`.\n\nFor example:\n\n```protobuf\nmessage ServerInfoResponse {\n  // ...the existing fields\n  repeated string features = 5;\n  repeated ProviderInfo providers = 6;\n}\n\nmessage ProviderInfo {\n  string name = 1;\n  bool default = 2;\n  repeated string capabilities = 3;\n}\n```\n\n**Why do you want this feature:**\n\nA client can't tell today whether a flintlockd supports a new spec field. An older daemon drops the field when it converts the spec to its model, and accepts the request. The microVM then boots without the feature, and nothing reports an error.\n\nbattery hit this with the balloon (#1414, #1415). A version check does not work between releases: a build from main reports `v0.16.0-N-g...`, the same core as v0.16.0. So battery checks whether the `CreateMicroVM` response still has `balloon`, and deletes the microVM if it does not (liquidmetal-dev/battery#162). That works, but it creates a microVM first, and each new field needs its own check. Pause and resume (#1418) will have the same problem.\n\nWith a capabilities report, battery could refuse an unsuitable host before it creates anything, and show why in its host status.\n\n**Anything else you would like to add:**\n\nThis does not block anything. battery has a workaround for the balloon. The feature names should be stable strings, documented with the API.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/liquidmetal-dev/battery/pull/162",
+   "title": "feat: pass a pool template's balloon through to flintlock",
+   "state": "closed",
+   "author": "phoban01",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

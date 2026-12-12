@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/jupyterlite/jupyterlite/issues/2116",
+ "repo": "jupyterlite/jupyterlite",
+ "number": 2116,
+ "title": "Add pthread support",
+ "state": "open",
+ "author": "mcbarton",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mcbarton"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\nxeus-cpp currently has a openmp native kernel, but no Emscripten kernel. As of https://github.com/emscripten-core/emscripten/pull/27073 OpenMP can be built by Emscripten, and used by external projects. The issue with xeus-cpp adding an Emscripten openmp kernel is that it would require the toolchain to be build with pthreads, which I've been told is blocked by Jupyter Lite not supporting pthreads. It was never explained to me whether it is impossible for Jupyter Lite to support pthreads (and if yes, why), or just very difficult. I'm opening up this issue to get an idea of what would be needed for Jupyter Lite to allow kernels to built with pthreads (if its possible), with the hopes of eventully having openmp support in xeus-cpps c/c++ kernels.\n\ncc @vgvassilev @SylvainCorlay @anutosh491 @JohanMabille \n\n\n",
+ "comments": [
+  {
+   "author": "mcbarton",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "pinging @jtpio @martinRenou for your opinions on what makes adding pthread support to Jupyter Lite either not possible, or just very difficult."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/kafbat/kafka-ui/issues/2124",
+ "repo": "kafbat/kafka-ui",
+ "number": 2124,
+ "title": "Consumers: select multiple consumer groups to delete them or reset their offsets",
+ "state": "open",
+ "author": "maxfortun",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "type/enhancement",
+   "by": "kapybro[bot]"
+  },
+  {
+   "name": "scope/frontend",
+   "by": "kapybro[bot]"
+  },
+  {
+   "name": "scope/backend",
+   "by": "kapybro[bot]"
+  },
+  {
+   "name": "area/consumers",
+   "by": "kapybro[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Issue submitter TODO list\n\n- [x] I've searched for an already existing issues [here](https://github.com/kafbat/kafka-ui/issues)\n- [x] I'm running a supported version of the application which is listed [here](https://github.com/kafbat/kafka-ui/blob/main/.github/SECURITY.md) and the feature is not present there\n\n### Is your proposal related to a problem?\n\nClusters build up EMPTY consumer groups over time: old deployments, renamed services, one-off tools. Cleaning them up in the UI means opening each group's page and deleting it there. Resetting offsets for several groups (for example, before replaying a topic) is the same: one group at a time. The Topics list already supports selecting rows and acting on them in bulk, but the Consumers list doesn't.\n\n### Describe the feature you're interested in\n\nAdd row selection to the Consumers list, with the same checkboxes and batch-actions bar the Topics list uses:\n\n- Only groups in EMPTY or DEAD state can be selected. Kafka refuses to delete a group, or reset its offsets, while it has active members, so offering those rows would only produce errors.\n- \"Delete selected consumer groups\" deletes every selected group.\n- \"Reset offsets\" resets every selected group to EARLIEST, LATEST or a TIMESTAMP, for every topic the group has offsets on. For partition-level or exact-offset resets, the existing single-group page remains the right tool.\n- Both actions open a confirmation dialog that lists the selected groups and requires typing DELETE or RESET, because these operations can't be undone.\n- Combined with the State column filter set to EMPTY, this lets you find abandoned groups and clean them up in a few clicks.\n\n### Describe alternatives you've considered\n\n- `kafka-consumer-groups.sh --delete --group a --group b ...` and `--reset-offsets --all-topics`: works, but needs CLI access and credentials, which many UI users don't have.\n\n### Version you're running\n\nv1.5.1\n\n### Additional context\n\nA working implementation of this proposal is available as a branch on my fork, as a reference for whoever picks this up:\nhttps://github.com/kafbat/kafka-ui/compare/main...maxfortun:kafka-ui:feature/consumer-groups-bulk-actions\n",
+ "comments": [
+  {
+   "author": "kapybro[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "**AI Summary**\n\nCleaning up abandoned empty or dead consumer groups and resetting their offsets currently requires tedious, single-group management in the UI. To solve this, the issue proposes adding multi-row selection and batch actions to the Consumers list, mirroring the existing functionality in the Topics list. The solution includes bulk delete and offset-reset capabilities protected by a required confirmation dialog to prevent accidental data loss."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}

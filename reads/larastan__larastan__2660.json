@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/larastan/larastan/issues/2660",
+ "repo": "larastan/larastan",
+ "number": 2660,
+ "title": "Type the Arr and Str helpers as well as the PHP functions they wrap",
+ "state": "open",
+ "author": "smares",
+ "assoc": "NONE",
+ "created": "2026-11-20",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "smares"
+  }
+ ],
+ "assignees": [],
+ "body": "## Type the `Arr` and `Str` helpers as well as the PHP functions they wrap\n\nLarastan 3.15, PHPStan 2.3, Laravel 13.43. At level 10, several helpers lose type information the PHP function they call underneath keeps, so projects fall back to `array_*`, `str_*`, and `preg_*`.\n\n### Stub changes\n\n1. **Purity.** Mark `@phpstan-pure` on the `Str` methods whose body touches no static state, such as `startsWith()`, `endsWith()`, `contains()`, `substr()`, `length()`, `lower()`, `upper()`, `after()`, `before()`, `between()`, `trim()`, `squish()`, `take()`, `match()`, and `isMatch()` (63 in Laravel 13.43). Not `snake()`, `camel()`, `studly()`, or `kebab()`, which cache in statics, nor anything reaching `voku/portable-ascii`, the pluralizer, or the UUID and ULID factories. Add `@pure-unless-callable-is-impure $callback` to `Arr::where()`. Today a `@phpstan-pure` method cannot call `Str::startsWith()`.\n2. **`Arr::every()` and `Arr::some()`** type their callback as `callable(mixed, array-key): bool`, which refuses a closure with a typed parameter. Suggested: `@template TKey of array-key`, `@template TValue`, `iterable<TKey, TValue> $array`, `callable(TValue, TKey): bool $callback`.\n3. **`Str::matchAll()`** answers a bare `Collection`; it is `Collection<int, string>`.\n\n### Extensions\n\n4. **`Arr::take()`** answers a bare `array`. It is `array_slice()` underneath, so it could answer the type PHPStan gives `array_slice()` on the same arguments.\n5. **`Arr::map()`** loses list-ness and array shapes. With a callback of one parameter it is exactly `array_map()`.\n6. **`Arr::where()`** does not narrow by its closure as `array_filter()` does, and **`Arr::last()`** of a non-empty array still includes `null`, where `array_last()` does not.\n7. **`Arr::exists()`** does not narrow the array as `array_key_exists()` does.\n8. **`Str::replaceMatches()`** hands its callback a bare `array`. PHPStan's `RegexArrayShapeMatcher` (`@api`) can type it from the pattern, as PHPStan does for `preg_replace_callback()`.\n\nWe have working extensions for 4 to 8 (a `DynamicStaticMethodReturnTypeExtension` asking the scope for the type of the `array_*` call, a `StaticMethodTypeSpecifyingExtension` delegating to `array_key_exists()`'s, and `StaticMethodParameterClosureTypeExtension`s for the callbacks), with `assertType()` fixtures, and would be glad to contribute them.",
+ "comments": [
+  {
+   "author": "ilie",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "We hit item 5 too, and two neighbours that also lose `list` where the PHP function keeps it. Larastan 3.15.0, PHPStan 2.3.7, Laravel 13.44.1, level 10, no other extensions:\n\n```php\nuse Illuminate\\Support\\Arr;\nuse Illuminate\\Support\\Str;\n\nuse function PHPStan\\dumpType;\n\n/**\n * @param  list<string>  $names\n * @param  list<array{id: int, name: string}>  $rows\n */\nfunction probe(array $names, array $rows): void\n{\n    dumpType(array_map(fn (string $name): int => Str::length($name), $names)); // list<int<0, max>>\n    dumpType(Arr::map($names, fn (string $name): int => Str::length($name)));  // array<int<0, max>, int<0, max>>\n\n    dumpType(array_column($rows, 'id')); // list<int>\n    dumpType(Arr::pluck($rows, 'id'));   // array\n\n    dumpType(array_values(['a' => 1, 'b' => 2]));             // array{1, 2}\n    dumpType(collect(['a' => 1, 'b' => 2])->values()->all()); // array<int, int>\n    dumpType(collect(['a' => 1, 'b' => 2])->keys()->all());   // array<int, string>\n}\n```\n\n- **`Arr::pluck()` without a key** numbers its results from zero (`$results[] = $itemValue`), so it is a list, like `array_column()` without an index key. Its value type could also come from the plucked key, as PHPStan does for `array_column()`.\n- **`->values()->all()` and `->keys()->all()`** are lists too: `values()` and `keys()` both renumber from zero. Laravel types `all()` as `array<TKey, TValue>`, so the list is lost even though `TKey` is `int`. The same goes for `pluck()` without a key, and for `Stringable::explode()`, followed by `->all()`.\n\nIn practice, code moving from `array_map()`/`array_values()` to `Arr::map()`/collections fails `list<…>` return types and needs an `array_values()` wrapper just for the type, which defeats the move. We worked around it with two small dynamic return type extensions, and would be glad to test a fix.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:37Z"
+}
