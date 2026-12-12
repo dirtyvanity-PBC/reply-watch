@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40607",
+ "repo": "go-gitea/gitea",
+ "number": 40607,
+ "title": "Silent failure to run workflow and/or \"500 Internal Server Error\" when called workflow has invalid `on.workflow_call.outputs`",
+ "state": "open",
+ "author": "darkuranium",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "darkuranium"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\n28.4.0\n\n### What happened?\n\n## Issue\n\nIf I have a workflow with invalid `on.workflow_call.outputs`, I'll get some strange & confusing behaviour on the server:\n\n1. `on: [push]` on the \"parent\" workflow (the caller) is silently ignored &mdash; there is no warning about an invalid YAML file, just ... nothing happens\n2. Trying to execute `on: [workflow_dispatch]` manually on the same (parent) workflow results in a \"500 Internal Server Error\"\n\n\n## Log\n\nUnfortunately the lines got truncated. I suspect the first entry is related to the push / silent ignore, and the second to the 500 Internal Server Error on manual execute.\n\n```\n2026/12/01 16:21:38 .../actions/notifier_helper.go:346:handleWorkflows() [E] repo tcas/bug-mcve: PrepareRunAndInsert: InsertRun: inline trigger caller 263 ready: parse called workflow spec: on.workflow_call: yaml: construct errors: line 9: cannot construct !!str `${{ job...` into model.WorkflowCallOutput \n2026/12/01 16:21:42 .../repo/actions/view.go:1432:Run() [E] DispatchActionWorkflow: PrepareRun: InsertRun: inline trigger caller 264 ready: parse called workflow spec: on.workflow_call: yaml: construct errors: line 9: cannot construct !!str `${{ job...` into model.WorkflowCallOutput\n```\n\n## MCVE\n\nThe following combination of files (both in `./.gitea/workflows/`, in this case in the same repo) will reliably trigger the bug:\n\n##### `build.yaml`\n```yaml\n# `push` is silently ignored, `workflow_dispatch` triggers a 500 before the workflow is even executed\non: [push,workflow_dispatch]\n\njobs:\n  build:\n    uses: ./.gitea/workflows/lib.yaml\n```\n\n##### `lib.yaml`\n```yaml\n# NOTE the error in `outputs.commit` (it should've been `outputs.commit.value`).\n# Gitea will *not* report the error, showing the file(s) as valid on the web interface.\non:\n  workflow_call:\n    outputs:\n      commit: ${{ jobs.build-library.outputs.commit }}\n\njobs:\n  build-library:\n    name: Build library\n    runs-on: ubuntu-24.04\n    outputs:\n      commit: ${{ steps.checkout.outputs.commit }}\n    steps:\n      - name: Checkout code\n        id: checkout\n        uses: actions/checkout@v7\n      - name: Dummy task\n        run: |\n          echo 'Hello'\n```\n\n\n## Workaround\n\nIn this case, it's as simple as using `outputs` correctly (via its `value` / `description` children), but the confusing nature of the way the error manifests has caused me many lost hours trying to narrow down the problem.\n\nAt minimum, I think this problem should be caught and the file marked as invalid, as opposed to the current behaviour of silently dropping `on: [push]` and 500 error on manual dispatch.\n\n### How are you running Gitea?\n\nInstall method is as a binary.\n\n**Operating System:**\n\n```\n$ cat /etc/os-release\nPRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nDEBIAN_VERSION_FULL=13.7\n<cruft truncated>\n\n$ uname -a\nLinux gitsrv 6.12.113+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.113-1 (2026-10-15) x86_64 GNU/Linux\n```\n\nDatabase is MySQL, running on localhost. Not 100% on the version.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40608",
+   "title": "fix(actions): report invalid workflow_call outputs",
+   "state": "open",
+   "author": "sanketpatel32",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:43Z"
+}

@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40724",
+ "repo": "go-gitea/gitea",
+ "number": 40724,
+ "title": "Issue search with the bleve indexer grows memory without bound on a long keyword (OOM)",
+ "state": "open",
+ "author": "geransmith",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "geransmith"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\n28.4.0 (built with go1.27.4)\n\n### What happened?\n\nA single issue search through the API makes Gitea's memory grow until the host runs out. With no\ncontainer limit it took about 55 GB, all the RAM the host had free, within a few minutes, and the\nwhole host became unresponsive (no swap). With `--memory=4g` on the container, Gitea is killed\nabout 3 seconds after the request arrives.\n\nThe request (a CI script looking for an open issue with the same title before filing one):\n\n```\nGET /api/v1/repos/{owner}/{repo}/issues?q=<keyword>&state=open&type=issues\n```\n\nThe keyword is a long test title, about 145 characters and 25 words, with U+203A `›`, an\napostrophe, a semicolon and commas. A title of the same shape:\n\n```\nFlaky: example-page.spec.ts › an edited entry sheet › a saved entry's sheet, opened again, keeps the value given on the detail page; Save keeps it\n```\n\nWhat we saw:\n\n- The router logs `slow GET /api/v1/repos/…/issues?q=…` after about 3.6 s. The request never\n  completes and nothing else is logged until the process is killed.\n- It happened every time, four times in a row, from three different clients and with two versions of\n  the keyword (with and without the `example-page.spec.ts ›` part).\n- It still happened after stopping Gitea, moving `indexers/issues.bleve` away and letting Gitea\n  rebuild the index on start.\n- With `[indexer] ISSUE_INDEXER_TYPE = db`, the same request returns in about 0.2 s. That is our\n  workaround.\n- The same keyword searched fine a day earlier. The difference we know of: the index now holds a\n  closed issue with exactly that title and an open issue with nearly the same title (the version\n  without the file name), plus a few older issues with similar wording.\n\nThe kernel's OOM report for the Gitea process each time:\n`total-vm:60043880kB, anon-rss:55663628kB, file-rss:400kB, shmem-rss:0kB`.\n\n### How are you running Gitea?\n\nUnraid docker container with no specific tag (`gitea/gitea`)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40748",
+   "title": "fix(indexer): stop long bleve phrase searches from exhausting memory",
+   "state": "open",
+   "author": "AresWei",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:44Z"
+}

@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40434",
+ "repo": "go-gitea/gitea",
+ "number": 40434,
+ "title": "Windows absolute drive-letter paths fail migration URL validation with \"protocol is not allowed\"",
+ "state": "open",
+ "author": "gomitrah",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "gomitrah"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n\nmain / 1.28-dev\n\n### What happened?\n\n### What you did\n\nAttempted to migrate a repository from a local Windows filesystem path (e.g. `D:\\path\\to\\repo` or `C:\\repos\\my-project`) with `[security] IMPORT_LOCAL_PATHS = true` enabled in `app.ini`.\n \n### What happened instead\n\nGitea rejected the migration with the error:\n\n`migration/cloning from 'D:\\...' is not allowed: the provided url protocol is not allowed: 'd'`\n \n### Root Cause\n\nIn `services/migrations/migrate.go`, `IsMigrateURLAllowed()` parses the target address using Go's standard library `url.Parse(remoteURL)`.\n \nOn Windows, absolute paths start with a drive letter (`D:\\...`), which `url.Parse` parses as the URL scheme (`u.Scheme == \"d\"`). Because `\"d\"` is not in the protocol allowlist (`http`, `https`, `git`, or `file`), valid Windows local paths are rejected as unknown network protocols.\n \nAdditionally, in `services/migrations/common.go`, `hasBaseURL()` appends a trailing forward slash `/` to base URLs, causing prefix matching to fail on Windows paths containing backslashes (`\\`), which strips valid patch URLs during PR restoration.\n \n### Expected behavior\n\nLocal absolute Windows drive-letter paths should be detected via `filepath.IsAbs(remoteURL)` and allowed for local migration when `IMPORT_LOCAL_PATHS` is enabled.\n \n\n### How are you running Gitea?\n\nWindows 10/11 x64, binary built from source, SQLite3.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40435",
+   "title": "fix(migrations): support Windows absolute drive-letter paths in migration URLs",
+   "state": "open",
+   "author": "gomitrah",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40491",
+   "title": "fix(migrations): allow Windows drive-letter paths for local migrations",
+   "state": "closed",
+   "author": "Inf1mum",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "AGENTS.md"
+   ]
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:43Z"
+}

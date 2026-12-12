@@ -1,0 +1,99 @@
+{
+ "url": "https://github.com/go-gitea/gitea/issues/40477",
+ "repo": "go-gitea/gitea",
+ "number": 40477,
+ "title": "PR sidebar shows a team reviewer from another organization under the repository owner's name",
+ "state": "open",
+ "author": "man4red",
+ "assoc": "NONE",
+ "created": "2026-11-21",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "kemzeb"
+  },
+  {
+   "name": "topic/pr",
+   "by": "kemzeb"
+  }
+ ],
+ "assignees": [],
+ "body": "### Gitea Version\n29.0.0+dev-196-gf41cc4cd8d\n\n### What happened?\nA repository's CODEOWNERS can name teams of other organizations, and Gitea requests reviews from them correctly. The pull request sidebar then labels each of those teams with the repository owner's name instead of the team's own organization.\n\nSteps:\n1. Organizations `org1` and `org2`, each with a team named `admins`.\n2. Repository `org1/repo` with `.gitea/CODEOWNERS`:\n   ```\n   docs/.* @org1/admins\n   app/.* @org2/admins\n   ```\n3. Open a pull request in `org1/repo` that changes a file under `docs/` and one under `app/`.\n\nExpected: the Reviewers sidebar lists `org1/admins` and `org2/admins`.\n\nActual: it lists `org1/admins` twice. The API is right: `GET /repos/org1/repo/pulls/{index}/reviews` returns two `REQUEST_REVIEW` entries with different team ids, one per organization.\n\nCause, as far as I can tell: `templates/repo/issue/sidebar/reviewer_list.tmpl` renders a requested team as `{{$repoOwnerName}}/{{.Team.Name}}` (line 56 on main; `$repoOwnerName` is set on line 3 from the repository owner). For the reviewer candidates (line 37) that is fine, since they are the owner organization's teams, but a team requested through CODEOWNERS can belong to another organization. Using the team's own organization name there would fix it.\n\nI did not find an existing issue about this. I have not reproduced it on demo.gitea.com (it needs two organizations and a CODEOWNERS file).\n\nAI disclosure: an AI assistant helped find the template lines and draft this report; I checked the behaviour on our instance and the template on main myself.\n\n### How are you running Gitea?\nDocker image (nightly build pinned by digest), Linux, PostgreSQL.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40478",
+   "title": "fix(web): show the team's own organization for requested team reviewers",
+   "state": "closed",
+   "author": "lazerg",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40488",
+   "title": "Fix team reviewer display name in PR sidebar for cross-organization teams",
+   "state": "closed",
+   "author": "ywt-helloworld",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/go-gitea/gitea/pull/40502",
+   "title": "fix(pull): only request reviewers the reviewer picker offers",
+   "state": "open",
+   "author": "linzch3",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "7527eca2c1fa30f06563ede990d85302a15b12ed",
+   "repo": "ywt-helloworld/gitea",
+   "by": "ywt-helloworld",
+   "date": "2026-11-22"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "TuanNancy/gitea",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "AGENTS.md"
+   ]
+  },
+  {
+   "fork": "eungjin-cigro/gitea",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/acc-bench.yml",
+    ".github/workflows/cache-prune.yml",
+    ".github/workflows/cache-seeder.yml",
+    ".github/workflows/cron-licenses.yml",
+    ".github/workflows/cron-renovate.yml",
+    ".github/workflows/cron-translations.yml",
+    ".github/workflows/files-changed.yml",
+    ".github/workflows/giteabot-backport.yml",
+    ".github/workflows/giteabot-review.yml",
+    ".github/workflows/giteabot.yml",
+    ".github/workflows/merge-group.yml",
+    ".github/workflows/pull-compliance.yml",
+    ".github/workflows/pull-db-tests.yml",
+    ".github/workflows/pull-docker-dryrun.yml",
+    ".github/workflows/pull-e2e-tests.yml",
+    ".github/workflows/pull-labeler.yml",
+    ".github/workflows/release-create-tag.yml",
+    ".github/workflows/release-nightly.yml",
+    ".github/workflows/release-tag-version.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:43Z"
+}
