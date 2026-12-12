@@ -100,8 +100,20 @@ def raw_get(url, timeout=20, strict=False):
         return None
 
 
+VOUCH_PATHS = (".github/VOUCHED.td", "VOUCHED.td")
+OUR_LOGIN = "dirtyvanity"
+
+
 def contributing_bar(repo, get=raw_get):
-    """The CONTRIBUTING line that bars issue sniping or non-users, or None."""
+    """The CONTRIBUTING line that bars issue sniping or non-users, or None. A vouch list (granian .github/VOUCHED.td,
+    12-12: 5 of 5 outside PRs in 30 days closed unmerged) that doesn't name us bars us too: unvouched PRs are closed."""
+    for p in VOUCH_PATHS:
+        text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
+        if text and "<" not in text:  # a page, not a plain list of logins
+            names = {ln.strip().lstrip("+-").lower() for ln in text.splitlines()}
+            if OUR_LOGIN not in names:
+                return f"{repo} {p}: only vouched contributors' pull requests are accepted, and {OUR_LOGIN} isn't vouched"
+            break
     for p in CONTRIB_PATHS:
         text = get(f"https://raw.githubusercontent.com/{repo}/HEAD/{p}")
         if not text:
