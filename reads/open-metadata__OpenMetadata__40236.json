@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/open-metadata/OpenMetadata/issues/40236",
+ "repo": "open-metadata/OpenMetadata",
+ "number": 40236,
+ "title": "Lineage: Architecture Layer editor and layered layout (phase 2 of #35872)",
+ "state": "open",
+ "author": "muyanli",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "muyanli"
+  },
+  {
+   "name": "UI",
+   "by": "karanh37"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nThis is phase 2 of #35872. Phase 1 (#39598, PR #39611, merged) added architecture layers to lineage settings and an Architecture Layer overlay on the asset lineage canvas.\n\nTwo gaps remain after phase 1:\n\n1. **Admins can only set layers through the API.** They have to call `PUT /api/v1/system/settings` with JSON. There is no UI for it.\n2. **Nodes are not placed by layer.** The overlay colors each node, but the layout ignores layers. In a large graph, bronze, silver and gold nodes are mixed together. It is hard to see the flow from one layer to the next.\n\n\n\n### Describe the solution you'd like\n\n**1. A layers editor in lineage settings**\n\n- A new \"Architecture layers\" section in the lineage settings form.\n- An ordered list of layers. Admins can add, remove and reorder layers. Order matters: it is the layer order.\n- For each layer:\n  - name (required, unique);\n  - color (optional; a preset palette or a hex value);\n  - FQN patterns (free text, one per entry);\n  - tags (picked from existing tags with tag search).\n- The same limits as the schema: at most 10 layers, 20 patterns and 20 tags per layer.\n- A warning when a layer has no pattern and no tag, because it matches nothing.\n- A small pattern tester: type an FQN and see which layer it falls into. It uses the same matcher as the canvas, so no backend call is needed.\n- Saving uses the existing settings API. No schema change is needed.\n\n**2. An optional layered layout on the asset lineage canvas**\n\n- When the Architecture Layer overlay is on, a \"Group by layer\" toggle appears. It is off by default.\n- When it is on, the canvas places each layer in its own vertical band, from the first layer (left) to the last (right). Each band has a light background and the layer name.\n- This uses ELK, which already lays out the canvas. ELK's partitioning puts each layer in its own partition. Today the canvas sets `elk.partitioning.activate` to `false`, and the layout code already accepts extra options.\n- Backward edges (to an earlier layer) still show. They run right to left, so they stand out even more.\n- When the toggle is off, the layout is the same as today.\n\n### Out of scope\n\n- Rolling up the Lineage Map by architecture layer. This needs server-side support in the `lineage/scene` API. It will be phase 3.\n- New ways to assign layers (classification, other dbt metadata).\n\n### Design choices\n\n1. **One editor, in both settings forms.** There are two lineage settings forms: `LineageConfigPage` (Settings → Lineage Config) and `LineageSettingsForm` (Profile → Platform settings, in the new app shell). The editor is one shared component, and both forms use it. Both forms already send back the fields they don't edit, so they will not drop each other's changes.\n2. **Nodes without a layer follow their neighbours.** In the layered layout, every node needs a band. A node with no layer goes into the band of its nearest upstream node that has a layer. If there is none, it uses its nearest downstream node that has a layer. If there is neither, it goes into the first band. This keeps the node next to the data it comes from. It still has no stripe and no tag, so it still reads as \"no layer\".\n3. **\"Group by layer\" is a per-session toggle, not a setting.** It needs no schema change, and the default layout stays the same for everyone. If users ask for it, a saved default can be added later as an optional field in lineage settings.\n\nIf you see a problem with any of these, please let me know.\n\n\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\n### Additional context\n\nDesign: #35872. Phase 1 decision record: `ADR:2026-12-02-lineage-architecture-layers-are-ordered-groups-matched-by-fqn-or-tag`. I will add a decision record for the layered layout in the phase 2 PR.\n\nI'm working on this and will open the PR soon.\n\n### Pre-submission checklist\n\n- [x] I searched for duplicate feature requests.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

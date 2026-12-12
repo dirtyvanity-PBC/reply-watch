@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/opengeos/RustGIS/issues/3903",
+ "repo": "opengeos/RustGIS",
+ "number": 3903,
+ "title": "Store geometry flat in column chunks",
+ "state": "open",
+ "author": "Mavrick-F",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "enhancement (medium)",
+   "by": "Mavrick-F"
+  }
+ ],
+ "assignees": [],
+ "body": "Since #2431, attributes are kept in column chunks, and #3902 proposes storing them by type. Geometry is still one `Geometry` value per row. A polygon is `Vec<Vec<Vec<Coord>>>` (`crates/data/src/geometry.rs`), so a simple building is three heap allocations plus their headers around about 100 bytes of coordinates. For layers that are mostly geometry, attribute work doesn't help. #1111 measured 3,212,306 building footprints at about 355 bytes a feature, 1.2 GB loaded, and it is still about that.\n\n**Proposal**\n- In each chunk, store geometry flat: one coordinate buffer plus offset arrays for parts and rings, as GeoArrow does. The common single-ring polygon then costs its coordinates plus a few offsets.\n- Hot paths read through a geometry view without building `Geometry`: drawing, the spatial index, measuring, labels and the per-feature tools. Everything else keeps `Geometry`, built on demand, as `Feature` is from columns today.\n- A geometry edit copies only its chunk's geometry buffers. That fits `Features::geometry_key` from #3875.\n\n**Design questions**\n- **The view's API.** Which hot paths need it first, and how much of the existing per-coordinate code (`for_each_coord`, the conversions for the `geo` crate) can take a view?\n- **Geometry that changes length**, such as a vertex edit or simplify: rebuild the chunk's buffers, or keep a small overflow for edited rows until the chunk is rewritten.\n- **Mixed geometry kinds in one layer**, and Z/M values if those arrive later (#726).\n\n**Measure**\n- Peak memory loading the 3.2M buildings, against main.\n- Full draw, labels and the per-feature tools, each at most 1.2× main.\n- `cargo xtask memory`.\n\nThis is the piece that raises the ceiling for geometry-heavy layers under #1111's plan B (tools stay in memory). Part of #1111.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

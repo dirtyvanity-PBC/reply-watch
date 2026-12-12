@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/opengeos/RustGIS/issues/3902",
+ "repo": "opengeos/RustGIS",
+ "number": 3902,
+ "title": "Store attribute columns by type",
+ "state": "open",
+ "author": "Mavrick-F",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement (medium)",
+   "by": "Mavrick-F"
+  }
+ ],
+ "assignees": [],
+ "body": "Since #3875, attributes are stored in column chunks, but each cell is still a general `Value`. Storing each column as its declared type (numbers as plain numbers, text packed together, empty cells marked separately) makes the same data much smaller. In a standalone benchmark of the county parcels workflow (448,126 rows × 121 fields), live memory was:\n\n| Storage | Memory |\n|---|---|\n| Rows (before #3875) | 7.1 GB |\n| `Value` columns (now) | 2.1 GB |\n| Typed columns | 0.6 GB |\n\nMost of the saving is in text fields.\n\n**Design questions to settle first**\n- **Values that don't match the column's type**, such as text in a number field, or mixed GeoJSON. Proposal: that chunk of that column falls back to `Value` storage, and everything else stays typed. Nothing is converted or dropped silently.\n- **Accessors.** `value()`, `column()` and `RowRef::value()` return `&Value`, which typed storage can't hand out. They would return a small value view or an owned `Value` instead. That touches roughly 1,400 call sites, mechanically, and the compiler finds every one.\n- **Writes that change a type.** For example, Calculate Field writing text into a number column, and changing a whole column's type.\n- **Empty cells.** How Null is marked per chunk.\n\n**Measure**\n- TC-P05 desktop peak.\n- The row-access timings from #2431 (draw, labels, Feature To Point, Calculate Geometry, select, attribute table), each at most 1.2× main.\n- `cargo xtask memory`, whose limits should come down.\n\nPart of #1111. Follows #2431.\n",
+ "comments": [
+  {
+   "author": "Mavrick-F",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "Proposed answers to the design questions, from measuring the county parcels workflow under a 3 GiB cap (it now fails on the parcels' retained attributes, before the join).\n\n- **Values that don't match the type:** a chunk of a column is stored typed only when every non-null value has that type; otherwise that chunk keeps `Value` storage, unchanged. An off-type write promotes only its own chunk. No conversion, so no notice.\n- **Accessors:** `value()`, `column()` and `RowRef` return a small `Copy` view that copies numbers and borrows text as `&str`, with an explicit conversion to an owned `Value` where a caller keeps it. Returning owned values would allocate a string for every cell drawn, sorted or labeled.\n- **Writes that change a type:** Calculate Field keeps its current coercion and loss notices. Changing a field's type builds the new column's chunks directly, then swaps them in with the field.\n- **Nulls:** a validity bitmap per typed chunk (512 bytes for a full chunk), absent when every cell is set. Empty text and Null stay distinct.\n\nThe whole-read estimate changes to count typed storage, and the 768 MiB guard stays. Four PRs, each landable alone: accessors over today's storage, then numbers, packed text, and booleans and dates. Each is checked against the row-access timings from #2431 (within 1.2× of main), and the last should take the parcels workflow through to its export under the cap.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/opengeos/RustGIS/pull/4052",
+   "title": "fix(engine): budget Calculate Field for column storage",
+   "state": "closed",
+   "author": "Mavrick-F",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/opengeos/RustGIS/pull/4275",
+   "title": "perf(data): dictionary-encode low-cardinality columns in Table",
+   "state": "closed",
+   "author": "Mavrick-F",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}

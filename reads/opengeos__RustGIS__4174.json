@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/opengeos/RustGIS/issues/4174",
+ "repo": "opengeos/RustGIS",
+ "number": 4174,
+ "title": "[Feature]: Select By Location: more spatial relationships (starting with Spatial Join's), and new / add / remove / subset selection modes",
+ "state": "open",
+ "author": "elpidioassinaturas",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "elpidioassinaturas"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before you start\n\n- [x] I searched the existing issues and did not find a duplicate.\n  - #851 (closed) added Spatial Join's centre, largest-overlap, closest and distance options; Intersects, Contains and Within were there before.\n  - #228 and #1142 (closed) are other Select By Location bugs.\n\n### What problem does this solve?\n\nSelect By Location (`selectByLocation`) reads `input`, `select`, `distance`, `units` and `invert`. That means two things:\n\n- **One relationship only: \"intersects\"** (or within a distance). In ArcGIS Pro (and, with a different list, QGIS) the relationship is the main choice. Pro's list includes within, completely within, contains, have their centre in, share a line segment, boundary touches and are identical to. Spatial Join in RustGIS already has some of these as `match` options: Within, Contains and Have their center in, besides Intersects, Largest overlap, Closest and Within a distance. Select By Location doesn't use them.\n- **The selection is always replaced.** There is no way to add to it, remove from it, or select within it. `select.byAttributes` already has `mode` (new / add / remove / subset); Select By Location ignores it:\n\n```\nrustgis-cli run --data pts.geojson --data area.geojson \\\n  --cmd 'gp.run={\"tool\":\"selectByLocation\",\"params\":{\"input\":\"pts\",\"select\":\"area\",\"relationship\":\"within\",\"mode\":\"add\"}}'\nrustgis-cli: Select Layer By Location ignores 'mode', 'relationship' (it reads input, select, distance, units, invert)\nrustgis-cli: Selected 2 features in pts\n```\n\nSeen in the Learn ArcGIS lesson \"Select and extract a subset of features\" (https://learn.arcgis.com/en/projects/select-and-extract-a-subset-of-features/). Urban areas are selected by location against provinces. Intersect is used because some urban areas cross provincial borders; it also catches one feature outside the country whose edge touches the national border, removed by hand. \"Have their centre in\" would likely give the intended set in one step. \"Select within the current selection\" is how a Pro user narrows an attribute selection by location.\n\nThe workarounds today:\n- For a relationship: Spatial Join with `match` and \"Keep only matching\", which makes a new layer instead of a selection.\n- For a mode: running Select By Location, then `select.byAttributes` with `\"mode\":\"subset\"` on a key field, or combining selections by ID by hand.\n\n### Proposed solution\n\n1. A `relationship` parameter (default `\"intersects\"`, as now) with the Spatial Join match set where it makes sense for selection:\n   - `intersects`, `withinDistance` (today's `distance`);\n   - `within`, `completelyWithin`, `contains`, `completelyContains`, `haveTheirCenterIn`, `shareALineSegment`, `boundaryTouches`, `identical`.\n\n   Start with the predicates Spatial Join already has (within, contains, have their centre in), using the same code and geodesic distance so both tools agree. The others (completely within/contains, share a line segment, boundary touches, identical) are new predicates and could follow, for both tools.\n2. A `mode` parameter with the same values and meaning as `select.byAttributes`: `new` (default), `add`, `remove`, `subset`. `invert` stays.\n3. The same two choices in the tool dialog. The notice reports the resulting selection count, like the fix asked for in #4165 for Select By Attributes.\n\n### Estimated scope\n\nMedium for the first step: Spatial Join's predicates and the spatial index exist, and the modes exist for Select By Attributes. The new predicates are extra work.\n\n### Alternatives considered\n\nSpatial Join to a new layer, then delete it. This works, but it isn't a selection, so it can't be combined with other selections or used by the next tool on the same layer.\n\n<details><summary>pts.geojson and area.geojson</summary>\n\n```json\n{\"type\":\"FeatureCollection\",\"features\":[\n{\"type\":\"Feature\",\"properties\":{\"id\":1},\"geometry\":{\"type\":\"Point\",\"coordinates\":[0.5,0.5]}},\n{\"type\":\"Feature\",\"properties\":{\"id\":2},\"geometry\":{\"type\":\"Point\",\"coordinates\":[1.5,0.5]}},\n{\"type\":\"Feature\",\"properties\":{\"id\":3},\"geometry\":{\"type\":\"Point\",\"coordinates\":[5,5]}}]}\n```\n\n```json\n{\"type\":\"FeatureCollection\",\"features\":[\n{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[0,0],[2,0],[2,1],[0,1],[0,0]]]}}]}\n```\n\n</details>\n\nChecked on main `d4dda13ae` and 0.10.0.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:39Z"
+}
