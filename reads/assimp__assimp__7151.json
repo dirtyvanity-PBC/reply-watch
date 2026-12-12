@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/assimp/assimp/issues/7151",
+ "repo": "assimp/assimp",
+ "number": 7151,
+ "title": "Bug: Issue 592046884: assimp:assimp_roundtrip_fuzzer: Use-of-uninitialized-value in Assimp::IRRImporter::ComputeAnimations",
+ "state": "open",
+ "author": "kimkulling",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "kimkulling"
+  },
+  {
+   "name": "IRR",
+   "by": "kimkulling"
+  }
+ ],
+ "assignees": [],
+ "body": "Detailed Report: https://oss-fuzz.com/testcase?key=5883309723549696\n\nProject: assimp\nFuzzing Engine: libFuzzer\nFuzz Target: assimp_roundtrip_fuzzer\nJob Type: libfuzzer_msan_assimp\nPlatform Id: linux\n\nCrash Type: Use-of-uninitialized-value\nCrash Address:\nCrash State:\n  Assimp::IRRImporter::ComputeAnimations\n  Assimp::IRRImporter::GenerateGraph\n  Assimp::IRRImporter::GenerateGraph\n \nSanitizer: memory (MSAN)\n\nRecommended Security Severity: Medium\n\nRegressed: https://oss-fuzz.com/revisions?job=libfuzzer_msan_assimp&range=202609010632:202609020711\n\nReproducer Testcase: https://oss-fuzz.com/download?testcase_id=5883309723549696\n\nIssue filed automatically.\n\nSee https://google.github.io/oss-fuzz/advanced-topics/reproducing for instructions to reproduce this bug locally.\nWhen you fix this bug, please\n  * mention the fix revision(s).\n  * state whether the bug was a short-lived regression or an old bug in any stable releases.\n  * add any other useful information.\nThis information can help downstream consumers.\n\nIf you need to contact the OSS-Fuzz team with a question, concern, or any other feedback, please file an issue at https://github.com/google/oss-fuzz/issues. Comments on individual Monorail issues are not monitored.\n\nThis bug is subject to a 90 day disclosure deadline. If 90 days elapse\nwithout an upstream patch, then the bug report will automatically\nbecome visible to the public.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "draarivpatel-ui/assimp",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "PATCH-REWARDS-b-595283602.txt"
+   ]
+  },
+  {
+   "fork": "dancingafro/assimp",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Uthana/assimp",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:11Z"
+}

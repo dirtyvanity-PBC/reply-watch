@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/aws/bedrock-agentcore-sdk-python/issues/771",
+ "repo": "aws/bedrock-agentcore-sdk-python",
+ "number": 771,
+ "title": "MemorySessionManager stores a naive event_timestamp shifted by the host's UTC offset",
+ "state": "open",
+ "author": "chaitanya0305",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "high-severity",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`MemorySessionManager` replaces botocore's timestamp serializer with one that sends `value.timestamp()` (`src/bedrock_agentcore/memory/session.py:212-216`, `_configure_timestamp_serialization`). For a naive `datetime`, `datetime.timestamp()` assumes the host's local time zone. botocore assumes UTC for a naive datetime, and so does `MemoryClient`, which uses naive `datetime.utcnow()` as its own default.\n\nSo if you pass a naive `event_timestamp` to `add_turns()` or `process_turn_with_llm()` on a host that isn't set to UTC, the event is stored hours off, and nothing warns you. In UTC-8 the same `datetime(2026, 12, 2, 12, 0)` gets stored as 12:00 UTC by `MemoryClient.create_event` and as 20:00 UTC by `MemorySessionManager.add_turns`. The event then sorts in the wrong place in `list_events` and `get_last_k_turns`. The stored timestamp can't be corrected afterwards.\n\n**To reproduce** (offline: the request is caught before it is sent)\n\n```python\nimport os, time, json\nos.environ.update(AWS_ACCESS_KEY_ID=\"x\", AWS_SECRET_ACCESS_KEY=\"x\", TZ=\"America/Los_Angeles\"); time.tzset()\nfrom datetime import datetime\nimport boto3\nfrom bedrock_agentcore.memory.session import MemorySessionManager\nfrom bedrock_agentcore.memory.client import MemoryClient\nfrom bedrock_agentcore.memory.constants import ConversationalMessage, MessageRole\n\nnaive_utc = datetime(2026, 12, 2, 12, 0, 0)  # 12:00 UTC, naive, like datetime.utcnow()\nsent = {}\ndef grab(name):\n    def h(request, **kw):\n        sent[name] = json.loads(request.body)[\"eventTimestamp\"]; raise SystemExit\n    return h\n\nmgr = MemorySessionManager(memory_id=\"mem-12345678901\", region_name=\"us-west-2\",\n                           boto3_session=boto3.Session(region_name=\"us-west-2\"))\nmgr._data_plane_client.meta.events.register(\"before-send.bedrock-agentcore.CreateEvent\", grab(\"MemorySessionManager\"))\nmc = MemoryClient(region_name=\"us-west-2\")\nmc.gmdp_client.meta.events.register(\"before-send.bedrock-agentcore.CreateEvent\", grab(\"MemoryClient\"))\nfor f in (lambda: mgr.add_turns(\"a\", \"s\", [ConversationalMessage(\"hi\", MessageRole.USER)], event_timestamp=naive_utc),\n          lambda: mc.create_event(\"mem-12345678901\", \"a\", \"s\", [(\"hi\", \"USER\")], event_timestamp=naive_utc)):\n    try: f()\n    except SystemExit: pass\nfor k, v in sent.items():\n    print(k, datetime.utcfromtimestamp(float(v)), \"UTC\")\n```\n\nOutput on current main (be21280):\n\n```\nMemorySessionManager 2026-12-02 20:00:00 UTC\nMemoryClient 2026-12-02 12:00:00 UTC\n```\n\n**Expected behavior**\n\nA naive `event_timestamp` is read as UTC, the same way botocore and `MemoryClient` read it, so both clients store 12:00 UTC.\n\n**Actual behavior**\n\n`MemorySessionManager` reads the naive datetime as local time and stores the event shifted by the host's UTC offset (+8h in this example). Timezone-aware datetimes and the default timestamp (`datetime.now(timezone.utc)`) are not affected. Hosts set to UTC, such as AgentCore Runtime, are not affected either. Local development and self-hosted deployments in other time zones are.\n\n**Root cause**\n\n`src/bedrock_agentcore/memory/session.py`, `serialize_timestamp_as_float`:\n\n```python\nif isinstance(value, datetime):\n    serialized[name] = value.timestamp()\n```\n\n**Suggested fix**\n\nTreat a naive datetime as UTC before converting it:\n\n```python\nif isinstance(value, datetime):\n    if value.tzinfo is None:\n        value = value.replace(tzinfo=timezone.utc)\n    serialized[name] = value.timestamp()\n```\n\nI tried this change locally with a regression test. The test sets `TZ=America/Los_Angeles`, calls `add_turns` with a naive timestamp, and checks the serialized `eventTimestamp`. It fails on main (1767297600.0 != 1767268800.0) and passes with the change. The rest of `tests/bedrock_agentcore/memory` passes (796 tests), and ruff check and ruff format are clean.\n\n**Environment**\n\nbedrock-agentcore main @ be21280 (v1.30.0), Python 3.10, botocore from `uv.lock`.\n",
+ "comments": [
+  {
+   "author": "kimnamu",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Appreciate you lining up `MemorySessionManager` against `MemoryClient` on the same naive timestamp, and noting that UTC hosts like AgentCore Runtime are not affected.\n\nYour repro gives the same result here on main `be21280` (host TZ `America/Los_Angeles`), and your guard fixes it. There may be a smaller option too: `pyproject.toml` requires `botocore>=1.44.15`, and that version's default serializer already sends sub-second precision and reads a naive datetime as UTC (`botocore/utils.py:1075-1080`, `parse_to_aware_datetime`). The override's docstring gives millisecond precision as its reason, so removing `_configure_timestamp_serialization` would also fix this and leave both clients sending the same value.\n\n| `eventTimestamp` sent by `add_turns` | main | your guard | override removed |\n|---|---|---|---|\n| naive `12:00:00` | `1796241600.0` (20:00Z) | `1796212800.0` (12:00Z) | `1796212800` (12:00Z) |\n| aware `12:00:00.123456Z` | `1796212800.123456` | `1796212800.123456` | `1796212800.123456` |\n| `tests/bedrock_agentcore/memory` | 795 passed | 796 passed (+1 test below) | 793 passed (2 override tests removed) |\n\n`MemoryClient.create_event` sends `1796212800` for the same naive input in all three. With either change `MemorySessionManager` reads a naive value as UTC, so code that passes naive local time (`datetime.now()`) would see its events stored shifted by the host's UTC offset, which is what `MemoryClient` already does with that input.\n\n<details><summary>Raw output, regression test, removal line ranges</summary>\n\nRequest captured in a `before-send` hook, nothing sent. botocore 1.44.15 from `uv.lock` (`pyproject.toml:30` `\"botocore>=1.44.15\"`).\n\n```\n### main be21280, TZ=America/Los_Angeles\nnaive 12:00:00           MemorySessionManager.add_turns eventTimestamp=1796241600.0           -> 2026-12-02T20:00:00+00:00\nnaive 12:00:00           MemoryClient.create_event    eventTimestamp=1796212800             -> 2026-12-02T12:00:00+00:00\naware 12:00:00.123456Z   MemorySessionManager.add_turns eventTimestamp=1796212800.123456      -> 2026-12-02T12:00:00.123456+00:00\naware 12:00:00.123456Z   MemoryClient.create_event    eventTimestamp=1796212800.123456      -> 2026-12-02T12:00:00.123456+00:00\n### guard from the issue\nnaive 12:00:00           MemorySessionManager.add_turns eventTimestamp=1796212800.0           -> 2026-12-02T12:00:00+00:00\nnaive 12:00:00           MemoryClient.create_event    eventTimestamp=1796212800             -> 2026-12-02T12:00:00+00:00\naware 12:00:00.123456Z   MemorySessionManager.add_turns eventTimestamp=1796212800.123456      -> 2026-12-02T12:00:00.123456+00:00\naware 12:00:00.123456Z   MemoryClient.create_event    eventTimestamp=1796212800.123456      -> 2026-12-02T12:00:00.123456+00:00\n### _configure_timestamp_serialization removed\nnaive 12:00:00           MemorySessionManager.add_turns eventTimestamp=1796212800             -> 2026-12-02T12:00:00+00:00\nnaive 12:00:00           MemoryClient.create_event    eventTimestamp=1796212800             -> 2026-12-02T12:00:00+00:00\naware 12:00:00.123456Z   MemorySessionManager.add_turns eventTimestamp=1796212800.123456      -> 2026-12-02T12:00:00.123456+00:00\naware 12:00:00.123456Z   MemoryClient.create_event    eventTimestamp=1796212800.123456      -> 2026-12-02T12:00:00.123456+00:00\n```\n\n```\n$ pytest -q tests/bedrock_agentcore/memory\nmain             795 passed, 23 warnings in 41.51s\nguard + test     796 passed, 23 warnings in 67.86s (0:01:07)\noverride removed 793 passed, 23 warnings in 41.36s\n```\n\n`ruff check src tests` and `ruff format --check src tests` are clean for both changes.\n\nRegression test for the guard, placed after `test_configure_timestamp_serialization_datetime_value` (plus `import time` at the top). On main it fails with `assert 1672603200.0 == 1672574400.0`:\n\n```python\n    def test_configure_timestamp_serialization_naive_datetime_is_utc(self, monkeypatch):\n        \"\"\"A naive datetime is serialized as UTC, like botocore does, not as host local time.\"\"\"\n        monkeypatch.setenv(\"TZ\", \"America/Los_Angeles\")\n        time.tzset()\n        try:\n            with patch(\"boto3.Session\") as mock_session_class:\n                mock_session = MagicMock()\n                mock_session.region_name = \"us-west-2\"\n                mock_client_instance = MagicMock()\n                mock_session.client.return_value = mock_client_instance\n                mock_session_class.return_value = mock_session\n\n                MemorySessionManager(memory_id=\"test-memory\", region_name=\"us-west-2\")\n                overridden_func = mock_client_instance._serializer._serializer._serialize_type_timestamp\n\n                serialized = {}\n                overridden_func(serialized, datetime(2023, 1, 1, 12, 0, 0), MagicMock(), \"test_field\")\n\n                assert serialized[\"test_field\"] == datetime(2023, 1, 1, 12, 0, 0, tzinfo=timezone.utc).timestamp()\n        finally:\n            monkeypatch.undo()\n            time.tzset()\n```\n\nThe removal is the call at `session.py:136-137`, the method at `session.py:203-218`, and the two `test_configure_timestamp_serialization_*` tests at `test_session.py:3383-3436`.\n\n</details>\n"
+  },
+  {
+   "author": "chaitanya0305",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Thanks @kimnamu, and thanks for checking it against botocore's own serializer. Removing `_configure_timestamp_serialization` looks like the cleaner fix to me: botocore >= 1.44.15 already keeps sub-second precision and reads a naive datetime as UTC, so both clients would send the same value, and there's one less override to maintain. The only behavior change is the one you noted: callers passing naive local time (`datetime.now()`) get it read as UTC, which matches what `MemoryClient` already does. Either fix works for me, so I'll leave the choice to the maintainers."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AhmedShaykh/AWS-Bedrock-Agentcore-SDK",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:12Z"
+}

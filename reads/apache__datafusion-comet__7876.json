@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/apache/datafusion-comet/issues/7876",
+ "repo": "apache/datafusion-comet",
+ "number": 7876,
+ "title": "TopK falls back under ANSI for later sort keys that cannot fail but are not in the cannotFail allow-list",
+ "state": "open",
+ "author": "andygrove",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "andygrove"
+  },
+  {
+   "name": "priority:medium",
+   "by": "andygrove"
+  },
+  {
+   "name": "regression",
+   "by": "andygrove"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nSince #7457, `TakeOrderedAndProject` is `Incompatible` under ANSI when any sort key after the first is not accepted by `QueryPlanSerde.cannotFail`. It then falls back to Spark unless `allowIncompatible` is set. This is the fix for #7246, and it is correct for keys that can raise, such as an integer `b + 1` under ANSI.\n\n`cannotFail` is a closed allow-list: anything not listed counts as able to fail. Expressions that look unable to raise but are not listed include `size`, `array_contains` and `datediff` (I did not check each one against Spark). A query like `ORDER BY a, size(arr) LIMIT n` ran natively in 1.2.0 and now falls back. ANSI is the default on Spark 4.x, so this is the default configuration there.\n\nResults stay correct. The cost is a lost native top-K for those shapes. Found while comparing main against the 1.2.0 tag, by reading `laterSortKeyThatCanFail` and `cannotFail`. I did not measure it.\n\n### Steps to reproduce\n\n```sql\nSET spark.sql.ansi.enabled=true;\nSELECT a, arr FROM t ORDER BY a, size(arr) LIMIT 10;\n```\n\nThe plan shows a Spark `TakeOrderedAndProject` with the fallback reason about a later sort key that can fail.\n\n### Expected behavior\n\nKeys that cannot raise for any row keep top-K native. That means going through the common sort-key expressions, adding the ones that cannot fail to `cannotFail`, and keeping the fallback for those that can.\n\n### Additional context\n\nRelated: #7246, #7457, #7470 (the plain-sort counterpart). The Rust `cannot_fail` in `case_when.rs` is a separate list, as the `cannotFail` doc comment notes.\n",
+ "comments": [
+  {
+   "author": "Saharsh33",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Hey! Can you assign this issue to me?I am willing to contribute.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:11Z"
+}

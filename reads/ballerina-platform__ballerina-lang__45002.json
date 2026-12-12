@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/45002",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 45002,
+ "title": "Resource method return type `object {}` is accepted although it allows client objects",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina compiles this program with no diagnostic. The spec (section 5.6.3.5, resource methods) says: \"The return type of a resource method must not allow values belonging to the function basic type and must not allow client object types.\" `object {}` allows client objects, so the declaration is invalid.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nclient class Inner {\n}\n\nclient class C {\n    resource function get a() returns object {} {\n        return new Inner();\n    }\n}\n\npublic function main() {\n    C c = new;\n    object {} o = c->/a;\n    _ = o;\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\n\nRunning executable\n```\n\n## Expected Behaviour\n\nA compile error on the return type of the resource method `get a`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:13Z"
+}

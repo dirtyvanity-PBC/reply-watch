@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/aws/bedrock-agentcore-sdk-python/issues/762",
+ "repo": "aws/bedrock-agentcore-sdk-python",
+ "number": 762,
+ "title": "RetrievalConfig rejects top_k=1 (lower bound is gt=1, should be ge=1)",
+ "state": "open",
+ "author": "PratikDhanave",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n`RetrievalConfig.top_k` is declared `Field(default=10, gt=1, le=100)` in `src/bedrock_agentcore/memory/constants.py`, so `top_k=1` is rejected. Asking for only the single best-scoring record is a valid request, and the SDK makes it itself: `MemoryClient` calls `self.retrieve_memories(..., top_k=1)` in `src/bedrock_agentcore/memory/client.py`.\n\n**To Reproduce**\nWith `bedrock-agentcore==1.28.0`:\n\n```python\nfrom bedrock_agentcore.memory.constants import RetrievalConfig\nRetrievalConfig(top_k=1)\n```\n\n```\npydantic_core._pydantic_core.ValidationError: 1 validation error for RetrievalConfig\ntop_k\n  Input should be greater than 1 [type=greater_than, input_value=1, input_type=int]\n```\n\n`RetrievalConfig(top_k=2)` works.\n\n**Expected behavior**\n`top_k=1` is accepted: the lower bound should be inclusive (`ge=1`), keeping `le=100`.\n\n**Additional context**\nI had opened #728 with this one-line change and a regression test, but CONTRIBUTING.md says the repo isn't accepting external pull requests, so I'm closing it and reporting the bug here instead.\n",
+ "comments": [
+  {
+   "author": "kimnamu",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Carrying the fix over from #728 when you closed it was thoughtful, thank you. That diff still applies cleanly to main at be21280 (1.30.0), and its `ge=1, le=100` is exactly the range botocore gives `topK`. I loaded the two `RetrievalConfig` modules from be21280 directly (pydantic 2.13.5), plus `constants.py` with #728 applied, and checked `topK` in botocore 1.43.101:\n\n```\nmain/constants.py  top_k=1: ValidationError: Input should be greater than 1\npr728/constants.py  top_k=0: ValidationError: Input should be greater than or equal to 1\npr728/constants.py  top_k=1: ok\npr728/constants.py  top_k=101: ValidationError: Input should be less than or equal to 100\nmain/strands_config.py  top_k=1: ok\nmain/strands_config.py  top_k=101: ok\nmain/strands_config.py  top_k=1000: ok\nbotocore 1.43.101: SearchCriteriaTopKInteger {'min': 1, 'max': 100}\ntopK=0: Invalid value for parameter searchCriteria.topK, value: 0, valid min value: 1\ntopK=101: passes validate_parameters\ntopK=1000: passes validate_parameters\n```\n\nThe 1.44.23 service-2.json has the same shape (`{'type': 'integer', 'box': True, 'max': 100, 'min': 1}`). The value reaches `searchCriteria.topK` unchanged ([session.py L941](https://github.com/aws/bedrock-agentcore-sdk-python/blob/be21280fdb41dca37b2e2f0bb22f4f71a91238a3/src/bedrock_agentcore/memory/session.py#L941) for this model, [client.py L405](https://github.com/aws/bedrock-agentcore-sdk-python/blob/be21280fdb41dca37b2e2f0bb22f4f71a91238a3/src/bedrock_agentcore/memory/client.py#L405) for the Strands one), and the Strands model already accepts 1 with `gt=0` ([config.py L37](https://github.com/aws/bedrock-agentcore-sdk-python/blob/be21280fdb41dca37b2e2f0bb22f4f71a91238a3/src/bedrock_agentcore/memory/integrations/strands/config.py#L37)), so [constants.py L160](https://github.com/aws/bedrock-agentcore-sdk-python/blob/be21280fdb41dca37b2e2f0bb22f4f71a91238a3/src/bedrock_agentcore/memory/constants.py#L160) is the only place that turns 1 away.\n\nI'd stop short of copying the Strands upper bound, though. Its `le=1000` lets 101 to 1000 through, botocore only checks the minimum, and `memorystore/store.py` clamps to `MAX_TOPK = 100` because 101 \"failed as an opaque service ValidationException\" ([store.py L229-L234](https://github.com/aws/bedrock-agentcore-sdk-python/blob/be21280fdb41dca37b2e2f0bb22f4f71a91238a3/src/bedrock_agentcore/memory/integrations/strands/memorystore/store.py#L229-L234)). That model probably wants `le=100` as well, in its own change.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/aws/bedrock-agentcore-sdk-python/pull/728",
+   "title": "fix(memory): allow RetrievalConfig top_k=1 (ge=1, not gt=1)",
+   "state": "closed",
+   "author": "PratikDhanave",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AhmedShaykh/AWS-Bedrock-Agentcore-SDK",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:12Z"
+}

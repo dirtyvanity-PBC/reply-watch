@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/45000",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 45000,
+ "title": "XML template accepts a reserved `xmlns:xmlns` namespace declaration",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina compiles this program and prints `<a xmlns=\"urn:u\"/>`. The `xmlns` prefix is reserved and must not be declared (Namespaces in XML, which the spec's XML template and xmlns-decl rules require). #42053 covers redefining the `xmlns` prefix in an XML namespace declaration statement; this is the same problem in an XML template.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\npublic function main() {\n    xml x = xml `<a xmlns:xmlns=\"urn:u\"/>`;\n    io:println(x);\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\n\nRunning executable\n\n<a xmlns=\"urn:u\"/>\n```\n\n## Expected Behaviour\n\nA compile error at the template.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:13Z"
+}

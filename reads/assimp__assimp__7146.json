@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/assimp/assimp/issues/7146",
+ "repo": "assimp/assimp",
+ "number": 7146,
+ "title": "Bug: Python Keep property-store symbols optional during library discovery",
+ "state": "open",
+ "author": "kimkulling",
+ "assoc": "MEMBER",
+ "created": "2026-12-05",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "kimkulling"
+  },
+  {
+   "name": "pyassimp",
+   "by": "kimkulling"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nKeep property-store symbols optional during library discovery.\n\n**try_load_functions()** resolves the property-store symbols in the same try block as the existing import/export symbols. If a loaded library lacks one property symbol, the function returns None. search_library() then discards that library and can raise **AssimpError(\"assimp library not found\")**. **core.py** calls search_library() while creating AssimpLib, so initialization fails before **aiImportFile** can provide filename loading. No fallback or feature detection exists, and load() always calls create_store and import_props, even when properties is None. Keep the existing bindings usable and use **aiImportFile** when property APIs are unavailable and no properties are requested.\n\n**To Reproduce**\nSteps to reproduce the behavior:\n1. Try to load older version of assimp\n2. Return message: \"assimp library not found\", but there is a version conflict\n\n**Expected behavior**\n\"Symbols not found\" as an error\n\n**Platform (please complete the following information):**\n - OS: all\n\n**Additional context**\nNA\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "draarivpatel-ui/assimp",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "PATCH-REWARDS-b-595283602.txt"
+   ]
+  },
+  {
+   "fork": "dancingafro/assimp",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Uthana/assimp",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:12Z"
+}

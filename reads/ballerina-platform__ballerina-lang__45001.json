@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/45001",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 45001,
+ "title": "Local variable declaration with the empty tuple type `[]` fails with \"missing tuple member\"",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina rejects `[] d = [];` with `missing tuple member`. In the spec (section 5.4.1.2, tuple types), the member list of a tuple type descriptor may be empty, so `[]` is the empty tuple type and is valid as the type of a local variable declaration (section 7.11). Other uses of `[]` as a type are accepted; only the statement-start position fails.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\npublic function main() {\n    [] d = [];\n    io:println(d);\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\nERROR [main.bal:(4:5,4:6)] missing tuple member\nerror: compilation contains errors\n```\n\n## Expected Behaviour\n\nThe program compiles and prints `[]`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:13Z"
+}

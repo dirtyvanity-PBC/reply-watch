@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/X11Libre/xserver/issues/4466",
+ "repo": "X11Libre/xserver",
+ "number": 4466,
+ "title": "CVE-2026-50264: X server out-of-bounds heap write in DRI2",
+ "state": "closed",
+ "author": "callmetango",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "server-crash-impact",
+   "by": "callmetango"
+  },
+  {
+   "name": "privilege-escalation-impact",
+   "by": "callmetango"
+  }
+ ],
+ "assignees": [],
+ "body": "### Identifiers\n\nCVE-2026-50264\n\n### Description\n\nAn out-of-bounds write flaw was found in the X server in `DRIGetBuffers/DRIGetBuffersWithFormat`. A client that requests multiple `DRI2BufferBackLeft` attachments and one `DRI2BufferFrontLeft` can trigger an out-of-bounds heap write. This may be used to crash the server, or for privilege escalation if the X server runs as root.\n\n### Affected Products\n\nXLibre Xserver <= 25.3.0\n\n### Mitigation\n\nThe XLibre developers will patch the latest versions of the 25.0, 25.1, 25.2 series and the master branch.\n\n### Additional Information\n\nSource: [CVE Record: CVE-2026-50264](https://www.cve.org/CVERecord?id=CVE-2026-50264) © [MITRE](https://www.cve.org/Legal/TermsOfUse)\nPublished: 2026-06-05\nSeverity: 7.8 High\nWeaknesses: [CWE - CWE-787: Out-of-bounds Write (5.0)](https://cwe.mitre.org/data/definitions/787.html)\n\nReferences:\n* [X.Org Security Advisory: multiple security issues X.Org X server and Xwayland](https://lists.x.org/archives/xorg-announce/2026-June/003702.html)\n\n### Extra fields\n\n- [x] I have checked the existing [issues](https://github.com/X11Libre/xserver/issues)\n- [x] I have read the [Contributing Guidelines](https://github.com/X11Libre/xserver/blob/master/CONTRIBUTING.md)\n- [x] I'd like to work on this issue\n",
+ "comments": [
+  {
+   "author": "callmetango",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Fixed in:\n\n* [25.0.0.27-rc2](https://github.com/X11Libre/xserver/releases/tag/xlibre-xserver-25.0.0.27-rc2)\n* [25.1.12-rc2](https://github.com/X11Libre/xserver/releases/tag/xlibre-xserver-25.1.12-rc2)\n* [25.2.4-rc2](https://github.com/X11Libre/xserver/releases/tag/xlibre-xserver-25.2.4-rc2)\n* master commit [`c03bc78`](https://github.com/X11Libre/xserver/commit/c03bc78)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rebroad/xserver",
+   "pushed": "2026-12-11",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ztancrell/xserver",
+   "pushed": "2026-12-09",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:10Z"
+}

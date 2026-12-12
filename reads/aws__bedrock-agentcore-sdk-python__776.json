@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/aws/bedrock-agentcore-sdk-python/issues/776",
+ "repo": "aws/bedrock-agentcore-sdk-python",
+ "number": 776,
+ "title": "MemorySessionManager.list_events returns [] with an eventMetadata filter when the first page has no match",
+ "state": "open",
+ "author": "chaitanya0305",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "high-severity",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\n`MemorySessionManager.list_events` (and `MemorySession.list_events`, which delegates to it) returns `[]` or a partial list when an `eventMetadata` or branch filter is set and the matching events are not on the first page.\n\nListEvents applies the filter after it reads a page of `maxResults` events, so a page can come back with no events and a `nextToken` while older pages still hold matches (this is the behavior measured in #283). `list_events` treats an empty page as the end of the data and stops. On top of that it sizes each page by how many results are still wanted, so `max_results=1` reads exactly one event and, unless that newest event matches, returns `[]`.\n\n`MemoryClient.list_events` already handles both cases: it always asks for 100 events (#285, the fix for #283) and stops only when there is no `nextToken`. The `MemorySessionManager` copy did not get the same change.\n\nRoot cause, `src/bedrock_agentcore/memory/session.py` (main @ be21280):\n\n```python\n\"maxResults\": min(100, max_results - len(all_events)),   # line 654\n...\n# If no events returned, break to prevent infinite loop\nif not events:                                            # line 680\n    logger.debug(\"No more events returned, ending pagination\")\n    break\n```\n\n**To Reproduce**\n\nRuns offline. The data plane stub reads `maxResults` events from `nextToken` and then applies the metadata filter, as the service does.\n\n```python\nfrom unittest.mock import MagicMock, patch\nfrom bedrock_agentcore.memory.session import MemorySessionManager\n\n# 250 events, newest first (ListEvents order). Only the oldest one has location=NYC.\nEVENTS = [{\"eventId\": f\"e{i:03d}\", \"eventTimestamp\": i, \"payload\": [],\n           \"metadata\": {\"location\": {\"stringValue\": \"NYC\" if i == 0 else \"SEA\"}}} for i in range(249, -1, -1)]\n\ndef list_events(**kw):\n    start = int(kw.get(\"nextToken\", 0)); end = start + kw[\"maxResults\"]\n    page = EVENTS[start:end]\n    flt = kw.get(\"filter\", {}).get(\"eventMetadata\")\n    if flt:\n        want = flt[0][\"right\"][\"metadataValue\"][\"stringValue\"]\n        page = [e for e in page if e[\"metadata\"][\"location\"][\"stringValue\"] == want]\n    resp = {\"events\": page}\n    if end < len(EVENTS):\n        resp[\"nextToken\"] = str(end)\n    return resp\n\nwith patch(\"boto3.Session\") as S:\n    S.return_value.region_name = \"us-west-2\"\n    mgr = MemorySessionManager(memory_id=\"memory-123456\", region_name=\"us-west-2\")\nmgr._data_plane_client = MagicMock()\nmgr._data_plane_client.list_events.side_effect = list_events\n\nnyc = [{\"left\": {\"metadataKey\": \"location\"}, \"operator\": \"EQUALS_TO\",\n        \"right\": {\"metadataValue\": {\"stringValue\": \"NYC\"}}}]\nfor mr in (100, 1):\n    got = mgr.list_events(actor_id=\"a\", session_id=\"s\", eventMetadata=nyc, max_results=mr)\n    print(f\"max_results={mr}: {[e['eventId'] for e in got]} after {mgr._data_plane_client.list_events.call_count} call(s)\")\n    mgr._data_plane_client.list_events.reset_mock()\n```\n\nOutput on main:\n\n```\nmax_results=100: [] after 1 call(s)\nmax_results=1: [] after 1 call(s)\n```\n\n**Expected behavior**\n\nBoth calls return `['e000']`, the one event that matches, as `MemoryClient.list_events` does for the same data. With the fix the script prints `['e000'] after 3 call(s)` for both.\n\n**Fix**\n\nBranch: https://github.com/chaitanya0305/bedrock-agentcore-sdk-python/tree/fix/memory-session-list-events-empty-page\nCompare: https://github.com/aws/bedrock-agentcore-sdk-python/compare/main...chaitanya0305:bedrock-agentcore-sdk-python:fix/memory-session-list-events-empty-page\n\n- Every ListEvents call asks for a full page of 100; `max_results` still caps what is returned (`all_events[:max_results]`).\n- An empty page no longer ends the loop. Pagination ends when there is no `nextToken`, when `max_results` events have been collected, or at the existing 1000-iteration safety limit.\n\n**Tests**\n\nIn `tests/bedrock_agentcore/memory/test_session.py`:\n\n- New `test_list_events_metadata_filter_scans_past_pages_without_matches[1]` and `[100]`: the scenario above.\n- `test_list_events_empty_events_break` asserted the old behavior (an empty page with a `nextToken` stops the loop). It is replaced by `test_list_events_empty_page_with_next_token_continues`, which checks that the next page is fetched and its events returned. `test_list_events_debug_logging_no_events` asserted the removed log line; it now checks that an empty last page ends after one call.\n\nThe three new tests fail on main and pass with the fix. `tests/bedrock_agentcore/memory` outside `integrations/` passes (387 tests); `ruff check` and `ruff format --check` are clean.\n\n**Environment**\n\n- bedrock-agentcore 1.30.0 (main @ be21280)\n- Python 3.10, macOS\n\n**Additional context**\n\n`get_last_k_turns` in both `session.py` and `client.py` also stops at the first empty page when a branch filter is set. I left it alone here because I haven't confirmed that the branch filter is applied after the page read the way the metadata filter is, and #774 is already changing that method.\n\nThe fix is on the branch above with the regression tests. I know external PRs aren't accepted here, so the branch is there to use or copy as you see fit.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AhmedShaykh/AWS-Bedrock-Agentcore-SDK",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:12Z"
+}

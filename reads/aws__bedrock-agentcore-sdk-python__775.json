@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/aws/bedrock-agentcore-sdk-python/issues/775",
+ "repo": "aws/bedrock-agentcore-sdk-python",
+ "number": 775,
+ "title": "AgentCoreMemorySessionManager stops storing messages for good after one failed flush with batch_size=100 (batched event exceeds the 100-item CreateEvent limit)",
+ "state": "open",
+ "author": "chaitanya0305",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "high-severity",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nWith `batch_size > 1`, `AgentCoreMemorySessionManager._flush_messages_only` sends every buffered message of a session in one `CreateEvent` call. `CreateEvent` accepts at most 100 payload items (`payload` is modeled as `max: 100`, and the agent-state flush already splits at `MAX_EVENT_PAYLOAD_ITEMS = 100` for this reason). botocore only checks the minimum client-side, so the service rejects anything larger.\n\nThe message buffer can hold more than 100 messages. When a flush fails (throttling, a network error), its messages go back into the buffer and new ones keep arriving. With `batch_size=100`, one throttled flush is enough: the next message makes the buffer 101 long, that flush is rejected, the buffer grows to 102, and so on. Every later flush, including `close()`, fails for good, so nothing more from that session is stored and everything in the buffer is lost when the process ends. With a smaller `batch_size` the same thing happens after a longer outage (91 failed flushes in a row for `batch_size=10`, which a few minutes of throttling with `flush_interval_seconds` set will produce).\n\nRoot cause, `src/bedrock_agentcore/memory/integrations/strands/session_manager.py:1104-1145` (main @ be21280): all of a session's buffered messages are appended to one `session_groups[sid][\"payload\"]` list and sent as a single event. On failure, line 1156 puts the whole batch back, so the next attempt is at least as large.\n\n**To Reproduce**\n\nRuns offline. `create_event` is replaced by a stand-in that throttles the first call and otherwise applies the service's 100-item limit.\n\n```python\nfrom unittest.mock import patch\nfrom botocore.exceptions import ClientError\nfrom strands.types.session import SessionMessage\nfrom bedrock_agentcore.memory.integrations.strands.config import AgentCoreMemoryConfig\nfrom bedrock_agentcore.memory.integrations.strands.session_manager import AgentCoreMemorySessionManager\n\ncfg = AgentCoreMemoryConfig(memory_id=\"memory-123456\", session_id=\"sess-1\", actor_id=\"actor-1\", batch_size=100)\nwith patch(\"strands.session.repository_session_manager.RepositorySessionManager.__init__\", return_value=None):\n    sm = AgentCoreMemorySessionManager(cfg, region_name=\"us-west-2\")\n\ncalls = []\ndef fake_create_event(**kw):\n    n = len(kw[\"payload\"]); calls.append(n)\n    if len(calls) == 1:\n        raise ClientError({\"Error\": {\"Code\": \"ThrottlingException\", \"Message\": \"Rate exceeded\"}}, \"CreateEvent\")\n    if n > 100:\n        raise ClientError({\"Error\": {\"Code\": \"ValidationException\", \"Message\": f\"payload has {n} items, max 100\"}}, \"CreateEvent\")\n    return {\"event\": {\"eventId\": f\"e{len(calls)}\"}}\nsm.memory_client.gmdp_client.create_event = fake_create_event\n\nfor i in range(250):\n    msg = SessionMessage(message={\"role\": \"user\" if i % 2 == 0 else \"assistant\", \"content\": [{\"text\": f\"m{i}\"}]},\n                         message_id=i, created_at=\"2026-01-01T00:00:00Z\")\n    try:\n        sm.create_message(\"sess-1\", \"agent\", msg)\n    except Exception as e:\n        if i in (99, 100, 249):\n            print(f\"message {i}: {e}\")\ntry:\n    sm.close()\nexcept Exception as e:\n    print(f\"close(): {e}\")\nprint(\"CreateEvent payload sizes:\", calls[:4], \"...\", calls[-2:])\nprint(\"messages still unsaved after close():\", sm.pending_message_count())\n```\n\nOutput on main:\n\n```\nmessage 99: Failed to flush messages: An error occurred (ThrottlingException) when calling the CreateEvent operation: Rate exceeded\nmessage 100: Failed to flush messages: An error occurred (ValidationException) when calling the CreateEvent operation: payload has 101 items, max 100\nmessage 249: Failed to flush messages: An error occurred (ValidationException) when calling the CreateEvent operation: payload has 250 items, max 100\nclose(): Failed to flush messages: An error occurred (ValidationException) when calling the CreateEvent operation: payload has 250 items, max 100\nCreateEvent payload sizes: [100, 101, 102, 103] ... [250, 250]\nmessages still unsaved after close(): 250\n```\n\n**Expected behavior**\n\nA failed flush is retried on the next flush and succeeds once the service recovers. All 250 messages are stored, in order, in events of at most 100 items.\n\n**Fix**\n\nBranch: https://github.com/chaitanya0305/bedrock-agentcore-sdk-python/tree/fix/memory-batched-flush-payload-cap\nCompare: https://github.com/aws/bedrock-agentcore-sdk-python/compare/main...chaitanya0305:bedrock-agentcore-sdk-python:fix/memory-batched-flush-payload-cap\n\n- Each session's buffered messages are split into consecutive events of at most `MAX_EVENT_PAYLOAD_ITEMS` (100) payload items, in buffer order. A buffered message is never split across events. Each event keeps the latest timestamp and merged metadata of the messages it carries, as the single event did before, so event timestamps still increase.\n- On failure, only the messages whose event was not created go back into the buffer. Putting back events that were already created would store them twice on the retry. This changes one existing test, `test__flush_messages_partial_failure_multiple_sessions_preserves_buffer`, which asserted that a session's already-sent messages are buffered again; it now asserts that only the failed session's messages remain.\n\nWith the fix, the script above prints payload sizes `[100, 100, 1, 100] ... [100, 49]` and 0 unsaved messages.\n\n**Tests**\n\nNew tests in `tests/bedrock_agentcore/memory/integrations/strands/test_agentcore_memory_session_manager.py` (`TestBatchingFlush`):\n\n- `test__flush_messages_splits_payload_at_event_item_limit`: 250 buffered messages go out as events of 100, 100 and 50 items, in order, with increasing timestamps.\n- `test__flush_messages_partial_chunk_failure_keeps_only_unsent`: when the second event fails, only its 50 messages stay buffered.\n- `test_batch_size_100_recovers_after_a_failed_flush`: the end-to-end scenario above through `create_message` and `close()`.\n\nAll three fail on main and pass with the fix. The full `test_agentcore_memory_session_manager.py` file passes (205 tests), as do the converter and config tests; `ruff check` and `ruff format --check` are clean.\n\n**Environment**\n\n- bedrock-agentcore 1.30.0 (main @ be21280)\n- Python 3.10, macOS\n\n**Additional context**\n\nThe fix is on the branch above with the regression tests. I know external PRs aren't accepted here, so the branch is there to use or copy as you see fit.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AhmedShaykh/AWS-Bedrock-Agentcore-SDK",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:12Z"
+}
