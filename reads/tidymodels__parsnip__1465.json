@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/tidymodels/parsnip/issues/1465",
+ "repo": "tidymodels/parsnip",
+ "number": 1465,
+ "title": "qrnn engine for mlp(): activation and learn_rate are not passed correctly",
+ "state": "open",
+ "author": "topepo",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "EmilHvitfeldt"
+  }
+ ],
+ "assignees": [],
+ "body": "There are three problems with how `mlp()` arguments reach `qrnn::mcqrnn.fit()` through `mcqrnn_train()` (parsnip 1.7.0 and current main, qrnn 2.1.1).\n\n``` r\nlibrary(parsnip)\n\ndata(deliveries, package = \"modeldata\")\ndat <- deliveries[1:300, c(\"time_to_delivery\", \"hour\", \"distance\")]\n\nqrnn_fit <- function(...) {\n  spec <-\n    mlp(hidden_units = 2, epochs = 20, ...) |>\n    set_engine(\"qrnn\", n.trials = 1) |>\n    set_mode(\"quantile regression\", quantile_levels = c(0.1, 0.5, 0.9))\n  set.seed(48121)\n  fit(spec, time_to_delivery ~ ., data = dat)\n}\n\n# 1. The default activation works; asking for the same one by name fails\nok <- qrnn_fit()\nqrnn_fit(activation = \"sigmoid\")\n#> Error in qrnn.fit(x = xs, y = ys, n.hidden = n.hidden, w = w, tau = taus,  :\n#>   nlm optimization failed\n\n# 2. Other activations run, but keep the sigmoid derivative\ntrace(\n  qrnn::mcqrnn.fit,\n  quote(cat(\n    \"Th is elu:\", identical(Th, qrnn::elu), \"\\n\",\n    \"Th.prime is sigmoid.prime:\", identical(Th.prime, qrnn::sigmoid.prime), \"\\n\"\n  )),\n  print = FALSE\n)\nok <- qrnn_fit(activation = \"elu\")\n#> Th is elu: TRUE\n#> Th.prime is sigmoid.prime: TRUE\nuntrace(qrnn::mcqrnn.fit)\n\n# 3. learn_rate with a single hidden layer\nqrnn_fit(learn_rate = 0.01)\n#> Error in qrnn.fit(x = xs, y = ys, n.hidden = n.hidden, w = w, tau = taus,  :\n#>   nlm optimization failed\n```\n\n## 1. `activation = \"sigmoid\"` fails\n\n`mcqrnn_train()` only converts the activation name to a function when it is not `\"sigmoid\"`:\n\n``` r\nif (any(names(dots) == \"Th\") && dots$Th != \"sigmoid\") {\n```\n\nso `Th = \"sigmoid\"` is passed to qrnn as a string. Every fit attempt errors, and qrnn reports it as \"nlm optimization failed\". Since `\"sigmoid\"` is one of the values in the engine's `activation()` parameter, any grid that tunes `activation` loses those candidates.\n\n## 2. Non-sigmoid activations use the wrong derivative\n\n`Th.prime` is only set when the user passes `Th.prime` themselves, so `activation = \"elu\"` (or `\"relu\"`, `\"softplus\"`) gives `Th = qrnn::elu` with `Th.prime = qrnn::sigmoid.prime`. qrnn passes `Th.prime` to its cost function for the gradient, so the optimizer gets a gradient that does not match the network.\n\nThe branch that would set it also has two bugs:\n\n``` r\nif (any(names(dots) == \"Th.prime\") && dots$Th != \"sigmoid.prime\") {\n  deriv_nm <- paste0(dots$Th, \".prime\")\n```\n\n- It tests `dots$Th` rather than `dots$Th.prime`.\n- By this point `dots$Th` may already be a function, so the comparison and `paste0()` do not work.\n\nIt would probably be simpler to always derive `Th.prime` from the activation name (before `Th` is replaced by the function), including for `\"sigmoid\"`.\n\n## 3. `learn_rate` fails with one hidden layer\n\n`learn_rate` is translated to `alpha`, which is only meaningful for `method = \"adam\"`. In `qrnn::mcqrnn.fit()`, `method` is only forwarded when `n.hidden2` is given (the `qrnn2.fit()` branch); with one hidden layer, `qrnn.fit()` always uses `nlm()` and `alpha` ends up in `...`, which makes every attempt fail. The same happens when tuning `learn_rate` with `set_engine(\"qrnn\", method = \"adam\")` and a single layer.\n\nThe engine docs say the learning rate \"is only used when `method = \"adam\"`\", but not that it also needs a second hidden layer, or that it is an error otherwise. Options would be to drop `alpha` (with a warning) when `n.hidden2` is not set, or to document the restriction.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:39Z"
+}

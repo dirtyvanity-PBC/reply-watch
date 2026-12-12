@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/sulu/sulu/issues/9373",
+ "repo": "sulu/sulu",
+ "number": 9373,
+ "title": "Switching the locale on a resource tab and then opening Details can show the old locale's content",
+ "state": "open",
+ "author": "Prokyonn",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Prokyonn"
+  }
+ ],
+ "assignees": [],
+ "body": "| Q | A\n| --- | ---\n| Sulu Version | 3.1 (9fc7e931ac)\n| PHP Version | 8.4.21\n| DB Version | MySQL 8.4.8\n| Browser Version | Chromium (Playwright)\n\n# Actual Behavior\n\nOpen a resource that has a locale chooser and an Insights tab (seen with the product in SuluProductBundle) in `en`.\nOpen Insights, switch the chooser to `de`, then open Details.\nSometimes the form shows the `en` content under `de`.\nSaving an edit then writes the `en` content into the `de` draft.\n\nOpening Details fires two requests, `GET ...?locale=en` and `GET ...?locale=de`.\n`ResourceStore.load` applies whichever response arrives last, so a late `en` response replaces the `de` data.\n\n# Expected Behavior\n\nDetails shows the content of the selected locale, and only a response for that locale is applied.\n\n# Steps to Reproduce\n\n1. Open a product in `en`, go to Insights.\n2. Switch the locale chooser to `de`.\n3. Open Details.\n4. Compare the fields with the `de` data.\n5. Change a field and save, then reload under `de`.\n\nIt depends on timing and does not happen on every try.\nIn a browser run it showed up in 1 of 3 tries on the product, and a second tester saw it once by hand.\nDelaying only the `en` response makes it happen every time.\n\n# Possible Solutions\n\n`ResourceStore.load` could ignore a response whose locale no longer matches the store's current locale.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/sulu/sulu/pull/9375",
+   "title": "Ignore ResourceStore responses for an outdated locale",
+   "state": "open",
+   "author": "xsalaices",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:38Z"
+}

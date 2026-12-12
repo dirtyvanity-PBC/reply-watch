@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/signal18/replication-manager/issues/2479",
+ "repo": "signal18/replication-manager",
+ "number": 2479,
+ "title": "CDC index: a new index whose name was used before resumes the binlog from the old index's stale position",
+ "state": "open",
+ "author": "svaroqui",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "svaroqui"
+  },
+  {
+   "name": "replication",
+   "by": "svaroqui"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happens\n\nEach index of an analytic (CDC) child runs as its own process. It has its own plugin file and position, and the position is keyed by the index name.\n\nRemoving an index disables its plugin file but keeps its position. That part is intended: the position survives a removal.\n\nThe problem comes when a new index is added later under the same name. It gets a new generation and does its initial load by SELECT on a consistent snapshot, as it should. But its capture then resumes from the GTID recorded in the old position file (`<name>.state.json`, `gtid`). It does not start from the snapshot of the new init.\n\nThe process then reads and replays every transaction between the old position and the new snapshot, onto a table that already holds the snapshot.\n\n## Observed (release/4.0.1, a development instance)\n\n- An index was added on a 5M-row source table. Its name had been used by an index removed hours earlier.\n- The initial load finished in about 10 s at the parent's current GTID (seq ~70 950).\n- The applier then restarted from the old position (seq ~20 500) and walked forward at a few transactions per 20 s, on a column store where every batch of deletes scans the table.\n- During the replay, the index's row count moved away from the parent's and back (old changes applied over the newer snapshot). It would only converge once it reached the snapshot position: hours, for about 50 000 transactions.\n\n## Expected\n\nA new generation of an index starts its capture from the position of its own init snapshot, as a never-used name does. A position file from an earlier generation is reset when the new index is written, or ignored when its recorded inits belong to another generation.\n\n## Workaround\n\nUse a name never used before on that child, or remove the old `index-<name>.state.json` before adding the index.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "d64f20a63c47e7c5c36b3472ba151ac594153e1d",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-02"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:38Z"
+}

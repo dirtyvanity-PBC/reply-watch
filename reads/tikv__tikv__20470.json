@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/tikv/tikv/issues/20470",
+ "repo": "tikv/tikv",
+ "number": 20470,
+ "title": "Titan flush loses committed values when blob creation fails (injected I/O error)",
+ "state": "open",
+ "author": "hbisheng",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "hbisheng"
+  },
+  {
+   "name": "component/titan",
+   "by": "hbisheng"
+  },
+  {
+   "name": "severity/major",
+   "by": "hbisheng"
+  },
+  {
+   "name": "may-affects-7.5",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "may-affects-8.1",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "may-affects-8.5",
+   "by": "ti-chi-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\n<!-- Thanks for your bug report! Don't worry if you can't fill out all the sections. -->\n\n### What version of TiKV are you using?\n<!-- You can run `tikv-server --version` -->\n\nTiKV **v8.5.8** (official build, commit `a1fdd6a5`), with Titan enabled. PD v8.5.8.\n\n### What operating system and CPU are you using?\n<!-- If you're using Linux, you can run `cat /proc/cpuinfo` -->\n\nmacOS arm64 for the single-replica test. A separate three-replica test ran on Linux.\n\n### Steps to reproduce\n<!-- If possible, provide a recipe for reproducing the error. A complete runnable program is good. -->\n\nWe tested a single-replica cluster with 64 KiB values, one key per transaction. Auto-compaction and Titan GC were disabled to isolate flush.\n\n1. Commit transactions with values large enough for Titan to store in a blob file. In this test, we injected a single I/O error (`EISDIR`) during blob file creation in a background flush.\n2. Once RocksDB reports the flush complete, read back the committed keys. Restart TiKV and recheck the affected keys.\n\n### What did you expect?\n\nThe flush should report the blob I/O error and keep the memtable for retry. All committed values should remain readable.\n\n### What did happened?\n\n**Single replica, v8.5.8.** All 600 single-key transactions committed successfully. RocksDB reported the flush complete despite the blob file creation error and produced no SST. Subsequent reads returned `DefaultNotFound` for **238 of the 600 committed keys**.\n\nIn a separate **v8.5.8 three-replica test**, we injected a blob file creation error (`EACCES`) on one store. That store returned `DefaultNotFound` for 240 of 632 keys. Each healthy peer served all 632. The same 240 keys failed on the affected store after restart.\n\nAn earlier **v8.5.0** run reproduced loss on the first flush, with a nonempty SST. Two local metadata entries were already in the SST when blob file creation failed for the first 64 KiB value. The flush retained only those two entries. Reads of committed user keys then failed.\n\n### Root cause analysis (RCA)\n\nWhen blob file creation fails, Titan skips the current record and every subsequent record passed to the same table builder, including small values. Earlier entries already in the SST are retained. RocksDB misses the saved error on the empty-output path, and Titan’s `Finish()` can overwrite it on the nonempty path. If RocksDB installs the flush, the omitted records are lost from that replica. [RocksDB empty-output handling](https://github.com/tikv/rocksdb/blob/0da2397eeb4b40b534ed586c13fb0b795438b2ce/db/builder.cc#L287-L310) · [Titan finalization](https://github.com/tikv/titan/blob/b21afb5d7a50f960fbf47a19c103ebc6c43636a3/src/table_builder.cc#L278-L296)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/tikv/titan/pull/346",
+   "title": "reader: close blob files on dictionary errors and allow BlobIndex suffixes in scans",
+   "state": "open",
+   "author": "hbisheng",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "1b24f9b36e22b65e88842808036657c227d2797e",
+   "repo": "hbisheng/titan",
+   "by": "hbisheng",
+   "date": "2026-12-08"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:39Z"
+}

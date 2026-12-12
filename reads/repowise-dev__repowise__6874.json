@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/repowise-dev/repowise/issues/6874",
+ "repo": "repowise-dev/repowise",
+ "number": 6874,
+ "title": "[Bug] `evidence add` reports a multi-process speedscope profile's summed time as the run's length (9.46 s for a 3.2 s run)",
+ "state": "open",
+ "author": "RaghavChamadiya",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "RaghavChamadiya"
+  },
+  {
+   "name": "help wanted",
+   "by": "RaghavChamadiya"
+  }
+ ],
+ "assignees": [],
+ "body": "**Summary**\n\nA speedscope file holds one profile per thread or process. The reader sums every sample weight, and `evidence add` and `evidence status` print that sum as the run's seconds. Shares stay right.\n\n`packages/core/src/repowise/core/evidence/profile_formats/speedscope.py:166`\n\n```python\ntally.add(stack, weight, 1 if timed else round(weight))\n```\n\n**Mechanism**\n\n- `read` (`speedscope.py:51-81`) merges every profile into one `StackTally` and keeps no per-profile span.\n- `_report_conversion` (`evidence_cmd.py:402-421`) prints `of {total} s`. It mentions a merge only for several files (`profiles > 1`), never for several profiles in one file.\n- `_status_line` (`:852-862`) repeats it.\n\n**Repro**\n\nA script that spins 3 worker processes for 3 s, profiled on main:\n\n```\npy-spy record --subprocesses --format speedscope -o busy.speedscope.json -- python busy.py\nreal 0m3.226s\nrepowise evidence add busy.speedscope.json --workload busy --class entry_point --value-kind cpu --commit $(git rev-parse HEAD)\nConverted speedscope: repo code itself 99%, waits 0%, libraries 1% of 9.46 s; 0% of repo frame time skipped.\nrepowise evidence status\nbusy (...): ... repo code itself 99%, waits 0%, libraries 1% of 9.46 s.\n```\n\nThe file has 4 profiles. The longest spans 3.14 s.\n\n**Impact**\n\nA reader takes 9.46 s as wall time and overstates the run by 3x. A benchmark run elsewhere showed 56.32 s for a 16.8 s run.\n\n**Done looks like**\n\n- `ProfileRun` records the profile count and the longest profile's span (`endValue - startValue`).\n- With more than one profile, both lines name it: \"9.46 s summed over 4 profiles, the longest 3.14 s\".\n- Must not change: shares, stored entries, single-profile wording.\n\n**Tests**\n\n`tests/unit/evidence/test_profile_formats.py`: a two-profile speedscope file keeps count and span. `tests/unit/cli/test_evidence_cmd.py`: the conversion line names both.\n",
+ "comments": [
+  {
+   "author": "NartanNaik",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "I'm taking this issue.\n\nPlan:\n- Update `speedscope.py` and `ProfileRun` to record the profile count and longest profile span (`endValue - startValue`), keeping shares, stored entries, and single-profile behaviour unchanged.\n- Update `_report_conversion` and `_status_line` in `evidence_cmd.py` to print the multi-profile summary wording (`<total> s summed over <N> profiles, the longest <span_s> s`) when more than one profile is present.\n- Add unit tests in `tests/unit/evidence/test_profile_formats.py` and `tests/unit/cli/test_evidence_cmd.py`."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "NartanNaik"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:37Z"
+}

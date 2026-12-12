@@ -1,0 +1,128 @@
+{
+ "url": "https://github.com/termux/termux-packages/issues/33790",
+ "repo": "termux/termux-packages",
+ "number": 33790,
+ "title": "[Bug]: openjdk-25 on arm hangs in DataLayout::set_flag_at()",
+ "state": "open",
+ "author": "MarcaDian",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug report",
+   "by": "licy183"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem description\n\nOn 32-bit ARM, `openjdk-25` hangs once the JIT profiles methods: one thread spins at 100% CPU in `DataLayout::set_flag_at()` and the VM never reaches a safepoint. aarch64, x86_64, `openjdk-17` and `openjdk-21` are fine.\n\nThe `DataLayout` header union has a `u8`, so clang assumes 8-byte alignment under the ARM EABI, while profile cells only give 4. The byte CAS of `set_flag_at()` is emulated with a 4-byte CAS on `align_down(addr, 4)`, which clang then folds into `addr & ~7`, so it hits the previous cell and retries forever. GCC builds are not affected. Still present in OpenJDK mainline.\n\nFix (no change on 64-bit), builds on all three arches with the current recipe:\nhttps://github.com/MorpheApp/morphe-jvm/blob/main/openjdk-25/morphe-0001-arm-align-DataLayout-header-to-cells.patch\n\n```diff\n-  union {\n+  union __attribute__((packed, aligned(sizeof(intptr_t)))) {\n```\n\n### What steps will reproduce the bug?\n\nRun any workload big enough for tiered compilation on the arm build, for example loading a jar of a few hundred classes. It never finishes, and `jstack` gets no answer.\n\n### What is the expected behavior?\n\nNo hang.\n\n### System information\n\n```shell\nNot from the Termux app: the arm openjdk-25 25.0.5.x package of the Termux repo, run on a Redmi 9 (MT6768, Android 11) in a 32-bit process.\n```\n",
+ "comments": [
+  {
+   "author": "r1shabhsharma05",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "/assign"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "tale92266-hash/nobiterminal-packages",
+   "pushed": "2026-12-12",
+   "commits": 149,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "LukeGTH/termux-packages",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "x11-packages/mangohud/build.sh",
+    "x11-packages/mangohud/src-battery.cpp.patch",
+    "x11-packages/mangohud/src-cpu.cpp.patch",
+    "x11-packages/mangohud/src-device.cpp.patch",
+    "x11-packages/mangohud/src-file_utils.cpp.patch",
+    "x11-packages/mangohud/src-gl-inject_egl.cpp.patch",
+    "x11-packages/mangohud/src-gl-shim.c.patch",
+    "x11-packages/mangohud/src-gpu.cpp.patch",
+    "x11-packages/mangohud/src-gpu_fdinfo.cpp.patch",
+    "x11-packages/mangohud/src-net.cpp.patch",
+    "x11-packages/mangohud/src-real_dlsym.c.patch"
+   ]
+  },
+  {
+   "fork": "dev-saifan/termux-packages",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "packages/dovi-tools/build.sh"
+   ]
+  },
+  {
+   "fork": "UltraXBots/termux-packages",
+   "pushed": "2026-12-10",
+   "commits": 25,
+   "mentions": [],
+   "files": [
+    ".github/workflows/MediaX.yml",
+    ".github/workflows/beild-boostrap.yml",
+    ".github/workflows/bootstrap_archives.yml",
+    ".github/workflows/check_repository_health.yml",
+    ".github/workflows/codeql.yml",
+    ".github/workflows/command_not_found.yml",
+    ".github/workflows/docker_image.yml",
+    ".github/workflows/golang_validation.yml",
+    ".github/workflows/link_auto_update_issues.yml",
+    ".github/workflows/lint_pr.yml",
+    ".github/workflows/mediax-bootstrap.yml",
+    ".github/workflows/mediax-package-setup.yml",
+    ".github/workflows/package_updates.yml",
+    ".github/workflows/packages.yml",
+    ".github/workflows/zig_validation.yml",
+    "scripts/properties.sh"
+   ]
+  },
+  {
+   "fork": "MA4KU2/projectd-packages",
+   "pushed": "2026-12-09",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/workflows-upstream-disabled/bootstrap_archives.yml",
+    ".github/workflows-upstream-disabled/check_repository_health.yml",
+    ".github/workflows-upstream-disabled/codeql.yml",
+    ".github/workflows-upstream-disabled/command_not_found.yml",
+    ".github/workflows-upstream-disabled/docker_image.yml",
+    ".github/workflows-upstream-disabled/golang_validation.yml",
+    ".github/workflows-upstream-disabled/link_auto_update_issues.yml",
+    ".github/workflows-upstream-disabled/lint_pr.yml",
+    ".github/workflows-upstream-disabled/package_updates.yml",
+    ".github/workflows-upstream-disabled/packages.yml",
+    ".github/workflows-upstream-disabled/zig_validation.yml",
+    ".github/workflows/projectd-build.yml",
+    "packages/apt/build.sh",
+    "packages/herdr/build.sh",
+    "packages/nano/build.sh",
+    "packages/projectd-base/build.sh",
+    "packages/projectd-base/herdr-autostart.sh",
+    "packages/projectd-keyring/build.sh",
+    "packages/projectd-keyring/projectd.gpg",
+    "packages/termux-am/build.sh",
+    "packages/termux-am/maven-central-mirror.init.gradle",
+    "repo.json",
+    "scripts/build-bootstraps.sh",
+    "scripts/properties.sh"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:39Z"
+}

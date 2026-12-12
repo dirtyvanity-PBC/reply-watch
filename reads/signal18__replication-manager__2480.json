@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/signal18/replication-manager/issues/2480",
+ "repo": "signal18/replication-manager",
+ "number": 2480,
+ "title": "mydumper 0.17.1 in our images segfaults on MariaDB 11.x tables with utf8mb4_uca1400_ai_ci",
+ "state": "open",
+ "author": "svaroqui",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "svaroqui"
+  },
+  {
+   "name": "dependencies",
+   "by": "svaroqui"
+  },
+  {
+   "name": "backup",
+   "by": "svaroqui"
+  },
+  {
+   "name": "MariaDB",
+   "by": "svaroqui"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\nEvery logical backup that uses mydumper segfaults (SIGSEGV) on a MariaDB 11.x server whose tables use the server default collation `utf8mb4_uca1400_ai_ci`. The backup fails, so a child or replica cannot be seeded from it. Until this is fixed, the only workaround is `backup-logical-type = mysqldump`.\n\nOur Docker images pin `MYDUMPER_VERSION=0.17.1-1` (`docker/Dockerfile`, `Dockerfile.pro`, `Dockerfile.dev`, `Dockerfile.dev_rootless`, `Dockerfile.pro_rootless`). The crash is upstream mydumper bug mydumper/mydumper#1716: `get_character_set_from_collation()` dereferences a NULL result when the collation is missing from `INFORMATION_SCHEMA.COLLATIONS`, as `utf8mb4_uca1400_ai_ci` is on MariaDB 11.x. That issue was closed after the release of 0.17.1.\n\n## Environment\n- replication-manager container: Debian 12 (bookworm), **glibc 2.36** (Debian GLIBC 2.36-9+deb12u14), mydumper `v0.17.1-1, built against MySQL 8.0.39-30 with SSL support` (the .deb from our Dockerfile).\n- Database: MariaDB 11.8.9 (official image), table collation `utf8mb4_uca1400_ai_ci`.\n- Network: the host is **IPv6 only**, and the database is reached by its IPv6 address. That is not the cause: the connection and the locks succeed, and the crash comes later, in the collation lookup. The same crash happens on an IPv4 instance with MariaDB 11.x.\n- Command, as replication-manager runs it (the password removed):\n  `mydumper --chunk-filesize=1000 --compress --less-locking --verbose=3 --triggers --routines --events --trx-consistency-only --kill-long-queries --source-data=2 --clear --outputdir <dir> --threads 2 --host <parent host> --port 3306 --user <user> --password XXXX`\n- Kernel log, the same address on every run: `mydumper[...]: segfault at 0 ip ...335 sp ...bc0 error 4 in mydumper[...+12b000]`\n\n## mydumper output\n```\n** Message: 07:12:26.964: MyDumper backup version: 0.17.1-1\n** Message: 07:12:26.964: Using 2 dumper threads\n** (mydumper.real:991690): WARNING **: 07:12:26.964: Using trx_consistency_only, binlog coordinates will not be accurate if you are writing to non transactional tables.\n** Message: 07:12:27.012: Connection via default library settings using password:\n\tHost: <parent database host, IPv6 only>\n\tPort: 3306\n\tUser: root\n** Message: 07:12:27.015: Connected to MariaDB 11.8.9\n** Message: 07:12:27.015: Started dump at: 2026-12-02 07:12:27\n** Message: 07:12:27.016: Multisource slave detected.\n** Message: 07:12:27.017: Acquiring DDL lock\n** Message: 07:12:27.017: BACKUP STAGE START: OK\n** Message: 07:12:27.020: BACKUP STAGE BLOCK_DDL: OK\n** Message: 07:12:27.020: Acquiring Global lock\n** Message: 07:12:27.020: BACKUP STAGE BLOCK_COMMIT: OK\n** Message: 07:12:27.021: Creating workers\n** Message: 07:12:27.021: Starting to enqueue non-transactional tables\n** Message: 07:12:27.099: Thread 2: connected using MySQL connection ID 16707\n** Message: 07:12:27.099: Thread 1: connected using MySQL connection ID 16706\n** Message: 07:12:27.102: Thread 2: Creating Jobs\n** Message: 07:12:27.102: Thread 1: Creating Jobs\n** Message: 07:12:27.102: Transactions started, unlocking tables\n** Message: 07:12:27.102: BACKUP STAGE END: OK\n** Message: 07:12:27.102: Waiting database finish\n** Message: 07:12:27.102: Written master status\n** Message: 07:12:27.102: Thread 1: dumping db information for `cdctest`\n** Message: 07:12:27.102: Thread 2: dumping db information for `mysql`\n** Message: 07:12:27.114: Thread 1: dumping db information for `sys`\n```\n\n## Stack trace (gdb 13.1, libc6-dbg installed)\nCrashing thread:\n```\nThread 7 \"mydumper.real\" received signal SIGSEGV, Segmentation fault.\n[Switching to Thread 0x72aa9fafb6c0 (LWP 991713)]\n0x000062a2d74e9335 in get_character_set_from_collation (conn=0x72aa88001c50, collation=0x72aa90019200 \"utf8mb4_uca1400_ai_ci\") at /tmp/src/mydumper/src/mydumper/mydumper_working_thread.c:1052\n1052\t/tmp/src/mydumper/src/mydumper/mydumper_working_thread.c: No such file or directory.\n```\nAnother worker thread at the same moment (glibc read under OpenSSL):\n```\nThread 6 (Thread 0x72aa97cfc6c0 (LWP 991712) \"mydumper.real\"):\n#0  __GI___libc_read (nbytes=5, buf=0x72aa900f5873, fd=7) at ../sysdeps/unix/sysv/linux/read.c:26\n#1  __GI___libc_read (fd=7, buf=0x72aa900f5873, nbytes=5) at ../sysdeps/unix/sysv/linux/read.c:24\n#2  0x000072aaaedf6ffd in  () at /lib/x86_64-linux-gnu/libcrypto.so.3\n#3  0x000072aaaededed7 in  () at /lib/x86_64-linux-gnu/libcrypto.so.3\n#4  0x000072aaaedec4d6 in  () at /lib/x86_64-linux-gnu/libcrypto.so.3\n#5  0x000072aaaedecc43 in BIO_read () at /lib/x86_64-linux-gnu/libcrypto.so.3\n#6  0x000072aaaf1c0930 in  () at /lib/x86_64-linux-gnu/libssl.so.3\n#7  0x000072aaaf1c3e1d in  () at /lib/x86_64-linux-gnu/libssl.so.3\n#8  0x000072aaaf1c2a30 in  () at /lib/x86_64-linux-gnu/libssl.so.3\n#9  0x000072aaaf19770e in  () at /lib/x86_64-linux-gnu/libssl.so.3\n#10 0x000072aaaf1a3493 in SSL_read () at /lib/x86_64-linux-gnu/libssl.so.3\n#11 0x000062a2d7526ca3 in vio_ssl_read(Vio*, unsigned char*, unsigned long) ()\n#12 0x000062a2d7510793 in net_read_raw_loop(NET*, unsigned long) ()\n#13 0x000062a2d751123e in net_read_packet(NET*, unsigned long*) ()\n#14 0x000062a2d75123bf in my_net_read(NET*) ()\n#15 0x000062a2d75016c7 in cli_safe_read_with_ok ()\n#16 0x000062a2d7504119 in cli_read_query_result(MYSQL*) ()\n#17 0x000062a2d750be66 in mysql_real_query ()\n#18 0x000062a2d74ea396 in dump_database_thread (conn=0x72aa90001c50, conf=0x7ffdaedd9090, database=0x72aa90037480) at /tmp/src/mydumper/src/mydumper/mydumper_working_thread.c:1342\n#19 0x000062a2d74e725b in thd_JOB_DUMP_DATABASE (td=0x62a300471290, job=0x72aa9004c840) at /tmp/src/mydumper/src/mydumper/mydumper_working_thread.c:330\n#20 0x000062a2d74e8292 in process_job_builder_job (td=0x62a300471290, job=0x72aa9004c840) at /tmp/src/mydumper/src/mydumper/mydumper_working_thread.c:657\n#21 0x000062a2d74e8666 in process_queue (queue=0x62a30047bf00, td=0x62a300471290, do_builder=1, chunk_step_queue=0x0) at /tmp/src/mydumper/src/mydumper/mydumper_working_thread.c:761\n#22 0x000062a2d74e89d4 in working_thread (td=0x62a300471290) at /tmp/src/mydumper/src/mydumper/mydumper_working_thread.c:836\n#23 0x000072aaaeb49cdd in  () at /lib/x86_64-linux-gnu/libglib-2.0.so.0\n#24 0x000072aaae47a1f5 in start_thread (arg=<optimized out>) at ./nptl/pthread_create.c:442\n#25 0x000072aaae4fa8ec in clone3 () at ../sysdeps/unix/sysv/linux/x86_64/clone3.S:81\n```\n\n## Fix\n- Bump `MYDUMPER_VERSION` in every Dockerfile to a release that includes the fix for mydumper/mydumper#1716. The backup code already adapts its options for mydumper >= 0.18.1 (`mydumperTrxTablesArgs`).\n- Check the package (deb/rpm) dependencies that pull mydumper as well.\n- Test with the regtest logical backup and a child seed on MariaDB 11.4 and 11.8 (`uca1400` collations), and on 10.11.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "35648710452b74cad8889d2415f5336c4e81e030",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-02"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:38Z"
+}

@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/sorbet/sorbet/issues/11014",
+ "repo": "sorbet/sorbet",
+ "number": 11014,
+ "title": "Cross-file `private_constant` and `private` go stale on the LSP fast path",
+ "state": "open",
+ "author": "jez",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jez"
+  },
+  {
+   "name": "hard",
+   "by": "jez"
+  }
+ ],
+ "assignees": [],
+ "body": "#### Input\n\nThere's no sorbet.run link: this needs LSP and several files. These are written as LSP tests in `test/testdata/lsp/fast_path/` (file `__N.M.rbupdate` replaces `__N.rb` in update `M`).\n\n```ruby\n# -- cls__1.rb --\n# typed: true\nclass A\n  class K; end\nend\n\n# -- cls__2.rb --\n# typed: true\nclass A\n  private_constant :K\nend\n\n# -- cls__2.1.rbupdate (removes the marker) --\n# typed: true\nclass A\nend\n\n# -- cls__3.rb --\n# typed: true\nA::K # error: Non-private reference to private constant\n\n# -- cls__3.1.rbupdate --\n# typed: true\nA::K\n```\n\nThe same thing with a method:\n\n```ruby\n# -- meth__1.rb --\n# typed: true\nclass A\n  def foo; end\nend\n\n# -- meth__2.rb --\n# typed: true\nclass A\n  private :foo\nend\n\n# -- meth__2.1.rbupdate --\n# (removes the marker)\n# typed: true\nclass A\nend\n\n# -- meth__3.rb --\n# typed: true\nA.new.foo # error: Non-private call to private method\n\n# -- meth__3.1.rbupdate --\n# typed: true\nA.new.foo\n```\n\nFor methods, the other direction is broken too: keep `meth__2.rb` as is and edit the defining file so that the method's hash changes (e.g. `def foo(x=nil); end`). After that edit, `A.new.foo` in `meth__3.rb` no longer reports an error.\n\n#### Observed output\n\nAfter removing the marker, the update takes the fast path and the error stays:\n\n```\ncls__3.rb:3: ERROR: [*.1.rbupdate] Found unexpected error:\n   ^^^^ error: Non-private reference to private constant `A::K` referenced\n\nmeth__3.rb:3: ERROR: [*.1.rbupdate] Found unexpected error:\n         ^^^ error: Non-private call to private method `foo` on `A`\n```\n\nAfter the edit to `meth__1.rb` (marker unchanged), the expected `Non-private call to private method` error in `meth__3.rb` is missing.\n\n(`cls__3.rb` and `meth__3.rb` are also updated in these tests so the runner rechecks them. A file that references the symbol but isn't edited isn't rechecked at all, so its errors stay as they were.)\n\n#### Expected behavior\n\nThe fast path should give the same result as the slow path: once the marker is removed, there's no error; while it's present, editing the defining file keeps the symbol private.\n\n- - -\n\nWhy it happens:\n\n- **Adding or removing just the file with the marker.** When a file is hashed on its own, `private_constant :K` and `private :foo` find no symbol, so they contribute nothing to that file's hash. Editing the marker leaves the hash unchanged, so Sorbet takes the fast path. The old flag stays set, and only the edited files are rechecked.\n\n- **Editing the defining file.** On the fast path, incremental namer deletes and re-enters the edited file's methods and static fields but doesn't re-run other files' modifiers, so a flag set from another file is lost. (Classes aren't affected in this direction, only methods and static fields.)\n\nFor example, with `X = 1` and `def foo; end` in `A` in one file and `private_constant :X` in another, changing `foo` to `def foo(x); end` on the fast path makes `A::X` public.\n\n`package_private!(:X)` (new as of #10876) sidesteps all this by requiring the file that marks `X` to define it. Doing the same for `private_constant` and `private` would reject idiomatic Ruby: for example, a namespace's main file making private the classes that each live in their own file, or monkey patching a gem to mark something `private` or `public`.\n\nPossible fixes, without restricting what Ruby allows:\n\n1. Mix the targets of visibility modifiers that a file can't resolve on its own into its hierarchy hash, so adding or removing them takes the slow path. This is a nuclear option, but it would at least fix the first problem for classes, static fields, and methods.\n\n2. When incremental namer deletes and re-enters a method or static field, carry over its visibility flags. This is sound if (1) holds: the defining file's own modifiers are already in its hash, so a fast-path edit can't change them, and with (1) no other file's modifiers can change on the fast path either.\n\nRelated, and not specific to LSP: a modifier that namer sees before the definition is silently ignored, so the result depends on file order. That's #5943 for methods (`test/testdata/namer/private_method_multi_file__{1,2}.rb`), and `private_constant` behaves the same way. Applying modifiers in a separate pass, after every file's definitions, would fix that, but not the fast-path problems above.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:38Z"
+}

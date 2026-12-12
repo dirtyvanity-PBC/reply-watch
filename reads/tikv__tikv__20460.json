@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/tikv/tikv/issues/20460",
+ "repo": "tikv/tikv",
+ "number": 20460,
+ "title": "raftstore: debug_assert!(false) in async_warm_up_entry_cache is reachable",
+ "state": "open",
+ "author": "mittalrishabh",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "mittalrishabh"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\n### What version of TiKV are you using?\n\nv8.5.6. The same code is on master (`components/raftstore/src/store/entry_storage.rs`).\n\n### What operating system and CPU are you using?\n\nLinux x86_64, in a deterministic simulation test (Antithesis): 3 PD, 5 TiKV, 2 TiDB, a bank transfer workload with frequent region splits and replica moves.\n\n### Steps to reproduce\n\nNo small reproduction yet. It was hit in 3 timelines of one 60-minute run under these faults:\n\n- thread pauses inside TiKV, CPU throttling, network delay and partitions\n- one store paused for a few seconds at a time (in one of the timelines the only store-level fault before the hit was a single pause of at most 3.7 s; in another the store had also been stopped with SIGSTOP for 6 s and for 30 s)\n\nAll three hits were on the store that was being paused.\n\nTo see it, the `debug_assert!` was replaced with a non-panicking check that reports when the condition is false. In a release build the only sign is the warning `entries are fetched unexpectedly during warming up`.\n\n### What did you expect?\n\n`async_warm_up_entry_cache` treats an `Ok` result from `self.entries(low, high, u64::MAX, GetEntriesContext::empty(true))` as impossible:\n\n```rust\nOk(_) => {\n    // This should not happen, but it's OK :)\n    debug_assert!(false, \"entries should not have been fetched\");\n    warn!(\"entries are fetched unexpectedly during warming up\");\n    None\n}\n```\n\n### What did happened?\n\nThe `Ok(_)` arm ran. A release build logs the warning and continues; a build with debug assertions panics here. No data inconsistency was observed (the workload's balance invariants held).\n\n### Analysis (from reading the code, not confirmed from the run)\n\nIn `async_warm_up_entry_cache`, `low < high` always holds and `high <= cache.first_index()`, so `entries()` always goes through `async_fetch`. `async_fetch` returns `Ok` without scheduling a task in these cases:\n\n- `async_fetch_results` already holds a `RaftlogFetchState::Fetched` result for the same `low` that covers the range (or hit the size limit), left by an earlier async fetch that was never consumed\n- the retry count reaches `MAX_ASYNC_FETCH_TRY_CNT`, and it falls back to a synchronous fetch\n\n`async_fetch_results` is keyed only by `low` and is shared with the normal raft log fetch path, so a leftover result for the same `low` makes the warm-up return entries immediately. The logs were at warn level, so I could not confirm which case it was.\n\n### Related\n\nThe `Err(e)` arm of the same function was also hit on the same store, in this run and in a 30-minute run:\n\n```\n[ERROR] [entry_storage.rs:1151] [\"fetching entries met unexpected error during warming up\"] [err=Store(Compacted)]\n```\n\n`maybe_transfer_leader_cache_warmup` raises `low` to `last_compacted_idx`, but `check_range` returns `Compacted` when `low <= truncated_index()`, so a `low` equal to the truncated index still fails.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:40Z"
+}

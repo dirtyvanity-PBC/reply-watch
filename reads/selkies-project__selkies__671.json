@@ -1,0 +1,75 @@
+{
+ "url": "https://github.com/selkies-project/selkies/issues/671",
+ "repo": "selkies-project/selkies",
+ "number": 671,
+ "title": "WebRTC on a lossy 0.5 Mbit/s path: few frames and an old picture after 14234c64",
+ "state": "open",
+ "author": "ehfd",
+ "assoc": "MEMBER",
+ "created": "2026-11-29",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ehfd"
+  },
+  {
+   "name": "encoding",
+   "by": "pullfrog[bot]"
+  },
+  {
+   "name": "transport",
+   "by": "ehfd"
+  },
+  {
+   "name": "performance",
+   "by": "ehfd"
+  },
+  {
+   "name": "rust",
+   "by": "pullfrog[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "A maintainer's session over a TURN relay (UDP) at a 500 kbit/s target showed 18 fps with 9 encoded, 0.87 Mbit/s of video sent against the 0.5 Mbit/s target, and 45 % packet loss. It also had 142 NACKs, 11 key-frame requests, one freeze and a 212 ms round trip (NVENC H.264, Edge on Windows).\n\n**Measured since, on local relays (evidence with #574):**\n- **What 14234c64 fixed:** the shallow-queue freezes at 1.5 Mbit/s (pacer held to the steered target over a backlog, early steer tick on a standing queue). With a 150 ms queue, x264 went from 0–1 fps and a picture 1.4–7.8 s old to 7–10 fps and 0.26–0.59 s. NVENC went from frozen to 59 fps at 65–78 ms.\n- **What's still poor:** the cell closest to that session, 0.6 Mbit/s with a 12 kB queue and a 500 kbit/s target. On NVENC the picture is 0.1–4.3 s old at 0–22 fps across runs, where the build before 14234c64 froze for 21 s. On x264 it's 1.1–6 s old at about 1 fps.\n- **The brake on that link:** after an overflow it paces video at goodput minus a fixed 500 kbit/s reserve for audio and control, or 0.35 × the target if that's higher. That leaves 175 kbit/s while the encoder makes 500, so the video queue overflows again within a second, and each GOP reset asks for a key frame. A proportional reserve, min(500 kbit/s, 0.2 × goodput) (#574's arm 2), doubled the frames there (168–199 → 351–424 per 30 s) and cut GOP resets from 35–46 to 3–13. But it lost about 4× more packets on that link, and its latency wasn't measured. It waits on #574's rerun.\n- **Random loss:** 35 % with no rate cap freezes both builds on both encoders.\n- **Over-target send:** neither a capped link nor random loss reproduces the session's 0.87 Mbit/s against a 0.5 target, so what sends over target there is still unknown.\n",
+ "comments": [
+  {
+   "author": "pullfrog[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-29",
+   "body": "No duplicate found. #574 is the parent issue (shallow-queue 1.5 Mbit/s steer-climbs-while-pacer-drops, partly fixed by 14234c64); this is its residual low-rate cell plus two new symptoms. #503 (closed, Python-era 5→0.5 Mbit/s stall) is historical context on the same 500 kbit/s cliff, different stack, not a duplicate. Related: #543 (standing queue), #506 (cleanup at path rate).\n\nAnalysis: the brake in `crates/selkies-rtc/src/rtp/pacer.rs::on_overflow` (`est - BYPASS_RESERVE_BPS`, floor `0.35×target`) leaves ~175 kbit/s pace against a 500 kbit/s encoder on a 0.6 Mbit/s link, so the queue re-overflows within a second and each GOP reset injects a keyframe it cannot carry (35–46 resets/run in #574's trace). Neither capped links nor 35% random loss reproduce the session's 0.87 Mbit/s sent vs 0.5 target, so an over-target sender (pace recovery at `PACE_FACTOR=2.5×target`, `maybe_recover_pace` +25%/s, link-room burst, RTX/retransmit and bypass-class audio/RTCP outside the bucket, keyframe bursts) is still unaccounted.\n\nPlan:\n1. Rerun #574 arm 2 (proportional reserve `min(500k, 0.2×goodput)`) on the 0.6 Mbit/s / 12 kB cell with latency measured, NVENC and x264; if packet-loss regression persists, try reserve scaled by observed bypass bytes from TWCC rather than a constant.\n2. Instrument over-target send: log pace vs steered vs encoder target, RTX bytes, and bypass bytes around the 0.87 Mbit/s session profile; cap recovery/burst while braked (`BRAKE_HOLD_S`, `PACE_FACTOR`).\n3. Treat 35%-loss freeze as NACK→PLI→IDR loop: throttle `request_keyframe_once` / prefer dependency-descriptor resync (`resolve_overflow`) over IDR where available, per the lost-frame invariant.\n4. Close the steer/pacer feedback loop from #574: mark pacer-purged windows so `twcc.rs` goodput/steer holds instead of climbing on clean post-purge feedback.\n\n<!-- PULLFROG_DIVIDER_DO_NOT_REMOVE_PLZ -->\n<sup><a href=\"https://pullfrog.com\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://pullfrog.com/logos/frog-squircle-18px.png\"><img src=\"https://pullfrog.com/logos/frog-green-full-18px.png\" width=\"9px\" height=\"9px\" style=\"vertical-align: middle; \" alt=\"Pullfrog\"></picture></a>&nbsp;&nbsp;｜ [Implement a fix ➔](https://pullfrog.com/trigger/selkies-project/selkies/671?action=build) ｜ [View workflow run](https://github.com/selkies-project/selkies/actions/runs/46233632365/job/141254731272) ｜ via [Pullfrog](https://pullfrog.com) ｜ Using `muse-spark-1.3-contributor` (free via [Pullfrog for OSS](https://pullfrog.com/for-oss)) ｜ [𝕏](https://x.com/pullfrogai)</sup>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "larvuz2/GPU-stream",
+   "pushed": "2026-12-12",
+   "commits": 70,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gaoyifan/selkies",
+   "pushed": "2026-12-08",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    "crates/pixelflux/src/encoders/mod.rs",
+    "crates/pixelflux/src/encoders/v4l2m2m.rs",
+    "crates/pixelflux/src/encoders/venus_gpu.rs",
+    "crates/pixelflux/src/lib.rs",
+    "crates/pixelflux/src/x11/dri3.rs",
+    "crates/selkies/src/ws/server.rs",
+    "web/selkies-web-core/gendb.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:38Z"
+}

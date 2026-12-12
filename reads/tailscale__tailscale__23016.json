@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/tailscale/tailscale/issues/23016",
+ "repo": "tailscale/tailscale",
+ "number": 23016,
+ "title": "Taildrop on macOS App Store client 1.106.4 rejects incoming files: \"root ... Data/Downloads is a symlink\"",
+ "state": "open",
+ "author": "xKs2Lcm293Ar",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "OS-macos",
+   "by": "croakerbcts"
+  },
+  {
+   "name": "taildrop",
+   "by": "croakerbcts"
+  },
+  {
+   "name": "bug",
+   "by": "croakerbcts"
+  }
+ ],
+ "assignees": [],
+ "body": "What is the issue?\nSince updating to 1.106.4, Taildrop can no longer receive files on macOS (App Store variant). Sending from the Mac still works. On the sending iPhone (1.106.4, iOS 27.2.1), the target device shows an orange warning triangle, and the transfer fails on every network (home Wi-Fi, work Wi-Fi, cellular).\n\nThe macOS log (process IPNExtension) shows:\ntaildrop: put Create error: root \"/Users/<user>/Library/Containers/io.tailscale.ipn.macos.network-extension/Data/Downloads\" is a symlink\n\nThat path is the standard macOS sandbox container link (Data/Downloads -> ../../../../Downloads), which macOS created when the app was installed. ~/Downloads itself is a normal folder. The new symlink check seems to reject the container's own Downloads link, so every App Store macOS install should hit this.\n\nSteps to reproduce\n1. Install Tailscale 1.106.4 from the Mac App Store and turn on Send Files for the tailnet.\n2. From another device of the same user, send a file to the Mac with Taildrop.\n3. The send fails. The log line above appears on the Mac.\n\nWorkaround\nReplace the container link with a real folder:\nC=~/Library/Containers/io.tailscale.ipn.macos.network-extension/Data\nmv \"$C/Downloads\" \"$C/Downloads.bak\" && mkdir \"$C/Downloads\"\nAfter that, files arrive, but they are saved in the container folder, not in ~/Downloads.\n\nVersions\n- Receiver: Tailscale 1.106.4 (Mac App Store), macOS 26.5.2\n- Sender: Tailscale 1.106.4, iOS 27.2.1\n- Devices on 1.104.7 did not have the problem before this update.",
+ "comments": [
+  {
+   "author": "Lukus6",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "The new symlink check rejects the container's own Downloads link, which macOS creates on install, so every App Store install hits it. The check should allow that known container path instead of treating any symlink as unsafe. Does sending from the Mac still work?\n\n> The log line names the sandboxed path under Library Containers, so the fix is likely a one-line allowlist for that prefix."
+  },
+  {
+   "author": "felix920506",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "I am also having this issue"
+  },
+  {
+   "author": "angelohocangel",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Same problem here, on a newer macOS, and with a Mac (not an iPhone) as the sender.\n\n- **Receiver:** Tailscale 1.106.4 (Mac App Store), macOS 27.0.1 (26A434), Apple silicon. The App Store updated it to 1.106.4 on 8 Dec, and Taildrop to this Mac has failed ever since.\n- **Sender:** another macOS device of the same user, on the same LAN, direct connection (not DERP).\n\nThe sender shows \"Failed to transfer one or more files\" on every send to this Mac. The receiver logs:\n\n    taildrop: put Create error: root \"/Users/<user>/Library/Containers/io.tailscale.ipn.macos.network-extension/Data/Downloads\" is a symlink\n\n`readlink` on that path gives `../../../../Downloads`, which is the link macOS created when the app was installed. `~/Downloads` itself is a normal folder.\n\nWhat I checked on the receiver:\n- The two Macs reach each other directly: `tailscale ping --peerapi` from the receiver to the sender answers in 5 ms. The receiver's own peerAPI answers HTTP 200 at `/`. So this is not a connectivity problem.\n- A tiny `PUT` from the receiver to its own peerAPI (`/v0/put/<name>`) reproduces it without a second device: HTTP 500 with the body `root \".../Data/Downloads\" is a symlink`.\n\nThis looks like the same root-symlink check as #22885. That issue's fix, #22906 (\"allow symlink at the receive root\"), was backported to `release-branch/1.106` in #23046 on 10 Dec. So I'd expect the next 1.106 release to fix the App Store Mac client as well. Could a maintainer confirm that #23046 covers the macOS App Store variant, and link it here so this issue closes when it ships?\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:39Z"
+}

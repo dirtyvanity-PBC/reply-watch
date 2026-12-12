@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/signal18/replication-manager/issues/2496",
+ "repo": "signal18/replication-manager",
+ "number": 2496,
+ "title": "Login: Tab from the username field does not reach the password field",
+ "state": "open",
+ "author": "svaroqui",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "svaroqui"
+  },
+  {
+   "name": "gui",
+   "by": "svaroqui"
+  }
+ ],
+ "assignees": [],
+ "body": "A user reports that pressing Tab in the username field of the login page does not move the focus to the password field.\n\nCause: in `share/dashboard_react/src/components/PasswordControl.jsx` the password reveal button (InputRightElement) is rendered before the password input in the DOM, so Tab from the username goes to the reveal button first.\n\nFix: render the reveal button after the input, so the tab order is username, password, reveal, sign in. Same component is used by the admin-mode modal and the other password fields.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "df710cc7bba2e8fac92743409e34ea01512d7605",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  },
+  {
+   "sha": "4c3f813d5f6ed83497f6dd86b7c1981f93fff54f",
+   "repo": "signal18/replication-manager",
+   "by": "svaroqui",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:38Z"
+}

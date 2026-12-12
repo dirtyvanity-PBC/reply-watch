@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/twisted/twisted/issues/12982",
+ "repo": "twisted/twisted",
+ "number": 12982,
+ "title": "CTCP and DCC functionality from `twisted.words.protocols.irc` was never really ported to python 3",
+ "state": "open",
+ "author": "glyph",
+ "assoc": "MEMBER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "glyph"
+  }
+ ],
+ "assignees": [],
+ "body": "The various classes which implement IRC DCC in `twisted.words.protocols.irc` are full of type-confusion errors, including str/bytes as well as a few others, and generally appears to never have been actually ported to python3. There's some test coverage but it doesn't really cover everything.",
+ "comments": [
+  {
+   "author": "glyph",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "As I've looked at this, there's not quite as much bytes/str type confusion as I thought, but still some odd ones (tuple/str confusion?)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:40Z"
+}
