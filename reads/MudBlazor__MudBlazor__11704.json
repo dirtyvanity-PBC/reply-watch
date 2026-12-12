@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/MudBlazor/MudBlazor/issues/11704",
+ "repo": "MudBlazor/MudBlazor",
+ "number": 11704,
+ "title": "Converter Error not correctly updating when Guid value is set programmatically",
+ "state": "closed",
+ "author": "Solad55",
+ "assoc": "NONE",
+ "created": "2025-07-25",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before reporting\n\n- [x] I searched existing issues\n- [x] I tried in private/incognito browser\n\n### What went wrong?\n\nThe invalid Guid error will not go away if the value is set by program and not by a user.\nThe only way for the error to be correctly updated is for the user to change the value themself to a valid Guid\n\n### Reproduction link\n\nhttps://try.mudblazor.com/snippet/cEGfuLQTnMqbrDFP\n\n### Reproduction steps\n\n1.Put the MudTextField in a state of error with an invalid Guid\n2.Set a new Guid by code (es. a button)\n\nThe error will stay until the user set a new valid value\n\n\n### Version (bug)\n\nv8.10.0\n\n### Version (working)\n\n_No response_\n\n### Environment\n\nFirefox\n\n### Blazor rendering mode\n\nServer",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/MudBlazor/MudBlazor/pull/13395",
+   "title": "Components: Obsolete `Text` in favor of `Value`",
+   "state": "closed",
+   "author": "danielchalmers",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/MudBlazor/MudBlazor/pull/14449",
+   "title": "MudBaseInput: Clear conversion error when Value changes externally",
+   "state": "closed",
+   "author": "danielchalmers",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "tuncaypeker/MudBlazor",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src/MudBlazor.UnitTests.Viewer/TestComponents/Tabs/TabsNestedFitTest.razor",
+    "src/MudBlazor/Styles/components/_tabs.scss"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:26Z"
+}
