@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/po-ui/po-angular/issues/3009",
+ "repo": "po-ui/po-angular",
+ "number": 3009,
+ "title": "ECharts é incluído no bundle de qualquer app que use PO UI, mesmo sem `po-chart`",
+ "state": "open",
+ "author": "leticiatomasio",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "leticiatomasio"
+  }
+ ],
+ "assignees": [],
+ "body": "### Descrição da melhoria\nRegistrar os módulos do ECharts somente quando um `po-chart` for usado, e não no carregamento do pacote. Hoje o `fesm2022/po-ui-ng-components.mjs` chama a função `use` do ECharts no nível superior do módulo:\n\n```js\nimport { use } from 'echarts/core';\n...\nuse([BarChart, CustomChart, GaugeChart, GraphicComponent, LineChart, PieChart, RadarChart,\n     BrushComponent, DataZoomComponent, GridComponent, LegendComponent, MarkLineComponent,\n     ToolboxComponent, TooltipComponent, CanvasRenderer, SVGRenderer]);\n```\nComo o PO UI é publicado em um único arquivo FESM, qualquer import do pacote (por exemplo, só PoButtonModule) mantém essa chamada no bundle, e com ela todo o ECharts e o ZRender. O \"sideEffects\": false do package.json não evita isso: o bundler preserva chamadas de nível superior em um módulo que já está sendo usado.\n\nSugestões, em qualquer uma das formas:\n- mover o use([...]) para dentro do componente de gráfico, executado uma única vez quando o primeiro po-chart é criado;\n- carregar o ECharts com import() dinâmico nesse momento;\n- publicar o po-chart como entry point secundário (@po-ui/ng-components/chart).\n\n### Caso de uso\n\nApps que usam PO UI mas não usam gráficos deixariam de carregar cerca de 720 KiB de JavaScript antes da primeira tela.\n\nMedição em um app Angular 21 que não usa po-chart, build de produção com esbuild (@angular/build), chunk inicial minificado:\n\n┌─────────┬─────────┐\n│ Pacote  │ Tamanho │\n├─────────┼─────────┤\n│ echarts │ 527 KiB │\n├─────────┼─────────┤\n│ zrender │ 193 KiB │\n└─────────┴─────────┘\n\nIsso pesa diretamente no First Contentful Paint e no Largest Contentful Paint medidos pelo Lighthouse, porque esse JavaScript precisa ser baixado e interpretado antes da renderização.\n\n### Informações adicionais\n\n- Versões verificadas: @po-ui/ng-components 21.34.0, 21.37.0 (latest) e 22.0.0-rc.1 (next). Nas três, o use([...]) está no nível superior do fesm2022/po-ui-ng-components.mjs (linhas 19717, 19945 e 19954, respectivamente).\n- Nas três versões o package.json declara \"sideEffects\": false e echarts como dependência (^6.1.0).\n- Trocar PoModule pelos módulos específicos (PoButtonModule, PoFieldModule etc.) no app não remove o ECharts do bundle.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

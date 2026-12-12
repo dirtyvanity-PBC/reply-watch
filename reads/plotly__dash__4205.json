@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/plotly/dash/issues/4205",
+ "repo": "plotly/dash",
+ "number": 4205,
+ "title": "[Feature Request] Add a Vite component template and support React components inside Dash apps",
+ "state": "open",
+ "author": "CNFeffery",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "P3",
+   "by": "T4rk1n"
+  },
+  {
+   "name": "enhancement",
+   "by": "T4rk1n"
+  },
+  {
+   "name": "size: 10+",
+   "by": "T4rk1n"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nThe official [Dash Component Boilerplate](https://github.com/plotly/dash-component-boilerplate) provides a Webpack-based workflow for building reusable component libraries. There are two places where a first-party workflow could make custom components easier to develop. Library authors would benefit from an alternative that aims for faster builds and simpler plugin configuration. App authors who need a few app-specific React components would benefit from keeping those components in the Dash app and seeing changes quickly while prototyping, including when iterating on AI-generated code (vibe coding).\n\n**Describe the solution you'd like**\n\n1. **Offer an official Vite-based variant of the component boilerplate.** Add a Vite option alongside the existing Webpack template. The Vite variant should produce Dash-compatible JavaScript bundles and integrate with Dash's existing component metadata and Python wrapper generation. The goals are faster builds and rebuilds and a simpler way to configure and manage bundler plugins.\n2. **Provide a first-party workflow for app-local React component libraries.** Let developers add React source files to an existing Dash project, build them as a local component library, and use a documented Python API to register or import the resulting components into Dash layouts. The components should expose props and work with Dash callbacks like other Dash components. Provide an end-to-end tutorial showing how to set up Node.js with Vite or Webpack, edit React components with hot reload or React Fast Refresh during development, and build and serve the compiled assets for production. The workflow should let developers add or update components within the app without publishing a separate package.\n\n**Describe alternatives you've considered**\n\n- Adapt the existing boilerplate to Vite manually, including configuring bundle output and connecting it to Dash's component generation steps.\n- Use the existing Webpack boilerplate for app-specific components and install the resulting library locally. This supports reuse, but developers still need to set up the link between component rebuilds and the app's development reload workflow.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

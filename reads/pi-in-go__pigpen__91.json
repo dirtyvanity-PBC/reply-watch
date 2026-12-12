@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/pi-in-go/pigpen/issues/91",
+ "repo": "pi-in-go/pigpen",
+ "number": 91,
+ "title": "Split standalone host integrations and heavyweight Piglets into dedicated pi-in-go repos",
+ "state": "open",
+ "author": "MichaelKinsy",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "MichaelKinsy"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nCompanion to $PIG_ISSUE. `pigpen` currently holds 23 Piglets, 46 components, and the catalog (`index.json`, `listings/`, `ports/`). Standalone protocol bridges and third-party host integrations now have independent release cadences, external consumers, and npm/Go packaging needs that do not belong coupled to every `pigpen` catalog change.\n\n## Proposed Split\n\n### Extract to dedicated repos under `github.com/pi-in-go`\nEach extracted repo keeps its git history (via `git subtree split`), owns its own CI and release tags, and is referenced from `pigpen`'s `index.json` / `piglets/*.yaml` by pinned version/tag:\n- `pi-in-go/pig-acp` (ACP bridge, already bundled into PiG release archives)\n- `pi-in-go/pig-a2a` (A2A and kagent harness)\n- `pi-in-go/archon-provider-pig` (already standalone; transfer under org)\n- `pi-in-go/paseo-provider-pig`\n- `pi-in-go/pig-herdr`\n- `pi-in-go/pig-tern`\n- `pi-in-go/pig-rex`\n- Evaluate heavyweight standalone Piglets as they mature (`pig-extension-porter`, `pig-autolith`, `pig-rea`, `pig-hermes`, `oh-my-pig`).\n\n### Keep in `pigpen`\n- Canonical catalog metadata (`index.json`, `listings/`, `ports/`, schemas) consumed by `pi-in-go.dev`.\n- Lightweight official bundles and tightly coupled SDK extensions (`pig-with-batteries`, `pig-essentials`, `pig-popular`, `pig-games`, `pig-music`, `pig-warden`, `pig-typesafe`, `bench-*`) so one SDK bump updates them atomically.\n\n## Follow-up Work\n1. Define the external-repo manifest format in `pigpen` (`index.json` / `piglets/*.yaml` referencing pinned tags and checksums in external repos).\n2. Set up shared CI and `@pi-in-go/*` npm publish workflow templates in `github.com/pi-in-go`.\n3. Extract repos in order of external demand (`pig-acp` and host integrations first) after PiG `v0.9.0` ships, updating `pi-in-go.dev/integrations/` links and `PiG`'s `automation/release/pig-acp.lock` source references.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

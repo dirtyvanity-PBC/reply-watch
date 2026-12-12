@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/ovg-project/kvcached/issues/645",
+ "repo": "ovg-project/kvcached",
+ "number": 645,
+ "title": "Feature request: elastic KV cache backing for GLM-5.4 loop attention in vLLM and SGLang",
+ "state": "open",
+ "author": "shipiyouniao",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-25",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "feature requested",
+   "by": "shipiyouniao"
+  }
+ ],
+ "assignees": [],
+ "body": "## Request\n\nSupport elastic KV cache backing for GLM-5.4 loop attention in vLLM and SGLang. IQuest-Coder-V1-40B-Loop-Instruct is a proposed test for the global and sliding-window cache behavior both engines already implement. Track standard DSA backing for GLM-5 and DeepSeek-V3.2 in #560, including its SGLang index-K work in #638.\n\nGLM-5.4 runs 28 shared layers twice. The second pass reads the sparse global KV and selection indices from the first pass. It also writes its own KV for recent positions. The same token can therefore have two live representations. When it leaves the local window, its first-pass history must remain readable by a later sparse query. As of 2026-12-11, Z.ai has published the architecture and offers API access. Public weights are still pending, so GLM-5.4 remains at the design stage here. [GLM-5.4 architecture and release plan](https://z.ai/blog/glm-5.4)\n\n```mermaid\nflowchart LR\n    P1[\"Pass 1\"] -->|writes| G[\"Global KV history\"]\n    P1 -->|selects positions| I[\"Sparse indices\"]\n    G -->|selected history| P2[\"Pass 2 attention\"]\n    I -->|reuse selection| P2\n    K[\"KV generated in pass 2\"] --> W[\"Local sliding window\"]\n    W -->|recent history| P2\n```\n\n## Engine interfaces and gaps\n\nBoth engines ship **IQuest LoopCoder** on the versions used by KVCached v0.1.6 (vLLM v0.30.0 and SGLang v0.5.20). Its second pass exercises a read from global KV alongside a write to local KV. IQuest uses dense global attention, so GLM-5.4's sparse-index reuse needs its own validation.\n\n| Engine | Native precedent | KVCached adaptation |\n| --- | --- | --- |\n| vLLM | IQuest assigns separate attention names to the passes. Pass 2 calls the original global attention with a query only, then calls windowed attention with new K/V. [Layer setup](https://github.com/vllm-project/vllm/blob/3b0c94e6355458142d481d4a68a56461b00bf1ce/vllm/model_executor/models/iquest_loopcoder.py#L168-L199) · [Forward pass](https://github.com/vllm-project/vllm/blob/3b0c94e6355458142d481d4a68a56461b00bf1ce/vllm/model_executor/models/iquest_loopcoder.py#L210-L235) | Trace both calls to the engine's KV tensor descriptors. Reuse the existing owner lookup for the global storage and bind the local storage using its native window spec. Check the legacy runner and Model Runner V2 separately. Extend geometry handling only if the engine supplies a new storage layout. [Legacy owner lookup](https://github.com/ovg-project/kvcached/blob/d180e735d713bef457e7628d05c1903a7b340a14/kvcached/integration/vllm/patches.py#L153-L211) · [MRV2 cache geometry](https://github.com/ovg-project/kvcached/blob/d180e735d713bef457e7628d05c1903a7b340a14/kvcached/integration/vllm/model_runner_v2.py#L70-L122) |\n| SGLang | IQuest assigns a distinct attention layer ID per pass. Pass 2 reads the first cache with `save_kv_cache=False` and writes using the local attention ID. The merged PR records generation on 4× H200. [Model implementation](https://github.com/sgl-project/sglang/blob/8fdaa8787b264d09eee3b7e1dd64edaff1b9674b/python/sglang/srt/models/iquest_loopcoder.py#L184-L238) · [Upstream run](https://github.com/sgl-project/sglang/pull/16348) | Trace those IDs through the native pool and allocator. Reuse the existing independent full/window pool backing where the engine exposes that split. Check that retiring local slots leaves global pages live. Once GLM lands, identify the actual sparse KV and index storage before wiring in #560. [Pool construction](https://github.com/ovg-project/kvcached/blob/d180e735d713bef457e7628d05c1903a7b340a14/kvcached/integration/sglang/patches.py#L1875-L1884) · [Per-pool manager and accounting](https://github.com/ovg-project/kvcached/blob/d180e735d713bef457e7628d05c1903a7b340a14/kvcached/integration/sglang/interfaces.py#L616-L656) |\n\n## Scope and ownership\n\nThe engine owns loop execution, sparse selection, window membership and logical IDs. The adapters bind native storage to KVCached pages and retire backing when the engine releases the last live reference. Count shared global storage once. Distinguish persistent index storage from the selected positions reused within a forward pass. The published architecture does not specify their physical layout or lifetime.\n\n## Validation before claiming support\n\n1. **IQuest first.** Compare native and elastic runs with the same checkpoint and backend. Exercise chunked prefill and decode across a window boundary. Check logits within the backend's numerical tolerance and record mapped bytes per pool as the window rolls over.\n2. **Page lifetime.** Cover a token present in both views, a live prefix hit after local eviction, and cancellation or failed allocation followed by reuse. Verify surviving data, page counts and rollback, including when a physical page still contains another live slot.\n3. **GLM-5.4 on release.** Pin the checkpoint and each engine revision. Trace a second-pass read of first-pass sparse KV and indices, confirm the local write lands in the intended storage, then compare outputs and memory with native GLM-5.4. Report results per engine. IQuest exercises the shared/window behavior only.\n\n## Open question\n\nHow will each engine expose the first-pass selection to the second pass, and which native event makes the local backing reclaimable while global history is still live? The answers determine the GLM-specific adapter changes.\r\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

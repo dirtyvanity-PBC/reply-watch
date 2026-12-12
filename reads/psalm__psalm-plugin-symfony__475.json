@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/psalm/psalm-plugin-symfony/issues/475",
+ "repo": "psalm/psalm-plugin-symfony",
+ "number": 475,
+ "title": "Taint and precision ideas from psalm/plugin-laravel",
+ "state": "open",
+ "author": "alies-dev",
+ "assoc": "MEMBER",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "alies-dev"
+  }
+ ],
+ "assignees": [],
+ "body": "Laravel's HTTP layer is built on Symfony components, and psalm/plugin-laravel covers some Symfony-level behavior that this plugin doesn't yet. Candidates, each a small PR:\n\n- [ ] **Timing-unsafe comparison of secrets (CWE-208).** plugin-laravel's `TimingUnsafeComparisonHandler` adds sinks on `===`, `strcmp()` and similar when an operand carries `user_secret`/`system_secret` taint, and recommends `hash_equals()`. Useful for CSRF tokens, signed URIs and webhook signatures.\n- [ ] **`JsonResponse` escaping.** Its default encoding options include `JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT`, so its output could drop `html`/`has_quotes` taint, as plugin-laravel's `JsonEncodeTaintHandler` does for `json_encode()` with those flags.\n- [ ] **`UploadedFile` sources.** Compare with plugin-laravel's `Http/UploadedFile.phpstub`: it also marks `getClientOriginalPath()` and types `getClientOriginalExtension()` taint more precisely.\n- [ ] **Console names.** plugin-laravel's `CommandArgumentHandler` reports undefined argument/option names and narrows `hasArgument()`/`hasOption()` to literal `true`/`false`. `ConsoleHandler` already knows the definitions from `configure()`.\n- [ ] **Diagnostics.** A way to print which stub directories were loaded for which package version would have made #468 a one-command diagnosis.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

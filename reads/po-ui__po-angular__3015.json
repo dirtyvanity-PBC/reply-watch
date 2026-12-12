@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/po-ui/po-angular/issues/3015",
+ "repo": "po-ui/po-angular",
+ "number": 3015,
+ "title": "Publicar entry points secundários por componente para permitir code splitting nas rotas lazy",
+ "state": "open",
+ "author": "leticiatomasio",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "leticiatomasio"
+  }
+ ],
+ "assignees": [],
+ "body": "### Descrição da melhoria\n\nHoje o @po-ui/ng-components (v21.34.0) é distribuído em um único arquivo FESM (fesm2022/po-ui-ng-components.mjs). Como o builder do Angular (esbuild) divide o código por módulo/arquivo, todos os componentes do PO UI usados em qualquer parte da aplicação acabam em um único chunk compartilhado. Esse chunk é carregado por qualquer rota que use pelo menos um componente do PO UI.\n\nNa prática, uma tela simples (home ou login) baixa também o código de po-table, po-upload, po-calendar, po-rich-text, po-lookup e outros que ela não usa, só porque outras rotas lazy da mesma aplicação os importam.\n\nA sugestão é publicar entry points secundários por componente ou grupo, como já fazem o Angular Material e o CDK. Por exemplo:\n\nimport { PoTableModule } from '@po-ui/ng-components/table';\nimport { PoFieldModule } from '@po-ui/ng-components/field';\n\nO entry point principal (@po-ui/ng-components) pode continuar existindo e reexportando tudo, para manter compatibilidade com as aplicações atuais.\n\n### Caso de uso\n\n- Aplicações Angular com rotas lazy e componentes standalone que usam o PO UI só em parte das telas. Com entry points separados, o esbuild consegue colocar cada componente no chunk da rota que o usa, e as telas iniciais (home, login, shell) deixam de baixar código desnecessário.\n- Melhora direta das métricas de carregamento (LCP e TBT) e da nota de performance do Lighthouse, principalmente em redes mais lentas e no primeiro acesso.\n- Aplicações que usam o PO UI em mais de um app (por exemplo um app de autenticação carregado em iframe e o app principal): cada app baixaria só o que realmente usa.\n\n### Informações adicionais\n\nMedições feitas com Lighthouse (desktop) em duas aplicações Angular 21 com componentes standalone e rotas lazy:\n\n- **App principal (home):** chunk do PO UI com 689 KB transferidos (~2,3 MB descomprimido), dos quais 490 KB não são usados na tela inicial.\n- **App de login:** chunk do PO UI com 630 KB transferidos (~2,2 MB descomprimido), dos quais 484 KB não são usados na tela inicial.\n\n- O Lighthouse aponta esse chunk como a maior oportunidade de \"Reduzir JavaScript não utilizado\", com economia estimada de cerca de 950 ms no LCP.\n- Os imports nas aplicações já seguem as boas práticas: componentes standalone importando só os módulos necessários (PoFieldModule, PoTableModule etc.) dentro de rotas lazy.\n- O package.json do pacote já declara \"sideEffects\": false. Então o tree-shaking remove o que nenhuma rota usa, mas não consegue separar entre chunks o que rotas diferentes usam, porque tudo vem do mesmo arquivo.\n\nReferências:\n- Angular Material, secondary entry points: https://material.angular.dev/guide/getting-started\n- ng-packagr, secondary entry points: https://github.com/ng-packagr/ng-packagr/blob/main/docs/secondary-entrypoints.md\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

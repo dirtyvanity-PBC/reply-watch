@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/processing/p5.js-web-editor/issues/4434",
+ "repo": "processing/p5.js-web-editor",
+ "number": 4434,
+ "title": "Sketch links 404 when the username in the URL doesn't match the owner",
+ "state": "open",
+ "author": "Vaivaswat2244",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Vaivaswat2244"
+  },
+  {
+   "name": "Awaiting Maintainer Approval",
+   "by": "Vaivaswat2244"
+  }
+ ],
+ "assignees": [],
+ "body": "### p5.js version\n\n_No response_\n\n### What is your operating system?\n\nNone\n\n### Web browser and version\n\n_No response_\n\n### Actual Behavior\n\nReported by @SableRaf on discord.\n\nhttps://editor.p5js.org/SableRaf/sketches/nTvLEulMk 404s now (it's the link in the [PCD activity guide](https://day.processing.org/activity-guide/make-your-first-generative-artwork/)). Same sketch opens fine at https://editor.p5js.org/sableraph/sketches/nTvLEulMk\n\nHe logs in with github, handle is `SableRaf`, but the editor username on the account is `sableraph`. `/SableRaf/sketches` also 404s and all his sketches are under `sableraph`, so there's no `SableRaf` user anymore.\n\nDoesn't look related to the recent ghsa patches or the OP work. ig the account got renamed or merged at some point... @doradocodes @raclim can you check on prod?\n\ncc @ksen0\n\n### Expected Behavior\n\nA link that was shared earlier should still open the sketch.\n\nI think we can redirect to the owner's URL when the sketch id exists under a different username. Ids are unique so it should be safe for public sketches.\n\n### Steps to reproduce\n\n1. Open https://editor.p5js.org/SableRaf/sketches/nTvLEulMk, it 404s.\n2. Open https://editor.p5js.org/sableraph/sketches/nTvLEulMk, the same sketch loads.\n\nAny sketch does the same if you replace the username in its URL with one that isn't the owner's current username.",
+ "comments": [
+  {
+   "author": "welcome[bot]",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "Welcome! 👋 Thanks for opening your first issue here! And to ensure the community is able to respond to your issue, be sure to follow the issue template if you haven't already.\n"
+  },
+  {
+   "author": "SableRaf",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-15",
+   "body": "Note: the links worked until this week so it has to be something that was introduced in a recent update. "
+  },
+  {
+   "author": "Vaivaswat2244",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "After more digging: nothing in the recent releases could change how sketch urls or usernames get resolved, as that route hasnt been touched and gh login doesnt rename accounts.\n\nI think we can make `/:username/sketches/:id` fall back to the sketch id when the username doesnt match and redirect to the current url (ids are unique anyways). So `/SableRaf/sketches/<id>` would redirect to `/sableraph/sketches/<id>`, and old links stay alive after any rename. This could be useful for anyone who has shared sketch links in tutorials, workshops or printed material and later changes their username, since those links can't be updated afterwards. Thoughts? @doradocodes @ksen0 @SableRaf "
+  },
+  {
+   "author": "SableRaf",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "> old links stay alive after any rename\n\nIn that case you might want to set a limit to how many times you can rename your account in a given time period, otherwise a single account could squat a large number of usernames by spamming renames."
+  },
+  {
+   "author": "Vaivaswat2244",
+   "assoc": "MEMBER",
+   "date": "2026-11-18",
+   "body": "That's not needed here necessarily, as we wouldnt be storing or reserving old usernames at all. Sketch ids are unique, so we just look up which user the sketch belongs to (thats already in the db) and redirect to /correctusername/sketches/<id>. The old username is free again right after a rename, so nothing to squat.\n\ne.g. `editor.p5js.org/abcd/sketches/ntAvfb` would redirect to `editor.p5js.org/Vaivaswat2244/sketches/ntAvfb` if that sketch is under my account (needs a valid sketch id obv)\n\nAlthough yes, `editor.p5js.org/<oldusername>/sketches` will show 404. to make that redirection yes, we'll have to store oldusername in the schema and hence limit the number of renames"
+  },
+  {
+   "author": "SableRaf",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-19",
+   "body": "I'm not sure how these points fit together:\n\n> `/SableRaf/sketches/<id>` would redirect to `/sableraph/sketches/<id>`, and old links stay alive after any rename\n\n> The old username is free again right after a rename\n\n> `editor.p5js.org/<oldusername>/sketches` will show 404. \n\n> to make that redirection yes, we'll have to store `oldusername` in the schema and hence limit the number of renames\n\n\nCould you clarify which URLs would redirect, which would return a 404, what happens to old links after multiple username changes, and what happens if someone else registers a previously used username?"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

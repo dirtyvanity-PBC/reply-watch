@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/prem-k-r/MaterialYouNewTab/issues/289",
+ "repo": "prem-k-r/MaterialYouNewTab",
+ "number": 289,
+ "title": "Feature Request: Add support for Firefox local speech-to-text (SpeechRecognition)",
+ "state": "open",
+ "author": "prem-k-r",
+ "assoc": "OWNER",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "prem-k-r"
+  },
+  {
+   "name": "help wanted",
+   "by": "prem-k-r"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n**Is your feature request related to a problem? Please describe.**  \nRecent versions of Firefox (160+ on desktop) added native, on-device speech-to-text via the Web Speech API (`SpeechRecognition`, `SpeechRecognition.available()`, `SpeechRecognition.install()`, and `processLocally`). Currently, voice search in MYNT disables Firefox by default in `scripts/voice-search.js` (`isSupportedBrowser()` only allows Chrome/Edge) and does not handle on-device model availability/installation.\n\n**Describe the solution you'd like**  \nUpdate `scripts/voice-search.js` to support Firefox's on-device `SpeechRecognition` when available:\n- Enable `isSupportedBrowser()` for desktop Firefox when `SpeechRecognition` is present on `window`.\n- Resolve extension language codes (e.g., `en`, `zh_TW`, `idn`) to BCP 47 tags (`en-US`, `zh-TW`, `id`).\n- Check/install the local model via `SpeechRecognition.available()` and `SpeechRecognition.install()` with `processLocally: true`.\n\n**What I've tried so far**  \nI tested enabling Firefox with `SpeechRecognition.available({ langs: [\"en-US\"], processLocally: true })` (which returns `\"available\"`) and starting `SpeechRecognition` with `lang = \"en-US\"` and `processLocally = true`. Microphone capture starts and `onstart`, `onaudiostart`, `onsoundstart`, and `onsoundend` all fire, **but `onspeechstart` and `onresult` never fire and no transcription is produced** (tested on Windows, Firefox desktop).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:41Z"
+}

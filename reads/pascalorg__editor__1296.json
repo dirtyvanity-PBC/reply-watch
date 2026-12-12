@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/pascalorg/editor/issues/1296",
+ "repo": "pascalorg/editor",
+ "number": 1296,
+ "title": "Share viewer / bake: images painted from project files are missing from lod0.glb (surfaces render white)",
+ "state": "open",
+ "author": "fmay-lmwr",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Aymericr"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nImages applied to an item slot with a native material texture pointing at a **project file** (`.../storage/v1/object/public/project-assets/<project>/files/<asset>/<name>.png|jpg`) render correctly in the editor, but they are missing from the published bake. In the share link (`/s/pvg_…` → `/viewer/<project>`), those surfaces are plain white. They sometimes appear on the very first load (most likely from the browser cache) and disappear on reload.\n\nInspecting the baked `project-bakes/<project>/<hash>/lod0.glb`: the item nodes are there, but the painted primitive has `baseColorFactor [1,1,1,1]` and **no `baseColorTexture` at all**. Catalog items in the same GLB keep their textures (KTX2), so texture handling works in general, just not for project-file textures.\n\n### Where I think it breaks\n\nFrom the public code, the client side looks correct:\n\n- `BakeExporter` exports with `textures: 'reference'` (`packages/editor/src/components/editor/bake-exporter.tsx`).\n- `getTexture()` in `packages/viewer/src/lib/materials.ts` stamps project-file textures as `kind: 'project-asset'`.\n- `replaceReferencedTextures()` in `packages/editor/src/lib/glb-export.ts` swaps them for a 1×1 placeholder that carries `extras.pascalTextureRef`.\n- `GlbScene` (`packages/viewer/src/components/viewer/glb-scene.tsx`) does not resolve `pascalTextureRef` itself.\n\nSo the step that turns placeholders back into real textures happens in the hosted bake pipeline. That pipeline seems to resolve `item-glb` / `library-material` refs but drops `project-asset` ones. Since the final GLB has no texture at all on these primitives (not even the placeholder), the reference is probably stripped rather than left unresolved.\n\nOne other possibility worth ruling out: if `storageUrl` is unset or different in the bake worker, `stampPascalTextureRef` returns `null`. In that case the texture would be embedded only if its image had finished loading by capture time (`materialTextureLoadState()`).\n\n### Steps to reproduce\n\n1. Upload an image to the project files (`upload_project_file`, or from the editor).\n2. Create an authored item with a `PlaneGeometry` mesh whose material is named `slot_print`.\n3. `paint` the item, role `print`, with `{ properties: { color: '#ffffff' }, texture: { url: '<public project-assets URL of the image>' } }`.\n4. The image shows in the editor (`view_scene` confirms it).\n5. Save a checkpoint, publish it, and open a share link. The surface is white. Download `lod0.glb`: there is no `baseColorTexture` on that primitive.\n\nExample (live): project `project_bGCQgwm3yZkaidS1`. The items are the shop sign `item_zjui4njgl840ssom` and three hanging posters, `item_qgte22uxdntaqs7d`, `item_bf808zemjfqevntf` and `item_y5q4szowjejepe1s`, all with `project-assets` textures.\n\n### Expected behavior\n\nThe bake and the share viewer show project-file textures, as the editor does. The same should hold for catalog textures.\n\n### Browser & OS\n\nChrome (stable), macOS 15.\n\n### Additional context\n\n- Workaround that does survive the bake: rebuilding the image as per-colour meshes (one plain material per colour, max 29 colours to stay under the 32-material limit). It works, but the result is visibly pixelated.\n- On the same projects, the viewer also gets HTTP 404 on 7 `/api/projects/<project>/artifacts/<hash>` requests (catalog plants, `Back-to-wall toilet`, `Wall-hung basin`), on first load and on reload. This may be unrelated.\n",
+ "comments": [
+  {
+   "author": "Aymericr",
+   "assoc": "MEMBER",
+   "date": "2026-11-22",
+   "body": "Thanks for the report @fmay-lmwr. The share-viewer bake runs in our hosted pipeline, which isn't part of this repository, so there's no code here to fix it in. I've flagged it to the team. If you can share a scene ID (or a minimal project) where the painted images go missing, that will make it quicker to track down."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

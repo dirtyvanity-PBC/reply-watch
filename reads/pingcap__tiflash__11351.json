@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/pingcap/tiflash/issues/11351",
+ "repo": "pingcap/tiflash",
+ "number": 11351,
+ "title": "PODArray::reserve() frees the buffer and leaves a dangling c_start when the padded size reaches 2^63",
+ "state": "open",
+ "author": "JaySon-Huang",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "JaySon-Huang"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\n### 1. Minimal reproduce step (Required)\n\n`PODArray::reserve(n)` turns the element count into a byte count with\n`roundUpToPowerOfTwoOrZero(minimum_memory_for_elements(n))`. That helper rounds up by\nbit-smearing and `++n`, so any padded byte count with the most significant bit set wraps\naround and returns `0`. `reserve()` then asks the allocator for 0 bytes, which\n`Allocator::realloc` maps to `::realloc(buf, 0)` for sub-`MMAP_THRESHOLD` blocks; glibc and\njemalloc treat that as `free(buf)` and return `nullptr`, so the code throws\n`CANNOT_ALLOCATE_MEMORY` **after** the block is gone and **without** updating `c_start`.\n\nMinimal reproducer (a gtest on the fix branch):\n\n```cpp\nPaddedPODArray<char> chars;\nchars.push_back('a');\nchars.push_back('b');\n\nconst size_t huge_elements = size_t{1} << (sizeof(size_t) * 8 - 1); // 2^63\nEXPECT_THROW(chars.reserve(huge_elements), Exception); // buffer is already freed here\nchars.push_back('c');                                  // use-after-free\n// ~PODArray -> dealloc() -> free(c_start - pad_left) again -> double free\n```\n\nOn unpatched code this test does not fail an assertion: the test process aborts in\n`PODArray<T>::dealloc()` with a \"double free or corruption\" report.\n\nThe size is reachable from wire data. `DataTypeString::deserializeBinaryBulk` ->\n`deserializeBinarySSE2` reads a per-value length with an unbounded `readVarUInt`\n(max 2^63-1), accumulates `offset += size + 1` and calls `data.resize(offset)` before\nreading any payload. With `size = 2^63-1` the padded byte count of\n`PaddedPODArray<char>` / `PaddedPODArray<UInt8>` is `2^63 + 79`, i.e. above 2^63, so it\nrounds to 0. That deserializer is driven by MPP exchange chunks\n(`decodeColumnsByBlock`, `CHBlockChunkCodec::readData`) and by the native TCP listener\n(`NativeBlockInputStream::readData`). `CodecUtils::checkRowCount` caps only the row count\n(2^24), not per-value string lengths, and the 16 MiB cap in `ReadHelpers.h` guards\n`readStringBinary`, not this bulk path.\n\n### 2. What did you expect to see? (Required)\n\nA `reserve()`/`resize()` that cannot be satisfied should fail the allocation while the array\nstill owns its buffer: throw `CANNOT_ALLOCATE_MEMORY` (or reject the size outright) and leave\n`c_start` / `c_end` / `c_end_of_storage` untouched, so the array stays usable and the\ndestructor frees exactly once.\n\n### 3. What did you see instead (Required)\n\n- `roundUpToPowerOfTwoOrZero(2^63 + 79)` returns `0` (`BitHelpers.h`).\n- `PODArray::realloc(0)` -> `Allocator::realloc(buf, old_size, 0)` -> `::realloc(buf, 0)` frees\n  the block, returns `nullptr`, and `throwFromErrno(CANNOT_ALLOCATE_MEMORY)` is raised.\n- `PODArray::realloc` assigns `c_start` only from the return value of `TAllocator::realloc`,\n  so on this exception path `c_start` keeps pointing at the freed block.\n- The freed block is then released a second time by `dealloc()` in the destructor, or written\n  through by a subsequent `push_back` — double free / use-after-free, and a process abort in\n  debug builds.\n\nAffected code:\n\n| Location | Role |\n| --- | --- |\n| `dbms/src/Common/BitHelpers.h:31-47` | `roundUpToPowerOfTwoOrZero` wraps to 0 above 2^63 |\n| `dbms/src/Common/PODArray.h:118-130` | `minimum_memory_for_elements` has no upper-bound check |\n| `dbms/src/Common/PODArray.h:251-266` | `reserve` forwards the rounded size to `realloc` |\n| `dbms/src/Common/PODArray.h:167-190` | `realloc` does not restore `c_start` when the allocator throws |\n| `dbms/src/Common/Allocator.cpp:147-166` | `::realloc(buf, 0)` frees and then throws |\n| `dbms/src/DataTypes/DataTypeString.cpp:124-145` | unbounded `readVarUInt` length feeds `resize` |\n\nSuggested fix: return the input unchanged from `roundUpToPowerOfTwoOrZero` when the sign bit\nis set instead of wrapping to zero, so the request becomes an ordinary doomed allocation that\nfails before the old block is released; additionally bound the per-value length while\ndecoding bulk string data. Regression tests for both halves accompany the patch.\n\n### 4. What is your TiFlash version? (Required)\n\n`master` (`038743e411`). Still reproducible on current master; the issue was also reported by\na scanner against `a24e0ed`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

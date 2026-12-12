@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/paul-buerkner/brms/issues/1986",
+ "repo": "paul-buerkner/brms",
+ "number": 1986,
+ "title": "Plans for marginal group log_lik / approximate LOGO-CV (Riha et al., 2026)?",
+ "state": "open",
+ "author": "lukezed",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "paul-buerkner"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi Paul,\n\nAre there any plans to add marginal group-level `log_lik` or approximate LOGO-CV (as in Riha et al., 2026) to `brms`, or is that better suited for `loo` or a separate package given how hard the general non-Gaussian case is?\n\nFor a longitudinal project I'm working on, I wrote a small analytic helper for the Gaussian case (random intercepts/slopes and `ar(cov = TRUE)`), with single-group exact refits when Pareto k > 0.7. Before I just keep it as a paper supplement, I wanted to check if a Gaussian-only version would be of any interest for `brms` at all.\n\nThanks!",
+ "comments": [
+  {
+   "author": "paul-buerkner",
+   "assoc": "OWNER",
+   "date": "2026-11-27",
+   "body": "Definitely plans but nothing concrete yet. Making this work requires quite a bit of code and careful checking whether a model is compatible with our LOGO methods. So it may take a little while until it's implemented."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

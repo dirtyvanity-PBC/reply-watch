@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/pestphp/pest/issues/2040",
+ "repo": "pestphp/pest",
+ "number": 2040,
+ "title": "Browser plugin: keep the Playwright server's output when it crashes",
+ "state": "open",
+ "author": "vincentcordel",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nunomaduro"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\n`PlaywrightNpmServer` reads the Playwright server's output through a pipe held by the test process. When the server crashes mid-suite, whatever it printed last is lost with the pipe: the suite reports hundreds of `Client unexpectedly closed` failures and nothing says why the server went down.\n\n### Proposal\n\nAn opt-in environment variable, `PEST_BROWSER_SERVER_LOG`. When it names a file, the server command appends its stdout and stderr to that file as it comes, and startup detection reads the \"listening\" line from the file instead of the pipe. When the variable is unset, nothing changes.\n\n### Why a file\n\nA file survives the process that wrote it. After a crash the last lines are still there, and a CI job can keep them as an artifact.\n\n### Patch\n\nAbout 35 lines in `src/Playwright/Servers/PlaywrightNpmServer.php` of `pestphp/pest-plugin-browser` (written against 5.0.1). We have been running it since early November on a large browser suite across 6 parallel processes. Happy to open a pull request against `5.x` if the approach suits you.\n\n<details>\n<summary>Diff</summary>\n\n```diff\ndiff --git a/src/Playwright/Servers/PlaywrightNpmServer.php b/src/Playwright/Servers/PlaywrightNpmServer.php\n--- a/src/Playwright/Servers/PlaywrightNpmServer.php\n+++ b/src/Playwright/Servers/PlaywrightNpmServer.php\n@@ -24,6 +24,11 @@\n     private const string PLAYWRIGHT_VERSION = '1.62.1';\n \n     /**\n+     * The environment variable naming the file the server's output is appended to.\n+     */\n+    public const string LOG = 'PEST_BROWSER_SERVER_LOG';\n+\n+    /**\n      * The underlying process instance, if any.\n      */\n     private ?SystemProcess $systemProcess = null;\n@@ -60,11 +65,27 @@\n             return;\n         }\n \n-        $this->systemProcess = SystemProcess::fromShellCommandline(sprintf(\n+        $command = sprintf(\n             $this->command,\n             $this->host,\n             $this->port,\n-        ), $this->baseDirectory, [\n+        );\n+\n+        // The file the server's output is appended to as it comes, when one is\n+        // named: the output a pipe holds is lost with the process that reads it,\n+        // and a server that crashes writes nothing once it is gone.\n+        $log = getenv(self::LOG);\n+        $log = is_string($log) && $log !== '' ? $log : null;\n+        $offset = 0;\n+\n+        if ($log !== null) {\n+            $command .= ' >> '.escapeshellarg($log).' 2>&1';\n+\n+            clearstatcache(true, $log);\n+            $offset = is_file($log) ? (int) filesize($log) : 0;\n+        }\n+\n+        $this->systemProcess = SystemProcess::fromShellCommandline($command, $this->baseDirectory, [\n             'APP_URL' => sprintf('http://%s:%d', $this->host, $this->port),\n         ]);\n \n@@ -72,10 +93,22 @@\n \n         $this->systemProcess->start();\n \n-        $this->systemProcess->waitUntil(\n-            fn (string $type, string $output): bool => str_contains($output, $this->until)\n-        );\n+        if ($log === null) {\n+            $this->systemProcess->waitUntil(\n+                fn (string $type, string $output): bool => str_contains($output, $this->until)\n+            );\n+        } else {\n+            while ($this->isRunning()) {\n+                $written = @file_get_contents($log, false, null, $offset);\n \n+                if (is_string($written) && str_contains($written, $this->until)) {\n+                    break;\n+                }\n+\n+                usleep(10_000);\n+            }\n+        }\n+\n         if ($this->isRunning() === false) {\n             self::ensurePlaywrightIsInstalledAndVersionIsSupported();\n \n```\n\n</details>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pestphp/pest-plugin-browser/pull/339",
+   "title": "fix: keep Playwright server output in an optional log file",
+   "state": "open",
+   "author": "mahbubulalamrifat",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "b3b10f1a60392baee3662fd916b9d691da867c33",
+   "repo": "mahbubulalamrifat/pest-plugin-browser",
+   "by": "mahbubulalamrifat",
+   "date": "2026-12-03"
+  },
+  {
+   "sha": "dd3936554610e8c38851791607baf239eacd3bd8",
+   "repo": "mahbubulalamrifat/pest-plugin-browser",
+   "by": "mahbubulalamrifat",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

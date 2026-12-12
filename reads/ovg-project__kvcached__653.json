@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/ovg-project/kvcached/issues/653",
+ "repo": "ovg-project/kvcached",
+ "number": 653,
+ "title": "Feature request: elastic KV cache backing for DeepSeek-V4.1-Flash in SGLang and vLLM",
+ "state": "open",
+ "author": "shipiyouniao",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "shipiyouniao"
+  },
+  {
+   "name": "feature requested",
+   "by": "shipiyouniao"
+  }
+ ],
+ "assignees": [],
+ "body": "## Scope and ownership\n\nTrack elastic KV backing for **DeepSeek-V4.1-Flash**. #369 tracks the original V4 models.\n\n- **SGLang:** The internal adaptation is complete. We will submit it upstream after it is cleared for public release.\n- **vLLM — help wanted:** We are looking for a contributor to own the KVCached adapter and validate it against native vLLM. A useful first contribution is a cache-layout dump for one pinned checkpoint, vLLM version and attention backend.\n\n## Why a separate issue?\n\nV4's adapter follows native page IDs through the SWA, C4 and C128 pools. V4.1-Flash changes **which layers own the storage**. In CSA2, a Full layer produces global KV and indexer keys. A Reindex layer reads those same buffers and computes a fresh Top-K selection. A Reuse layer reads the shared KV and the latest selection. Each layer still computes its own sliding-window KV. One physical allocation can therefore serve several layers with different index computations. Counting or freeing it once per layer would overstate memory or invalidate a live reader. [DeepSeek technical report, §§2.2–2.3](https://arxiv.org/html/2609.19969v1#S2.SS3)\n\n```mermaid\nflowchart LR\n    F[\"Full layer\"] -->|writes| KV[\"Shared global KV and indexer K\"]\n    F -->|computes| T1[\"Top-K at Full layer\"]\n    KV -->|read| R[\"Reindex layer\"]\n    R -->|computes| T2[\"New Top-K\"]\n    KV -->|read| U[\"Reuse layer\"]\n    T2 -->|read| U\n    F --> W1[\"Full layer SWA\"]\n    R --> W2[\"Reindex layer SWA\"]\n    U --> W3[\"Reuse layer SWA\"]\n```\n\n## Likely adapter changes\n\n| Area | What to inspect or change |\n| --- | --- |\n| Source layers and accounting | Bind a native storage owner once per physical allocation. Let consumer layers use the native views. Track KV and index sources separately, and count packed data and scales once. SGLang maps V4.1 ratio-1/2 consumer layers to a source layer. Check that the upstream port follows that mapping when growing or shrinking the pool. [SGLang pool mapping](https://github.com/sgl-project/sglang/blob/ddda5e37abee2fdd8cf14b9d2d4d8738618671cd/python/sglang/srt/mem_cache/deepseek_v4_memory_pool.py#L2013-L2033) · [vLLM source-layer selection](https://github.com/vllm-project/vllm/blob/c282bd3b72475904b6bbf0e34850d0487171299c/vllm/models/deepseek_v41/attention.py#L448-L456) |\n| vLLM scheduler and worker | Start with `cache_geometry` and `allocate_kv_cache` in the Model Runner V2 adapter. Capture the native cache specs, tensor owners/aliases, block sizes, strides and packed row bytes, including FP4 scales where used. Check that both sides agree on usable block IDs across page boundaries before enabling a new layout. [KVCached geometry and allocation](https://github.com/ovg-project/kvcached/blob/3e85b2f71899431726e6b8e032d9af9017f5ce3d/kvcached/integration/vllm/model_runner_v2.py#L70-L165) |\n| Prefix hits, window replay and release | A reusable global prefix can outlive the local window. Preserve the engine's replay decision and reserve writable window rows before replay. On a capacity miss, roll back just the attempted allocation. Release shared backing only after its last native reference and in-flight reader are gone. [SGLang request windows](https://github.com/sgl-project/sglang/blob/ddda5e37abee2fdd8cf14b9d2d4d8738618671cd/python/sglang/srt/mem_cache/dsv41_request_window.py) · [vLLM decoder replay](https://github.com/vllm-project/vllm/blob/c282bd3b72475904b6bbf0e34850d0487171299c/vllm/models/deepseek_v41/decoder_replay_layers.py) |\n\n### First integration test: a prefix hit with a missing window\n\n```mermaid\nsequenceDiagram\n    participant E as Native engine\n    participant K as KVCached adapter\n    participant P as Physical pool\n    E->>K: Reuse global prefix and reserve window rows for replay\n    K->>P: Acquire missing backing for window rows\n    alt Window backing available\n        P-->>K: Backing ready\n        K-->>E: Use native views\n        E->>E: Replay window and resume decode\n    else Capacity miss\n        K->>P: Undo new mappings from this attempt\n        K-->>E: Return miss and preserve the cached prefix\n    end\n```\n\n## Validation\n\nCompare native and KVCached generation on the same checkpoint, engine revision, backend and cache dtype. Exercise chunked prefill, a shared-prefix hit with window replay, concurrent requests, and abort/reuse under memory pressure. Verify that a surviving request still decodes after its peer exits, then flush the cache and check mapped bytes per owner against the starting baseline. Record TP and PP settings for each result. [Public checkpoint and model card](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}

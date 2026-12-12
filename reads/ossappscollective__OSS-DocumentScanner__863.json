@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/ossappscollective/OSS-DocumentScanner/issues/863",
+ "repo": "ossappscollective/OSS-DocumentScanner",
+ "number": 863,
+ "title": "[FEATURE REQUEST] Card-size PDF export for cards (cardwallet)",
+ "state": "open",
+ "author": "farfromrefug",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "farfromrefug"
+  },
+  {
+   "name": "wallet",
+   "by": "farfromrefug"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem?**\nExporting an ID card (2 sides) to PDF gives either huge pages (`full` = image pixels as points, not a physical size) or A4 sheets. There is no way to get one card side per card-sized page, nor to clip the scan to the rounded corners of the card. Split out of #439 (maintainer idea: an export preset with \"card size\" pages). Refs #439.\n\n**Describe the solution you'd like**\nIn the cardwallet app only: a `card` paper size (ISO/IEC 7810 ID-1, 85.6 x 54 mm = 242.65 x 153.07 pt), one card side per page, plus an optional \"rounded corners\" switch.\n\n## 🎯 Plan\n\n### 📋 Context\nExtension of the PDF export options. Cardwallet only (`CARD_APP`); the document scanner app is untouched.\n\nAssumptions:\n- \"1 page with card size pages\" = one card side per card-size page (2 pages for a 2-sided card). Both sides on one sheet is already covered by A4 + 2 items per page.\n- Preset = one new `paper_size` value, not a named option bundle.\n- Corner radius is a ratio of the short side (3.18 / 53.98 = 0.059): exact only when the scan is cropped to the card.\n- PKPass pages are not card-fitted (they keep their own layout); only image pages are.\n\n### 🛠️ Recommended approach\n- New `paper_size: 'card'`, added to `PDF_OPTIONS.paper_size` only when `CARD_APP`. Settings, sync settings and the layout sheet menu are built from `PDF_OPTIONS`, so no extra UI is needed.\n- It behaves like `full` (1 item per page, margins ignored) with a fixed physical size. Orientation follows the first image (landscape or portrait), so picking it from Settings alone gives a correct page. The image is fitted and centered, embedded at full resolution.\n- `round_corners` boolean (default off), shown only in cardwallet and usable with any paper size (also A4 2-up). Applied at image draw time, before rotation: Android masks the bitmap in `loadImage` and writes the corners white (keeps JPEG); iOS uses `canvas.clipPath` with a rounded rect. White corners are invisible on a white page.\n- Page sizes are hardcoded in 4 places today (Kotlin, iOS switch, `PDFCanvas` ratio switch, `PDFPreview` `PAPERS`): share one TS table `app/utils/pdfPaper.ts` for the 3 TS callers; Kotlin keeps its own constants with a \"keep in sync\" comment (as for the OCR constants).\n- Per-card remembered export settings (separate idea) compose: `card` and `round_corners` are plain option keys. On Android `exportPDFAsync` merges the persisted `default_export_options` with the passed `options`, so per-card options must be passed explicitly.\n\n<details><summary>📂 Impacted files</summary>\n\n| File | Action | Description |\n| --- | --- | --- |\n| `app/utils/pdfPaper.ts` (+ `.test.ts`) | Create | `PAPERS` in pt (card included), `isSinglePage(paper_size)`, `getCardPageSize(w, h, rotation)` |\n| `app/utils/constants.ts` | Edit | `CARD_CORNER_RADIUS_RATIO`; `round_corners: false` in `DEFAULT_PDF_OPTIONS` and `PDF_LAYOUT_KEYS` |\n| `app/utils/localized_constant.ts` | Edit | `paper_size.card`, only when `CARD_APP` |\n| `app/services/pdf/PDFCanvas.ts` | Edit | `card` through the single-page branch of `updatePages` / `drawPages`; fit and center; `round_corners` clip |\n| `app/services/pdf/PDFExportCanvas.ios.ts` | Edit | `card` case in the size switch; no orientation swap for `card` |\n| `plugin-nativeprocessor/platforms/android/.../PDFUtils.kt` | Edit | `card` branch (page size, fit and center, OCR offset); `round_corners` mask in `loadImage` |\n| `app/components/pdf/PDFPreview.svelte` | Edit | Use `pdfPaper.ts`; `card` sheet ratio from the first page; margin 0; rounded `<image>` preview |\n| `app/components/pdf/PDFLayoutSheet.svelte` | Edit | Dim orientation / items / margin for `card` like `full`; \"rounded corners\" switch row (cardwallet only) |\n| `app/i18n/en.json` | Edit | `card_size`, `pdf_layout_card_hint`, `round_corners`, `round_corners_desc` |\n\n</details>\n\n<details><summary>📝 Steps</summary>\n\n1. `pdfPaper.ts` test-first (red, then green). Wire `PDFPreview` and `PDFCanvas` to it, no behaviour change.\n2. Add `card` to constants and labels (cardwallet only). Preview and layout sheet show it, with the hint.\n3. iOS export for `card`; Android `card` branch in Kotlin.\n4. Add `round_corners`: option, sheet row, iOS clip, Android mask, preview radius.\n5. `yarn svelte-check`, eslint on changed files, vitest, manual check on both platforms.\n\nSuggested split: commit/PR 1 = card paper size (steps 1-3), commit/PR 2 = rounded corners (step 4).\n\n</details>\n\n<details><summary>🧪 Test strategy</summary>\n\n| Type | Scenario | File |\n| --- | --- | --- |\n| Unit | `getCardPageSize`: landscape image -> 242.65 x 153.07, portrait -> swapped, rotation 90 -> swapped; `isSinglePage('card')` / `('full')` true, `('a4')` false; radius ratio ~0.059 | `app/utils/pdfPaper.test.ts` (red first, mutation-checked) |\n| Manual, native | Export a 2-sided card: 2 pages of 85.6 x 54 mm, image fitted, OCR text layer aligned, portrait scan gives a portrait page. Android + iOS | device / simulator |\n| Manual, native | `round_corners` on card and on A4 2-up: white corners, no seam; page rotated 90 / 180 correct; preview matches export | device / simulator |\n| Manual | Document scanner app: no `card` entry, no rounded corners row | device / simulator |\n\nKotlin, the iOS canvas drawing and the preview cannot run under Vitest (native imports): manual checks only.\n\n</details>\n\n**Additional context**\nRelated ideas from #439, tracked separately: remember PDF export settings per card; card-shaped camera frame for auto scan.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:40Z"
+}
