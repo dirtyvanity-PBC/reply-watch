@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-12T09:42:55Z",
- "graphql_cost": 15,
+ "generated": "2026-12-12T09:57:10Z",
+ "graphql_cost": 29,
  "items": [
   {
    "base": "master",
@@ -95,8 +95,16 @@
   {
    "base": "main",
    "draft": false,
-   "flags": [],
+   "flags": [
+    "waiting"
+   ],
    "head": "a736ae3b00699073002112de08b342a5eff233ec",
+   "last_human": {
+    "at": "2026-12-12T09:53:17Z",
+    "by": "aignas",
+    "text": "I am in general in favour of using `bazel_runfiles` name here because it is the same as the PyPI name, which makes things less ambiguous. I'd like also @fmeum to take a look at this and express an opinion here. Have similar questions been raised elsewhere?\n\nRelated to this, should we also allow users to import this via `rules_python.python.runfiles` name? This used to be possible. I'd probably say no to that, as `bazel_runfiles` should be sufficient here.",
+    "url": "https://github.com/bazel-contrib/rules_python/pull/4616#issuecomment-7649478025"
+   },
    "n": 4616,
    "opened": "2026-12-09T18:23:52Z",
    "quiet_days": 0,
@@ -105,10 +113,19 @@
    "url": "https://github.com/bazel-contrib/rules_python/pull/4616"
   },
   {
+   "approved_by": [
+    "aignas"
+   ],
    "base": "main",
    "draft": false,
    "flags": [],
    "head": "cdf1570a9671d9973a95ace554683aacf2138dd5",
+   "last_human": {
+    "at": "2026-12-12T09:47:12Z",
+    "by": "aignas",
+    "text": "LGTM, thanks!",
+    "url": "https://github.com/bazel-contrib/rules_python/pull/4623#pullrequestreview-6312252523"
+   },
    "n": 4623,
    "opened": "2026-12-12T02:18:10Z",
    "quiet_days": 0,
