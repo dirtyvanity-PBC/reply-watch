@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44987",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44987,
+ "title": "`self.init()` is rejected in a class that does not declare an `init` method",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina rejects `self.init()` with `undefined method 'init' in object 'N'`. In the spec (section 8.6, class definitions, and the object constructor sections), a class without an explicit `init` method has an implicit `init` method with no parameters that does nothing, and field initializers are evaluated when the object is constructed, not when `init` is called. Calling `self.init()` therefore calls the implicit no-op method.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\nclass N {\n    int x = 1;\n\n    function reset() {\n        self.x = 5;\n        self.init();\n    }\n}\n\npublic function main() {\n    N n = new;\n    n.reset();\n    io:println(n.x);\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\nERROR [main.bal:(8:14,8:18)] undefined method 'init' in object 'N'\nerror: compilation contains errors\n```\n\n## Expected Behaviour\n\nThe program compiles and prints `5`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:15Z"
+}

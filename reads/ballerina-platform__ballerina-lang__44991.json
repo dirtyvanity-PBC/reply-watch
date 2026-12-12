@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44991",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44991,
+ "title": "Narrowed local variable loses its narrowed type when read inside an anonymous function",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina reports `incompatible types: expected 'int', found '(int|string)'` at `return v;`. The spec (section 7.12, type narrowing) narrows `v` to `int` inside the `if` block, and `v` is never assigned in that block or in the anonymous function. The restriction on captured variables applies only to isolated functions, so the narrowed type should also apply inside the anonymous function body.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\npublic function main() {\n    int|string v = 1;\n    if v is int {\n        var f = function () returns int {\n            return v;\n        };\n        io:println(f());\n    }\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\nERROR [main.bal:(7:20,7:21)] incompatible types: expected 'int', found '(int|string)'\nerror: compilation contains errors\n```\n\n## Expected Behaviour\n\nThe program compiles and prints `1`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:15Z"
+}

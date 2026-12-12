@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44997",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44997,
+ "title": "Multiple-wait record takes its inherent type from the expected type",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina prints `false`, `false`, `true`. In the spec (section on the multiple-wait action), the value of `wait {w}` is a record whose field `w` has the worker's return type `int`. Such a value belongs to `record { int w; }` whether the record is open or closed, so the second line must be `true`; the first line is `true` if the record is closed, which the spec does not state explicitly. jBallerina's own third line shows that `w` is typed `int` (the store panics), which is inconsistent with the `false` results of the type tests.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\nfunction f() returns any {\n    worker w returns int {\n        return 1;\n    }\n    any a = wait {w};\n    return a;\n}\n\nfunction assign(map<any|error> m) {\n    m[\"w\"] = \"str\";\n}\n\npublic function main() {\n    any a = f();\n    io:println(a is record {| int w; |});\n    io:println(a is record { int w; });\n    if a is map<any|error> {\n        error? e = trap assign(a);\n        io:println(e is error);\n    }\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\n\nRunning executable\n\nfalse\nfalse\ntrue\n```\n\n## Expected Behaviour\n\nThe program prints `true`, `true`, `true` (at least the second line must be `true`).\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:14Z"
+}

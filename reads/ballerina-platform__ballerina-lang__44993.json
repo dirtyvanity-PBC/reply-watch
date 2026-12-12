@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44993",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44993,
+ "title": "An error from one listener's gracefulStop skips stopping the remaining listeners",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nOn SIGTERM, jBallerina runs all three `onGracefulStop` handlers and calls `gracefulStop` on listener `a`; that call returns an error, the program prints `error: gs a` and exits, and listener `b` is never stopped. The spec (section 8.2, program execution) says that when the program stops gracefully, every registered listener is stopped. An error returned by one listener's `gracefulStop` should not prevent the other listeners from being stopped.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\nimport ballerina/lang.runtime;\n\nclass L {\n    string n;\n    function init(string n) { self.n = n; }\n    public function attach(service object {} svc, () attachPoint = ()) returns error? { var _ = svc; var _ = attachPoint; }\n    public function detach(service object {} svc) returns error? { var _ = svc; }\n    public function 'start() returns error? { }\n    public function gracefulStop() returns error? {\n        io:println(\"graceful \", self.n);\n        return error(\"gs \" + self.n);\n    }\n    public function immediateStop() returns error? { }\n}\n\nlistener L a = new (\"a\");\nlistener L b = new (\"b\");\nservice on a, b {}\n\npublic function main() {\n    runtime:onGracefulStop(function() returns error? { io:println(\"h1\"); });\n    runtime:onGracefulStop(function() returns error? { io:println(\"h2\"); return error(\"h2\"); });\n    runtime:onGracefulStop(function() returns error? { io:println(\"h3\"); });\n}\n```\n\n```bash\nbal run main.bal\n# after the program starts, send SIGTERM to the program process\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\n\nRunning executable\n\nh3\nh2\nerror: h2\nh1\ngraceful a\nerror: gs a\n```\n\n## Expected Behaviour\n\nAfter SIGTERM, `gracefulStop` is called on both listeners, so both `graceful a` and `graceful b` are printed, and the errors are reported after that.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:15Z"
+}

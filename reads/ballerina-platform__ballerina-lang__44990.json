@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44990",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44990,
+ "title": "A repeated computed key in a constant mapping constructor is rejected as a duplicate key",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina rejects both constants with `invalid record constructor: duplicate key 'a'`. In the spec, a computed-name field of a mapping constructor adds or modifies a member at evaluation time (section 6.7.2, mapping constructor), and only duplicate literal keys are a compile error. Section 6.4 (constant expressions) allows a mapping constructor with computed keys in a const-expr, so the second field sets `a` to 2.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\ntype T record {| int a; |};\n\nconst map<int> M = {\"a\": 1, [\"a\"]: 2};\nconst T C = {a: 1, [\"a\"]: 2};\n\npublic function main() {\n    io:println(M);\n    io:println(C);\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\nERROR [main.bal:(5:30,5:33)] invalid record constructor: duplicate key 'a'\nERROR [main.bal:(6:21,6:24)] invalid record constructor: duplicate key 'a'\nerror: compilation contains errors\n```\n\n## Expected Behaviour\n\nThe program compiles and prints `{\"a\":2}` twice.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:15Z"
+}

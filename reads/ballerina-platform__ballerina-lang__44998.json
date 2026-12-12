@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44998",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44998,
+ "title": "Named worker referenced once in each of two mutually exclusive branches is rejected",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina rejects the program with `multiple references to a named worker 'w' as a variable reference is not allowed`. The spec's restriction (section on named workers and the wait action) is that a worker's future is waited on at most once per execution; here each execution evaluates exactly one of the two `wait w` actions, because they are in mutually exclusive branches.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\nfunction pick(boolean c) returns int {\n    worker w returns int {\n        return 1;\n    }\n    if c {\n        int a = wait w;\n        return a + 10;\n    } else {\n        int b = wait w;\n        return b + 20;\n    }\n}\n\npublic function main() {\n    io:println(pick(true));\n    io:println(pick(false));\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\nERROR [main.bal:(8:22,8:23)] multiple references to a named worker 'w' as a variable reference is not allowed\nERROR [main.bal:(11:22,11:23)] multiple references to a named worker 'w' as a variable reference is not allowed\nerror: compilation contains errors\n```\n\n## Expected Behaviour\n\nThe program compiles and prints `11` and then `21`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:14Z"
+}

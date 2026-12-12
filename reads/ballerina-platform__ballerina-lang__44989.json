@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44989",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44989,
+ "title": "Client resource access with a computed segment selects the path-parameter method over a matching literal segment",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina prints `param b` for the second access, where the computed segment value is `\"b\"`. Both `a/b` and `a/[string x]` match the path `a/b`. The static form `c->/a/b` selects the literal-segment method, so the same path given through a computed segment should select it too (or the access should be rejected at compile time as ambiguous). See the spec section on client resource access actions and resource method selection.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\nclient class C {\n    resource function get a/b() returns string {\n        return \"literal\";\n    }\n\n    resource function get a/[string x]() returns string {\n        return \"param \" + x;\n    }\n}\n\npublic function main() {\n    C c = new;\n    string s = \"z\";\n    string v = c->/a/[s];\n    io:println(v);\n    s = \"b\";\n    v = c->/a/[s];\n    io:println(v);\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\n\nRunning executable\n\nparam z\nparam b\n```\n\n## Expected Behaviour\n\nThe program prints `param z` and then `literal`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:15Z"
+}

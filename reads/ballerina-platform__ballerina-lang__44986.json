@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ballerina-platform/ballerina-lang/issues/44986",
+ "repo": "ballerina-platform/ballerina-lang",
+ "number": 44986,
+ "title": "`b ? x is string : true` is parsed as a qualified identifier `string:`",
+ "state": "open",
+ "author": "heshanpadmasiri",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "Type/Bug",
+   "by": "heshanpadmasiri"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\njBallerina reads `string : true` as a qualified identifier, so the program fails to compile with `missing slash asterisk token` and unrelated xml type errors. In the spec, a qualified identifier needs the colon to follow the module prefix with no whitespace (the NoSpaceColon rule in the qualified-identifier grammar), and a type test expression `x is string` is a valid operand of the conditional expression `?:`. `if b ? x is int : x is string` compiles, so only some builtin type names are affected.\n\n## Steps to Reproduce\n\n`main.bal`:\n\n```ballerina\nimport ballerina/io;\n\npublic function main() {\n    int|string x = 1;\n    boolean b = true;\n    boolean r = b ? x is string : true;\n    io:println(r);\n}\n```\n\n```bash\nbal run main.bal\n```\n\n## Actual Output\n\n```\nCompiling source\n\tmain.bal\nERROR [main.bal:(6:21,6:33)] incompatible types: expected 'boolean', found 'xml'\nERROR [main.bal:(6:21,6:32)] incompatible types: expected 'xml', found 'boolean'\nERROR [main.bal:(6:33,6:33)] missing slash asterisk token\nerror: compilation contains errors\n```\n\n## Expected Behaviour\n\nThe program compiles and prints `false`.\n\n## Affected Versions\n\nBallerina 2201.12.9 (Swan Lake Update 12)\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:15Z"
+}
