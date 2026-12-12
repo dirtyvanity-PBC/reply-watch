@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/Kyrodan/KeeAnywhere/issues/589",
+ "repo": "Kyrodan/KeeAnywhere",
+ "number": 589,
+ "title": "Update the .NET runtime packages (System.*, Microsoft.Extensions.*, Microsoft.Bcl.*)",
+ "state": "open",
+ "author": "Kyrodan",
+ "assoc": "OWNER",
+ "created": "2026-12-01",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "dependencies",
+   "by": "Kyrodan"
+  }
+ ],
+ "assignees": [],
+ "body": "KeeAnywhere ships the .NET 8 versions of e.g. `System.Text.Json` 8.0.6, `System.Diagnostics.DiagnosticSource`, `System.Memory.Data`, `Microsoft.Bcl.AsyncInterfaces`, `Microsoft.Extensions.Logging.Abstractions`; current: version 11. Newer versions of other libraries depend on them (e.g. Azure.Core 1.65, Google.Api.Gax 4.16, Microsoft.IdentityModel 8.23).\n\nSeveral of them are preloaded in `KeeAnywhereExt` (version mismatches between the bundled libraries). Best done together with or before the provider updates.\n\n## To check\n- Target frameworks: the package must support .NET Framework 4.8 (or .NET Standard 2.0); the PLGX is compiled by KeePass with C# 5, also under Mono.\n- New dependencies and their versions (no conflicts with the other providers' libraries; binding redirects in `app.config`).\n- Breaking changes in the API used by KeeAnywhere; test the provider on Windows (DLL and PLGX) and Linux (Mono).\n\nPart of the dependency updates after 2.4.0 - updates within the major versions: #582.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AIDevRepos/KeeAnywhere",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:14Z"
+}

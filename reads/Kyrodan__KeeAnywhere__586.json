@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/Kyrodan/KeeAnywhere/issues/586",
+ "repo": "Kyrodan/KeeAnywhere",
+ "number": 586,
+ "title": "Google Cloud Storage: update Google.Cloud.Storage.V1 to version 5",
+ "state": "open",
+ "author": "Kyrodan",
+ "assoc": "OWNER",
+ "created": "2026-12-01",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "dependencies",
+   "by": "Kyrodan"
+  }
+ ],
+ "assignees": [],
+ "body": "KeeAnywhere uses `Google.Cloud.Storage.V1` 4.16.0 and `Google.Api.Gax` 4.15.2 (after #582); current: Google.Cloud.Storage.V1 5.0.x. Gax 4.16 and newer need .NET 10 runtime packages (see #589).\r\n\r\nGoogle Cloud Storage is a community-driven provider: it is only ensured to compile, tests by users are welcome. `GoogleCloudStorageProvider` uses the obsolete `Object.Updated`.\r\n\r\n## To check\r\n- Target frameworks: the package must support .NET Framework 4.8 (or .NET Standard 2.0); the PLGX is compiled by KeePass with C# 5, also under Mono.\r\n- New dependencies and their versions (no conflicts with the other providers' libraries; binding redirects in `app.config`).\r\n- Breaking changes in the API used by KeeAnywhere; test the provider on Windows (DLL and PLGX) and Linux (Mono).\r\n\r\nPart of the dependency updates after 2.4.0 - updates within the major versions: #582.\r\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AIDevRepos/KeeAnywhere",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:14Z"
+}

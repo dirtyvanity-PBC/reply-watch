@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/Kentucky-ai/opentakeoff/issues/679",
+ "repo": "Kentucky-ai/opentakeoff",
+ "number": 679,
+ "title": "Symbol Sweep: Prevent duplicate detections using bounding boxes and configurable overlap thresholds",
+ "state": "open",
+ "author": "doriclaudino2",
+ "assoc": "NONE",
+ "created": "2026-11-29",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "doriclaudino2"
+  }
+ ],
+ "assignees": [],
+ "body": "### The job you're trying to do\n\nI'm using Symbol Sweep to count grab bars and other construction symbols on architectural floor plans.\n\nDuring the search, I noticed that the same physical symbol can be detected multiple times. In the attached screenshot, three orange X markers appear over a single symbol that should only be counted once.\n\nThis leads to inaccurate quantities and requires manual review and correction, especially when working with large architectural drawings.\n\nEach physical symbol should be counted only once, even when multiple matches are found within the same region.\n\n\n<img width=\"1485\" height=\"859\" alt=\"Screenshot 2026-11-29 13 57 29\" src=\"https://github.com/user-attachments/assets/cdd2b869-5947-4e01-ad5f-76aee84dac43\" />\n\n### Proposed behavior\n\nI suggest introducing bounding boxes for each Symbol Sweep detection, together with configurable overlap detection.\n\nProposed workflow:\n\nGenerate a bounding box around each detected symbol.\n\nCalculate the percentage of overlap between detected bounding boxes using Intersection over Union (IoU).\n\nIf the overlap exceeds a configurable threshold, consider the detections potential duplicates.\n\nRetain the candidate with the highest matching confidence.\n\nAllow users to review ambiguous detections before confirming the final count.\n\nSuggested settings:\n\nShow Bounding Boxes: On/Off\n\nPrevent Duplicate Detections: On/Off\n\nOverlap Threshold: 0–100% (suggested default: 50%)\n\nContainment Threshold: 0–100% (suggested default: 90%)\n\nReview Ambiguous Matches: On/Off\n\nNon-Maximum Suppression (NMS) could be a suitable approach for filtering redundant detections.\n\nThe containment threshold would also help identify duplicates when a smaller bounding box is almost entirely inside a larger one, even when their IoU is relatively low.\n\nThe algorithm should preserve legitimate neighboring symbols rather than remove them solely because of their proximity.\n\nThis functionality could also be useful when combining results from multiple Symbol Sweep searches in the future.\n\nExpected result: One physical symbol, one confirmed detection, one counted item.\n\n\n\n\n<img width=\"674\" height=\"279\" alt=\"Screenshot 2026-11-29 14 08 42\" src=\"https://github.com/user-attachments/assets/80982ab0-8d9f-4077-9cc0-a10510b63933\" />\n\n<img width=\"565\" height=\"490\" alt=\"image\" src=\"https://github.com/user-attachments/assets/49f36002-1d6a-4915-91a1-0ff067a8c73d\" />\n\n### What you use today\n\nMultiple sweeps\n\n### How would we know it works?\n\nWe would know it works if duplicate detections are filtered from the search results, similar to how the existing Skip Threshold filters matches based on their matching percentage.\n\nInstead of filtering by matching confidence, this additional filter would evaluate the percentage of overlap between detected bounding boxes.\n\nFor example, if three detections overlap beyond the configured threshold, only the highest-confidence match should be retained.\n\nAdjusting the overlap threshold should allow users to control how aggressively duplicate detections are filtered, without modifying the underlying symbol search algorithm.\n\nThe expected result is a more accurate count with fewer manual corrections.",
+ "comments": [
+  {
+   "author": "knmurphy",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "@doriclaudino2, thanks for the clear write-up and the screenshots. A few questions would help narrow down what's happening:\n\n1. If you discard the sweep panel, do the X marks stay on the sheet, and are they included in GrabBars' count in the Conditions list? That would tell us whether they're counts left from an earlier sweep or duplicates within one sweep.\n2. You mentioned running multiple sweeps. Were those on the same bar, into the same condition, and with the same seed?\n3. If you're able to share it, a crop of that toilet room and the bar you seeded would make it much easier to reproduce. A blanked-out crop is perfectly fine.\n\nThanks again!\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "PolRSN/opentakeoff",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".dockerignore",
+    ".gitattributes",
+    "Dockerfile",
+    "deploy/lxc/deploy_opentakeoff_lxc.sh",
+    "docker-compose.yml",
+    "docker.env.example"
+   ]
+  },
+  {
+   "fork": "doriclaudino2/opentakeoff",
+   "pushed": "2026-12-06",
+   "commits": 22,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "tyjohn090712/opentakeoff",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:13Z"
+}

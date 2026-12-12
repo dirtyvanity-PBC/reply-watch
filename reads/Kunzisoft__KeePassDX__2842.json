@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Kunzisoft/KeePassDX/issues/2842",
+ "repo": "Kunzisoft/KeePassDX",
+ "number": 2842,
+ "title": "Search by custom field name",
+ "state": "closed",
+ "author": "opuyj",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "duplicate",
+   "by": "J-Jamet"
+  },
+  {
+   "name": "feature",
+   "by": "opuyj"
+  }
+ ],
+ "assignees": [],
+ "body": "### Checks\n\n- [x] I have read the Wiki, searched the open issues, and still think this is a new feature.\n\n### Explain the problem clearly and succinctly:\n\n_No response_\n\n### Describe the solution you'd like:\n\nSearch currently matches only custom field values (the \"Other\" option). KeePass 2.36 has a \"String name\" search option, KeePassXC supports attr: for attribute names, and KeePassium has \"Search in Field Names\". Could you add an option to search custom field names in KeePassDX?\n\n### Describe alternatives you've considered:\n\n_No response_\n\n### Additional context:\n\n_No response_",
+ "comments": [
+  {
+   "author": "grenudi",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "This looks like the same request as #2001 (\"Name of a Stringfield not searchable\"). The code matches what both describe: with \"Other\" checked, search compares each custom field's value, never its name ([`SearchHelper.kt:262-271`](https://github.com/Kunzisoft/KeePassDX/blob/3456cae9aa29c3968ca24b4e49ac01a05ca3ad07/database/src/main/java/com/kunzisoft/keepass/database/search/SearchHelper.kt#L262-L271), `checkSearchQuery(field.protectedValue…)`).\n\n<details><summary>How this was found</summary>\n\nI found this with the help of Claude Code (Claude Opus 5.5), using an agent setup that is public as [ideal-agent](https://github.com/grenudi/ideal-agent). I read and checked everything above myself before posting. I'm doing this only to help where I can: I've used KeePassDX since the first time I tried it, and making a new entry is soothing every time, because it is nice, simple and beautiful.\n\n</details>\n"
+  },
+  {
+   "author": "J-Jamet",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "Duplicate #2001, continue the discussion on the other thread."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:14Z"
+}

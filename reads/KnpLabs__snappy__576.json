@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/KnpLabs/snappy/issues/576",
+ "repo": "KnpLabs/snappy",
+ "number": 576,
+ "title": "Add the UriToPdf frontend and wire it in the Symfony bundle",
+ "state": "open",
+ "author": "clementvtrd",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "ready-for-agent",
+   "by": "clementvtrd"
+  }
+ ],
+ "assignees": [],
+ "body": "Context: [Snappy v2 discussion (#467)](https://github.com/KnpLabs/snappy/discussions/467)\n\n## What to build\n\nThe Core defines a `UriToPdf` adapter contract (implemented by the wkhtmltopdf backend), but there is no matching frontend, and the Symfony bundle doesn't register one. Users cannot generate a PDF from a URI through the frontend layer.\n\nAdd a `UriToPdf` frontend consistent with the existing ones, and register it in the bundle alongside the other frontends.\n\n## Acceptance criteria\n\n- [ ] A `UriToPdf` frontend generates a PDF from a URI when the backend supports it\n- [ ] It throws the existing \"unsupported backend\" exception when the backend cannot handle a URI\n- [ ] The Symfony bundle registers it and makes it autowirable like the other frontends\n- [ ] Unit tests cover both cases, in the same style as the other frontend tests\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:13Z"
+}
