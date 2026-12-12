@@ -1,0 +1,32 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8389",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8389,
+ "title": "[Source Defect]: data_umweltprofis_at fails since the site moved to www.ooe-umweltverbaende.at",
+ "state": "open",
+ "author": "bernif68",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [],
+ "assignees": [],
+ "body": "### Source Name\n\ndata_umweltprofis_at\n\n### What's happening?\n\nThe source no longer fetches. `www.umweltprofis.at` now answers every request with `301 Moved Permanently` to the same path on `www.ooe-umweltverbaende.at` (the provider was rebranded to \"OÖ Umwelt Verbände\"). The page structure and the TYPO3 calendar module are unchanged, but all endpoint URLs embedded in the page now carry the new host name.\n\n`service/Umweltprofis.py` hardcodes the old host in three places, so the fetch fails at the first lookup:\n\n- `_ENDPOINT_RE` only matches `https://www.umweltprofis.at/allgemein/module/...` (this raises the error below)\n- the location form is posted to `BASE_URL + form[\"action\"]`\n- the redirect target is checked with `target.startswith(BASE_URL)`, which would reject the new host as \"not served by the Umweltprofis calendar module\"\n\nIt last worked in early December 2026. An already loaded source keeps its last data, so the failure becomes visible after the next Home Assistant restart (config entry in `setup_retry`, all entities `unavailable`).\n\n```\n$ curl -sI https://www.umweltprofis.at/allgemein/module/wann_wird_mein_abfall_abgeholt.html\nHTTP/1.1 301 Moved Permanently\nLocation: https://www.ooe-umweltverbaende.at/allgemein/module/wann_wird_mein_abfall_abgeholt.html\n```\n\nI will open a pull request with a fix against `release/3.0.0`.\n\n### Error Logs\n\n```shell\nERROR [custom_components.waste_collection_schedule.waste_collection_schedule.source_shell] fetch failed for source Umweltprofis:\nTraceback (most recent call last):\n  File \".../waste_collection_schedule/source_shell.py\", line 283, in fetch\n    entries: Iterable[Collection] = self._source.fetch()\n  File \".../waste_collection_schedule/base_source.py\", line 261, in fetch\n    raw = self.retrieve(self)\n  File \".../waste_collection_schedule/service/Umweltprofis.py\", line 115, in __call__\n    cities = lookup(\"ajaxGetCities\", district_id)\n  File \".../waste_collection_schedule/service/Umweltprofis.py\", line 109, in lookup\n    raise ValueError(f\"Umweltprofis page carries no {action} endpoint.\")\nValueError: Umweltprofis page carries no ajaxGetCities endpoint.\n```\n\n### Source Configuration\n\n```yaml\n# example address from the source's own TEST_CASES; fails the same way\nwaste_collection_schedule:\n  sources:\n    - name: data_umweltprofis_at\n      args:\n        district: Rohrbach\n        city: Aigen-Schlägl\n        street: Almesbergerweg\n        house_number: \"1\"\n```\n\n### Integration Version\n\n3.0.0-beta.5 (`service/Umweltprofis.py` is byte-identical in beta.6 to beta.12 and on the head of `release/3.0.0`)\n\n### Home Assistant Version\n\n2026.12.1\n\n### Checklist\n\n- [ ] I have tested with the latest version (master branch): not applicable, this implementation of the source only exists on `release/3.0.0`; `master` still has the old `data.umweltprofis.at` export, which the provider shut down\n- [x] The service provider's website is still working (on the new host)\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8390",
+   "title": "Umweltprofis: follow the move to www.ooe-umweltverbaende.at",
+   "state": "open",
+   "author": "bernif68",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:55Z"
+}

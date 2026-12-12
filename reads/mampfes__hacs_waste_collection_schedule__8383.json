@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8383",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8383,
+ "title": "[Source Defect]: rfd_no addressLookup returns HTTP 500; website search still works",
+ "state": "open",
+ "author": "Jopinder",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "### Source Name\n\nrfd_no\n\n### What's happening?\n\nFetching fails for every address because RfD's `addressLookup` endpoint returns HTTP 500. It started on 2026-12-07; the integration worked before then. The RfD website (rfd.no/avfallshenting) still works.\n\nThe source already has a website fallback (`collectionDaySearch` + print view, added in #7717), but it never runs here:\n- It only runs after `addressLookup` succeeds and `pickupDays` returns 200 OK with no days.\n- It uses the street, house number and postcode returned by `addressLookup`.\n\nReproduced with the documented example address:\n1. `GET https://www.rfd.no/_/service/com.enonic.app.rfd/addressLookup?address=Bragernes%20Torg%2013%2C%20Drammen&size=10&source=pickup` → HTTP 500.\n2. `GET https://www.rfd.no/avfallshenting/_/service/com.enonic.app.rfd/collectionDaySearch?q=Bragernes%20Torg%2013` → matching suggestion.\n3. `GET https://www.rfd.no/avfallshenting?gate=Bragernes%20Torg&nr=13&postnr=3017&utskrift=1` → dated collections.\n\nProposed fix: keep the existing fallback, and also fall back to the website search when `addressLookup` fails with a 5xx, using the street, house number, optional letter and optional postcode parsed from the configured address. I'll submit a small PR.\n\nClosed issues #7718 and #4813 do not cover this HTTP 500.\n\n### Error Logs\n\n```shell\nFile \".../source/rfd_no.py\", line 128, in fetch\n    address = self._lookup_address()\nFile \".../source/rfd_no.py\", line 186, in _lookup_address\n    response.raise_for_status()\nrequests.exceptions.HTTPError: 500 Server Error: Server Error for url: https://www.rfd.no/_/service/com.enonic.app.rfd/addressLookup?address=<redacted>&size=10&source=pickup\n```\n\n### Source Configuration\n\n```yaml\nwaste_collection_schedule:\n  sources:\n    - name: rfd_no\n      args:\n        address: Bragernes Torg 13, Drammen\n```\n\n### Integration Version\n\n2.36.0\n\n### Home Assistant Version\n\nCore 2026.11.3 (Supervisor 2026.12.0, OS 18.5)\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8384",
+   "title": "fix(rfd_no): fall back to website on addressLookup 5xx",
+   "state": "closed",
+   "author": "Jopinder",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8416",
+   "title": "rfd_no: fall back to website search on addressLookup 5xx (v3 port)",
+   "state": "open",
+   "author": "Jopinder",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "a2dfe51a8accd8c34228bfee391fc9b4d4790db8",
+   "repo": "Jopinder/hacs_waste_collection_schedule",
+   "by": "Jopinder",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:56Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8388",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8388,
+ "title": "[Source Defect]: abfallnavi_de (nuernberg) – 'Papiertonne 1100' is an unresolved waste type",
+ "state": "open",
+ "author": "JRK0469",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "JRK0469"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\nabfallnavi_de\n\n### What's happening?\n\nSince updating to v3.0.0-beta.12, every fetch of the abfallnavi_de source with service `nuernberg` (Abfallwirtschaft Stadt Nürnberg) logs a warning for the label `Papiertonne 1100` (the 1100 l paper container). The event keeps the raw label instead of a canonical type.\n\nCause: abfallnavi_de declares no type_value_map, and the shared vocabulary (waste_types.PAPER, de aliases) contains `papiertonne`, but not `papiertonne 1100`. So resolve() returns None and _resolve_type() falls back to preserved() with the warning. Users can't add an alias for this in the options flow.\n\nSuggested fix: add `papiertonne 1100` to the de aliases of PAPER.\n\nExpected: `Papiertonne 1100` resolves to Paper, no warning.\n\nNote: the same address also returns `Papiertonne`, which already resolves to Paper.\n\n### Error Logs\n\n```Shell\nWARNING [waste_collection_schedule.transformers] Unresolved waste type 'Papiertonne 1100' — preserving the original label. Add an alias to waste_types to classify it.\n(logged once per collection date on every fetch: 104 times in a single fetch)\n```\n\n### Source Configuration\n\n```YAML\nwaste_collection_schedule:\n  sources:\n    - name: abfallnavi_de\n      args:\n        service: nuernberg\n        ort: Nürnberg\n        strasse: <street>   # own address omitted, configured via UI\n        hausnummer: <no>\n```\n\n### Integration Version\n\nv3.0.0-beta.12\n\n### Home Assistant Version\n\n2026.12.0\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:55Z"
+}
