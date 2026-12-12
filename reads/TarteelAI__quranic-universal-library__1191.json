@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/TarteelAI/quranic-universal-library/issues/1191",
+ "repo": "TarteelAI/quranic-universal-library",
+ "number": 1191,
+ "title": "Licence backlog: 126 open questions, 0 of 456 resources confirmed. Could contributors help research licences?",
+ "state": "open",
+ "author": "tchugui",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "tchugui"
+  }
+ ],
+ "assignees": [],
+ "body": "### Category\n\nWebsite\n\n### Problem or use case\n\nAssalamu alaikum, and jazakum Allahu khayran for QUL.\n\nI would like to help with the licence work, because it looks like the main thing blocking developers from using QUL data.\n\nWhat I found on 4 Dec 2026:\n\n- **Resources:** on the live catalog, all 456 resources I checked show \"Licence not yet confirmed\" (204 translations, 133 recitations, 107 tafsirs, 12 mushaf layouts). The FAQ says to treat these as not cleared.\n- **Questions:** there are 126 open issues with the `licence` label, the oldest from 21 April 2026. Several developers wrote that they are holding off until they get a written answer.\n- **Same resources asked about again and again** (an issue can ask about more than one):\n\n| Resource family | Open issues | Recent examples |\n|---|---|---|\n| KFGQPC / QPC mushaf layouts, glyphs and fonts | about 50 | #1150 #1159 #1162 #1163 #1186 |\n| Word-by-word meanings and transliteration | about 50 | #1107 #1143 #1160 #1162 #1186 |\n| Recitation audio, timings and segments | about 41 | #1078 #1087 #1143 #1163 #1167 |\n| Translations | about 29 | #994 #1017 #1052 #1053 #1145 |\n| IndoPak scripts, fonts and layouts | about 26 | #1057 #1106 #1107 #1108 #1119 |\n| Tafsir | about 25 | #1015 #1054 #1063 #1105 #1145 |\n\nThe licence system from #943 and #946 is already in place (licence tab, shared licences, licence in the zip README). It looks like the missing part is the research and data entry, and one answer per publisher could close many of these issues at once.\n\n\n### Proposed solution\n\nI would like to ask first, before writing anything:\n\n1. **Is it OK for contributors to help here?** Or is the licence work on hold on purpose, for example while you talk with publishers privately? If so, I will not push, and a short note in the FAQ would already help the people waiting.\n2. **If help is welcome, which form is easiest for you to review?** My suggestion:\n   - Licences as small files in the repo (for example `config/licences/<publisher>.yml`): the publisher's own terms, a link to where they are published, the attribution text, and the resource ids they cover.\n   - An import task that creates the `Licence` records and links the resources. It would never overwrite what an editor already entered, and it would come with tests.\n   - Each file reviewed in a normal PR, so you only check the source link and decide. Nothing goes live without your OK.\n3. **Where to start?** I would start with the family asked about most (KFGQPC / QPC), only with terms the publisher has published themselves, with links. If you prefer another family, or already know which ones are cleared, I will follow that.\n\nI would not touch any Quran text, translation or tafsir content, only the licence records.\n\n### Additional context\n\n- Numbers come from the public catalog pages and the GitHub issues API on 4 Dec 2026. I can share the full list (resource → status, issue → resource family) if it helps.\n- Not every resource may turn out to be shareable. A clear \"not allowed\" is still useful, because it tells developers to look elsewhere.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:30Z"
+}

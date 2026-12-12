@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Spomky-Labs/pki-framework/issues/219",
+ "repo": "Spomky-Labs/pki-framework",
+ "number": 219,
+ "title": "Refuse by default an input that decodes more than Element::DEFAULT_MAX_ELEMENTS elements",
+ "state": "open",
+ "author": "Spomky",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Spomky"
+  }
+ ],
+ "assignees": [],
+ "body": "1.7.0 (#198) charges the elements decoded from one input to one budget, held by `ElementBudget` (internal). An input is a call of `Element::fromDER()` made outside of any decoding, a call of `fromDER()` or `fromPEM()` of `Certificate`, `CertificationRequest` or `AttributeCertificate`, or a call of `Name::fromString()`. The budget also counts the first decoding of the content of its tagged elements by `implicit()` or `explicit()`, the extension values, and the hexstrings of a name. Content decoded again has a budget of its own. Given elements outside of a decoding, `Extensions::fromASN1()` and the attributes of a certification request charge the extension values to one budget of their own. A refused input is a `TooManyElementsException`, which extends `DecodeException` and which the code that turns a `DecodeException` into another outcome (RSASSA-PSS parameters, `DNParser`, encrypted private keys) lets through. With no limit chosen, 1.7.0 refuses nothing and triggers one deprecation notice per input beyond `DEFAULT_MAX_ELEMENTS`.\n\nIn 2.0.0:\n\n- `Element`: `private static int $maxElements = self::DEFAULT_MAX_ELEMENTS`, `final public static maxElements(): int`, `final public static setMaxElements(int $count)` (still at least 1, no more `null`), and the docblocks drop the deprecation.\n- `ElementBudget`: the limit becomes an `int` (`private static int $limit`, `WeakMap<self, array{int, int}>`), and `charge()` loses the deprecation branch. The rest stays: the first decoding of a tagged content is charged to its input, a re-read has a budget of its own, and `ElementBudget::none()` keeps created and decoded tagged elements equal with `==`.\n- The refusal stays an option, since no RFC requires it. `setMaxElements(PHP_INT_MAX)` opts out, for instance for CRLs beyond about 26,300 entries (1 MB, 3.8 elements per entry).\n- Tests: in `tests/ASN1/ElementBudgetTest.php` and `tests/X509/Regression/InputElementBudgetTest.php`, the notice tests become refusal tests at the default. Remove the `null` cases of `setMaxElements()`.\n- Changelog / UPGRADE: an input beyond 100,000 elements is now a `TooManyElementsException` (a `DecodeException`), and `setMaxElements(PHP_INT_MAX)` restores the 1.x behaviour. A PEM bundle, a certificate chain or concatenated encodings count one budget per block: only a cap on the size of the data bounds them.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:30Z"
+}

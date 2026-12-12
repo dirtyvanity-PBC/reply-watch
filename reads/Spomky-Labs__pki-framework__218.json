@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Spomky-Labs/pki-framework/issues/218",
+ "repo": "Spomky-Labs/pki-framework",
+ "number": 218,
+ "title": "Check the subject emailAddress and common name host names against name constraints by default",
+ "state": "open",
+ "author": "Spomky",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Spomky"
+  }
+ ],
+ "assignees": [],
+ "body": "Follow-up of #154 / #190. In 1.7.0, `PathValidationConfig::withSubjectEmailAddressesConstrained()` and `withCommonNameHostsConstrained()` are opt-in; while unset, a path that the check would refuse is accepted with an `E_USER_DEPRECATED` notice.\n\nThe checks, as 1.7.0 enforces them with `true`:\n- every emailAddress of the subject of a certificate that has a subjectAltName is checked against the rfc822Name constraints, on every certificate the name constraints apply to; the addresses are read only when an rfc822Name constraint is in force;\n- the host names in the common names of the end-entity certificate are checked against the dNSName constraints when its subjectAltName holds no dNSName, wildcards and a trailing dot included (OpenSSL skips both, but a client falling back to the common name, `HostNameMatcher::withLegacyCommonNameFallback(true)` among them, matches them); a host name longer than 255 octets fails the check when a dNSName constraint is in force. A single label (`intranet`, `localhost`) is no host name and is not checked, as in OpenSSL, although a client may match it.\n\nIn 2.0.0:\n- both options default to `true` (no RFC requires the refusal, so `false` stays available);\n- the deprecation notices and the deferred `$notices` buffer in `PathValidator::validate()` are removed, as are the notices that `run()` returns and that `trustAnchorConstraintsRefusal()` takes from the trust anchor constraints run (#187);\n- the getters return `bool` instead of `?bool`;\n- with the notice-only mode gone, the names of a check that runs always count towards the bound on name constraint comparisons: `checkSubjectIdentity()` loses its `null` branch, and the second total of the notice-only checks (`$noticedComparisons`, `$noticedChecks`, `countNoticedComparisons()`) is removed;\n- decide whether a non-IA5String emailAddress is refused, as OpenSSL does as soon as a name constraint is in force (see #155).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:30Z"
+}

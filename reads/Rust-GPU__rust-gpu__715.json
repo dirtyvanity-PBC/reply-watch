@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/Rust-GPU/rust-gpu/issues/715",
+ "repo": "Rust-GPU/rust-gpu",
+ "number": 715,
+ "title": "Remove the need to maintain backwards compatibility",
+ "state": "open",
+ "author": "nazar-pc",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nazar-pc"
+  }
+ ],
+ "assignees": [],
+ "body": "I just think it is really annoying and a burden long-term.\n\nNow that `cargo-gpu` is a part of the same workspace, I propose a solution similar to `rustup`: when someone calls `cargo-gpu`, identify the version the shader needs to be compiled with, and delegate everything to corresponding version of `cargo-gpu`.\n\nThis way current version of `cargo-gpu` doesn't need to know anything about the old quirks, and can focus on only being compatible with the same version of everything as itself.",
+ "comments": [
+  {
+   "author": "Firestar99",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "Good idea, but a lot of effort to get this up and running. I'm wondering if that effort is better spent getting wasmsl functional, which doesn't need a specific rustc toolchain thus not running into this issue in the first place."
+  },
+  {
+   "author": "nazar-pc",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "This is mostly mechanical stuff, I bet I can it going by spending not too many tokens on it. Want me to give it a try?"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:29Z"
+}

@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/PrefectHQ/prefect/issues/24331",
+ "repo": "PrefectHQ/prefect",
+ "number": 24331,
+ "title": "Filter flow runs by \"Created By\" in the UI",
+ "state": "open",
+ "author": "DeltaEvo",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "DeltaEvo"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the current behavior\n\nFlow runs record their creator in `created_by` (a schedule, or an automation's Run a deployment action). The flow run Details tab shows it. Neither the default UI nor the V2 UI can filter runs by it.\n\n### Describe the proposed behavior\n\nAdd a \"Created by\" filter to the runs lists, to pick one or more creators (a specific automation or schedule).\n\n### Example Use\n\nTwo automations start the same deployment. To see the runs one of them started and whether they succeeded, I pick that automation in the filter.\n\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "phanindra798",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I'd like to work on this. The server already supports it through `FlowRunFilterCreatedBy` (`id_` / `type_` on `flow_runs.created_by`), so I'd keep this to the UI v2:\n\n- Add a \"Created by\" multi-select to the flow runs list filters (`ui-v2/src/components/flow-runs/flow-runs-list/flow-runs-filters/`), next to the state and date filters.\n- Options: the workspace's automations (type `AUTOMATION`, by id) and deployment schedules (type `DEPLOYMENT`, by deployment id), labelled with their names.\n- Keep the selection in the URL search params like the other filters, and pass it as `flow_runs.created_by` in the filter request.\n- Add tests and a story alongside the existing filter tests.\n\nDoes this approach work for you, and should the legacy UI be left out of scope? If a maintainer is happy for me to own it, I'll open a PR."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "phanindra798"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:28Z"
+}

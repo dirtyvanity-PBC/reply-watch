@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/RunMaestro/Maestro/issues/2232",
+ "repo": "RunMaestro/Maestro",
+ "number": 2232,
+ "title": "Feature: Attendant agent to watch Auto Run and recover from stalls/timeouts",
+ "state": "open",
+ "author": "neemalaw",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pedramamini"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\nAttendant agent to watch Auto Run and recover from stalls/timeouts\n\n## Environment\n- Maestro version: 1.1.0-RC\n- Operating system: macOS (Darwin Kernel Version 25.5.0: Mon Apr 27 20:41:15 PDT 2026; root:xnu-12377.121.6~2/RELEASE_ARM64_T6041, 25.5.0)\n- Install source: Packaged build (release build or locally packaged)\n- Agent/provider involved: Not provided\n- SSH remote execution: Not provided\n\n## Desired Outcome\nMaestro should offer an optional 'attendant' (supervisor) agent that watches a running Auto Run and intervenes when the run stalls or errors, instead of parking the run until a human returns. The attendant should detect conditions like a worker exceeding its timeout (e.g. needed 5.5 min with a 5 min limit), a process that won't terminate, or a task-level error, and attempt recovery — retry the task, extend/raise the timeout, restart the stuck worker, or skip and flag — so an overnight Auto Run keeps making progress. Escalation to a human should be the last resort.\n\n## Details\nAny failure that isn't a usage-limit pause stops the Auto Run until a human intervenes. The existing auto-resume only handles usage-limit pauses, and it has a finite attempt count; once exhausted it gives up entirely. A single worker that overruns its timeout by seconds can stall an entire multi-thousand-task run in the middle of the night, losing hours of unattended throughput.\n\nConfirmed live on the user's machine: the 'Overlord' (codex) agent's Auto Run reports phase=RUNNING, tasks 2173/2236, doc 1/4, last activity 43 minutes ago, with auto-resume at 5/5 attempts and 'gave up (needs a human)'.\n\n## Additional Context\nMaestro 1.1.0-RC, macOS (Darwin 25.5.0, arm64 T6041), packaged build. 128 agents configured.\n\nDiagnostics from the live instance at report time:\n- Agent 'Overlord' (provider: codex), state=idle, Auto Run phase=RUNNING, tasks 2173/2236, doc 1/4, last activity 43m ago.\n- Auto Run auto-resume: 5/5 attempts used, gave up — needs a human.\n- Global setting: auto-resume on limit = on, checks every 2h, gives up after 7d. Note this path only covers usage-limit pauses, not timeouts/stalls/task errors.\n\nRelevant log lines (redacted):\n- Repeated `WARN [Termination] Process outlived a stop stage, escalating` (at least 9 occurrences between 19:50 and 20:47 on 2026-12-01) — suggests workers regularly failing to stop within the allotted stage time.\n- `2026-12-01T20:02:32 ERROR [BatchProcessor] Error running task in 2026-11-08-Pilot-Completion/PILOT-04 for session 1c28d0e5-...` — a task-level failure during the batch run.\n- Also present but likely unrelated: `[TabNaming] Tab naming process exited with non-zero code` / `returned null` (3x), and `[Leaderboard] Leaderboard submission requires auth token` / `Invalid auth token` with 201 pending submissions queued.\n\nOPEN DESIGN QUESTION (user deferred — \"ask Pedram\"): when the attendant cannot recover, should it park the run and notify the human, or be allowed to skip the stuck task and keep the queue moving? Possibly configurable per Auto Run. Please route to Pedram for a decision.\n\nOther design considerations worth deciding alongside this: which failure classes the attendant handles (timeout overrun, stop-stage escalation, task error, output stall with no activity for N minutes), how many recovery attempts per task before giving up, whether the attendant is a dedicated agent/provider the user configures or a built-in supervisor loop, and what notification the human gets in the morning (summary of what was recovered vs. skipped).\n\n## Live Diagnosis\nCaptured by the app when the issue was filed. 128 agent(s), 1 notable:\n- Agent 1 (codex), state=idle\n  - Auto Run: running, phase=RUNNING, tasks 2173/2236, doc 1/4, last activity 48m ago\n  - Auto Run auto-resume: 5/5 attempts, gave up (needs a human)\n- Auto-resume on limit: on, checks every 2h, gives up after 7d\n\n## Screenshots / Recordings\nNone",
+ "comments": [
+  {
+   "author": "pedramamini",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-01",
+   "body": "Thanks for the detailed report and the live diagnostics, they made this easy to trace.\n\nOne correction to the premise: Auto Run already has a blanket auto-resume for ordinary task errors, not only usage limits. Three mechanisms exist today:\n\n| Mechanism | Handles | Budget |\n| --- | --- | --- |\n| Agent Resilience | classified upstream outages and quota walls | its own backoff |\n| Auto-Resume on Limit (global setting) | limit-paused runs | checks every N hours, gives up after N days |\n| Auto Run auto-resume on error (per run) | every other task error | wait 5 min, max 5 attempts **per run** |\n\nThe \"5/5 attempts, gave up (needs a human)\" in your diagnosis is the third one. Its ceiling counts failures across the whole run and is never reset by a successful resume (`src/renderer/stores/autoRunResumeStore.ts`). That is a deliberate guard so a run that fails forever does not resume forever, but on a 2,236-task run it means five unrelated failures spread over the night end the run.\n\n**Workaround today:** in the Auto Run launch dialog, raise \"max auto-resumes\" (up to 50) and set the wait you want. The Skip control on a parked run already skips the failing task by hand.\n\nThe attendant itself is a real feature with open design choices (park vs. skip on exhaustion, a per-task vs. per-run budget, which failure classes count, built-in loop vs. a configured supervisor agent, the morning summary). We are routing those to the maintainer for a decision before building, and will post back here with the direction.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "tunganh036/Maestro",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-personal.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:29Z"
+}

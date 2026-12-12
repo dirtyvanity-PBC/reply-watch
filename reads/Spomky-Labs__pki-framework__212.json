@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Spomky-Labs/pki-framework/issues/212",
+ "repo": "Spomky-Labs/pki-framework",
+ "number": 212,
+ "title": "Keep a space followed by a combining mark in the string preparation (RFC 4518 section 2.6.1)",
+ "state": "open",
+ "author": "Spomky",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Spomky"
+  }
+ ],
+ "assignees": [],
+ "body": "Since 1.7.0 (#194), name comparisons raise `Two values that differ only in the spaces before a combining mark compare equal. This is deprecated: in 2.0.0, a space followed by a combining mark will be kept as it is, and such values will compare different.` when they are equal only because the insignificant space step handles a SPACE followed by a combining mark like any other space. RFC 4518 section 2.6.1 defines a space as a SPACE followed by no combining mark, so 2.0.0 should apply it, without option.\n\nTo do:\n\n- make `InsignificantNonSubstringSpaceStep` always strict (drop `SPACES` and the `$strict` parameter, or deprecate it);\n- remove `SpaceHandlingDeprecation` (with `deferUntilEqual()`) and the notices in `Name::equals()`, `RDN::equals()`, `AttributeTypeAndValue::equals()` and `StringPrepMatchingRule::compare()`;\n- remove the strict keys and their caches: `AttributeTypeAndValue::strictComparisonKey()`, `computeStrictComparisonKey()` and `$strictComparisonKeys`; `RDN::strictComparisonKey()`, `computeStrictComparisonKey()` and `$strictComparisonKeys`; `Name::strictComparisonKey()`, `$strictComparisonKeys` and the `$strict` parameter of `computeComparisonKey()`;\n- undo the deferral wrappers: `Name::equals()` and `RDN::equals()` call `rdnsEqual()` / `pairsOff()` directly (or inline them back), `NameConstraintsMatcher::matchesDirectoryName()` loops without `deferUntilEqual()`, and `NameConstraintsMatcher::rdnEquals()` gets back `return $baseKey === $nameKey;`;\n- remove `StringPrepMatchingRule::prepareStrictly()` (`@internal`), and decide whether `StringPreparer::withStrictSpaceHandling()` goes away or becomes a deprecated no-op;\n- turn `SpaceBeforeCombiningMarkTest` and `SpaceBeforeCombiningMarkPathTest` into \"compare different\" cases (issuer no longer chains, certificate not self-issued, permitted subtree refuses, excluded subtree accepts), and drop the deferral and strict-preparation counting tests; `CountingCaseIgnoreMatch::$preparedStrictly` goes with them.\n\nRelease notes: the output of `StringPreparer::prepare()`, `StringPrepMatchingRule::prepare()` and `comparisonKey()` changes for values carrying a space followed by a combining mark (stored prepared strings or keys must be recomputed), and list the validation decisions that change.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:30Z"
+}

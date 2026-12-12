@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/PrefectHQ/prefect/issues/24157",
+ "repo": "PrefectHQ/prefect",
+ "number": 24157,
+ "title": "Toggle ON/OFF option on deployment page in Prefect UI Dashboard",
+ "state": "open",
+ "author": "venkatachalama",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "venkatachalama"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the current behavior\n\nOn the Deployments list page (UI v2, the default in 3.x), each row shows: Pin, Deployment, Status, Activity, Tags, Schedules, and an Actions menu (Quick Run, Custom Run, Copy ID, Edit, Delete, Duplicate). There is no way to pause or resume a deployment from this page.\n\nToday a deployment can only be paused/resumed via:\n- The deployment detail page → Schedules sidebar → \"Pause or resume all schedules\" toggle (which only appears if the deployment has 3+ schedules or is already paused)\n- The Python client (`pause_deployment` / `resume_deployment`)\n- The REST API (`POST /deployments/{id}/pause_deployment`, `/resume_deployment`)\n- `prefect deployment schedule pause/resume` (CLI, schedule-level only)\n- Automations (`pause-deployment` / `resume-deployment` actions)\n\n### Describe the proposed behavior\n\nAdd an ON/OFF toggle column (or a Pause/Resume item in the row Actions menu) on the Deployments list page that sets the deployment's `paused` field, similar to the existing `DeploymentScheduleToggle` on the detail page. Nice to have:\n- Bulk pause/resume for selected deployments\n- A filter for paused vs. active deployments\n\n### Example Use\n\nOperators managing many deployments on a self-hosted server need to quickly pause/resume deployments (e.g., during maintenance windows, incidents, or downstream outages) without opening each deployment's detail page or using the CLI/API.\n\n### Additional context\n\nPrefect version: 3.8.6 (self-hosted)",
+ "comments": [
+  {
+   "author": "akashmalbari",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "Would a focused UI v2 PR be welcome to add Pause/Resume to each deployment row’s Actions menu, using the existing deployment pause/resume API and current status, with a confirmation of the affected schedules and a regression test for the menu action? I would keep bulk actions and new filters out of scope, and preserve the existing detail-page behavior. I will wait for explicit maintainer confirmation before implementing."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "garnet-labs/prefect",
+   "pushed": "2026-12-11",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".agents/skills/garnet-runtime-review/SKILL.md",
+    ".coderabbit.yaml",
+    ".github/scripts/shadow_mirror/mirror.py",
+    ".github/scripts/shadow_mirror/test_mirror.py",
+    ".github/workflows/garnet-record.yml",
+    ".github/workflows/garnet-shadow-mirror.yml",
+    ".pr_agent.toml",
+    "REVIEW.md",
+    "greptile.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:29Z"
+}

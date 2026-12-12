@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/TabularisDB/tabularis/issues/1813",
+ "repo": "TabularisDB/tabularis",
+ "number": 1813,
+ "title": "[Feat]: Plugin UI slot for the right-click menu of views and tables in the Explorer",
+ "state": "open",
+ "author": "robledochav",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "robledochav"
+  }
+ ],
+ "assignees": [
+  "debba"
+ ],
+ "body": "### Prerequisites\n\n- [x] I have written a descriptive issue title\n- [x] I have searched existing issues to ensure the feature has not already been requested\n\n### 🚀 Feature Proposal\n\nAdd a UI extension slot such as `explorer.view.context-menu.items`, and ideally `explorer.table.context-menu.items` too, so plugins can add items to the right-click menu of a view or table in the Explorer tree. The slot's context should carry the connection, schema/database and object name.\n\n### Motivation\n\nView Diagram (https://github.com/robledochav/ViewSQLDiagram4Tabularis) draws a SQL view as a diagram. Today a plugin like this can only be opened from:\n\n- a picker under the connection header (`explorer.connection.actions`), or\n- the view's data grid, by right-clicking a row (`data-grid.context-menu.items`).\n\nThe natural place is right-clicking the view itself in the Explorer, and plugins can't reach that menu. It would also avoid running the view's query just to open a tool about its definition, which matters for slow views.\n\nRelated but different: the decoration extension points for the Explorer tree proposed in #1694 (display data only, no menu actions).\n\n### Example\n\nManifest entry:\n\n```json\n{\n  \"slot\": \"explorer.view.context-menu.items\",\n  \"module\": \"ui/dist/index.js\"\n}\n```\n\nSuggested context passed to the item:\n\n```json\n{ \"connectionId\": \"...\", \"driver\": \"mysql\", \"schema\": \"sales\", \"objectName\": \"v_orders\", \"objectType\": \"view\" }\n```\n\nThe user right-clicks `v_orders` in the Explorer and picks \"View diagram\", which opens the plugin for that view.\n\n### Acceptance criteria\n\n- [ ] A plugin can register items on the right-click menu of views in the Explorer (and of tables, if included).\n- [ ] The item receives the connection, driver, schema/database, object name and object type.\n- [ ] Items appear only for the object types and drivers the plugin declares, below the built-in items.\n- [ ] Without such plugins installed, the Explorer menus behave exactly as today.\n\n### Where to start\n\n_No response_\n\n### Contributor notes\n\n- Follow the repo rules in [`.rules/`](https://github.com/TabularisDB/tabularis/tree/main/.rules) (Rust, TypeScript, React, design tokens, accessibility, testing).\n- Add any new UI strings to every locale under `packages/web-ui/src/i18n/locales/`.\n- Keep shared backend logic in `src-tauri/src/application/` and transport-specific code in the corresponding transport module; preserve the desktop-free build.\n- Run the relevant tests and repository checks, including `cargo check --no-default-features` from `src-tauri/` for backend changes.\n- Questions? Ask here or on [Discord](https://discord.com/invite/K2hmhfHRSt).\n",
+ "comments": [
+  {
+   "author": "debba",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thanks for the proposal, @robledochav! Opening View Diagram directly from the Explorer makes sense, especially for views that are slow to query. Would you be interested in opening a PR for the view context-menu slot?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/TabularisDB/tabularis/pull/1832",
+   "title": "feat(plugins): add Explorer context menu slots for views and tables",
+   "state": "open",
+   "author": "debba",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "noone-silent/tabularis",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:30Z"
+}

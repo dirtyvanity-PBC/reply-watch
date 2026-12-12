@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/PrefectHQ/prefect/issues/24332",
+ "repo": "PrefectHQ/prefect",
+ "number": 24332,
+ "title": "Update locked Python dependencies in uv.lock for known CVEs (sqlalchemy, dbt-adapters, msgpack, soupsieve)",
+ "state": "closed",
+ "author": "mmbkristofer",
+ "assoc": "NONE",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "devin-ai-integration[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the current behavior\n\nOn `main` (`ecfab591d7`), `uv.lock` (which is also exported into official Docker image constraints in `Dockerfile` via `uv export --frozen --no-dev --all-extras --no-emit-project --no-hashes -o dist/constraints.txt`) currently pins four packages with published security advisories that have patched releases available on PyPI:\n\n- **`sqlalchemy==2.0.45`** (direct dependency in `pyproject.toml`: `sqlalchemy[asyncio]>=2.0,<3.0.0`): affected by [GHSA-r8f3-r58r-x62g](https://github.com/advisories/GHSA-r8f3-r58r-x62g) (SQL injection via internal compiler placeholder tokens in identifiers/inline literals). Fixed in `2.0.59` and `2.1.10`.\n- **`dbt-adapters==1.24.5`** (transitive via `dbt-core` / `prefect[dbt]`): affected by [GHSA-m3xq-ccf5-9qf9](https://github.com/advisories/GHSA-m3xq-ccf5-9qf9) (SQL injection via unescaped quote characters in warehouse column identifiers). Fixed in `1.24.6` (latest `1.25.0`).\n- **`msgpack==1.2.3`** (transitive via `distributed`, `ray`, and `mashumaro[msgpack]`): affected by [GHSA-j8c6-9vc5-hj6x](https://github.com/advisories/GHSA-j8c6-9vc5-hj6x) (uncontrolled memory preallocation DoS in streaming `msgpack.Unpacker`). Fixed in `1.2.4`.\n- **`soupsieve==4.1.3`** for `python_full_version >= '3.11.5'` (transitive via `prefect-bitbucket` -> `atlassian-python-api` -> `beautifulsoup4`): affected by [GHSA-6c29-59v4-26r3](https://github.com/advisories/GHSA-6c29-59v4-26r3). Fixed in `4.1.4`. *(Per #24240, intentionally not requesting changes to the `soupsieve==2.10` marker for `python_full_version < '3.11.5'`.)*\n\n### Describe the proposed behavior\n\nRefresh `uv.lock` to resolve patched versions (`sqlalchemy>=2.0.59`, `dbt-adapters>=1.24.6`, `msgpack>=1.2.4`, `soupsieve>=4.1.4`) so official Docker image builds (`dist/constraints.txt`) and `uv sync --locked` environments receive the fixes.\n\nBefore submitting a PR, could maintainers confirm:\n1. Should this be a `uv.lock`-only refresh (`uv lock --upgrade-package ...`), or would you also like to raise the `sqlalchemy` floor in `pyproject.toml` (keeping in mind Prefect's SQLAlchemy 2.0 and 2.1 support, where `2.0.59` and `2.1.10` contain the fix)?\n2. Are you open to a community PR for this, or would you prefer to wait for the next scheduled Renovate/Dependabot run?\n\n### Additional context\n\nChecked #22799 (Renovate Dependency Dashboard) and open PRs — none of these four updates currently have an open issue or PR. Happy to open a focused PR and run the relevant test suites locally once scope is confirmed.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/PrefectHQ/prefect/pull/24351",
+   "title": "Update sqlalchemy, dbt-adapters, msgpack, and soupsieve in uv.lock",
+   "state": "closed",
+   "author": "devin-ai-integration[bot]",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:28Z"
+}
