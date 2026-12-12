@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/agda/agda/issues/9017",
+ "repo": "agda/agda",
+ "number": 9017,
+ "title": "Windows: internal error when trying to open non-existing drive-relative file like `/foo.agda`",
+ "state": "open",
+ "author": "andreasabel",
+ "assoc": "MEMBER",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type: bug",
+   "by": "andreasabel"
+  },
+  {
+   "name": "platform: windows",
+   "by": "andreasabel"
+  },
+  {
+   "name": "file system",
+   "by": "andreasabel"
+  },
+  {
+   "name": "upstream",
+   "by": "andreasabel"
+  }
+ ],
+ "assignees": [],
+ "body": "Experimenting with @oskeri I found that the following fallback code in `absolute` for non-existing files does not produce an absolute path, at least `isAbsolute` will return `False`. https://github.com/agda/agda/blob/4def165838285a81629f94fdc2349f97a4c6fbca/src/full/Agda/Utils/FileName.hs#L83-L85 Consequently we crash here: https://github.com/agda/agda/blob/4def165838285a81629f94fdc2349f97a4c6fbca/src/full/Agda/Utils/FileName.hs#L55-L60\nExample:\n```haskell\nf = \"/dir/foo.agda\"\ncwd = \"C:\\\\otherdir\"\nf' = cwd </> f = \"/dir/foo.agda\"  -- !!\nisRelative f' = True -- !!\n```\nI guess upstream is to be blamed here:\n- https://github.com/haskell/filepath/issues/49\n\nBasically Haskell thinks that `absolute </> relative` can be a relative path.\n\nReproducer, in PowerShell, is simply:\n```\nagda /dir/non-exist.agda\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:15Z"
+}

@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/n42-gateway/n42-gateway/issues/1509",
+ "repo": "n42-gateway/n42-gateway",
+ "number": 1509,
+ "title": "Non-atomic config publication can leave no or truncated haproxy.cfg on write failure",
+ "state": "open",
+ "author": "hsdfat",
+ "assoc": "NONE",
+ "created": "2026-07-30",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "jcmoraisjr"
+  },
+  {
+   "name": "lifecycle/backlog",
+   "by": "jcmoraisjr"
+  }
+ ],
+ "assignees": [],
+ "body": "**Description of the problem**\n\n[`template.writeToDisk`](https://github.com/jcmoraisjr/haproxy-ingress/blob/14ea46fba7972eabee71df556cbfe9812403973d/pkg/haproxy/template/template.go#L96-L131) publishes config files non-atomically, so a failed write leaves the live config missing or truncated instead of leaving the previous good one in place. Two paths:\n\n1. **`--max-old-config-files > 0`** — the live file is renamed away ([L111](https://github.com/jcmoraisjr/haproxy-ingress/blob/14ea46fba7972eabee71df556cbfe9812403973d/pkg/haproxy/template/template.go#L111)) *before* the new content is written ([L127](https://github.com/jcmoraisjr/haproxy-ingress/blob/14ea46fba7972eabee71df556cbfe9812403973d/pkg/haproxy/template/template.go#L127)). If that write fails (ENOSPC, EACCES, read-only remount), there is no file at `output` at all. The old content survives only under its timestamped name and is never restored.\n\n2. **`--max-old-config-files = 0`** (the default) — `os.WriteFile` opens with `O_TRUNC`, so the current config is truncated before the new content lands. A partial write leaves an invalid config.\n\nValidation doesn't help: `instance.check()` runs `haproxy -c -f` at [instance.go#L696](https://github.com/jcmoraisjr/haproxy-ingress/blob/14ea46fba7972eabee71df556cbfe9812403973d/pkg/haproxy/instance.go#L696), but its only caller ([L373](https://github.com/jcmoraisjr/haproxy-ingress/blob/14ea46fba7972eabee71df556cbfe9812403973d/pkg/haproxy/instance.go#L373)) runs after `writeConfig()` ([L356](https://github.com/jcmoraisjr/haproxy-ingress/blob/14ea46fba7972eabee71df556cbfe9812403973d/pkg/haproxy/instance.go#L356)), so the file is already live by then.\n\nWhile the file is missing or invalid, reloads fail and a pod restart cannot start haproxy at all.\n\n**Expected behavior**\n\nA failed write leaves the previously published config intact. Publication is atomic — either the old or the new content is visible, never nothing and never a partial file.\n\n**Steps to reproduce the problem**\n\nRequires the write to fail, so it isn't reachable from traffic or API input:\n\n1. Run with `--max-old-config-files=2` and let a config be published.\n2. Make the next write fail — fill the filesystem backing `HAProxyCfgDir`, or remount it read-only.\n3. Trigger an ingress change so the config is rewritten.\n4. `haproxy.cfg` is gone, only `haproxy.cfg.<timestamp>` remains, and reloads now fail.\n\nWith the default `--max-old-config-files=0`, step 4 leaves a truncated `haproxy.cfg` instead.\n\n**Scope**\n\nRobustness, not a security issue: it needs an I/O failure, and is not remotely triggerable. The controller retries on the next reconcile, so it recovers once the I/O condition clears.\n\n**Environment information**\n\nHAProxy Ingress version: `master @ 14ea46f` (v0.17.0-alpha.2), long-standing code path, so released versions are affected too.\n\n**Possible fix**\n\nWrite to a temporary file in the same directory, `Sync()`, then `os.Rename` over the target — rename is atomic, and the `Sync()` surfaces a delayed ENOSPC before publication rather than after. Rotation can keep its current naming and retention by hardlinking (`os.Link`) the previous file to the timestamped name instead of renaming the live file away, so the live path is never vacated.\n\nI'm happy to send a PR if you agree with the approach.\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-08-31",
+   "body": "This issue got stale and will be closed in 7 days."
+  },
+  {
+   "author": "jcmoraisjr",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "Hi, thanks for the report, sorry about taking so much time for a proper feedback. This is actually a known gap, that the urgency on other demands was making this one being involuntarily neglected.\n\n> I'm happy to send a PR if you agree with the approach. <...> Write to a temporary file in the same directory\n\nYea the approach makes sense to me, happy to review a patch in case you have the chance to prepare and send it."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:16Z"
+}

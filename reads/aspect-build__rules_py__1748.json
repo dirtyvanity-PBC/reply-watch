@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/aspect-build/rules_py/issues/1748",
+ "repo": "aspect-build/rules_py",
+ "number": 1748,
+ "title": "Windows sdist builds: clang-cl, short paths and venv .pth imports that we patch downstream",
+ "state": "open",
+ "author": "TrapsterDK",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-11",
+ "updated": "2026-12-11",
+ "labels": [],
+ "assignees": [
+  "xangcastle"
+ ],
+ "body": "We build rules_py main 319cf6e downstream on Windows and carry a patch for the pieces below. They are larger than a single fix, so I'm listing them before sending any as a PR. Tell me which you want and I'll split them out with tests.\n\n1. **clang-cl sdist builds.** When `CC` is `clang-cl.exe` and the build is not cross, `build_helper.py` teaches setuptools' MSVC compiler to find `cl.exe`, `link.exe` and `lib.exe` next to clang-cl (`lld-link.exe`, `llvm-lib.exe`) through a generated `sitecustomize.py`, and turns the toolchain flags into `CL` and `_LINK_`. About 90 lines.\n2. **Short worktree for cl.exe builds.** The sdist is unpacked under a short root derived from the output path and the `bin` dirs of the build env are shortened, so MSVC tools stay under `MAX_PATH`.\n3. **Long interpreter path.** When `len(sys.executable) >= 250` on Windows, `CreateProcess` rejects the venv interpreter, so the helper runs the base interpreter against the venv's `sys.path` through `PYTHONPATH`.\n4. **Windows venv `.pth` imports.** In `py_venv`, Windows skips the per-top-level symlinks (`declare_symlink` targets dangle there) and lists every wheel's `site-packages` in the `.pth` file instead.\n\nAlready sent as PRs: #1745 (non-UTF-8 build log), #1746 (`rust-lld` as the Cargo MSVC linker), #1747 (Windows execroot remap).\n\nAssisted by Claude.\n",
+ "comments": [
+  {
+   "author": "xangcastle",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "Thanks! I'm adding a Windows job we can run by hand. Once it's in, send 1 and 4 as separate PRs with tests that run there. For 2 and 3, can you try a short `--output_user_root` first and let me know?\n"
+  },
+  {
+   "author": "xangcastle",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "@acozzette https://github.com/aspect-build/rules_py/pull/1755\ncc: @TrapsterDK "
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:16Z"
+}
