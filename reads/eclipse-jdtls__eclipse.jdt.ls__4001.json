@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/eclipse-jdtls/eclipse.jdt.ls/issues/4001",
+ "repo": "eclipse-jdtls/eclipse.jdt.ls",
+ "number": 4001,
+ "title": "Validation/completion of formatting settings XML file",
+ "state": "open",
+ "author": "datho7561",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "datho7561"
+  }
+ ],
+ "assignees": [],
+ "body": "It's a real shame that we can't use vscode-xml/lemminx to validate the document structure and provide completion for the formatting XML.\n\nIt should be possible to do this. Implementing validation/completion would require generating a XML schema for the structure of the file on the fly. We'd probably need to use reflection on `DefaultCodeFormatterConstants` in order to figure out the contents of the schema.\n\nSome of the constraints might be hard to translate to the schema languages that lemminx supports (eg. The constraint: if the \"id\" is \"org.eclipse.jdt.core.formatter.comment.line_length\" then \"value\" can only be a positive integer. I think this is easy to specify in XSD 1.1 and Schematron, but harder in XSD 1.0 and RelaxNG, which are the ones lemminx supports currently).\n\n_Originally posted by @datho7561 in https://github.com/eclipse-jdtls/eclipse.jdt.ls/pull/3989#discussion_r4755833116_\n            ",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "skagedal/jdtls-skagedal",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:05Z"
+}

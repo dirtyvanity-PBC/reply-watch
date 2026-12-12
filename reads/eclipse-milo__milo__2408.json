@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/eclipse-milo/milo/issues/2408",
+ "repo": "eclipse-milo/milo",
+ "number": 2408,
+ "title": "WiresharkKeyLogWriter blocks the event loop and creates its key file readable by other users",
+ "state": "closed",
+ "author": "kevinherron",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kevinherron"
+  }
+ ],
+ "assignees": [],
+ "body": "`WiresharkKeyLogWriter` does blocking file I/O on the Netty event-loop thread, and it creates its key file with whatever mode the process umask gives. Both are already described in the docs as caveats for custom listeners, but the built-in writer is the one most applications will use, so it would be better if it handled them itself.\n\n### What Milo does\n\nOn `main` (f54f025):\n\n- The client calls the listener synchronously from `installSecurityToken`, on the channel's event-loop thread ([UascClientMessageHandler.java:687-691](https://github.com/eclipse-milo/milo/blob/f54f025da4aa085d63f5925097191e222885989a/opc-ua-stack/transport/src/main/java/org/eclipse/milo/opcua/stack/transport/client/uasc/UascClientMessageHandler.java#L687-L691)). The server does the same ([UascServerAsymmetricHandler.java:769-772](https://github.com/eclipse-milo/milo/blob/f54f025da4aa085d63f5925097191e222885989a/opc-ua-stack/transport/src/main/java/org/eclipse/milo/opcua/stack/transport/server/uasc/UascServerAsymmetricHandler.java#L769-L772)).\n- By default that thread comes from `Stack.sharedEventLoop()`, which every client in the JVM shares ([Stack.java:68-86](https://github.com/eclipse-milo/milo/blob/f54f025da4aa085d63f5925097191e222885989a/opc-ua-stack/stack-core/src/main/java/org/eclipse/milo/opcua/stack/core/Stack.java#L68-L86), [OpcTcpClientTransportConfigBuilder.java:119-121](https://github.com/eclipse-milo/milo/blob/f54f025da4aa085d63f5925097191e222885989a/opc-ua-stack/transport/src/main/java/org/eclipse/milo/opcua/stack/transport/client/tcp/OpcTcpClientTransportConfigBuilder.java#L119-L121)).\n- `WiresharkKeyLogWriter.onSecurityKeysCreated` writes six lines and flushes, holding the writer's lock, on that thread ([WiresharkKeyLogWriter.java:62-92](https://github.com/eclipse-milo/milo/blob/f54f025da4aa085d63f5925097191e222885989a/opc-ua-stack/stack-core/src/main/java/org/eclipse/milo/opcua/stack/core/channel/WiresharkKeyLogWriter.java#L62-L92)).\n- The constructor opens the file with `CREATE` and `APPEND` and sets no permissions ([WiresharkKeyLogWriter.java:53-59](https://github.com/eclipse-milo/milo/blob/f54f025da4aa085d63f5925097191e222885989a/opc-ua-stack/stack-core/src/main/java/org/eclipse/milo/opcua/stack/core/channel/WiresharkKeyLogWriter.java#L53-L59)).\n\nThe [Diagnostics and Wireshark](https://github.com/eclipse-milo/milo/wiki/Diagnostics-and-Wireshark) wiki page already says \"The writer does not set file permissions\" and asks applications to pre-create an owner-only file or directory. It also says listeners run synchronously and that \"a slow listener delays the handshake and other channels on the same Netty event-loop thread\". `docs/features/wireshark-key-log.md` says \"Applications own any off-thread queue\".\n\n### Reproduction\n\nAn integration test against `TestServer` with a Basic256Sha256 / SignAndEncrypt client, run under `umask 022`:\n\n1. Connect a client with a `WiresharkKeyLogWriter` subclass that records `Thread.currentThread().getName()` and then calls `super`. After connect, read the file's POSIX permissions.\n2. Put two clients on the same one-thread `EventLoopGroup` (`setEventLoop`) so they share a thread deterministically. Read in a loop on the first while the second connects with a writer that sleeps 1,500 ms before `super`, standing in for a slow or network disk.\n\nOutput:\n\n```\nwriter threads: [milo-netty-event-loop-7]\nkey file mode: rw-r--r--\nslowest Read, no key log: 4 ms\nslowest Read, 1500 ms write on other channel: 1505 ms\n```\n\nThe file holds lines of this form (placeholders):\n\n```\nclient_iv_<channelId>_<tokenId>: <hex>\nclient_key_<channelId>_<tokenId>: <hex>\nclient_siglen_<channelId>_<tokenId>: <n>\nserver_iv_... server_key_... server_siglen_...\n```\n\n### Impact\n\n- A slow, full, or network-mounted disk stalls every channel whose connection is pinned to the same event-loop thread, not only the channel whose keys are being written. With the default shared group, that can be unrelated clients in the same JVM.\n- Under the usual umask the key file is world-readable. Anyone on the host who can read it and obtain a capture can decrypt the channel. For the AEAD policies (`ECC_*_AesGcm`, `ECC_*_ChaChaPoly`), which derive no separate signing key, the same key also lets them forge messages.\n\n### Likely fix\n\nMake `WiresharkKeyLogWriter` hand entries to a bounded queue drained by its own thread, dropping entries and logging once when the queue is full rather than blocking, and on POSIX create the file owner-only (`rw-------`) atomically via `PosixFilePermissions.asFileAttribute`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/eclipse-milo/milo/pull/2413",
+   "title": "Write the key log off the event loop and create it owner-only",
+   "state": "closed",
+   "author": "kevinherron",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:06Z"
+}

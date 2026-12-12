@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/e2e-inc/e2e/issues/2859",
+ "repo": "e2e-inc/e2e",
+ "number": 2859,
+ "title": "feat(agent): support deterministic replay of agent.assert()",
+ "state": "open",
+ "author": "eliasmorio",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "eliasmorio"
+  },
+  {
+   "name": "agent",
+   "by": "e2e-oss-bot"
+  },
+  {
+   "name": "cache",
+   "by": "e2e-oss-bot"
+  },
+  {
+   "name": "needs:maintainer-decision",
+   "by": "e2e-oss-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem\n\nCurrently, `agent.act()` can be replayed without model calls, but `agent.assert()` requires live AI execution on every run.\n\nThis means developers who want fully deterministic, zero-token regression suites must manually write locator-based assertions instead of describing the expected outcome in natural language. \n\nRelated to #938.\n\n### Proposed API\n\nIntroduce an opt-in `cache` option for `agent.assert()`:\n\n```ts\n\nawait agent.assert(\n  \"The publication displays Hello World and has a Draft status\",\n  { cache: true }\n);\n\n```\nOn the initial run:\n1. The agent evaluates the assertion as it does today.\n2. If successful, the agent generates deterministic locator-based assertions based on the observed page state and the original assertion.\n3. The generated assertions are executed for validation and stored in the replay cache.\n\nThe generated assertions could be equivalent to:\n\n```ts\nawait expect(screen.getByText(\"Hello World\")).toBeVisible();\nawait expect(screen.getByTestId(\"status\")).toHaveText(\"Draft\");\n```\n\n#### Some rules\n\nOn subsequent runs, the cached assertions are executed without model calls. \n\nThe assertion logic is cached, not its result. \n\nIf a cached assertion fails, the existing handoff mechanism could be reused to let the agent re-evaluate the original assertion against the current application state and regenerate the recording if appropriate.\n\nThis feature should integrate with the existing replay cache, dynamic parameters, and strict-cache mode, consistently with `agent.act()`. In strict-cache mode, no AI fallback should occur.\n\n\n### Upsides\n\n- Write both actions and assertions in natural language.\n- Run complete regression suites without model calls. \n- Reduce execution time and token consumption.\n- Avoid manually maintaining assertions locators.\n\n### Downsides\n\n- Higher initial token consumption and execution time, as the agent must evaluate the assertion and generate deterministic locators and matchers.\n- Additional complexity in the replay cache and handoff mechanism.\n- Not all assertions can be faithfully translated into deterministic checks, particularly semantic or visual assertions. Unsupported assertions should fail recording rather than silently produce weaker checks.\n\n### Alternatives\n\nUse expect() assertions written by hand but that do not evolve on every run, as we use today.\n\n### Which surface\n\nengine contract (`e2e/engine`)\n\n### Compatibility\n\n- [ ] This changes or removes something that exists today (see the stability policy in CONTRIBUTING.md).",
+ "comments": [
+  {
+   "author": "Varshith-Kali",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I would like to take this one. Plan: mirror the act-side replay cache for assert, behind an opt-in `cache` option. On the first run, evaluate the assertion as today; if it passes, generate deterministic locator assertions from the observed page state and the original assertion, execute them for validation, and store them in the replay cache. Later runs execute the cached assertions without model calls, reusing the existing handoff when a cached assertion fails so the agent can re-evaluate and regenerate. Strict-cache mode would allow no AI fallback.\n\nBefore I build, is this the direction you want, and are there constraints on the cache option shape or the generation step I should follow?"
+  },
+  {
+   "author": "e2e-oss-bot",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "> Automated triage by e2e-oss-bot (AI pass), not yet read by a maintainer.\n\nOverlaps with #963 (closed), where @okwasniewski previously answered the same design (recording locator expressions and `expect()` matchers to replay `agent.assert` without model calls) and explained why judgments stay live by design—replaying them makes the replay verify itself, while `expect(locator)` already covers deterministic zero-token checks. Also related: #938 (closed, `--strict-cache`) and #2548 (open, replaying committed `act` recordings without a model when there are no judgments).\n\nLabeled `agent`, `cache`, and `needs:maintainer-decision` for Oskar to confirm whether that position still holds. @Varshith-Kali, please hold off on a PR until a maintainer decides."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:05Z"
+}

@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/dyad-sh/dyad/issues/5135",
+ "repo": "dyad-sh/dyad",
+ "number": 5135,
+ "title": "Add MiniMax-M4 to the built-in MiniMax model list",
+ "state": "open",
+ "author": "jellyjelly814",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "dyad-assistant[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "The built-in MiniMax provider lists MiniMax M2.7, MiniMax M2.7 High Speed, MiniMax M2.5, and MiniMax M2.5 High Speed, but not MiniMax-M4.\n\nI'd like to add MiniMax-M4 to that list, right after MiniMax M2.7, so the default MiniMax model stays MiniMax M2.7. The change is one file, `src/ipc/shared/language_model_constants.ts` (+9).\n\nI tested this in the desktop app with the built-in MiniMax provider. MiniMax M4 shows up second in the picker, and a chat with it replied \"M4 OK\".\n\nWould a PR for this be welcome?",
+ "comments": [
+  {
+   "author": "dyad-assistant[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Hi @jellyjelly814, thanks for the suggestion. We've logged it as a feature request.\n\n**In the meantime:** Until MiniMax-M4 is in the built-in list, you can add it yourself as a custom model under the MiniMax provider, see https://www.dyad.sh/docs/guides/ai-models/custom-models.\n\n<details>\n<summary>Notes for the Dyad team</summary>\n\n- Not an in-app report; no version/platform given. Reporter asks whether a PR adding `MiniMax-M4` to the built-in MiniMax provider would be welcome.\n- Area: `src/ipc/shared/language_model_constants.ts` — MiniMax provider models at ~L551-580 (M2.7, M2.7 High Speed, M2.5, M2.5 High Speed); M2.7/M2.5 also appear ~L318/L328. Proposed: insert M4 after M2.7, keeping M2.7 as default (+9 lines).\n- Reporter says they tested it with the built-in MiniMax provider and got a reply. Not independently verified that `MiniMax-M4` is a valid model id on MiniMax's API.\n- Maintainer decision needed: accept the PR or point to custom models. Playbook: model-missing-or-new-provider.\n- Confidence: high that this is a feature request.\n- Assessment: feature_request · Playbook: model-missing-or-new-provider\n- Possibly related: #4322 (request to add a named model provider (OrcaRouter))\n</details>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:04Z"
+}

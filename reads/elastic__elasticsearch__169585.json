@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/elastic/elasticsearch/issues/169585",
+ "repo": "elastic/elasticsearch",
+ "number": 169585,
+ "title": "ES|QL: PruneColumns doesn't prune inside the branches of a FROM subquery",
+ "state": "open",
+ "author": "astefan",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": ">enhancement",
+   "by": "astefan"
+  },
+  {
+   "name": "Team:Analytics",
+   "by": "elasticsearchmachine"
+  },
+  {
+   "name": ":Analytics/ES|QL",
+   "by": "astefan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nQueries of the form `FROM idx, (<subquery>)` could be planned better: unused columns and nodes inside each subquery branch could be pruned, as `FORK` branches already are. Today the branches keep their full analyzed schema plus any `EVAL` or aggregate whose output nothing reads.\n\nThe culprit seems to be `PruneColumns`. For a union that isn't just plain index relations (`PushDownUtils.isLeafUnionAll` returns false), `pruneColumnsInMergePlan` returns it unchanged, and the `MergePlan` case sets `skipBranch`, so the traversal never goes into the branches.\n\nThis has been the case since subqueries in `FROM` were added (#135744). The comment in `pruneColumnsInMergePlan` says each branch \"is pruned by the transformDown traversal when it reaches the branch\", which isn't what happens. The TODO above that method points at a `ResolveUnmapped#patchMergePlan` comment that was removed in #164648.\n\nThe data-node optimizer recovers part of this for index branches, because it reruns `PruneColumns` on the part of each branch that runs there. Even so, columns nothing reads above the union are still loaded (see `testJoinInUnionAllBranchKeepsBranchColumns`). EQL branches run on the coordinator and get no second pass, so the EQL request fetches every mapped field.\n\n  Example (EQL):\n\n```\n  FROM eql_test, (EQL eql_test \"process where true\" | STATS c = COUNT(*))\n```\n\n  Optimized plan (trimmed):\n\n```\n  Limit[1000]\n  \\_BranchPlan[[null=INDEX, unnamed_view_1=SUBQUERY]]\n    |_Project[[@timestamp, category, ingested, name, pid, c]]\n    | \\_Eval[[null AS c]]\n    |   \\_EsRelation[eql_test][@timestamp, category, ingested, name, pid]\n    \\_Project[[@timestamp, category, ingested, name, pid, c]]\n      \\_Eval[[null AS @timestamp, null AS category, null AS ingested, null AS name, null AS pid]]\n        \\_Aggregate[[],[COUNT(*) AS c]]\n          \\_EqlRelation[eql_test, process where true, EVENT, [@timestamp, category, ingested, name, pid]]\n```\n\nThe `EqlRelation` keeps all five columns, so the EQL search asks for all of them, although COUNT(*) reads none. The same subquery on its own, `FROM (EQL eql_test \"process where true\" | STATS c = COUNT(*))`, is unwrapped and pruned to `EqlRelation[..., [<no-fields>]]`. So are `EQL … | STATS c = COUNT(*)` and each branch of `EQL … | FORK (…) (…)`. With `| KEEP pid` instead of `STATS` in the subquery, the relation still keeps all five columns.\n\nA possible first step: in the union case, prune each branch as if it were a whole query, keeping the branch's own output, so the branches still line up. That covers both shapes above. Dropping columns that nothing reads above the union would need merge-level pruning that keeps the branches aligned by position.",
+ "comments": [
+  {
+   "author": "elasticsearchmachine",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Pinging @elastic/es-analytical-engine (Team:Analytics)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/elastic/elasticsearch/pull/169547",
+   "title": "ES|QL: EQL command to stop fetching the _source unless needed and PruneColumns to consider EqlRelation",
+   "state": "closed",
+   "author": "astefan",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:06Z"
+}

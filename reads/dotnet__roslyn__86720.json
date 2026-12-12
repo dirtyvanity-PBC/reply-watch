@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/dotnet/roslyn/issues/86720",
+ "repo": "dotnet/roslyn",
+ "number": 86720,
+ "title": "Unnecessary unsafe reported on local functions",
+ "state": "open",
+ "author": "333fred",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "Area-IDE",
+   "by": "333fred"
+  },
+  {
+   "name": "Feature - Unsafe Evolution",
+   "by": "333fred"
+  }
+ ],
+ "assignees": [],
+ "body": "https://lab.razor.fyi/#49rAyMUVUJSfXpSYq5dcLLSQUdmqoCi_ILWopFLBNzU3v6gyODEttaQyqDQntTgstag4Mz_P1oiLqzSvODEtlauaS0FBQSEzr0QhU8FWwcAazPXJT07M0VDL1LTmqoWpVCjLz0yBymTmlWgpFJQUaUK1B1cWl6Tm6jnn5xXn56TqhRdllqT6ZOalaqgoVUN0a2iBlNcqgUz0YkstKsovKo7i5LjT1rHtRIYASwJjBSMA\n\nEven with https://github.com/dotnet/roslyn/pull/85842, local functions will still report `unsafe` as being unnecessary; doc comments aren't permitted here, so no `<safety>` section can be added to silence the info.\n\n```cs\n#:property MemorySafetyRulesVersion=2\n\nunsafe\n{\n    int i = 0;\n    Local(&i);\n}\n\nunsafe void Local(int* ptr)\n{\n    System.Console.WriteLine($\"{unsafe(*ptr)}\");\n}\n```",
+ "comments": [
+  {
+   "author": "CyrusNajmabadi",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "If safety docs are how you doc/discharge, we may need to allow docs here.  (Not dismissing the need to fix analyzer)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:04Z"
+}

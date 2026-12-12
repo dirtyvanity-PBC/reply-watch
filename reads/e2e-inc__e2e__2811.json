@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/e2e-inc/e2e/issues/2811",
+ "repo": "e2e-inc/e2e",
+ "number": 2811,
+ "title": "mobile: no port for Maestro rightOf/leftOf/above/below; per-row buttons in native lists need a hand-found container",
+ "state": "open",
+ "author": "kacperkapusciak",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kacperkapusciak"
+  },
+  {
+   "name": "mobile",
+   "by": "kacperkapusciak"
+  },
+  {
+   "name": "needs:maintainer-decision",
+   "by": "e2e-oss-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "## Gap\n\nMaestro flows often find a control by where it sits relative to a label: `rightOf`, `leftOf`, `above`, `below`. e2e has nothing like that, and the [Maestro guide](https://e2e.com/docs/migrate/maestro#not-planned) lists it as *Not planned*, recommending \"`getByLabel`, a test id, `filter({ has })` on a shared container, or an `agent.act` goal\".\n\nThe most common case is a per-row action button in a native Android list (close, delete, overflow) whose id is the same on every row. In practice the suggested `filter({ has })` workaround means the test author has to:\n\n1. read the tree to learn which ancestor is the row (often an unnamed `group` with no test id), and\n2. scope with a generic `getByRole('group')`, which also matches every other group on the screen that contains the label.\n\nThat's harder to write and easier to break than the Maestro line it replaces, and porting many flows hits it over and over.\n\n## Repro\n\nDuckDuckGo Android (`com.duckduckgo.mobile.android`, Play release), tab switcher with two tabs open. Maestro (`.maestro/tabs/open_multiple_tabs.yaml`):\n\n```yaml\n- tapOn:\n    id: \"com.duckduckgo.mobile.android:id/close\"\n    rightOf: \"Ad Click Flow\"\n```\n\nThe tab card in the e2e tree:\n\n```text\n#n27255 list testid=\"com.duckduckgo.mobile.android:id/tabsRecycler\"\n #n27260 group\n  #n27261 group testid=\"…:id/cardContentsContainer\"\n  #n27262 image \"Favicon\" testid=\"…:id/favicon\"\n  #n27263 text \"Ad Click Flow\" testid=\"…:id/title\"\n  #n27264 image \"Close\" testid=\"…:id/close\"\n  #n27265 image testid=\"…:id/tabPreview\"\n #n27266 group\n  … the same shape for \"Privacy Test Pages - Home\"\n```\n\nWhat works today:\n\n```ts\nawait screen\n  .getByTestId('tabsRecycler')\n  .getByRole('group')\n  .filter({ has: screen.getByText('Ad Click Flow') })\n  .getByTestId('close')\n  .tap();\n```\n\nWhat a port would naturally write:\n\n```ts\n// screen.getByTestId('close').rightOf(screen.getByText('Ad Click Flow')).tap();\nawait screen.getByTestId('close').tap();\n// → LOCATOR_AMBIGUOUS: matched 2 nodes (one close button per tab)\n```\n\n## Ask\n\nEither of these would remove most of the friction:\n\n1. **Relative-position filters on a locator**, e.g. `locator.filter({ rightOf: other })` / `leftOf` / `above` / `below`, resolved from the bounds e2e already reads (Android reports physical-pixel bounds; `boundingBox()` exists). They'd keep strictness: still exactly one match, or `LOCATOR_AMBIGUOUS`.\n2. **A \"row of\" helper** if positional filters stay out of scope: something like `screen.getByText('Ad Click Flow').closest({ has: screen.getByTestId('close') })` (or `locator.ancestor(...)`) that climbs to the nearest ancestor containing both nodes. That's the `filter({ has })` workaround without the author guessing the container's role.\n\nEven without an API change, the Maestro guide's *Not planned* row could show the list-row pattern above, since it's the case `rightOf` usually covers.\n\nEnvironment: macOS, Android emulator API 36, e2e 0.26.1, @e2e-dev/mobile 0.13.1. Found porting DuckDuckGo Android's Maestro suite to e2e.\n",
+ "comments": [
+  {
+   "author": "e2e-oss-bot",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-08",
+   "body": "> Automated triage by e2e-oss-bot (AI pass), not yet read by a maintainer.\n\nNo duplicate found. No open issue or PR covers relative-position filters or an ancestor (\"row of\") helper. The Maestro guide lists `rightOf`/`leftOf`/`above`/`below` as *Not planned*, so this needs a direction call: positional filters, a `closest`/ancestor helper, or only a docs example of the list-row pattern. I've flagged it for Oskar's decision (`needs:maintainer-decision`). This triage has no Android device with the DuckDuckGo build, so I did not run it.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:05Z"
+}
