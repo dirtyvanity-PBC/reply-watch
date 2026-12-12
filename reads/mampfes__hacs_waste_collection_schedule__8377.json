@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8377",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8377,
+ "title": "Fix West Oxfordshire, Cotswold and Forest of Dean on 3.0: start the Aura flow with the UPRN",
+ "state": "closed",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [],
+ "assignees": [],
+ "body": "## Summary\n\nFixes #8280.\nRefs #8281 (TLS chain error only, see below).\n\nPort of #8367 to `release/3.0.0` as requested.\n\nOn 3.0 the three Publica councils (`westoxon_gov_uk`, `cotswold_gov_uk`, `forest_of_dean_gov_uk`) share `service/AuraWasteEnquiry.py`, so the fix is one change there instead of three source files.\n\nThe `WebFormAlloyWasteCollectionEnquiry` flow changed. After the address step (`navigateFlow` NEXT) it now returns a `c:FlowURLRedirect` to `/s/webform?...&token=...` with only a `FINISH` action. The next `CONTINUE_AFTER_COMMIT` is rejected, and the last one fails with \"Interview state is not supplied\", so every fetch ends in `ResponseShapeError` (\"enquiry flow's final screen carries no schedule table\").\n\nThe flow still accepts the UPRN as its `vUPRN` input. Started that way, it goes `AlloyGetCollectionDates` -> `FlowShowTableRowsAsJson` -> `DisplayCollectionDates` and returns the same table as before. `AuraWasteEnquiryRetriever` now:\n- looks the address up first (unchanged lookup and \"address not found\" suggestions),\n- reads `UPRNString__c` along with `Name` in the existing `getRecordWithFields` call,\n- starts the flow with `vClientCode` and `vUPRN` (this replaces the first `startFlow` and the `NEXT` step),\n- raises a `SourceArgumentException` naming the address if the property has no UPRN,\n- keeps the two `CONTINUE_AFTER_COMMIT` steps and `AuraWasteTableParser` as they were.\n\nThe five cassettes of the three sources are re-recorded for the new request sequence.\n\n#8281 also reports a TLS chain error on 3.0: `community.westoxon.gov.uk` and `community.cotswold.gov.uk` send their leaf without the GlobalSign RSA OV SSL CA 2018 intermediate. This PR does not change TLS handling, so it doesn't close #8281. `FccEnvironment` already handles the same kind of host with `tls.send(..., tls.AIA)`. I can do the same for `AuraWasteEnquiry` in a separate PR if you want.\n\n## Testing\n\nLive, every `TEST_CASE` through `fetch()`:\n\n| Source | `release/3.0.0` (afda5b6) | this branch |\n|---|---|---|\n| `westoxon_gov_uk` | 2/2 fail: \"Interview state is not supplied\" | `75 manor road woodstock, ox20 1xr`: 4 entries. `test`: 5 entries |\n| `cotswold_gov_uk` | 1/1 fails, same error | `Parsons Piece, 1 Glebe Lane, Kemble, Cirencester`: 6 entries |\n| `forest_of_dean_gov_uk` | 2/2 fail, same error | `Southfield Road, Coleford`: 5 entries. `Wynols Close, Broadwell`: 4 entries |\n\n- The counts match the master fix (#8367).\n- A misspelled Forest of Dean address still raises `SourceArgumentNotFoundWithSuggestions`.\n- The no-UPRN error was checked with stubbed responses: it is raised after `getRecordWithFields`, and `startFlow` is never called.\n- `pytest -m \"not live\" --ignore=tests/test_offline_fixtures.py`: 25833 passed, 4 skipped. `pytest tests/test_offline_fixtures.py`: 3555 passed.\n- `ruff check` and `ruff format` on the changed file: clean.\n\nAI-assisted: written with an AI coding assistant; I reviewed and tested the change.\n\n## Type of change\n\n- [ ] New source\n- [x] Bug fix / source fix\n- [ ] Migration of an existing source to the 3.0.0 pipeline\n- [ ] Documentation update\n- [ ] Other\n\n## Checklist\n\n- [x] `python -m pytest tests/test_source_components.py -q` passes (109 passed)\n- [x] New sources use the `BaseSource` pipeline N/A, fix to an existing pipeline service\n- [x] `ruff check --fix` and `ruff format` run on changed source files\n- [x] No fully generated files in the diff\n- [ ] `doc/source/<name>.md` created for new legacy sources N/A\n- [x] TEST_CASES use real, publicly accessible addresses (not my own) (unchanged)\n\n## New or migrated pipeline sources\n\n- [x] **Cassette recorded.** All five cases re-recorded with `tests/record_fixtures.py`.\n- [x] **Composes shared components.** The change is in `service/AuraWasteEnquiry.py`. The source modules are unchanged.\n- [x] **Anything the platform was missing was added to the shared component.**\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01UKYu1b47tzoWFgYtL6EF8N\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8367",
+   "title": "Fix West Oxfordshire, Cotswold and Forest of Dean: start the Aura flow with the UPRN",
+   "state": "closed",
+   "author": "dirtyvanity",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:23Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/issues/8404",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8404,
+ "title": "[Source Defect]: Error when loading waste schedule for Cotswold UK",
+ "state": "open",
+ "author": "lxalln",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "source defect",
+   "by": "lxalln"
+  }
+ ],
+ "assignees": [],
+ "body": "### Source Name\n\ncotswold_gov_uk\n\n### What's happening?\n\nArgument is invalid: \"We could not find values for the argument 'address' with the value '10 HAVEN HILL, CIRENCESTER, GL7 1BN', We could not find any suggestions. Please also check other arguments.\"\n\n### Error Logs\n\n```Shell\nThis log entry is from a custom integration.\n\nLogger: custom_components.waste_collection_schedule.waste_collection_schedule.source_shell\nSource: custom_components/waste_collection_schedule/waste_collection_schedule/source_shell.py:189\nIntegration: Waste Collection Schedule (documentation)\nFirst occurred: 15:46:44 (1 occurrence)\nLast logged: 15:46:44\n\nfetch failed for source Cotswold District Council: Traceback (most recent call last): File \"/config/custom_components/waste_collection_schedule/waste_collection_schedule/source_shell.py\", line 187, in fetch entries: Iterable[Collection] = self._source.fetch() ~~~~~~~~~~~~~~~~~~^^ File \"/config/custom_components/waste_collection_schedule/waste_collection_schedule/source/cotswold_gov_uk.py\", line 311, in fetch table_value = r.json()[\"actions\"][0][\"returnValue\"][\"response\"][\"fields\"][1][ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^ TypeError: 'NoneType' object is not subscriptable\n```\n\n### Source Configuration\n\n```YAML\nUI. Just address.\nExample address is broken too: 10 HAVEN HILL, CIRENCESTER, GL7 1BN\n```\n\n### Integration Version\n\n2.36.0\n\n### Home Assistant Version\n\n2026.12.1\n\n### Checklist\n\n- [x] I have tested with the latest version (master branch) via HACS → 3-dot menu → Redownload → select `master`\n- [x] The service provider's website is still working\n- [x] I have tested with the example parameters from the documentation\n- [x] I have searched past issues (open and closed) for this problem",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:23Z"
+}

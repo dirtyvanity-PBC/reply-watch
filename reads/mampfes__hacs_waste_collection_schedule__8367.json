@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8367",
+ "repo": "mampfes/hacs_waste_collection_schedule",
+ "number": 8367,
+ "title": "Fix West Oxfordshire, Cotswold and Forest of Dean: start the Aura flow with the UPRN",
+ "state": "closed",
+ "author": "dirtyvanity",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [],
+ "assignees": [],
+ "body": "<!-- claude-projects-attribution: {\"github_login\":\"dirtyvanity\"} -->\n_Requested by **John** · [project thread](https://claude.ai/code/project/chan_01PtGvCBfAFqD77c7jzXjXhv?thread=cmsg_01PtGvCBfAFqD77c7jzXjXhv5nu8ZGSp6m66GX98jARv1e)_\n\n## Summary\n\nFixes #8280.\nRefs #8281 (stable-release error only).\n\nThe three Publica councils (`westoxon_gov_uk`, `cotswold_gov_uk`, `forest_of_dean_gov_uk`) share one Salesforce flow, `WebFormAlloyWasteCollectionEnquiry`, and differ only in the client code (`WOD`, `CDC`, `FOD`). The flow changed. After the address step it no longer goes on to the collection days. It now returns a `c:FlowURLRedirect` to `/s/webform?...&token=...` with only a `FINISH` action. The sources' next `CONTINUE_AFTER_COMMIT` is rejected (\"action not available for interview: CONTINUE_AFTER_COMMIT\"), the state after it is null, and `fetch` fails with `'NoneType' object is not subscriptable`.\n\nThe flow still accepts the UPRN as its `vUPRN` input variable. Started that way, it goes `AlloyGetCollectionDates` -> `FlowShowTableRowsAsJson` -> `DisplayCollectionDates` and returns the same `FlowShowTableFromJson1` table as before. Each source now:\n- reads `UPRNString__c` along with `Name` in the existing `getRecordWithFields` call,\n- starts the flow with `vClientCode` and `vUPRN` once the address is matched (this replaces the first `startFlow` and the `NEXT` step),\n- raises a `SourceArgumentException` naming the address if the property record has no UPRN, instead of starting the flow with `vUPRN` null,\n- keeps the two `CONTINUE_AFTER_COMMIT` steps and the table parsing as they were.\n\nThe address lookup and the \"address not found\" suggestions are unchanged. The change is the same in all three files apart from the client code.\n\n#8281 also reports a TLS chain error from the 3.0.0 beta. This PR does not touch that, so it doesn't close #8281. `release/3.0.0`'s `service/AuraWasteEnquiry.py` still does the `NEXT` + `CONTINUE_AFTER_COMMIT` sequence, so it is likely broken the same way once the TLS error is past. I haven't run the release branch. I can look at it separately if you want.\n\n## Testing\n\nLive, `test_sources.py -s <source> -l`:\n\n| Source | master (b42b294) | this branch |\n|---|---|---|\n| `westoxon_gov_uk` | 2/2 cases fail: `'NoneType' object is not subscriptable` | `75 manor road woodstock, ox20 1xr`: 4 entries. `test`: 5 entries |\n| `cotswold_gov_uk` | 1/1 case fails, same error | `Parsons Piece, 1 Glebe Lane, Kemble, Cirencester`: 6 entries |\n| `forest_of_dean_gov_uk` | 2/2 cases fail, same error | `Southfield Road, Coleford`: 5 entries. `Wynols Close, Broadwell`: 4 entries |\n\n- A misspelled address still raises `SourceArgumentNotFoundWithSuggestions` (checked live on Forest of Dean).\n- The no-UPRN error was checked with a stubbed response (no live address without a UPRN found). All three sources raise it after `getRecordWithFields` and never call `startFlow`.\n- `python -m pytest tests/test_source_components.py -q`: 48 passed.\n- `ruff check` and `ruff format --check` on the three files: clean.\n\nAI-assisted: written with an AI coding assistant; I reviewed and tested the change.\n\n## Type of change\n\n- [ ] New source\n- [x] Bug fix / source fix\n- [ ] Documentation update\n- [ ] Other\n\n## Checklist\n\n- [x] `python -m pytest tests/test_source_components.py -q` passes (48 passed)\n- [x] New sources use the `BaseSource` pipeline (new legacy-style sources are not accepted; fixes to existing legacy sources are fine) N/A, legacy source fix\n- [x] `ruff check --fix` and `ruff format` run on changed source files\n- [x] No generated files in diff (README.md, info.md, sources.json, translations/*.json — CI regenerates these post-merge)\n- [ ] `doc/source/<name>.md` created for new sources N/A\n- [x] TEST_CASES use real, publicly accessible addresses (not my own) (unchanged)\n",
+ "comments": [
+  {
+   "author": "bbr111",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "Thanks for the contribution and for checking `release/3.0.0`! We will be ending support for `master` (2.x) soon and are focusing all new work on `release/3.0.0`. Could you help us by porting this fix to `release/3.0.0` (or checking whether `release/3.0.0` needs the same change)? That would be a big help!\n"
+  },
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Checked release/3.0.0: the shared AuraWasteEnquiry service has the same break (all five test cases fail with \"Interview state is not supplied\"), so I ported the fix there in #8377, with re-recorded cassettes. Closing this one."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/dirtyvanity-PBC/reply-watch/pull/1",
+   "title": "Reply inbox (do not merge)",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/mampfes/hacs_waste_collection_schedule/pull/8377",
+   "title": "Fix West Oxfordshire, Cotswold and Forest of Dean on 3.0: start the Aura flow with the UPRN",
+   "state": "closed",
+   "author": "dirtyvanity",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:23Z"
+}
