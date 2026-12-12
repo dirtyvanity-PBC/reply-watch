@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/xybrid-ai/xybrid/issues/817",
+ "repo": "xybrid-ai/xybrid",
+ "number": 817,
+ "title": "bindings: Swift and Kotlin `streamTokens` take no conversation context",
+ "state": "open",
+ "author": "theGlenn",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "theGlenn"
+  },
+  {
+   "name": "area: bindings",
+   "by": "theGlenn"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nOn Swift and Kotlin, `streamTokens` is the only async token stream (`AsyncSequence` / `Flow`), and it takes no conversation context. Multi-turn streaming has to use the pull API instead. `runStreamWithContext` returns a stream id, and the app drains it with `streamNext`, closes it with `streamClose`, and wires up cancellation itself. Flutter (`runStreamingWithContext`), Unity (`RunStreaming(envelope, context, onToken)`) and React Native (`runStreaming(envelope, { context })`) all stream with a context in their idiomatic form.\n\n## Where\n\n- `bindings/apple/Sources/Xybrid/Xybrid.swift:1232`: `streamTokens(envelope:options:)`. `XybridTokenStream` (`:744`) starts its session only with `model.runStream(...)` (`:777`).\n- `bindings/apple/Sources/Xybrid/Xybrid.swift:1032`: the context path is the pull convenience `runStreamWithContext(envelope:context:options:)`. Its doc says it \"cannot be cancelled\" because it passes a fresh `XybridCancellationToken()`.\n- `bindings/kotlin/src/main/kotlin/ai/xybrid/Xybrid.kt:1054`: `streamTokens(envelope, options)` calls only `runStream`.\n- `bindings/kotlin/src/main/kotlin/ai/xybrid/Xybrid.kt:852-855`: the KDoc on `runStreamWithContext` says \"Prefer [streamTokens], which wires collector cancellation to the native stop button\", but `streamTokens` cannot take a context.\n- Docs: `docs/sdk/api-surface.yaml:399-400` and `:407-408` mark Swift and Kotlin `partial` (\"there is no AsyncSequence form\"). `docs/content/docs/concepts/streaming.mdx:62-67` and `:104` say \"Pull API only\". `docs/sdk/API_REFERENCE.md:853-854` agrees.\n- Implementations to mirror: Flutter `bindings/flutter/lib/src/model_loader.dart:691`, Unity `bindings/unity/Runtime/Api/Model.cs:358`, React Native `bindings/react-native/src/model.ts:60-64` (`context` on `RunOptions`) and `:278`.\n\n## Why it matters\n\nMulti-turn chat is the main reason to stream. Today a Swift or Kotlin chat UI has to hand-write the pull loop, the `Complete` handling and the task or coroutine cancellation that `streamTokens` already does for single-turn prompts.\n\n## Fix\n\nNo bolt or facade change is needed. `XybridModel.run_stream_with_context` (`crates/xybrid-bolt/src/lib.rs:2582`) already exists and uses the same pull protocol as `run_stream`. This is the existing token-stream shape with one more input, so it does not need a new `run*` method.\n\n- Swift: add `context: XybridConversationContext? = nil` to `streamTokens`. When it is set, `XybridTokenStream`'s start closure calls `runStreamWithContext(envelope:context:options:cancel:)`. The closure is `@Sendable`, so `XybridConversationContext` needs the same `@unchecked Sendable` declaration as `XybridModel` (`Xybrid.swift:732`). The facade handle behind it is thread-safe.\n- Kotlin: add `context: XybridConversationContext? = null` to `streamTokens` as the last parameter, so positional calls keep compiling, and branch on it when starting the session.\n- State in both docs that the context is not modified: the facade streams from `context.snapshot()` (`crates/xybrid-ffi-facade/src/lib.rs:2698`). React Native's docs already say this.\n- Fix the Kotlin KDoc at `Xybrid.kt:852`. Update `api-surface.yaml` (`runStreamingWithContext` and `runStreamingWithContextOptions` become `implemented` for Swift and Kotlin), `API_REFERENCE.md:853-854` and `streaming.mdx`.\n- Tests: extend `bindings/apple/Tests/XybridTests/TokenStreamTests.swift` (the stream already supports closure injection) and add a Kotlin unit test.\n\nRelated: #509.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:08Z"
+}

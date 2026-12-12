@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/wiremock/wiremock/issues/3685",
+ "repo": "wiremock/wiremock",
+ "number": 3685,
+ "title": "Wiremock4: Add delay for websocket message stub actions",
+ "state": "open",
+ "author": "ursusursus",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ursusursus"
+  }
+ ],
+ "assignees": [],
+ "body": "### Proposal\n\nMessage stubs can trigger multiple `send` actions, but there's no way to delay them. I want to mock a server that acks right away and pushes an update a couple moments later, both triggered by the same client message.\n\n```json\n{\n  \"name\": \"Subscribe, ack then update\",\n  \"trigger\": {\n    \"type\": \"message\",\n    \"channel\": {\n      \"type\": \"websocket\",\n      \"initiatingRequestPattern\": {\n        \"urlPath\": \"/updates\"\n      }\n    },\n    \"message\": {\n      \"body\": {\n        \"equalTo\": \"subscribe\"\n      }\n    }\n  },\n  \"actions\": [\n    {\n      \"type\": \"send\",\n      \"channelTarget\": { \"type\": \"originating\" },\n      \"message\": { \"body\": { \"data\": \"ack\" } }\n    },\n    {\n      \"type\": \"send\",\n      \"channelTarget\": { \"type\": \"originating\" },\n      \"delayMillis\": 400 <--------------------- MADE UP\n      \"message\": { \"body\": { \"data\": \"some update\" } }\n    }\n  ]\n}\n```\nWiremock standalone 4.0.0-beta.42\n\n### References\n\n_No response_",
+ "comments": [
+  {
+   "author": "ihabyehia-dev",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "Hi! I'd be interested in implementing this feature with appropriate tests. Would you be open to a contribution addressing this issue?\n\nThank you!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:07Z"
+}

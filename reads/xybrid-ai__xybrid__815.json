@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/xybrid-ai/xybrid/issues/815",
+ "repo": "xybrid-ai/xybrid",
+ "number": 815,
+ "title": "bindings: `imageRaw` raw camera frames are Flutter-only; the facade has no raw image",
+ "state": "open",
+ "author": "theGlenn",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "theGlenn"
+  },
+  {
+   "name": "area: sdk",
+   "by": "theGlenn"
+  },
+  {
+   "name": "area: bindings",
+   "by": "theGlenn"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nFlutter can send a raw camera or canvas frame to a vision model with `XybridEnvelope.imageRaw`, which skips the per-frame JPEG encode. Supported `PixelFormat`s are rgb8, rgba8, bgra8, nv12, nv21 and i420. No other binding has this. The facade's `EnvelopeKind` has no raw image variant, and `try_from_sdk` refuses one. Swift, Kotlin, Unity, React Native and Python can only send encoded PNG, JPEG or WebP through `image`.\n\n## Where\n\n- `crates/xybrid-core/src/ir/envelope.rs:1345`: `Envelope::image_raw(pixels, pixel_format, width, height, planes, color)`, with `PixelFormat` (`:113`), `ImagePlane` (`:227`) and `YuvColorInfo` (`:264`). Not behind a feature flag.\n- `bindings/flutter/rust/src/api/envelope.rs:200`: `FfiEnvelope::image_raw` calls it on `xybrid_sdk::ir::Envelope` directly, not through the facade. Dart side: `XybridEnvelope.imageRaw` (`bindings/flutter/lib/src/envelope.dart:281`) and `PixelFormat` (`:20`).\n- `crates/xybrid-ffi-facade/src/lib.rs:341`: `EnvelopeKind` has only `Image { bytes, format }` for images, and `into_sdk` (`:547`) builds only encoded images.\n- `crates/xybrid-ffi-facade/src/lib.rs:592-594`: \"Raw (camera) images have no facade form. No model outputs one today and `into_sdk` never builds one.\" This returns `Err(unrepresentable(\"a raw pixel image\"))`.\n- `crates/xybrid-bolt/src/lib.rs:259`: `XybridEnvelopeKind` has the same variants as the facade, so the generated Swift, Kotlin, C# and Python types have no raw variant. React Native's `Envelope.image` takes base64-encoded bytes only (`bindings/react-native/src/envelope.ts:87`).\n- `docs/sdk/api-surface.yaml:571`: `imageRaw` is `kotlin: planned, swift: planned, csharp: planned`. The same goes for `PixelFormat`, `ImagePlane` and the `Yuv*` types (`:854` onward). `docs/sdk/API_REFERENCE.md:1222` agrees.\n- `docs/content/docs/guides/vision-models.mdx:261-285` describes the raw-frame path as a runtime feature and does not say it is Dart-only. Its snippet (`:276-280`) does not match the Dart API either: it passes `bytes:` and leaves out the required `pixelFormat:` and `planes:`.\n\n## Why it matters\n\niOS capture outputs and Android CameraX hand over BGRA, NV12 or YUV 420 planes, which the core already accepts. Without `imageRaw`, a Swift or Kotlin live-camera loop has to JPEG-encode every frame it sends, and the core then decodes it again. One caveat: the guide says raw-vs-encoded caption parity is not yet confirmed on device, and Studio keeps the raw path off by default (`vision-models.mdx:269-272`).\n\n## Fix\n\nThis is an `Envelope` kind, so no new entry point.\n\n- Facade: add POD `PixelFormat`, `ImagePlane` and `YuvColorInfo` (matrix, range), plus an `EnvelopeKind::ImageRaw { pixels, pixel_format, width, height, planes, color }` variant. `into_sdk` calls `sdk::ir::Envelope::image_raw`, with errors mapped the same way as the encoded branch.\n- Facade: make `try_from_sdk` accept raw images too. `from_stored_history` (`lib.rs:620`) `expect`s that `try_from_sdk` accepts every kind `into_sdk` builds. Without this, `history()` panics on a conversation context that stores a raw frame.\n- Bolt: mirror the types and append `ImageRaw` at the tail of `XybridEnvelopeKind` (variant order is the wire contract).\n- Wrappers: an `imageRaw` factory on Swift `XybridEnvelope`, Kotlin `Envelope`, Unity `Envelope` and Python (`_sugar.py`). React Native needs the spec, both shims, the TS facade and `parity.json`. React Native moves bytes as base64 today, so #446 (binary JSI buffer) matters for frame-sized payloads.\n- Optional: move Flutter's `image_raw` onto the facade, so the translation exists once.\n- Docs: fix the vision guide snippet, add per-binding examples, and update the `api-surface.yaml` and `API_REFERENCE.md` statuses.\n\nRelated: #509, #446.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:08Z"
+}

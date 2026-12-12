@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/xerial/sqlite-jdbc/issues/1523",
+ "repo": "xerial/sqlite-jdbc",
+ "number": 1523,
+ "title": "`setQueryTimeout()` has no effect on long-running statements (only sets `busy_timeout`)",
+ "state": "open",
+ "author": "LLMTesting-Ojiken",
+ "assoc": "NONE",
+ "created": "2026-11-19",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "gotson"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n`Statement.setQueryTimeout(n)` does not abort a long-running statement. A statement that runs well past the timeout returns normally, with no `SQLException`.\n\n## Environment\n- sqlite-jdbc 3.54.1.0 (also reproduced on 3.53.4.0)\n- JDK 25, macOS arm64, in-memory DB, single thread\n\n## Reproduction\n```java\nConnection c = DriverManager.getConnection(\"jdbc:sqlite::memory:\");\nStatement s = c.createStatement();\nString q = \"SELECT count(*) FROM (WITH RECURSIVE r(x) AS \"\n         + \"(SELECT 1 UNION ALL SELECT x+1 FROM r WHERE x<20000000) SELECT x FROM r)\";\n\ns.executeQuery(q);      // warm-up, ~2.8s\ns.setQueryTimeout(1);   // 1 second limit\ns.executeQuery(q);      // runs ~2.8s and returns a normal result\n```\n\nActual: the second query runs ~2.8s and returns normally on both 3.54.1.0 and 3.53.4.0. No exception is thrown.\n\nExpected: after ~1s the driver aborts the statement and throws an `SQLException`, per the JDBC contract (\"the number of seconds the driver will wait for a Statement object to execute\").\n\n## Cause\n`org.sqlite.jdbc3.JDBC3Statement.withConnectionTimeout` only maps the value onto `busy_timeout`:\n\n```java\nint busy = conn.getBusyTimeout();\nif (queryTimeout > 0) conn.setBusyTimeout(queryTimeout * 1000);\n<T> T result = sqlCallable.call();          // synchronous, no timer, no cancel()\nif (queryTimeout > 0) conn.setBusyTimeout(busy);\nreturn result;\n```\n\n`busy_timeout` only applies while waiting on a lock, so a CPU-bound statement is never interrupted.\n\n## Control\nCalling `Statement.cancel()` from another thread while the same statement is running aborts it immediately:\n\n```\norg.sqlite.SQLiteException: [SQLITE_INTERRUPT] Operation terminated by sqlite3_interrupt() (interrupted)\n```\n\nSo the interrupt mechanism exists and works; `setQueryTimeout` just doesn't use it.\n\n## Note\nIssue #47 reported the same `setBusyTimeout(1000 * seconds)` mapping in 2015 and was closed as completed by #91 in 2022, but the behavior described above is still present in 3.54.1.0.\n",
+ "comments": [
+  {
+   "author": "sahushivam",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "I'd like to investigate statement timeouts and test a long-running query alongside lock contention, so the two timeout behaviors are covered separately."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "rfresh2/sqlite-jdbc",
+   "pushed": "2026-12-09",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Nesvilab/sqlite-jdbc",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "roastedroot/sqlite4j",
+   "pushed": "2026-12-07",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "CodexCoder21Organization/sqlite-jdbc",
+   "pushed": "2026-11-20",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:07Z"
+}

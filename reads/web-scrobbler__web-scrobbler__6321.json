@@ -1,0 +1,106 @@
+{
+ "url": "https://github.com/web-scrobbler/web-scrobbler/issues/6321",
+ "repo": "web-scrobbler/web-scrobbler",
+ "number": 6321,
+ "title": "The new Apple Music connector takes the interpreter name as artist, instead of the composer. This is wasn't the case before, and it's highly annoying.",
+ "state": "open",
+ "author": "nz0k",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "nz0k"
+  }
+ ],
+ "assignees": [],
+ "body": "**Problem and why it is a problem**\nHello, as the title already explains, the new Apple Music connector implemented 5 days ago now takes the interpreter (e.g. Emerson String Quartet) as the artist name instead of the composer (e.g. Dmitri Shostakovich). If I'm not mistaken, before the remodeling associated with the previous connector breaking, it was the other way around (so, the artist registered was the composer, Dmitri Shostakovich, not the interpreter, Emerson String Quartet). \n\nI, and probably most classical music listeners, prefer the old version. It works better with Last FM's database, it is the most used order by other classical music listeners on Last FM, and I believe it is also the way that Spotify scrobbles classical music. That's to say, it has more data and is more popular. As you may understand, having distorted popularity statistics for a big part of one's scrobbles is very much annoying.\n\nFurthermore, while interpreters are important in classical music, and many listeners can be very picky about them, more often than not they are not as recognizable and notorious as the composers themselves, specially with less known composers with whom there is less to chose from, and where the interpreter is often merely a stranger to the listener who just happens to have played the piece they are actually interested in. If you want to see your music statistics, finding between your most listened artists something generic like Chicago Symphonic Orchestra (not to mention smaller names of barely known pianists and other soloists) is not really as telling and as fun as is finding some cherished composer like Béla Bartók.\n\nI hope I made my point as of why this is important.\n\n**Describe the solution you'd like**\nSimply, to use the composer name as the artist name. As you may have realized, I am not a software developer. However, I believe that Apple Music has in its metadata the composer name of each album and each track. I am not sure which way to access this is the most efficient, or how to reliably access it without ugly solutions. I just know for a fact that it can be accessed and replaced somehow.\n\n**Additional context**\nI say I know this can be done because I messily have managed to create a personal solution with Claude AI. I vibecoded a Tampermonkey script that does some technical things that I don't grasp firmly enough to describe. But it somehow works as I want it, as both the Web Scrobbler pop-up and the Last FM log shows the composer of any piece I choose as the artist, or at least it does for now. I have just finished making it and thus I have barely tested it. Up until now it is working fine, but it may break later on.\n\nI have attached the file that Claude AI created and the chat log. I am Spanish, I configured mine to work for Apple Music Spain on Firefox and the chat log is in Spanish. The Apple Music web player can be very finicky about the country-specific url.  \n\n[apple-music-composer-as-artist.user.js](https://github.com/user-attachments/files/34970972/apple-music-composer-as-artist.user.js)\n\n[Claude AI chat log](https://claude.ai/share/f34183bb-cffd-4ac5-a7d6-87ca611126e7)\n\nThis probably is very suboptimal and hard to scale or port reliably from one user to another, I'm sure it can be done better, however, it may be of help.\n\nThank you greatly for your consideration.\n",
+ "comments": [
+  {
+   "author": "kirbonn",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "The connector has always scrobbled through artistName and has never used composerName. The changes from #6262  never changed the the artist source. Apple did update musickit so it's possible the new update changed what artistName contains for classical tracks. Using composerName seems like it would be better as an opt in setting since it may change scrobbles for regular/non-classical tracks."
+  },
+  {
+   "author": "nz0k",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "I did not mean that the connector was changed in any way to de-prioritize composerName, just that it used to be the composer which appeared as artistName and not the interpreter. This likely is a result of Apple's musickit changing itself. It does the same on phone, I suppose to appease record companies. The thing is that in the web player it used to be the other way around, and that that original order is more logical.\n\nThe script that Claude AI created scrobbles non-classical tracks without issue. I believe that it just looks to see whether there is any composerName at all, and if the variable is blank, it just doesn't intervene. Something like this works fine.\n\nEven in more \"edge\" cases like [Black Trombone by Serge Gainsbourg](https://music.apple.com/es/song/black-trombone/1398970190), where there is a very significant musical direction section by Alain Goraguer, the scrobbled artist still falls onto Serge Gainsbourg (as it should!!!), so it doesn't really mix up the composerName tag with any other second artists or contributors.\n\nThat said, an opt-in functionality could be nice to have for some cases, as an extra since any change can be an annoyance for someone else's setup, but without undermining the composer-as-artist functionality which I believe is more 'popular' and useful."
+  },
+  {
+   "author": "nz0k",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "I hope I am not annoying. Here is another example of an edge case that, non-the-less works fine.\n[Palabras para Julia, cover by Ricardo Flecha](https://music.apple.com/es/song/palabras-para-julia-julia-pe-guar%C3%A3-%C3%B1e%C3%AA-feat-paco-ib%C3%A1%C3%B1ez/1737304451). The composer is Paco Ibañez and the lyrics are based on a poem by Jose Agustin Goytisolo, however the scrobbled artist remains the cover artist, Ricardo Flecha.\n\nTo note: it works weird when there are two composers. \n[Bach's Musical Offering re-orchestrated by Anton Webern](https://music.apple.com/es/song/musical-offering-bwv-1079-fuga-ricercata-a-6-voci/1452511602), here only Bach is recognized. It would be nice to add Webern's name too in the artist, with a comma or something.\n[This album of two different pieces by two different composers](https://music.apple.com/es/album/wenn-dein-m%C3%BCtterlein/41959318?i=41959242) lists the two composers on every track, even though they are distinct pieces each by a single composer. Here, the script gives up and lists just the interpreter as artist. This is the album's fault for being careless about merit attribution, though... It usually is more tidy.\n\nThat's more or less it. "
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "pinapelz/nintendo-music-web-scrobbler",
+   "pushed": "2026-12-12",
+   "commits": 12,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JonnoFTW/web-scrobbler",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/connectors/emby.ts"
+   ]
+  },
+  {
+   "fork": "JMCosta/web-scrobbler",
+   "pushed": "2026-12-10",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "hasjo/web-scrobbler",
+   "pushed": "2026-12-02",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/connectors/nugs.ts"
+   ]
+  },
+  {
+   "fork": "scarinder/web-scrobbler",
+   "pushed": "2026-11-29",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "src/core/connectors.ts"
+   ]
+  },
+  {
+   "fork": "Haiyn/web-scrobbler",
+   "pushed": "2026-11-22",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/connectors/bandcamp.ts"
+   ]
+  },
+  {
+   "fork": "LetsSmash/web-scrobbler",
+   "pushed": "2026-11-20",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:06Z"
+}

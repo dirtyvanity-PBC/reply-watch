@@ -1,0 +1,150 @@
+{
+ "url": "https://github.com/yairm210/Unciv/issues/16011",
+ "repo": "yairm210/Unciv",
+ "number": 16011,
+ "title": "RFC: Quirks and things not working properly in the web port",
+ "state": "open",
+ "author": "SomeTroglodyte",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-14",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "SomeTroglodyte"
+  }
+ ],
+ "assignees": [],
+ "body": "### Game Version\n\n5.0.0\n\n### Description\n\nThe \"TeaVM browser target\" version works well. This is to collect bugs, missing features, or imperfections that do not affect desktop or android targets. Input welcome.\n\n### Items to consider improving\n\n(in no particular order yet)\n- [x] Mods - mod manager repo listing and download (#16007)\n- [x] Some keyboard bindings do not work, others trigger the browser's binding too (#16008)\n- [x] Dev console quoted parameters are broken (#16009)\n- [x] Favicon and loading banner (#16005)\n- [ ] Documentation on how to set your browser for best experience (WebGL, RFP, music start)\n- [ ] Clipboard is useless for pasting data from other apps (documented in WebClipboard.java!`navigator.clipboard.readText` isn't called, and a fix would need to do async promise to sync string marshalling - or push for better support upstream)\n- [ ] Browsers may evict dom storage under pressure, so some backup function is needed\n- [ ] A framework for a backup function could also serve for load/save \"custom location\" and anywhere else a file picker is currently displayed\n- [ ] There's no Gdx.app.exit() - so it would be best to hide those buttons\n- [x] CrashScreen could display some system info (#16004)\n- [ ] Document how to get inspections/intellisense working for webport-specific files\n- [ ] Better build doc (e.g. non-MicroSoft-centric and clarifying what depends on what and what is automatic)\n- [ ] Working instructions how to debug with breakpoints and variable inspection\n\n### Operating System\n\nTeaVM build in LibreWolf\n\n### Additional Information\n\nOriginally: https://github.com/yairm210/Unciv/pull/15973#issuecomment-6828809672",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "leo-in-the-house/Unciv-Pokepunk",
+   "pushed": "2026-12-12",
+   "commits": 56,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "dangdinhbaohoang12/Unciv",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Xisrith/Unciv",
+   "pushed": "2026-12-09",
+   "commits": 34,
+   "mentions": [],
+   "files": [
+    ".github/workflows/novaPreviewBuild.yml",
+    "android/src/com/unciv/app/AndroidLauncher.kt",
+    "core/src/com/unciv/ui/components/input/gamepad/GamepadHandler.kt",
+    "core/src/com/unciv/ui/components/input/gamepad/GamepadNavigator.kt",
+    "core/src/com/unciv/ui/components/input/gamepad/GamepadPromptBar.kt",
+    "core/src/com/unciv/ui/components/input/gamepad/GamepadState.kt",
+    "core/src/com/unciv/ui/components/tilegroups/citybutton/CityButton.kt",
+    "core/src/com/unciv/ui/components/tilegroups/layers/TileLayerCityButton.kt",
+    "core/src/com/unciv/ui/components/widgets/BasicTileInfo.kt",
+    "core/src/com/unciv/ui/components/widgets/ScalingTableWrapper.kt",
+    "core/src/com/unciv/ui/objectdescriptions/TechnologyDescriptions.kt",
+    "core/src/com/unciv/ui/objectdescriptions/TileDescription.kt",
+    "core/src/com/unciv/ui/screens/basescreen/BaseScreen.kt",
+    "core/src/com/unciv/ui/screens/basescreen/UncivStage.kt",
+    "core/src/com/unciv/ui/screens/cityscreen/BuyButtonFactory.kt",
+    "core/src/com/unciv/ui/screens/cityscreen/CityConstructionsTable.kt",
+    "core/src/com/unciv/ui/screens/cityscreen/CityScreen.kt",
+    "core/src/com/unciv/ui/screens/cityscreen/CityScreenGamepad.kt",
+    "core/src/com/unciv/ui/screens/cityscreen/GamepadCityPopups.kt",
+    "core/src/com/unciv/ui/screens/cityscreen/GamepadProductionPanel.kt",
+    "core/src/com/unciv/ui/screens/pickerscreens/TechPickerScreen.kt",
+    "core/src/com/unciv/ui/screens/pickerscreens/TechPickerScreenGamepad.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/ProximityTour.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/WorldScreen.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/WorldScreenGamepad.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/bottombar/BattleTable.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/bottombar/GamepadUnitHoverCard.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/bottombar/TileInfoTable.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/topbar/WorldScreenTopBar.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/topbar/WorldScreenTopBarResources.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/unit/IdleUnitButton.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/unit/UnitTable.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/unit/actions/GamepadUnitActionsPopup.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/unit/actions/UnitActionsTable.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/worldmap/GamepadPathPreview.kt",
+    "core/src/com/unciv/ui/screens/worldscreen/worldmap/WorldMapHolder.kt",
+    "tests/src/com/unciv/ui/screens/worldscreen/ProximityTourTests.kt"
+   ]
+  },
+  {
+   "fork": "summoner001/Unciv",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "android/assets/jsons/translations/Hungarian.properties"
+   ]
+  },
+  {
+   "fork": "meanwhile131/Unciv",
+   "pushed": "2026-12-06",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/scripts/fix-build-and-deploy.py",
+    ".github/scripts/rebase-yadisk.sh",
+    ".github/workflows/rebaseYadisk.yml"
+   ]
+  },
+  {
+   "fork": "Magistren/Unciv",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "desktop/build.gradle.kts",
+    "gradle.properties"
+   ]
+  },
+  {
+   "fork": "quackstra/unciv-web",
+   "pushed": "2026-12-06",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/desk.yml",
+    "CHANGES-WEB.md",
+    "core/src/com/unciv/ui/screens/mainmenuscreen/MainMenuScreen.kt",
+    "core/src/com/unciv/utils/PlatformSpecific.kt",
+    "desk/LICENSE-desk.txt",
+    "desk/_headers",
+    "desk/build_site.py",
+    "desk/credits.template.html",
+    "desk/index.html",
+    "desk/shell.css",
+    "desk/shell.js",
+    "desk/test/saves.cjs",
+    "desk/test/soak.cjs",
+    "web/src/main/java/com/unciv/app/web/BrowserFiles.java",
+    "web/src/main/kotlin/com/unciv/app/web/WebLauncher.kt",
+    "web/src/main/kotlin/com/unciv/app/web/WebSaverLoader.kt"
+   ]
+  },
+  {
+   "fork": "kilerjunny/Unciv",
+   "pushed": "2026-12-05",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:08Z"
+}

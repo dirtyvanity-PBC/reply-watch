@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/werf/werf/issues/8178",
+ "repo": "werf/werf",
+ "number": 8178,
+ "title": "werf cleanup: take bundles into account",
+ "state": "open",
+ "author": "alexey-igrychev",
+ "assoc": "MEMBER",
+ "created": "2026-11-18",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "type: feature",
+   "by": "alexey-igrychev"
+  },
+  {
+   "name": "scope: cleanup-registry",
+   "by": "alexey-igrychev"
+  },
+  {
+   "name": "priority: low",
+   "by": "alexey-igrychev"
+  },
+  {
+   "name": "triage",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Before proceeding\n\n- [x] I didn't find a similar [issue](https://github.com/werf/werf/issues)\n\n### Problem\n\n`werf cleanup` ignores bundles published with `werf bundle publish` to the same `--repo` / `--final-repo` as the images. It deletes images by Git and Kubernetes policies without knowing which bundles reference them, and it never deletes the bundles themselves. As a result:\n\n- a bundle can stay in the registry while its images are gone, and `werf bundle apply` fails only when the containers start (`ImagePullBackOff`);\n- bundle versions pile up in the registry with no retention, especially `0.0.0-<unix time>-<tag>` versions for non-semver tags.\n\nThe current workaround is a custom script: list all bundles, choose the ones to keep, extract their images from `values.yaml`, delete the other bundles, then run `werf cleanup --keep-list <file>`.\n\nRequested in the werf Telegram chat several times (2022, 2023, Nov 2026) and earlier in #6734.\n\n### Solution (to be designed)\n\nThis issue covers bundles in the project's `--repo` / `--final-repo`, handled by `werf cleanup` the same way as images:\n\n1. `werf bundle publish` stores a metadata record about the bundle in the repo, like werf already does for images, so cleanup does not depend on the bundle tag format.\n2. Existing policies apply to bundles: Git history-based policies (via the bundle's commit), `keepImagesBuiltWithinLastNHours` and `--keep-list`. Kubernetes-based policy is not applied to bundles: clusters run images, not bundles, and images in use stay protected as before.\n3. Images referenced by kept bundles are kept.\n4. Bundles that are not kept are deleted.\n\n### Open question — please share your setup\n\nDo the existing cleanup policies cover which bundles you need to keep? If not, describe your case.\n\n### Additional information\n\nNo ETA yet: we will implement this when capacity frees up. Use cases in the comments will shape the design.\n\ncc @danil-ivanoff\n",
+ "comments": [
+  {
+   "author": "eshutov",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Our current use case is to publish bundles to --repo and then deploy the review, test and production environments from them. We tag bundles by commit hash.\n\nIn the CI job, we retrieve the bundle by commit hash, deploy it and run tests/scripts (via kubectl) that are stored in the images rather than in the cloned code.\n\nThis approach gives us a single source of truth for all operations: the bundle for a specific version. As a result, we don’t even run git clone (GIT_STRATEGY: none variable in GitLab CI). Otherwise, there would be two sources of truth accessed through different channels, and we would also have to clone the Git repository (= wait) or rely on the GitLab Runner build cache (= state) on stateless Kubernetes.\n\nIn this scenario, it would work best for us if bundles were cleaned up exactly like images, according to the same rules."
+  },
+  {
+   "author": "alexey-igrychev",
+   "assoc": "MEMBER",
+   "date": "2026-11-18",
+   "body": "Thanks, this fits the proposed design. Bundles tagged by commit will be kept and deleted by the same Git history-based policies as the images built from that commit, and images referenced by a kept bundle will stay in the registry.\n\nOne difference from images: the Kubernetes-based policy is not planned for bundles. Images running in a cluster stay protected, but a bundle for a commit that the Git policies no longer keep would be deleted even if it is still deployed. Do you need such bundles, for example to redeploy or run jobs in a long-lived review environment after its branch is gone?\n"
+  },
+  {
+   "author": "danil-ivanoff",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Hello there!\n\n> Do you need such bundles, for example to redeploy or run jobs in a long-lived review environment after its branch is gone?\n\nYes, if there is no such branch but images are present in cluster it is valid to store a helm chart as well"
+  },
+  {
+   "author": "eshutov",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-19",
+   "body": "We would like the state between bundles and images to be consistent.\nBut in the current usage scenarios, to be honest, we won’t lose anything if it isn’t."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:06Z"
+}

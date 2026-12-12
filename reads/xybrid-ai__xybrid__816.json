@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/xybrid-ai/xybrid/issues/816",
+ "repo": "xybrid-ai/xybrid",
+ "number": 816,
+ "title": "bindings: Swift and Kotlin `ModelLoader` have no `withObservation` for loads",
+ "state": "open",
+ "author": "theGlenn",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "theGlenn"
+  },
+  {
+   "name": "area: bindings",
+   "by": "theGlenn"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nSwift's `ModelLoader` and Kotlin's `XybridModelLoader` cannot pass observation controls (trace parent, conversation id, trace suppression) to a model load. Their load methods call the per-source constructors, and none of those take observation options. Flutter and React Native have `withObservation` on the loader, and Unity has `Load(observation)`. On iOS and Android, putting a model load under the app's trace means skipping the documented `Xybrid.model(...).load()` path. The app has to call the generated `XybridModel(load:observation:)` / `XybridModel.load(source, observation)` instead.\n\n## Where\n\n- `bindings/apple/Sources/Xybrid/Xybrid.swift:354`: `ModelLoader` holds only `source`. `loadSync()` (`:434-448`) calls `XybridModel(fromRegistry:)`, `XybridModel(fromBundle:)` and so on, and none of them take observation options.\n- `bindings/kotlin/src/main/kotlin/ai/xybrid/Xybrid.kt:620`: `XybridModelLoader` holds only `source`. `loadBlocking()` (`:634`) has the same shape.\n- Generated calls that already take observation options: `XybridModel(load:observation:)` (`bindings/apple/Sources/Xybrid/xybrid_bolt.swift:2299`) and `XybridModel.load(source, observation)` (`bindings/kotlin/src/main/kotlin/ai/xybrid/XybridBolt.kt:4535`). Both come from `crates/xybrid-bolt/src/lib.rs:2203`.\n- Loaders that do have it: Flutter `XybridModelLoader.withObservation` (`bindings/flutter/lib/src/model_loader.dart:237`), React Native `ModelLoader.withObservation` (`bindings/react-native/src/model.ts:162`), Unity `ModelLoader.Load(ObservationOptions observation = null)` (`bindings/unity/Runtime/Api/ModelLoader.cs:218`). React Native's own Swift and Kotlin shims use the generated call (`bindings/react-native/ios/XybridModuleImpl.swift:610`, `bindings/react-native/android/src/main/java/ai/xybrid/reactnative/XybridModule.kt:328`).\n- `tools/scripts/observability_capture/scenario.md:305`: in the \"Load with parent\" row, Swift and Kotlin use the generated constructor, while Unity, Flutter and React Native go through their loaders.\n- `docs/sdk/api-surface.yaml:149-226`: `XybridModelLoader` has no entry for load-time observation in any binding.\n\n## Why it matters\n\nA registry load can include the download and native initialization. On iOS and Android, the load span from the documented loader cannot join the app's trace or carry its conversation id. The Swift and Kotlin READMEs do not mention the generated workaround.\n\n## Fix\n\nThis is a wrapper-only change, with no bolt or facade work.\n\n- Swift: add `observation: XybridObservationOptions?` to `ModelLoader` and a `withObservation(_:)` that returns a copy. Route `loadSync()` through `XybridModel(load:observation:)` by mapping each `ModelSource` case to `XybridModelSource`: `.registry(id:speculative:)`, `.huggingFace(repo:revision: nil)`, `.modelFile(path:)` and so on. Bolt's `load` with `nil` builds the same facade loader as the per-source constructors and calls `set_platform_fallback_binding()` too, so loads without observation behave as before. `XybridObservationOptions` is already `Sendable`.\n- Kotlin: same change on `XybridModelLoader`: add `withObservation(observation: XybridObservationOptions)` and route `loadBlocking()` through `XybridModel.load(...)`.\n- Docs: add `withObservation` under `XybridModelLoader` in `api-surface.yaml`, switch the Swift and Kotlin cells of the scenario row to the loader, and mention it in the observability sections of `bindings/apple/README.md` and `bindings/kotlin/README.md`.\n- Tests: cover the source mapping in `ModelLoaderTests.swift` and `ModelLoaderTest.kt`.\n\nRelated: #509.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:08Z"
+}
