@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Microsoft/vscode-languageserver-node/issues/1930",
+ "repo": "Microsoft/vscode-languageserver-node",
+ "number": 1930,
+ "title": "Implement native disposables",
+ "state": "open",
+ "author": "remcohaszing",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-29",
+ "updated": "2026-10-30",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "dbaeumer"
+  }
+ ],
+ "assignees": [],
+ "body": "JavaScript supports disposables via [`Symbol.dispose`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Symbol/dispose). This provides a standard interface to dispose of an object. Notably this works with the [`using`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/using) keyword. TypeScript implements this type as the global [`Disposable`](https://github.com/microsoft/TypeScript/blob/v7.1-beta/tsc/internal/bundled/libs/lib.esnext.disposable.d.ts#L33-L35) interface.\n\nI would love if the the packages provided here would implement native disposables.\n\nI notably find this to be very useful in tests. For example:\n\n```ts\nimport { spawn } from 'node:child_process'\nimport { test } from 'node:test'\n\nimport { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-jsonrpc/node'\n\ntest('some json-rpc api', () => {\n  using proc = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] })\n  using connection = createMessageConnection(new StreamMessageReader(proc.stdout), new StreamMessageWriter(proc.stdin))\n  connection.listen()\n})\n```\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:12Z"
+}

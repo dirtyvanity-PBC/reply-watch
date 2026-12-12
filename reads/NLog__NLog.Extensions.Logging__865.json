@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/NLog/NLog.Extensions.Logging/issues/865",
+ "repo": "NLog/NLog.Extensions.Logging",
+ "number": 865,
+ "title": "Pooled NLogTestLoggerFactory for low-overhead unit testing",
+ "state": "open",
+ "author": "snakefoot",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-22",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "snakefoot"
+  }
+ ],
+ "assignees": [],
+ "body": "Add an NLogTestLoggerFactory to NLog.Extensions.Logging that makes it easy for unit tests to use a real Microsoft.Extensions.Logging.ILogger<T> while capturing logs through an NLog MemoryTarget.\n\nThe primary goal is to make logging useful as test diagnostics, without encouraging tests to assert on log messages, properties, parameters, or exceptions as a way of verifying application behavior.\n```csharp\nusing var logging = NLogTestLoggerFactory.Rent();\n\nvar sut = new MyService(\n    repository,\n    logging.CreateLogger<MyService>());\n\nawait sut.DoSomething();\n\nAssert.Equal(expected, result);\nAssert.Empty(logging.DumpOnError());\n```\nThe NLogTestLoggerFactory allocates an NLog MemoryTarget that captures all logevents (Bounded ringbuffer can be activated).\n\nThe NLogTestLoggerFactory.Rent() will allow unit-tests to execute faster without having the overhead from creating NLog LogFactory / NLog MemoryTarget-Buffer / etc. on every unit-test.\n\nWhen NLogTestLoggerFactory is returned to pool, then the LoggingRules are cleared, and when calling CreateLogger a dedicated logging-rule is added with atomic-increment (matching only exactly matching that unique-logger-name). This is to protect against rogue background-tasks that continue logging after the unit-test have completed and returned to pool.\n\nGuess the default NLogTestLoggerFactory.Rent() method will return instance-created-by-default-factory. If wanting to setup NLog LogFactory with different configuration, then one should inherit from NLogTestLoggerFactory and create new static Rent()-method that calls NLogTestLoggerFactory.Rent<MyOwnNogTestLoggerFactory>().\n\nThe NLogTestLoggerFactory Dispose will by default throw on exception, unless an exception is already in the wind:\n```csharp\nprivate static bool IsExceptionUnwinding()\n{\n    return Marshal.GetExceptionPointers() != IntPtr.Zero\n        || Marshal.GetExceptionCode() != 0;\n}\n```\n\nShould also have AddNLogTest() that by default removes all existing logger-providers, and by default uses NLogTestLoggerProvider.Rent(), where NLogTestLoggerProvider is allowed to throw on Dispose when exception/error logged.\n\nMaybe the exception should be called: `NLogUnexpectedErrorException`\n\nMaybe the NLogTestLoggerFactory  should also support checking Debugger.IsAttached, and then setup DebuggerTarget with minLevel = Error (default LogLevel that can be adjusted). Maybe something like this `Rent(bool throwOnError = false, LogLevel? debuggerAttachedLevel = null)` should control whether to throw exceptions on dispose, or whether the caller handles inspection/checking for errors. And control if wanting to override the LogLevel for output-window when debugger-attached.\n\nThere should probably be two NLog MemoryTargets:\n1. Default lighweight NLog MemoryTarget\n2. Error-Only NLog MemoryTarget that includes ${stacktrace} - MaxLogCount = 1\n\nMaybe also steal some ideas from Microsoft FakeLogger ? (Ex. `DumpInitialError()` to match FakeLogger-`LatestRecord`)",
+ "comments": [
+  {
+   "author": "snakefoot",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-22",
+   "body": "Maybe consider if one should also add some candy to those users that rely on LogManager, by injecting a TestProxyTarget that holds an AsyncLocal reference to the active MemoryTarget for the unit-test, so any output from LogManager-Loggers in the context of the unit-test-session-thread will also be forwarded to the active MemoryTarget that belongs to the unit-test-session. \n\nShould probably have session-wrapper that has references to MemoryTarget and isdisposed-flag, so any output from LogManager-Loggers after having completed the unit-test-session will go down the drain (allocate new global-session-wrapper for every unit-test-session).\n\nI guess opening a door to support the global LogManager probably need to have a different method-name:\n- LogManager with AsyncLocal only works if the execution context is able to flow (Ex via Tasks / QueueUserWorkItem), but not with timers or other background-workers.\n- LogManager with multiple threads only works if not running unit-test concurrently (disable parallel test execution)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "snakefoot/NLog.Extensions.Logging",
+   "pushed": "2026-10-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/NLog.Extensions.Logging/Logging/NLogLogger.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:13Z"
+}

@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/MDAnalysis/mdanalysis/issues/5528",
+ "repo": "MDAnalysis/mdanalysis",
+ "number": 5528,
+ "title": "TRZWriter ignores convert_units=False and always converts coordinates to nm",
+ "state": "open",
+ "author": "swf1996120",
+ "assoc": "NONE",
+ "created": "2026-10-27",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "defect",
+   "by": "orbeckst"
+  },
+  {
+   "name": "Component-Writers",
+   "by": "orbeckst"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`MDAnalysis.coordinates.TRZ.TRZWriter` accepts `convert_units=False`, but the option is ignored. Positions, box vectors, and velocities are always passed through the native-unit conversion functions before being written.\n\n## Reproduction\n\nWith MDAnalysis 2.11.0:\n\n```python\nimport numpy as np\nimport MDAnalysis as mda\nfrom MDAnalysis.coordinates.TRZ import TRZReader, TRZWriter\n\nu = mda.Universe.empty(1, trajectory=True)\nu.atoms.positions = np.array([[10.0, 20.0, 30.0]], dtype=np.float32)\nu.dimensions = np.array([40.0, 50.0, 60.0, 90.0, 90.0, 90.0], dtype=np.float32)\n\nfor flag in (True, False):\n    writer = TRZWriter(\"out.trz\", n_atoms=1, convert_units=flag)\n    writer.write(u.atoms)\n    writer.close()\n    reader = TRZReader(\"out.trz\", n_atoms=1, convert_units=False)\n    print(flag, reader.ts.positions, reader.ts.dimensions)\n    reader.close()\n```\n\nObserved for both `True` and `False`:\n\n```text\npositions: [[1.0, 2.0, 3.0]]\ndimensions: [4.0, 5.0, 6.0, 90.0, 90.0, 90.0]\n```\n\nThe input uses MDAnalysis base units (Angstrom). TRZ native length units are nanometers. `convert_units=True` should therefore produce the observed nm values, while `convert_units=False` should preserve the input values. The implementation unconditionally calls `convert_pos_to_native()` and `convert_velocities_to_native()` in `_write_next_frame()` and never checks `self.convert_units`.\n\nThe component is deprecated as of MDAnalysis 2.7.0, but this is still a mismatch between a public constructor option and its documented behavior. The attached probe records the result without relying on private implementation details.\n",
+ "comments": [
+  {
+   "author": "IAlibay",
+   "assoc": "MEMBER",
+   "date": "2026-10-27",
+   "body": "Thanks for the report @swf1996120 - is this something that is affecting you in practice? Mostly asking since, as you mention, this reader is deprecated, so it's hard to know how much priority should go into fixing this."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "steveharington8484/mdanalysis",
+   "pushed": "2026-11-22",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "package/MDAnalysis/core/groups.py",
+    "testsuite/MDAnalysisTests/core/test_atomgroup.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:10Z"
+}

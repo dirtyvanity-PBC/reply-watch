@@ -1,0 +1,94 @@
+{
+ "url": "https://github.com/OWASP/threat-dragon/issues/1893",
+ "repo": "OWASP/threat-dragon",
+ "number": 1893,
+ "title": "Feature: Support for \"local-disk\" storage",
+ "state": "open",
+ "author": "phhutter",
+ "assoc": "NONE",
+ "created": "2026-09-29",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jgadsden"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe what problem your feature request solves**:  \nIt would be useful to have a \"local-disk\" folder to store threat models.\nThis would be especially helpful when running Threat Dragon on a kubernetes cluster. By using a local-disk feature, a PVC could be used to persist the threat models.\n\n**Describe the solution you'd like**:  \nIt would be useful to have a \"local-disk\" folder to store threat models.\nThis would be especially helpful when running Threat Dragon on a kubernetes cluster. By using a local-disk feature, a PVC could be used to persist the threat models.\n\nThis approach would also work for any other containerized deployments, as long as a volume can be mounted into the container. It would remove the dependency on client-side stored json files and make git optional.\n\nremark: versioning is not provided automatically with a local disk storage, but this could be handled by the customer if required. However it could also be solved by Thread Dragon by automatically append a timestamp to exported json files to preserve previous versions.\n\n**Declaration**:  \n\nBy submitting this issue you have:  \n\n- [x] read the [contribution guide](../blob/main/contributing.md) and agree to the [Code of Conduct](../blob/main/code_of_conduct.md)\n- [x] not used agentic or generative AI in creating this feature request\n\n**Additional context**:  \n.\n\n\n//Edited: used issue template",
+ "comments": [
+  {
+   "author": "jgadsden",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-07",
+   "body": "Hello @phhutter , an interesting point. This is running Threat Dragon in a container from the DockerHub image?\nI agree that the user is presented with a 'Login to Local Session' but this will save to the user's local machine rather than a local-disk within the cluster? (If I understand correctly)"
+  },
+  {
+   "author": "jgadsden",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-16",
+   "body": "I may close this issue as Won't Do because it is probably AI generated, as it does not follow our contributor's guidelines"
+  },
+  {
+   "author": "phhutter",
+   "assoc": "NONE",
+   "date": "2026-10-16",
+   "body": "This is not AI-generated. I want to run te centrally as a container (using the container image from docker hub), not as a standalone desktop application. A volume mount would allow models to be stored persistently on the server instead of saving JSON files locally on each client."
+  },
+  {
+   "author": "jgadsden",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-16",
+   "body": "OK, thanks for getting back @phhutter \nyour issue looked suspicious because you did not follow the contributors guidelines (which include issues), specifically regarding following the issue template and declaration"
+  },
+  {
+   "author": "phhutter",
+   "assoc": "NONE",
+   "date": "2026-10-16",
+   "body": "Are there any points from the issue template that are not covered as I actually used the RFE template for creating the issue. I am happy to provide additional information, if needed."
+  },
+  {
+   "author": "phhutter",
+   "assoc": "NONE",
+   "date": "2026-10-16",
+   "body": "@jgadsden I put all the information into the issue template, please let me know if somethinf is missing. "
+  },
+  {
+   "author": "jgadsden",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-11",
+   "body": "Thanks for raising this @phhutter , and apologies for not responding sooner (October was a busy month for application security engineers)\nDo you have a pssoible implementation for this? If so then I can assign this issue to you"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "GallagherSecurity/threat-dragon",
+   "pushed": "2026-12-01",
+   "commits": 24,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "MarkkuPekkarinen/threat-dragon",
+   "pushed": "2026-10-21",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "piflepaf1-eng/threat-dragon",
+   "pushed": "2026-10-15",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:16Z"
+}

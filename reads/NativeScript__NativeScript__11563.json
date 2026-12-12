@@ -1,0 +1,95 @@
+{
+ "url": "https://github.com/NativeScript/NativeScript/issues/11563",
+ "repo": "NativeScript/NativeScript",
+ "number": 11563,
+ "title": "Ship the Android and iOS V8 runtimes with ICU so Intl is available",
+ "state": "open",
+ "author": "aleclarson",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-21",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "NathanWalker"
+  },
+  {
+   "name": "os: ios",
+   "by": "NathanWalker"
+  },
+  {
+   "name": "os: android",
+   "by": "NathanWalker"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nThe NativeScript 9 Android and iOS runtimes ship V8 without ICU, so `Intl` does not exist:\n\n```js\ntypeof Intl // 'undefined'\nnew Intl.NumberFormat() // ReferenceError: Intl is not defined\n```\n\nVerified at runtime with `@nativescript/android` 9.1.1 on a physical device (Android 16) and `@nativescript/ios` 9.1.0 on an iOS 27 simulator. The same code works in Chromium, Safari/JSC, Node, and Hermes.\n\nThe cause is a build flag, not a runtime bug. Both build scripts in `NativeScript/v8-buildscripts` set it:\n\n- [`scripts/matrix/build-android.sh`](https://github.com/NativeScript/v8-buildscripts/blob/main/scripts/matrix/build-android.sh): `v8_enable_i18n_support=false`\n- [`scripts/matrix/build-ios.sh`](https://github.com/NativeScript/v8-buildscripts/blob/main/scripts/matrix/build-ios.sh): `v8_enable_i18n_support=false`\n\nThe script comment says this \"reproduces the shape of the 10.3 build these libraries replace\". The flag was carried over from the old build rather than chosen fresh. The 14.9 rebuild seems like a good moment to revisit it.\n\nThe flag removes more than the `Intl` constructors. These engine features also fail or quietly misbehave on Android and iOS:\n\n| Feature | Behavior without ICU |\n| --- | --- |\n| `Intl.*` (NumberFormat, DateTimeFormat, PluralRules, Collator, Segmenter, …) | `ReferenceError` |\n| `Number#toLocaleString`, `Date#toLocale*String` | Options and locales ignored (#8249, #8472) |\n| `String#localeCompare` | Locale and options ignored (#7810, #10617) |\n| `String#normalize` | No-op |\n| `toLocaleUpperCase` / `toLocaleLowerCase` | Locale rules ignored |\n| RegExp `\\p{…}` property escapes | `SyntaxError` at parse time |\n\nReal-world impact:\n\n- **Libraries crash at import.** Any module that builds a formatter at module scope throws on load. One example is the common `const fmt = new Intl.NumberFormat()` pattern.\n- **i18n libraries break.** `@lingui/core` calls `Intl.PluralRules`, so every pluralized message throws.\n- **Bundles need patching.** Libraries that use `\\p{L}` regexes (`linkifyjs`, `@lexical/link`, and others) fail to parse. Apps have to patch them or transpile the regexes.\n\n### Describe the solution you'd like\n\nBuild the Android and iOS V8 libraries with `v8_enable_i18n_support=true`, and initialize ICU in both runtimes before V8 starts.\n\nTwo packaging options would work:\n\n1. **On by default.** This matches browsers and Node. React Native's Hermes exposes `Intl` on Android and iOS too, but delegates to the platform's ICU instead of shipping its own data — a precedent for exposing `Intl` by default, not for bundling ICU data (and that delegation path isn't available to V8 anyway; see alternatives).\n2. **An ICU runtime flavor.** Ship it next to the existing AAR flavors and the iOS framework, selectable from app config. This also fits the \"optional\" direction in https://github.com/NativeScript/NativeScript/issues/10297#issuecomment-2095041966. The optional piece would be the engine build, not a JS polyfill.\n\nSize data to help weigh the cost:\n\n| ICU data file (Chromium's ICU checkout, `chromium/deps/icu`) | Size |\n| --- | --- |\n| `common/icudtl.dat` (full CLDR) | 10.3 MiB (4.4 MiB gzip) |\n| `android/icudtl.dat` (Chromium's Android filter) | 8.9 MiB |\n| `ios/icudtl.dat` (Chromium's iOS filter) | 6.2 MiB |\n| `flutter/icudtl.dat` (Flutter's filter — text layout only, not an `Intl` implementation) | 0.8 MiB |\n\n- **Ship the data once.** The scripts set `icu_use_data_file=false`, which embeds the data in every ABI's `.so`. With `icu_use_data_file=true`, Android can ship one architecture-independent `icudtl.dat` in assets. That stores it once per APK instead of once per ABI.\n- **Filter the data.** ICU's data filters can trim locales and features further, as the Chromium and Flutter variants show.\n- **Precedent:** `react-native-v8` reports about 7 MiB per ABI for ICU, and the `jsc-android` intl variant about 6 MiB.\n- **Not measured yet:** the ICU code-size delta under these exact GN args.\n\n### Describe alternatives you've considered\n\n**FormatJS polyfills.** These are the current workaround, as suggested in #10588. They work: for the cases we tested, forced FormatJS gave byte-identical formatter output on Android, iOS, Chromium, and macOS JSC. They aren't a substitute for engine ICU:\n\n- **They can't fix engine features.** `\\p{…}` regexes, `normalize`, locale case mapping, and `localeCompare` stay broken.\n- **Size**, measured with esbuild, minified:\n  - About 957 KiB (250 KiB gzip) for eight constructors with English only.\n  - About +337 KiB per extra locale.\n  - About +789 KiB for time-zone data.\n  - `Intl.Collator` with all locale data is 5.8 MiB.\n- **Startup:** importing a full bundle (about 10 MiB) took 314 ms in a debug build on a physical Android device.\n- **Setup burden:** every app must wire up load order, locale data, and defaults itself. Without that, the polyfills fall back to `en` and `UTC` on device.\n\n**Platform formatter bridges** (`android.icu`, `NSNumberFormatter`/`NSDateFormatter`, like the legacy `nativescript-intl`). These give only a partial API whose output varies by OS version. iOS has no public plural-rules API. Hermes's maintainers describe the platform APIs as \"simply inadequate for a complete and correct implementation\" (https://github.com/facebook/hermes/discussions/1211). Hermes itself took this path for space efficiency and still hasn't reached parity — it lacks `PluralRules`, `RelativeTimeFormat`, `ListFormat`, `Locale`, and `Segmenter`, which a third-party ICU4X library ([hermes-intl](https://github.com/magrinj/hermes-intl)) now fills.\n\n### Anything else?\n\n- **Related:** #10297 (comment on `Intl`), #10617, #10588, #8249, #8472, #7810.\n- **Where this came from:** we found this building a cross-platform framework on NativeScript, where the same app code runs on web, macOS, iOS, and Android.\n- **Open question for maintainers:** which shape would you accept — on by default or a separate flavor, and embedded data or a shared data file?\n\n### Please accept these terms\n\n- [x] I have searched the [existing issues](https://github.com/NativeScript/NativeScript/issues) as well as [StackOverflow](https://stackoverflow.com/questions/tagged/nativescript) and this has not been posted before\n- [x] I agree to follow this project's [Code of Conduct](https://github.com/NativeScript/NativeScript/blob/master/tools/notes/CONTRIBUTING.md#coc)",
+ "comments": [
+  {
+   "author": "farfromrefug",
+   "assoc": "COLLABORATOR",
+   "date": "2026-10-22",
+   "body": "@aleclarson i think this is wrong `React Native's default engine, Hermes` do not package Intl by default. I think they use a shim to talk to native. And i think they are right not to ship it. \nhere is an hermes version shipping it https://github.com/magrinj/hermes-intl. and here is a repo explaining what they actually package https://github.com/i18next/i18next-icu\nI think you are also wrong to compare to flutter. I think flutter does NOT package Intl and so those ICU numbers are wrong.\nFlutter has a plugin for this https://pub.dev/packages/intl . i am not sure yet how they get ICU data. Looked at the code quickly but could not find it.\n\nWe should be careful with those AI reports!"
+  },
+  {
+   "author": "aleclarson",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-25",
+   "body": "Thanks for the correction, @farfromrefug — you're right about Hermes, and I've updated the post.\n\nVerified in the source: `Intl` is on by default in Hermes, but on Android it's JNI shims (`lib/Platform/Intl/java/`) calling `android.icu.*`, and on iOS it calls into system frameworks. Their own doc says it plainly: \"We decided to consume the Android and iOS platform provided facilities for space efficiency, but at the cost of some variance in behaviours.\"\n\nThat said, the correction doesn't change the recommendation here, for three reasons:\n\n1. **Delegation isn't an option for V8.** Meta could take that path because they implemented ECMA-402 themselves — the \"shim\" is hand-written Java/ObjC inside the engine. V8's `Intl` is compiled statically against ICU; there's no build flag to route it to `android.icu` or Foundation. Even Chromium bundles `icudtl.dat` on Android rather than calling the platform ICU. For V8 the choice is bundled data or no `Intl` at all — which is why the proposal is about how to package the data (one filtered `icudtl.dat` per app, opt-in flavor), not whether to ship it.\n2. **Hermes's delegation left `Intl` permanently incomplete.** Stock Hermes still lacks `PluralRules`, `RelativeTimeFormat`, `ListFormat`, `Locale`, and `Segmenter`. That's exactly why the `hermes-intl` repo you linked exists — it isn't a Hermes build with ICU, it's a Rust/ICU4X library patching in the missing APIs at ~1–1.7 MB per ABI. Users ended up shipping ICU anyway.\n3. **Half the broken surface can't be delegated or polyfilled anyway.** `\\p{…}` regexes, `String#normalize`, `localeCompare`, `toLocale*` live inside V8 — only `v8_enable_i18n_support` fixes them, and silently-wrong `localeCompare` is a worse outcome than a missing constructor.\n\nOn Flutter: you're right that it doesn't expose `Intl` — the `intl` pub package is pure Dart with CLDR-generated data. But `flutter/icudtl.dat` is real (864,880 B in `chromium/deps/icu`, matching the 0.8 MiB figure); it's the engine's text-layout filter, cited only as precedent that ICU data filters work. I've annotated the table so it isn't read as an `Intl` claim."
+  },
+  {
+   "author": "CatchABus",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-08",
+   "body": "As a user of the polyfills, I can relate to the problem. Just recently, I developed a plugin to save ~1MB from the formatjs timezone polyfill and use the native apis to retrieve the data instead.\n\nFrom my perspective, it would be a shame to ditch the idea of adding support using native apis.\nIt might be a good opportunity to try poc plugins for each Intl constructor (or a few of them for start) and see how much is missing for a complete implementation.\nThe `nativescript-intl` plugin didn't even use android ICU back in the day so it wouldn't help much to use it as a point of reference.\nOf course, I wouldn't want my apps to use ICU format for thousands of dates in a chart and consequently do tons of JNI calls from JS so the maintainers may probably have to decide if there's anything that fits into the runtimes."
+  },
+  {
+   "author": "farfromrefug",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-09",
+   "body": "I think we could have 2 plugins to bring intl support:\n* intl based on native API as @CatchABus mentioned, actually love that idea. Even though sometimes timezone data is wrong natively (happened last few month with moroco), but the same issue can happen with ICU\n* an ICU plugin bringing the full ICU data to the native napi runtimes and thus enabling Intl. @ammarahm-ed i think this would be possible but i would like your opinion on this.\n\nHaving those separated from runtimes bring easier maintenance, faster release  process and less runtimes releases"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/NativeScript/v8-buildscripts/pull/9",
+   "title": "feat: build V8 with ICU so Intl is available",
+   "state": "open",
+   "author": "aleclarson",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/NativeScript/v8-buildscripts/pull/16",
+   "title": "Add opt-in arm64 Android V8 builds with Intl, WebAssembly and JIT",
+   "state": "open",
+   "author": "matthargett",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "nholuongut/NativeScript",
+   "pushed": "2026-12-11",
+   "commits": 58,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "anjak03/NativeScript",
+   "pushed": "2026-11-28",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "packages/core/package.json",
+    "packages/webpack5/package.json"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:13Z"
+}

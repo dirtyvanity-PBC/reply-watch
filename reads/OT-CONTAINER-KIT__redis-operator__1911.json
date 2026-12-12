@@ -1,0 +1,121 @@
+{
+ "url": "https://github.com/OT-CONTAINER-KIT/redis-operator/issues/1911",
+ "repo": "OT-CONTAINER-KIT/redis-operator",
+ "number": 1911,
+ "title": "feat: support image digest (SHA) pinning across all Helm charts",
+ "state": "open",
+ "author": "hanbing204",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-22",
+ "updated": "2026-09-22",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "hanbing204"
+  }
+ ],
+ "assignees": [],
+ "body": "  **Is your feature request related to a problem? Please describe.**\n\n  All Helm charts in this repository assemble container image references by hard-concatenating `image` and `tag` fields (e.g. `image:tag`). There is no way to pin images using a SHA digest, which is required for\n  supply chain security and reproducible deployments — especially in enterprise environments where image mutability is a concern.\n\n  **Describe the solution you'd like**\n\n  Add an optional `digest` field (defaulting to empty string) to each image section in `values.yaml` across all charts. When set, the template renders `image:tag@sha256:...`; when empty, behavior is identical to\n  today.\n\n  Affected charts and image fields:\n  - `charts/redis-cluster` — `redisCluster`, `redisExporter`\n  - `charts/redis` — `redisStandalone`, `redisExporter`\n  - `charts/redis-replication` — `redisReplication`, `redisExporter`, `sentinel`\n  - `charts/redis-sentinel` — `redisSentinel`, `redisExporter`\n  - `charts/redis-operator` — `redisOperator` (main container + init container)\n\n  Template change per image field:\n\n      # before\n      image: \"{{ .Values.redisCluster.image }}:{{ .Values.redisCluster.tag }}\"\n\n      # after\n      image: \"{{ .Values.redisCluster.image }}:{{ .Values.redisCluster.tag }}{{- if .Values.redisCluster.digest }}@{{ .Values.redisCluster.digest }}{{- end }}\"\n\n  Example usage:\n\n      redisCluster:\n        image: my-registry/redis\n        tag: \"7.0.15\"\n        digest: \"sha256:d926678f32bf24b3f46a48bce0bd543bcbb021505d5fd254df35c2fc64493ae1\"\n\n  **Describe alternatives you've considered**\n\n  Putting the full `image:tag@sha256:...` string directly into the `image` field and leaving `tag` empty — this produces a trailing colon (`image:`) which is an invalid image reference and Kubernetes rejects it.\n\n  **What version of redis-operator are you using?**\n\n  redis-operator version: v0.26.0\n\n  **Additional context**\n\n  The operator itself already supports digest format — it passes the image string from the CR directly to the Kubernetes container spec with no parsing or validation. Only the Helm chart templates need updating.\n  The change is fully backward compatible: existing users with no `digest` set will see no difference in rendered output.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/OT-CONTAINER-KIT/redis-operator/pull/1912",
+   "title": "feat(helm): support image digest (SHA) pinning across all Helm charts",
+   "state": "closed",
+   "author": "hanbing204",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/OT-CONTAINER-KIT/redis-operator/pull/1913",
+   "title": "feat(helm): support image digest (SHA) pinning across all Helm charts",
+   "state": "open",
+   "author": "hanbing204",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "coralogix/redis-operator",
+   "pushed": "2026-12-09",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "api/redis/v1beta2/redis_types.go",
+    "charts/redis-cluster/README.md",
+    "charts/redis-operator/README.md",
+    "charts/redis-operator/crds/crds.yaml",
+    "charts/redis-replication/README.md",
+    "charts/redis-sentinel/README.md",
+    "charts/redis/README.md",
+    "config/crd/bases/redis.redis.opstreelabs.in_redis.yaml",
+    "docs/content/en/docs/CRD Reference/API Reference/_index.md",
+    "internal/controller/redis/redis_controller.go",
+    "internal/controller/redis/redis_controller_test.go",
+    "internal/k8sutils/redis.go",
+    "internal/k8sutils/redis_test.go",
+    "internal/k8sutils/statefulset.go"
+   ]
+  },
+  {
+   "fork": "glad2os/redis-operator",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "internal/controller/common/redis/check.go",
+    "internal/controller/common/redis/check_test.go",
+    "internal/controller/common/redis/heal.go",
+    "internal/controller/redisreplication/redisreplication_controller.go",
+    "internal/controller/redisreplication/redisreplication_controller_unit_test.go",
+    "internal/controller/redisreplication/redisreplication_empty_master.go",
+    "internal/controller/redisreplication/redisreplication_empty_master_test.go",
+    "internal/controller/redissentinel/redissentinel_controller_unit_test.go",
+    "internal/k8sutils/redis.go",
+    "internal/k8sutils/redis_test.go",
+    "tests/e2e-chainsaw/v1beta2/empty-master-recovery/chainsaw-test.yaml",
+    "tests/e2e-chainsaw/v1beta2/empty-master-recovery/delete-pods.sh",
+    "tests/e2e-chainsaw/v1beta2/empty-master-recovery/ready-sts.yaml",
+    "tests/e2e-chainsaw/v1beta2/empty-master-recovery/replication.yaml",
+    "tests/e2e-chainsaw/v1beta2/empty-master-recovery/wait-for-recovery.sh"
+   ]
+  },
+  {
+   "fork": "NickNYU/redis-operator",
+   "pushed": "2026-12-06",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    "charts/redis-operator/templates/operator-deployment.yaml",
+    "charts/redis-operator/templates/role.yaml",
+    "charts/redis-operator/values.yaml",
+    "docs/content/en/docs/Monitoring/_index.md",
+    "internal/cmd/manager/cmd.go",
+    "internal/controller/common/statefulset/statefulset_reconcile.go",
+    "internal/controller/common/statefulset/statefulset_reconcile_test.go",
+    "internal/controller/redisreplication/reconcileconfig/config.go",
+    "internal/controller/redisreplication/reconcileconfig/config_test.go",
+    "internal/controller/redisreplication/redisreplication_controller.go",
+    "internal/controller/redisreplication/redisreplication_controller_unit_test.go",
+    "internal/envs/envs.go",
+    "internal/envs/envs_test.go",
+    "internal/k8sutils/metrics_service_cleanup_test.go",
+    "internal/k8sutils/redis-cluster.go",
+    "internal/k8sutils/redis-replication.go",
+    "internal/k8sutils/redis-sentinel.go",
+    "internal/k8sutils/redis-standalone.go",
+    "internal/k8sutils/services.go",
+    "internal/k8sutils/services_test.go",
+    "internal/k8sutils/statefulset.go",
+    "internal/k8sutils/statefulset_restart_annotation_test.go",
+    "internal/util/annotations/annotations.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:15Z"
+}

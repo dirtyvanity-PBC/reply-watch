@@ -1,0 +1,85 @@
+{
+ "url": "https://github.com/MaaXYZ/MaaFramework/issues/1556",
+ "repo": "MaaXYZ/MaaFramework",
+ "number": 1556,
+ "title": "wait_freezes 在低方差（接近纯色）ROI 上永远达不到 threshold：实测数据与需要定的容差策略",
+ "state": "open",
+ "author": "Windsland52",
+ "assoc": "MEMBER",
+ "created": "2026-10-10",
+ "updated": "2026-10-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Windsland52"
+  }
+ ],
+ "assignees": [],
+ "body": "# wait_freezes 在低方差（接近纯色）ROI 上永远达不到 threshold\n\n## 结论先行\n\n不是\"分数算错了\"，而是**归一化相关本身在这种 ROI 上没有区分度**，再叠加 OpenCV 在分母为 0 时写死结果。\n要真正解决，需要一个**容差策略**（允许多大的像素差、允许多大比例的像素超差），这是产品决策，不是实现细节。\n\n## 实测一：OpenCV 4.12 在退化输入上返回的是硬编码值，不是 NaN\n\n32×33 patch，与 `TemplateComparator::comp()` 相同的调用（`cv::matchTemplate` + `cv::minMaxLoc` + 现有 NaN 兜底）：\n\n```text\nident                          m1 SQDIFF_NORMED   m3 CCORR_NORMED   m5 CCOEFF_NORMED\nidentical solid 253            0.000000000        1.000000000       1.000000000\nidentical solid 0（纯黑）       1.000000000  <-差  0.000000000  <-差  1.000000000\nsolid 253 vs solid 100         0.925256908        1.000000000  <-假  1.000000000  <-假\nsolid 253 vs textured          0.555810273        0.864380181       0.000000000\n```\n\n`nan=0 inf=0`，全部是有限值 —— `comp()` 末尾的 NaN 兜底从未触发。原因在 `common_matchTemplate()`：\n模板无方差 + CCOEFF_NORMED 时 `result = Scalar::all(1)` 提前返回；图像无方差时\n`diff2 = 0 -> t = 0 -> num = 0`（SQDIFF_NORMED 为 1）；SQDIFF/CCORR_NORMED 的分母\n`sqrt(ΣT²·ΣI²)` 在任一侧全 0 时同理。\n\n因此纯色 ROI 的分数只会是 0 或 1 这两个与画面无关的常量：\n\n| pre_image | cur_image | m5 实测 | 后果 |\n| --- | --- | --- | --- |\n| 纯色 | 纯色（不同） | 1.0 | 假\"静止\" |\n| 纯色 | 有纹理 | 0.0 | 假\"变化极大\"（超时） |\n| 有纹理 | 纯色 | 1.0 | 假\"静止\" |\n| 纯黑 | 纯黑（一致） | m1 → 1.0、m3 → 0.0 | 假\"变化极大\"（超时） |\n\n## 实测二：真实日志里这个签名很罕见，而且一次采样就自愈\n\n抽样 274 份下游项目日志（8048 个采样序列 / 14022 个采样 / 53 次 wait_freezes 超时）：\n\n- 精确 `0.000000` 的采样 **3 / 14022（0.02%）**，且**没有任何一次连续 ≥2 个采样**：\n  典型样本 `__ScenePrivateLoginCloseDialog_wait_freezes`（box `[0,0,100,100]`，m5/threshold 0.95）实测\n  `0.000000` → 下一次采样 `1.000000` → 成功。原因是 `ActionHelper::wait_freezes` 未命中时执行\n  `pre_image = cur_image` 前滚，一次性的退化分数最多损失一次采样。\n- 没有\"≥3 个采样取值完全相同\"的序列，也没有\"连续 ≥3 个采样都 < 0.05\"的序列\n  → 硬编码常量持续输出的签名在真实数据里不存在。\n- 53 次超时的分数散布在 0.1~0.95（含负值），例如 98 个采样 (-0.33, 0.94)、13 个采样 (-0.01, 0.94)\n  → 这些 ROI 的内容是真的在变（动画/预览），属于 pipeline 选点问题，不是比较器问题。\n\n## 实测三：低方差 + 逐帧 1 LSB 噪声仍然过不去\n\n画面看起来静止的纯色 ROI，若截图存在逐帧 1 LSB 抖动（编码/缩放/解码噪声）：\n\n```text\n1 个抖动像素/帧: m5 = 0.000000 / 0.000948 交替\n3 个抖动像素/帧: m5 = 0.000000 ~ 0.000316\n10 个抖动像素/帧: m5 = -0.73 ~ 0.47\n```\n\n全部远低于 0.95 → **永远等不到静止**。这才是\"纯色区域超时\"的可复现机制。\n\n## 为什么不能直接换个度量了事\n\n把度量换成像素差（同样的 threshold 0.95 语义）后，实测：\n\n| 场景 | 期望 | `1 - mean\\|Δ\\|/255` | `1 - max\\|Δ\\|/255` |\n| --- | --- | --- | --- |\n| 纯白 + 1~10 px 抖动（画面静止） | 静止 | 0.99999 ✓ | 0.996 ✓ |\n| 4×4 图标出现（画面变了） | 变了 | **0.9909 ✗ 漏判** | 0.4 ✓ |\n| 1 像素图标出现（画面变了） | 变了 | **0.9994 ✗ 漏判** | 0.4 ✓ |\n| 真实纹理变化 | 变了 | 0.51 ✓ | 0.008 ✓ |\n\n均值型太钝（漏小面积变化），最大值型太脆（任何 ≥13 LSB 的单像素都会判\"变了\"，真实截图的压缩/抗锯齿噪声会让它\n永远等不到静止）。所以需要的是**两个参数**：单像素容差 `T`、允许超差的像素比例上限。\n\n## 建议的落地方式（需要维护者定参数）\n\n- 新增一个 opt-in 的 `method`（例如 `6`）：按容差判\"静止\"（`|Δ| > T` 的像素比例 ≤ P 视为静止），\n  默认行为完全不变，现有 pipeline 的 threshold 调参不受影响；\n- 或先在文档里写明：低方差/纯色 ROI 上模板匹配分数不可靠，等待目标应选在含纹理、文字的位置。\n\n## 附：一个独立的实现坑（与上面正交）\n\n退化判定不要用 `meanStdDev(...) == 0` 做浮点比较：20000 个随机 patch 的属性测试里（1~4 通道、\nCV_8U 与 CV_32F、常量 / 单像素扰动 / 噪声）旧判据有 **525 个假阴性**，macOS aarch64 CI 上\n常量 253 的 patch 也会被算成有方差（常量 0 则精确为 0），导致退化分支漏判。\n逐通道 `min == max` 的精确比较在同一测试里 **0 差异**。\n\n（相关验证与实现见分支 `fix/template-comparator-degenerate-score`，如需可拆出其中任一部分。）\n",
+ "comments": [
+  {
+   "author": "Windsland52",
+   "assoc": "MEMBER",
+   "date": "2026-10-10",
+   "body": "已按 method 说明改掉（e1f16e90），你的判断实测成立。\n\n阈值判据的方向随 `method` 变（`TemplateComparator::comp_score`）：`method` 1 是 `score < threshold` 视为静止，\n`method` 3 / 5 是 `score > threshold` 视为静止。所以在纯色/低方差 ROI 上：\n\n| 场景 | 期望 | method 1 | method 3 | method 5（默认） |\n| --- | --- | --- | --- | --- |\n| 纯色 + 1 / 3 / 10 px 抖动（画面静止） | 静止 | `0.000000` ✓ | `1.000000` ✓ | `0.000948` / `0.000000` / `-0.466351` ✗ 一直判不出静止 |\n| 4×4 图标出现（画面变了） | 变了 | `0.005577` ✗ 漏判 | `0.997232` ✗ 漏判 | `0.000000` ✓ |\n| 1 像素图标出现（画面变了） | 变了 | `0.000346` ✗ 漏判 | `0.999827` ✗ 漏判 | `0.000000` ✓ |\n\n即\"低于 `threshold`\"只对默认的 `method` 5 成立；`method` 1 / 3 在这个场景里是往另一头失效（对小范围变化一律判静止）。\n措辞已改成同时点明两个方向，结论落在\"把 `target` 指到有细节的位置\"，不再断言分数总是低于 `threshold`。\n\n完整数字与\"要真正解决需要先定单像素容差 + 允许超差像素比例\"的讨论记在 #1556 。\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/MaaXYZ/MaaFramework/pull/1554",
+   "title": "fix(vision): 退化输入（零方差 patch）下不再返回与画面无关的硬编码分数",
+   "state": "closed",
+   "author": "Windsland52",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/MaaXYZ/MaaFramework/pull/1557",
+   "title": "docs: 等待画面静止的 target 应避开低方差区域",
+   "state": "closed",
+   "author": "Windsland52",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "zoisythe/MaaFramework",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "DanielZhangyc/MaaFramework",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    ".github/workflows/deploy-manual.yml",
+    ".github/workflows/deploy-website.yml",
+    ".github/workflows/finewine-release.yml",
+    ".github/workflows/finewine-sync-upstream.yml",
+    ".github/workflows/format.yml",
+    ".github/workflows/meta.yml",
+    ".github/workflows/mirrorchyan.yml",
+    ".github/workflows/mirrorchyan_release_note.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/schema.yml",
+    ".github/workflows/test.yml",
+    "source/MaaMacOSControlUnit/Base/UnitBase.h",
+    "source/MaaMacOSControlUnit/CMakeLists.txt",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.cpp",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.h",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.cpp",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.h"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:11Z"
+}

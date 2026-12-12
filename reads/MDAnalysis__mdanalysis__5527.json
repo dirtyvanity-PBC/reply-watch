@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/MDAnalysis/mdanalysis/issues/5527",
+ "repo": "MDAnalysis/mdanalysis",
+ "number": 5527,
+ "title": "LAMMPS DATAWriter convert_units=False raises UnboundLocalError",
+ "state": "open",
+ "author": "swf1996120",
+ "assoc": "NONE",
+ "created": "2026-10-27",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "defect",
+   "by": "orbeckst"
+  },
+  {
+   "name": "Component-Writers",
+   "by": "orbeckst"
+  },
+  {
+   "name": "format-LAMMPS",
+   "by": "orbeckst"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`MDAnalysis.coordinates.LAMMPS.DATAWriter` exposes the `convert_units` argument, but `convert_units=False` is not implemented consistently. Writing a system with box dimensions fails because `_write_dimensions()` only assigns the local variable `triv` inside `if self.convert_units:` and then uses it unconditionally. The atom writer has the same issue with its `coordinates` local, and the velocity writer always performs a unit conversion even when conversion is disabled.\n\n## Reproduction\n\n```python\nimport MDAnalysis as mda\nimport numpy as np\n\nu = mda.Universe.empty(2, trajectory=True)\nu.add_TopologyAttr('types', ['1', '1'])\nu.add_TopologyAttr('masses', [12.0, 12.0])\nu.add_bonds([(0, 1)], types=[1])\nu.add_TopologyAttr('angles', [])\nu.add_TopologyAttr('dihedrals', [])\nu.add_TopologyAttr('impropers', [])\nu.atoms.positions = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])\nu.dimensions = np.array([10.0, 10.0, 10.0, 90.0, 90.0, 90.0])\n\nwith mda.Writer('system.data', n_atoms=2, format='DATA', convert_units=False) as writer:\n    writer.write(u.atoms)\n```\n\nWith MDAnalysis 2.11.0, this raises:\n\n```text\nUnboundLocalError: cannot access local variable 'triv' where it is not associated with a value\n```\n\nThe same topology and writer call with `convert_units=True` succeeds and produces a DATA file. The failure therefore comes from the public option itself, before any unit conversion or LAMMPS parsing.\n\n## Expected behavior\n\n`convert_units=False` should write coordinates, box dimensions, and velocities in the supplied native units, just as the option promises. The implementation should define the unconverted arrays in the false branch and skip velocity conversion when conversion is disabled.\n\n## Relevant code\n\nhttps://github.com/MDAnalysis/mdanalysis/blob/ae9ff4b738606ba1e7c18a8a9b99a8a87eb69f74/package/MDAnalysis/coordinates/LAMMPS.py#L368-L382\n\nThe same flag-dependent uninitialized value appears for atom coordinates:\n\nhttps://github.com/MDAnalysis/mdanalysis/blob/ae9ff4b738606ba1e7c18a8a9b99a8a87eb69f74/package/MDAnalysis/coordinates/LAMMPS.py#L327-L349\n\nVelocities are converted unconditionally here:\n\nhttps://github.com/MDAnalysis/mdanalysis/blob/ae9ff4b738606ba1e7c18a8a9b99a8a87eb69f74/package/MDAnalysis/coordinates/LAMMPS.py#L355-L368\n\n",
+ "comments": [
+  {
+   "author": "IAlibay",
+   "assoc": "MEMBER",
+   "date": "2026-10-27",
+   "body": "@swf1996120 - I have seen you suspiciously open 4 issues all close to each other across MDAnalysis and OpenMM. Is this some kind of LLM automated report?"
+  },
+  {
+   "author": "swf1996120",
+   "assoc": "NONE",
+   "date": "2026-10-27",
+   "body": "Thanks for asking. Yes, these reports are part of an LLM-assisted testing study. An LLM helped generate candidate test cases and draft the issue text, while I ran each reproducer locally, verified the behavior against the package, minimized the examples, and searched existing issues before filing. I take responsibility for the reports, and I should have disclosed the AI assistance when opening them.\n\nI will pause additional reports to MDAnalysis for now and follow the project’s AI policy going forward.\n"
+  },
+  {
+   "author": "Shreyanshsingh23",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "hey, can i take this one?\n\nstill there on develop: in `DATAWriter` (`coordinates/LAMMPS.py`), `coordinates` (L332) and `triv` (L417) only get set inside `if self.convert_units:`, so `convert_units=False` hits the UnboundLocalError, and `_write_velocities` (L360) converts no matter what the flag says.\n\nplan:\n- add the missing branches so positions and box dimensions are written as given when `convert_units=False`\n- only convert velocities when `convert_units` is true\n- add tests in `test_lammps.py` that write with `convert_units=False` and check positions, box and velocities in the output are unchanged\n\ncan you assign it to me? will have a PR up soon"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "Shreyanshsingh23"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "steveharington8484/mdanalysis",
+   "pushed": "2026-11-22",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "package/MDAnalysis/core/groups.py",
+    "testsuite/MDAnalysisTests/core/test_atomgroup.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:10Z"
+}

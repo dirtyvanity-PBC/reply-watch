@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/OpenCPN/OpenCPN/issues/5493",
+ "repo": "OpenCPN/OpenCPN",
+ "number": 5493,
+ "title": "DM output logging is a mess",
+ "state": "open",
+ "author": "leamas",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-15",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "leamas"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nLogging of output messages in the Data Monitor (DM) is inconsistent, undocumented and in many cases missing, in particular for n2k messages\n\n**To Reproduce**\nA simple code review shows that:\n\n  - When internal plugins like wmm_pi sends n2k messages these are not logged\n  - Same for external plugins using the plugin  API.\n  - n2k drivers injects output data as  input data, probably to facilite  DM logging. This is inconsistent with how n0183  is logged.\n  - n2k drivers creates control messages independently; there are no mechanisms to log these\n \nThere might certainly be more\n\n**Expected behavior**\nThe logging interface should be documented and implemented  for all output messages.\n\n**Additional context**\nInitial discussion in #5464",
+ "comments": [
+  {
+   "author": "leamas",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-25",
+   "body": "Notes to /me. Current input logging: \n\n1. Drivers forwards all incoming data to it's listener, which is the message bus. Includes things like \"cannot parse\".\n2. NavMsgBus, the message bus,  generates an input message event for the received data. This is always available in Data Monitor, but only visible using the All Data filter or a custom one.\n3. The multiplexer listens to all message types and calls NmeaLog::LogMessage() for each. This means that all decoded, recognized and somehow handled messages  are logged, This is what's visible in the default Data Monitor view.\n4.  Trash which cannot be decoded  is forwarded to `CommDriverRegistry::evt_dropped_msg`, eventually listened to by the  Data Monitor. Done by *comm_drv_factory.cpp*. basically intercepting the message stream from drivers to the message bus.\n\n\nAll this is sane and well thought out. Output logging is not.  It is currently done in\n  -  *comm_n0183_output.cpp* - Send Route ToGps() and friends\n  -  *multiplexer.cpp*: - multiplexer output functions\n  -  *comm_bridge,cpp* - AppMsg, an internal message\n  \n\nWe know a lot of n2k output logging is missing.  We can also see there are nu unified architecture like for input logging when it comes to output. OTOH, n0183 works reasonably well and is not the main focus.\n\nA new architecture would make n2k drivers responsible for output logging. This has advantages:\n1. It can handle internally generated handshake messages.\n2. The drivers knows about filtering results.\n3. The drivers knows about transmission errors and can log also those. \n\nImplementation would be a  single mix in handling output logging on the generic NavMsg level, reasonably DRY\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "douwefokkema/OpenCPN",
+   "pushed": "2026-12-01",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "model/src/comm_drv_n2k_net.cpp"
+   ]
+  },
+  {
+   "fork": "transmitterdan/OpenCPN",
+   "pushed": "2026-11-21",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "buildwin/winConfig.bat",
+    "buildwin/win_deps.bat",
+    "libs/IXWebSocket/ixwebsocket/IXSocket.h",
+    "libs/libdnet/CMakeLists.txt",
+    "libs/libdnet/cmake/PatchFile.cmake",
+    "libs/libdnet/os.h-ssize_t.patch"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:17Z"
+}

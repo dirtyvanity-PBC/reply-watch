@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit/issues/4108",
+ "repo": "MaterialDesignInXAML/MaterialDesignInXamlToolkit",
+ "number": 4108,
+ "title": "[Feature Request] Proposals for input/display improvements and hexadecimal support in NumericUpDown",
+ "state": "open",
+ "author": "sandfox922",
+ "assoc": "NONE",
+ "created": "2026-10-13",
+ "updated": "2026-10-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "sandfox922"
+  },
+  {
+   "name": "evaluation required",
+   "by": "sandfox922"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\nI often build custom `NumericUpDown` controls to fit my needs. I have extracted some key features and implemented them for verification. While some parts of my implementation might still be unrefined, I would be grateful if you could check the concepts and consider incorporating these ideas into the library.\n\n* **Forked Repository for Verification:** https://github.com/sandfox922/MaterialDesignInXamlToolkit/commit/99c68edd0bc9556185119537cc5b8a1be86af835#diff-570b0eeb4aa300fe8219e62b4f8f69accda4b993382d4520111712781c9a85c0\n\n#### 1. Extension / Refactoring Ideas for `UpDownBase.cs`\n* **`SelectAllOnFocus` (bool):** Automatically selects all text when the text area gains focus.\n* **`DecimalPlaces` (int):** Handles rounding and formats the display to a fixed number of decimal places (e.g., keeping trailing zeros), similar to standard WinForms/WPF numeric controls.\n* **`Hexadecimal` (bool, protected):** Enables hex mode and relies on `DecimalPlaces` to define the display digit length (accessible only via inheritance).\n* **`IsEditable` (bool):** Toggles the underlying `TextBox.IsReadOnly` property to make the text area read-only, allowing value changes only through Up/Down button interactions.\n* **Enter Key Behavior:** Updates the numeric value and automatically re-selects all text upon pressing the Enter key.\n\n#### 2. Addition of Hexadecimal (Hex) Support Controls\n* Introduce dedicated hex controls: `HexByte`, `HexShort`, `HexInt`, `HexLong`, `HexUshort`, `HexUint`, and `HexUlong`. Each control would set its own `DefaultStyleKey` and override `Hexadecimal` to `true`.\n\n---\n\n### Background & Detailed Use Cases\n\n#### ① Improving Keyboard/Manual Input Workflow\nThis is intended for scenarios where users need to repeatedly and quickly modify configuration values using only the keyboard, without relying on mouse interactions:\n1. Control gains focus -> the entire text is selected (`SelectAllOnFocus`).\n2. User types the new number.\n3. User presses the Enter key to confirm the value (handled via `OnPreviewKeyDown`).\n4. Upon confirmation, the text automatically returns to a fully selected state.\n5. This loop allows for seamless, rapid manual data entry.\n\n* **Related Features:** `SelectAllOnFocus`, Enter key confirmation, and restricting input to numeric keys only.\n\n#### ② Enhancing Numerical Visibility & Reducing Human Error\n* **Consistent Digit Alignment via `DecimalPlaces`:**\n  When entering values like `1.23`, `12.3`, or `123`, a lack of aligned decimal places can easily lead to visual misinterpretation. Formatting them as `1.230`, `12.300`, and `123.000` dramatically reduces caret-skipping and reading mistakes while making significant digits obvious. It also stabilizes the control's layout width during Up/Down stepping.\n* **Targeted Foreground Color for the Numeric Part Only:**\n  Sometimes it is useful to turn negative values red or change colors based on thresholds. Currently, setting `Foreground=\"Red\"` turns everything red, including `PrefixText` and `SuffixText`. \n  It would be highly beneficial to have a property like `materialDesign:TextFieldAssist.TextBoxViewForeground` to selectively color just the inner text/value field. *(Note: I attempted to implement this locally but couldn't get it working perfectly.)*\n* **Restricting Direct Typing via `IsEditable`:**\n  Useful when you want to prevent arbitrary user typing and restrict changes solely to the Up/Down buttons for data safety.\n\nThank you for your time and for maintaining this wonderful library. I hope these ideas can be helpful for future updates!\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ramitha1111/MaterialDesignInXamlToolkit",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build_artifacts.yml",
+    ".github/workflows/copilot-setup-steps.yml",
+    ".github/workflows/generate_contributors.yml",
+    ".github/workflows/get_versions.yml",
+    ".github/workflows/icon_update.yml",
+    ".github/workflows/nightly_release.yml",
+    ".github/workflows/pr_verification.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/stale_issues_and_prs.yml"
+   ]
+  },
+  {
+   "fork": "sandfox922/MaterialDesignInXamlToolkit",
+   "pushed": "2026-10-13",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/MainDemo.Wpf/NumericUpDown.xaml",
+    "src/MaterialDesignDemo.Shared/Examples/NumericUpDown/HexExample.xaml",
+    "src/MaterialDesignDemo.Shared/Examples/NumericUpDown/HexExample.xaml.cs",
+    "src/MaterialDesignDemo.Shared/Examples/NumericUpDown/UpdateSourceModeExample.xaml",
+    "src/MaterialDesignDemo.Shared/Examples/NumericUpDown/UpdateSourceModeExample.xaml.cs",
+    "src/MaterialDesignThemes.Wpf/HexByteUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/HexIntUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/HexLongUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/HexShortUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/HexUintUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/HexUlongUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/HexUshortUpDown.cs",
+    "src/MaterialDesignThemes.Wpf/Themes/Generic.xaml",
+    "src/MaterialDesignThemes.Wpf/Themes/MaterialDesignTheme.NumericUpDown.xaml",
+    "src/MaterialDesignThemes.Wpf/UpDownBase.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:11Z"
+}
