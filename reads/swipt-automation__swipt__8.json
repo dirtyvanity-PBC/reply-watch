@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/swipt-automation/swipt/issues/8",
+ "repo": "swipt-automation/swipt",
+ "number": 8,
+ "title": "AX reports SleepLockScreen as frontmost after unlock, so Find and setup fail",
+ "state": "open",
+ "author": "Siriusrry",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "nekohasekai"
+  }
+ ],
+ "assignees": [],
+ "body": "On iPhone13,1 with iOS 27.3 (24C5037i), AX keeps returning `com.apple.SleepLockScreen` as the frontmost application after the device is unlocked. Lockdown reports the device unlocked, the screenshot shows the app, and Instruments lists the visible app as `foregroundRunning`. Rebooting the phone doesn't clear it.\n\nThe foreground tracker already rejects this (`trace.stale`), but `Phone.Find` reads with `PID: 0`, so `ReadApplication` asks AX for the frontmost application again, gets SleepLockScreen and returns nothing (`trace.find.skipped`). Setup's foreground check fails the same way and skip-ad rules never find their buttons.\n\nPRs here are limited to collaborators, so the fix is on a fork branch: https://github.com/Siriusrry/swipt/compare/main...Siriusrry:swipt:fix/stale-sleep-lock-screen\n\nIt moves frontmost resolution into the accessibility client, so the tracker, `ReadScreen` and `ReadApplication` use the same result. When AX returns SleepLockScreen, it switches to the foreground app from Instruments only if:\n\n- the device is unlocked, checked before and after the lookup\n- the display is on or dimmed\n- exactly one installed app is in front (SpringBoard only when it is the only one; InputUI, AccessibilityUIServer and other helpers are ignored)\n- `Application(pid)` answers with that PID and a bundle ID\n- the foreground process list is the same before and after\n\nOtherwise the AX result stands, so a real lock screen still blocks actions.\n\nTested:\n\n- `go test ./internal/coredevice/accessibility`: table test for the recovery rules (locked, AOD, display off, two apps, lock or app switch during the read, PID mismatch)\n- Device unlocked with Settings in front: AX returned `com.apple.SleepLockScreen`, resolution returned `com.apple.Preferences`, and `ReadApplication` with `Wanted` read its tree\n- Device unlocked on the home screen: resolution returned `com.apple.springboard`\n- Device locked: stays `com.apple.SleepLockScreen`, no fallback\n",
+ "comments": [
+  {
+   "author": "nekohasekai",
+   "assoc": "MEMBER",
+   "date": "2026-11-07",
+   "body": "Unable to reproduce; please provide specific steps to reproduce."
+  },
+  {
+   "author": "nekohasekai",
+   "assoc": "MEMBER",
+   "date": "2026-11-10",
+   "body": "This should be fixed now! Please try"
+  },
+  {
+   "author": "Ti800",
+   "assoc": "NONE",
+   "date": "2026-11-14",
+   "body": "Still reproduces on the latest nightly, Swipt 0.1.0 (83) (2026-11-14), iPhone 17, iOS 27.3 (24C5037i).\n\nThe foreground tracker is fixed now: `device.foregroundApplication` answers the right app (`trace.frontmost: com.apple.Preferences pid 11269 of com.apple.Preferences`). But accessibility reads still go through AX `Frontmost`, so they keep getting SleepLockScreen:\n\n```js\nconst a = await import(\"@swipt/api/accessibility\");\nconst d = await import(\"@swipt/api/device\");\n[(await a.snapshot({ scope: \"frontApp\" })).app, await d.foregroundApplication.get()]\n// → [\"com.apple.SleepLockScreen\", \"com.apple.Preferences\"]\n```\n\n```\ncom.apple.SleepLockScreen\napplication \"SleepLockScreen\" [0,0,402,874]\n  window [0,0,402,874]\n    other id=\"SleepLockScreenView\" [0,0,402,874]\n```\n\n- `scope: \"fullScreen\"` lists SleepLockScreen + SpringBoard only; Settings' tree is not reachable at all, and `accessibility.find({ app: \"com.apple.Preferences\", ... })` answers null.\n- It survives Home, launching / restarting Settings (`launchApplication(..., { restart: true })`), and lock + `device.unlock()`. Screenshots and `input.tap` work normally.\n- It came and went by itself during the session: at one point `fullScreen` answered SpringBoard while Passwords was in front, a few minutes later SleepLockScreen was back.\n\nEffect: the official `switch-app-store-account` swiplet fails with `TimeoutError: Settings did not show the Apple Account` (src/extension.ts:493), since `accessibility.find({ app, identifier: \"com.apple.settings.primaryAppleAccount\" })` never sees Settings.\n\nAt HEAD (69bb1cf) `Phone.readScreen` with `ScopeFrontApp` still calls `ReadApplication` with `PID: 0` → `Batch.Frontmost`, and `ReadScreen` uses `Frontmost` too, so the tracker fix doesn't reach them. Falling back to the tracker's PID when AX answers SleepLockScreen while the device is unlocked (as in the fork branch above) would cover it.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

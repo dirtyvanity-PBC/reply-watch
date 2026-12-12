@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/twisted/twisted/issues/12903",
+ "repo": "twisted/twisted",
+ "number": 12903,
+ "title": "maybe intermittent failure of `twisted.python.test.test_deprecate.WarnAboutFunctionTests.test_filteredOnceWarning` on `pypy3.11-v7.3.23-no-coverage` ?",
+ "state": "open",
+ "author": "glyph",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "glyph"
+  }
+ ],
+ "assignees": [],
+ "body": "This was not on trunk but none of the other builders on this branch are seeing this failure and I can't imagine it has anything to do with the code being changed\n\nsee https://github.com/twisted/twisted/actions/runs/41603256519/job/125806790906?pr=12899\n\n```\n===============================================================================\n[FAIL]\nTraceback (most recent call last):\n  File \"/home/runner/work/twisted/twisted/.tox/alldeps-nocov-posix/lib/pypy3.11/site-packages/twisted/python/test/test_deprecate.py\", line 581, in test_filteredOnceWarning\n    self.assertEqual(len(warningsShown), 1)\n  File \"/home/runner/work/twisted/twisted/.tox/alldeps-nocov-posix/lib/pypy3.11/site-packages/twisted/trial/_synctest.py\", line 433, in assertEqual\n    super().assertEqual(first, second, msg)\n  File \"/opt/hostedtoolcache/PyPy/3.11.15/x64/lib/pypy3.11/unittest/case.py\", line 873, in assertEqual\n    assertion_func(first, second, msg=msg)\n  File \"/opt/hostedtoolcache/PyPy/3.11.15/x64/lib/pypy3.11/unittest/case.py\", line 866, in _baseAssertEqual\n    raise self.failureException(msg)\ntwisted.trial.unittest.FailTest: 40 != 1\n\ntwisted.python.test.test_deprecate.WarnAboutFunctionTests.test_filteredOnceWarning\n-------------------------------------------------------------------------------\n```",
+ "comments": [
+  {
+   "author": "glyph",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "Re-running the test did immediately resolve it."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

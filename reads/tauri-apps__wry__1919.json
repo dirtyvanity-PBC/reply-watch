@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/tauri-apps/wry/issues/1919",
+ "repo": "tauri-apps/wry",
+ "number": 1919,
+ "title": "macOS: no hook to add an item to the web view's own context menu — WryWebView does not forward willOpenMenu:withEvent:",
+ "state": "open",
+ "author": "birdnamoo",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "FabianLars"
+  },
+  {
+   "name": "platform: macOS",
+   "by": "FabianLars"
+  }
+ ],
+ "assignees": [],
+ "body": "Versions: wry 0.57.1 (same on `dev`), macOS\n\nWhat an app needs: one item of its own in the context menu the web view shows for selected text (for example \"Translate…\"),\nkeeping the platform's entries (Copy, Look Up, Share, Writing Tools, Inspect). The usual alternative — the page replacing the\nmenu with its own via `contextmenu` + `preventDefault` — loses all of those, and an app showing pages it does not control\ncannot rely on it.\n\nWhat wry gives: nothing on macOS. WebView2 has it natively (`ICoreWebView2_11::ContextMenuRequested` with the menu items and\n`ContextMenuTarget`), which an app reaches through `with_webview`; WebKitGTK has the `context-menu` signal. On macOS the\nstandard way is overriding `-[NSView willOpenMenu:withEvent:]` on the WKWebView subclass, but the subclass is wry's\n(`WryWebView`, `src/wkwebview/class/wry_web_view.rs`) and does not define it, so an app cannot override it.\n\nWhat we do now: add the method to the web view's class at run time (`class_addMethod` — the instance class is the KVO\nsubclass `NSKVONotifying_…WryWebView`), call WKWebView's own implementation first, then insert the item when the menu\ncontains `WKMenuItemIdentifierCopy` (the selection menu). On macOS 26 / Apple silicon with a real WebKit menu: the item\nappears at the top, all system entries stay, and the selection is read with `getSelection()` on pick. It works, but it is a\nrun-time patch of a class we do not own.\n\nAsk (the shape is a hypothesis): a builder hook such as `with_context_menu_handler(|menu: &NSMenu, event: &NSEvent| …)` on\nmacOS, or at least `WryWebView` forwarding `willOpenMenu:withEvent:` to a closure. A cross-platform form (items + target,\nas WebView2 and WebKitGTK expose them) would be better but is a bigger design; the macOS hook alone removes the run-time patch.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

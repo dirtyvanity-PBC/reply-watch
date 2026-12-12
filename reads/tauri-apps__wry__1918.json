@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/tauri-apps/wry/issues/1918",
+ "repo": "tauri-apps/wry",
+ "number": 1918,
+ "title": "macOS: the permission handler cannot answer later, and without a handler media capture is granted instead of asked",
+ "state": "open",
+ "author": "birdnamoo",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "FabianLars"
+  },
+  {
+   "name": "platform: macOS",
+   "by": "Legend-Master"
+  }
+ ],
+ "assignees": [],
+ "body": "Versions: wry 0.57.1 (same code on `dev`), macOS\n\n`src/wkwebview/class/wry_web_view_ui_delegate.rs`,\n`webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:`.\n\n1. The handler is synchronous.\n   `with_permission_handler` takes `Fn(PermissionKind) -> PermissionResponse`, and `decisionHandler` is called before the\n   delegate method returns. An app that wants to ask the person in its own UI (\"Allow this page to use the microphone?\")\n   has to answer `Deny`, show its UI, and ask the page to retry — the first attempt always fails and the page has to be\n   written to retry. WebKit's `decisionHandler` is a completion handler that may be called later, and WebView2 can defer an\n   answer too, so the platforms allow what the wry API does not.\n\n   Ask: an asynchronous form of the handler — for example a responder passed to the closure that the app can call later\n   (`PermissionResponder::respond(PermissionResponse)`), with the current closure form kept as a thin wrapper. The other\n   backends can implement the same shape (WebView2: `GetDeferral`; WebKitGTK: hold the `PermissionRequest` and call\n   `allow()` / `deny()` later).\n\n2. Without a handler, the answer is `Grant`.\n   The delegate method is always installed, and when no handler is set it ends in `WKPermissionDecision::Grant`\n   (`else { WKPermissionDecision::Grant }`). A page in a wry webview gets camera and microphone with no WebKit prompt — only\n   the app-level TCC dialog the first time, after which every origin is let in silently. A handler that returns\n   `PermissionResponse::Default` gets `WKPermissionDecision::Prompt`, so \"no handler\" and \"a handler that defers to the\n   default\" give different answers. The other backends only hook permission requests when a handler is set, which leaves\n   the engine's own default in place.\n\n   We know the `Grant` comes from the workaround for the doubled `getUserMedia()` prompt on macOS 14.0–14.1 (#1195, WebKit\n   bug 271688), which was reported fixed in later 14.x. If the minimum supported macOS no longer needs it, defaulting to\n   `Prompt` would match the other backends and WebKit; that is the maintainers' call — we only want it written down\n   because the default is a security-relevant one for apps that show pages they do not control.\n\nTried on our side: always installing a handler that answers `Deny` and shows our own prompt, then asks the page to retry.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

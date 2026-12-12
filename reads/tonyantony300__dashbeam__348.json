@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/tonyantony300/dashbeam/issues/348",
+ "repo": "tonyantony300/dashbeam",
+ "number": 348,
+ "title": "Feature request: Option to overwrite existing files on receive",
+ "state": "open",
+ "author": "jacobkiewy",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "feature",
+   "by": ""
+  },
+  {
+   "name": "area: transfer",
+   "by": "tonyantony300"
+  }
+ ],
+ "assignees": [],
+ "body": "## What would you like to see?\n\nA setting that controls what happens when a received file already exists in the download folder. For example:\n\n- **Keep both (rename)** – current behavior, saves as `name (1).ext`\n- **Overwrite** – replace the existing file\n- **Ask every time** – prompt the user per transfer (with \"apply to all\")\n\nCurrently `export_to_directory` in `engine/native/src/export.rs` always calls `resolve_conflict_path` when the target exists, so there is no way to overwrite.\n\n## Why would this be helpful?\n\nWhen I noticed that re-sending a file creates a `(1)` copy next to the original instead of replacing it, I stopped using DashBeam for that workflow. For keeping files in sync between devices, an overwrite option is really an essential feature – without it, the receiving side ends up with duplicates that have to be cleaned up and renamed by hand.\n\n## Anything else you'd like to add?\n\nKeeping \"rename\" as the default makes sense for safety; overwrite could be opt-in under the download settings, ideally per paired/trusted device or globally.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

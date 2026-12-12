@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/tauri-apps/tao/issues/1417",
+ "repo": "tauri-apps/tao",
+ "number": 1417,
+ "title": "iOS: support home screen quick actions (UIApplicationShortcutItem), including a cold start's",
+ "state": "open",
+ "author": "wdceng",
+ "assoc": "NONE",
+ "created": "2026-11-06",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "wdceng"
+  },
+  {
+   "name": "platform: iOS",
+   "by": "FabianLars"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nHome screen quick actions (`UIApplicationShortcutItems`) never reach a tao app:\n- `AppDelegate` and `TaoSceneDelegate` have no `performActionForShortcutItem` method, so a quick action tapped while the app runs is lost.\n- On a cold start under the scene lifecycle (every app built with Xcode 27), iOS hands it over in `UISceneConnectionOptions.shortcutItem` of `scene:willConnectToSession:options:`, which `connect_scene` reads nothing from, the same gap #1248 describes for URLs.\n\n**Describe the solution you'd like**\n- `connect_scene` reads `options.shortcutItem`, as #1376 reads `URLContexts`.\n- The scene and app delegates get the perform-action methods.\n- An event for the app, e.g. `Event::ShortcutItem { item_type: String }`, which Tauri could expose as a `RunEvent`.\n\nI can open a PR for the tao side. Would you prefer a new event variant, or another shape?\n\n**Describe alternatives you've considered**\nA Tauri plugin of our own that adds `windowScene:performActionForShortcutItem:completionHandler:` to `TaoSceneDelegate` at run time and wraps `scene:willConnectToSession:options:` to read `shortcutItem` after tao's own work. It works (iOS 27.2 Simulator and an iPhone, tao 0.37.2 with #1376), but it patches tao's classes from outside and belongs in tao.\n\n**Additional context**\ntao 0.37.2, Tauri 2.12.5, Xcode 27.2, iOS 27.2.\n\n_Drafted with AI, reviewed and edited by me._\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

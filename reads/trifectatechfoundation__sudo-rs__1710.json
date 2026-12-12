@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/trifectatechfoundation/sudo-rs/issues/1710",
+ "repo": "trifectatechfoundation/sudo-rs",
+ "number": 1710,
+ "title": "Support `-N`/`--no-update` flag introduced in sudo 1.9.12",
+ "state": "open",
+ "author": "Pistonight",
+ "assoc": "NONE",
+ "created": "2026-11-03",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Pistonight"
+  },
+  {
+   "name": "consultation",
+   "by": "squell"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the feature you'd like see implemented in `sudo-rs`**\nParity of the `--no-update` option with `sudo`\n\n>  * Added a new \"-N\" (--no-update) command line option to sudo which\n   can be used to prevent sudo from updating the user's cached\n   credentials.  It is now possible to determine whether or not a\n   user's cached credentials are currently valid by running:\n\n\t$ sudo -Nnv\n\n   and checking the exit value.  One use case for this is to indicate\n   in a shell prompt that sudo is \"active\" for the user.\n\n**What problem can be solved with this feature?**\nScripts that rely on `sudo -Nnv` should work\n\n**Describe alternatives you've considered**\nModify scripts to run `sudo -nv` instead, however this will refresh the validity of the credential, which is not the intention (although in most cases, it might be more appropriate to refresh anyway)\n",
+ "comments": [
+  {
+   "author": "squell",
+   "assoc": "MEMBER",
+   "date": "2026-11-04",
+   "body": "Thanks for requesting this. I don't see this flag in #129, but I also don't see it in ogsudo's `-h` output, and those two facts are probably related. 😅 \n\nThis is probably a simple feature to implement (except for all the updates to the translation files for `sudo -h`), although it does add another execution path through the timestamp handling.\n\nI'm confused by the combination of `sudo -v` (update the credentials) and `sudo -N` (don't update the credentials), and that this is listed in the NEWS of ogsudo is the prime example.\n\nCouldn't the same be achieved by using `sudo -n true`?"
+  },
+  {
+   "author": "Pistonight",
+   "assoc": "NONE",
+   "date": "2026-11-05",
+   "body": "It is a bit strange it's not in the ogsudo's `-h` output.\nI think `-v` is meant to be `--validate` so `-Nv` is \"validate but don't update\"\n`sudo -n true` does seem to do the same thing, now I wonder why the `-N` flag was added in the first place"
+  },
+  {
+   "author": "squell",
+   "assoc": "MEMBER",
+   "date": "2026-11-05",
+   "body": "If you think hard about this, you can ask the same question about `sudo -v` vs `sudo true`; but the sudo-rs team in 2023 did decide to take that, clearly. Anyway, there is this, from late 2022: https://www.sudo.ws/posts/2022/10/running-sudo-without-updating-cached-credentials/, but it also doesn't have a lot of rationale why this addition was necessary.\n\nI can think of context where this could be useful (simply because I authenticated myself 14 minutes ago doesn't mean the next sudo command needs to extend the \"sudo session\" for another 15 minutes).\n\nConsiderations in favour: CLI incompatibilities have a higher likelihood to break things; it achieves something not possible otherwise; and complexity added is low. Against: seeing as it's only documented in the manpage it is probably not that commonly used."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

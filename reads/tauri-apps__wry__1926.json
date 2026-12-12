@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/tauri-apps/wry/issues/1926",
+ "repo": "tauri-apps/wry",
+ "number": 1926,
+ "title": "macOS/iOS: option to skip app links for navigations the navigation handler allows",
+ "state": "open",
+ "author": "uwe-schwarz",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "type: feature request",
+   "by": "FabianLars"
+  },
+  {
+   "name": "platform: macOS",
+   "by": "Legend-Master"
+  },
+  {
+   "name": "platform: iOS",
+   "by": "Legend-Master"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nWhen the navigation handler allows a navigation, Wry answers `WKNavigationActionPolicy::Allow`. With that value, WebKit asks LaunchServices whether another application claims the URL (app links, universal links) and, if one does, hands the navigation over to it. On macOS this includes web apps added to the Dock from Safari.\n\nIn an app that embeds a webmail sign-in, the last redirect of the sign-in opened in the web app the user had installed for the same site, instead of in the webview, so the sign-in never finished in the app. The unified log showed `tryInterceptNavigation: Calling async LSAppLink openWithURL`. The app can't prevent this, because the navigation handler can only allow or cancel.\n\n**Describe the solution you'd like**\n\nAn opt-in builder option, for example `WebViewBuilderExtDarwin::with_allow_app_links(false)`, with `true` as the default so nothing changes for existing apps. When it is `false`, allowed navigations are answered with `_WKNavigationActionPolicyAllowWithoutTryingAppLink` instead of `Allow`.\n\nThat value is `WKNavigationActionPolicyAllow + 2`. It is declared in WebKit's private `WKNavigationDelegatePrivate.h` (available since macOS 10.11 and iOS 9), and WebKit's `NavigationState.mm` treats it as Allow without calling `tryInterceptNavigation`, so the URL is not offered to LaunchServices. WebKit can still intercept a navigation for other reasons, such as a single sign-on extension or a MarketplaceKit URL, so this doesn't guarantee that every navigation loads in the webview. DuckDuckGo's iOS browser uses the same raw value 3 for this purpose (`iOS/DuckDuckGo/Tabs/TabNavigationDecision.swift` in duckduckgo/apple-browsers). Because the value is private, an option that is off by default seems safer than changing the default.\n\n**Describe alternatives you've considered**\n\n- Cancelling the navigation in the navigation handler and loading the URL again with `load_url`. WebKit only tries app links when `shouldOpenAppLinks()` is set on the navigation action, which may not be the case for an app-initiated load. But the reload drops the POST body and the referrer, and sign-in redirects often depend on both.\n- Asking users to remove the web app. The app has no control over that.\n\n**Additional context**\n\nA possible implementation is on my fork: https://github.com/tauri-apps/wry/compare/dev...uwe-schwarz:wry:macos-skip-app-links (one commit, with a change file). It adds `with_allow_app_links` to `WebViewBuilderExtDarwin` and passes the flag to the navigation delegate. Like the navigation handler, it doesn't apply to windows that WebKit opens itself for `NewWindowResponse::Allow`.\n\nTesting on macOS 27.2:\n\n- With `with_allow_app_links(false)`, HTML, PDF and text pages and downloads behave the same as with the default, three runs out of three.\n- The app-link case itself was checked in the app described above, on a Mac with the web app installed: with the same policy value, the sign-in stayed in the webview.\n\nFeel free to use the branch as it is or change it. I can't take a pull request through review myself.\n\nThe implementation and this request were prepared with an AI assistant (Claude) and tested on macOS as described.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

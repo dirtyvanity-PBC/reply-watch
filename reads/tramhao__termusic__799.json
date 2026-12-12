@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/tramhao/termusic/issues/799",
+ "repo": "tramhao/termusic",
+ "number": 799,
+ "title": "rodio re-sampling starvation due to low span length",
+ "state": "open",
+ "author": "hasezoey",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-02",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hasezoey"
+  }
+ ],
+ "assignees": [],
+ "body": "## Environment & Versions\n\n<!--Please confirm you are running the latest versions-->\n\n- System: linux (but likely any)\n- Termusic version: e02e257f246430f222f7ee9e5c9d62095af89787 / e04ec15d4ec2dcee408e2b57cf471c10ef68271c\n<!--If custom compile, like from repository or AUR-->\n- Rust version: 1.99.1\n\nLogs:\n\n```txt\n[2026-11-02T14:05:33.555+01:00 TRACE rodio::source::uniform]: BOOTSTRAP (\n    Some(\n        47,\n    ),\n    (\n        2,\n        44100,\n    ),\n    (\n        2,\n        96000,\n    ),\n)\n```\n\nwith this code in rodio:\n```rust\n// rodio/src/source/uniform.rs\n// function bootstrap\nlog::trace!(\"BOOTSTRAP {:#?}\", (span_len, (from_channels, from_sample_rate), (target_channels, target_sample_rate)));\n```\n\n## Description of the Problem\n\nIn #798 (and also previously in #794), i noticed audio distortion on some files with rodio's naive speed changer:\nrodio's resampler starves of input data due to very low span lengths.\n\nThis is just my understanding of the problem and what causes it fix it, but i dont fully understand the rodio source yet:\nIt seems like rodio's resampler requires span lengths to be quite a bit higher than variable bitrate files in symphonia may output, for example some observed sizes were 47 and 512 samples span length. This does not seem to be enough samples to consistently convert from 44.1k to 48k, or any lower sample rate to 96k.\n\nWe can likely fix this by buffering samples similar to what we already do in wsola and sountouch, or investigate it more properly and report it to rodio.\nMaybe we should also consider using [`rubato`](https://docs.rs/rubato/5.0.1/rubato/) for up-/downsamping.\n\nPut up a issue in rodio: https://github.com/RustAudio/rodio/issues/584",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

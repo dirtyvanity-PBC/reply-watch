@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/tridactyl/tridactyl/issues/5570",
+ "repo": "tridactyl/tridactyl",
+ "number": 5570,
+ "title": "native-messaging-hosts/tridactyl.json doesn't use ~/.config/mozilla/",
+ "state": "open",
+ "author": "BlackGeorge1817",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "bovine3dom"
+  },
+  {
+   "name": "P4",
+   "by": "bovine3dom"
+  }
+ ],
+ "assignees": [],
+ "body": "When installing native messenger, tridactyl creates ~/.mozilla/ and puts the directory and file mentioned in title under that directory, instead using the already-existing ~/.config/mozilla/.  I don't know whether this would be considered a bug, but it seems better to use ~/.config/mozilla/ if it's already there.  Debian switched --- maybe two or three weeks ago, don't remember for sure --- to a Firefox-esr version that now uses ~/.config/mozilla/ by default instead of ~/.mozilla/.  Manually moving native-messaging-hosts/tridactyl.json to ~/.config/mozilla/ causes Tridactyl to not see that the native messenger is installed.\n\nDebian 13.7 amd64, latest updates installed\nfirefox-esr/stable-security,now 153.6.0esr-1~deb13u1 amd64\ntridactyl 1.25.1 Carpenter\nnative messenger 0.5.0",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

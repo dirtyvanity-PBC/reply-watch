@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/tidyverse/ellmer/issues/1210",
+ "repo": "tidyverse/ellmer",
+ "number": 1210,
+ "title": "Developer-facing utility for reading conversation traces",
+ "state": "open",
+ "author": "simonpcouch",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-02",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "thisisnic"
+  }
+ ],
+ "assignees": [],
+ "body": "(For the Posit Assistant developers, this is inspired by `npm run request-logs`.)\n\nWhen developing agents, I find it helpful to have a developer-focused interface that shows me raw tool results, hidden parts of the user message, etc. Today, I've been developing a different agent using an ellmer fork that logs each request at `chat_perform()` in a `~/.ellmer/{working-directory}`. Then, a shiny app launched from a given directory pulls up the requests in `~/.ellmer/{working-directory}` in a viewer:\n\n> <img width=\"1716\" height=\"985\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/61173b77-47e7-4eb9-b898-0d9b584d9ff9\" />\n\nDo folks have any appetite for this sort of feature living in ellmer/shinychat?\n\n(I don't know exactly how this data structure / storage format is related to the existing OTel / conversation history features on the shinychat side, but I imagine there's a way to get around this `~/.ellmer` idea.)",
+ "comments": [
+  {
+   "author": "thisisnic",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-03",
+   "body": "Just for extra inspo, I am a big fan of [agentsview](https://github.com/kenn-io/agentsview) which I occasionally use to inspect chat sessions, see screenshot below for the kind of information it represents in it.\n\n<img width=\"1472\" height=\"924\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/6fc2956e-f999-4cdc-b677-8902f9d7d66c\" />\n\nI don't use it often, but when I do, I find it really nice to be able to trace back exactly how I got from whatever opening question to the final result/output.\n\nI think having something R-focused would be v cool."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

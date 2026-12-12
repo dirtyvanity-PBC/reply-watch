@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/transact-rs/sqlx/issues/4505",
+ "repo": "transact-rs/sqlx",
+ "number": 4505,
+ "title": "Postgres: Add a require_auth connect option to refuse unwanted authentication methods",
+ "state": "open",
+ "author": "endoze",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "endoze"
+  }
+ ],
+ "assignees": [],
+ "body": "### I have found these related issues/pull requests\n\nRelates to #4417 (comment suggesting a `PgConnectOptions` flag instead of a feature flag)\nRelates to #4416\n\n### Description\n\nThe Postgres driver answers whatever authentication method the server asks for. If the server asks for a cleartext password, the password is sent, and there's no way to tell SQLx to refuse.\n\nThat matters when the server's identity isn't fully verified (anything below `sslmode=verify-full`), or when a deployment must only use SCRAM. libpq has `require_auth` for this (PostgreSQL 16+).\n\nIn #4417, the maintainer suggested that guaranteeing the password is never sent in plaintext should be a flag on PgConnectOptions rather than a feature flag, since a feature flag can't guarantee anything. This is a proposal for that flag.\n\n### Prefered solution\n\nSomething like libpq's `require_auth`:\n\n```rust\nlet opts = PgConnectOptions::new()\n    .require_auth([PgAuthMethod::ScramSha256]);\n```\n\nor `?require_auth=scram-sha-256` in the URL, using the same syntax as libpq (including `!password,!md5` to exclude methods). `PgAuthMethod` would be a non-exhaustive enum with `None`, `Password`, `Md5` and `ScramSha256`, where `None` means the server didn't ask for a password at all (`trust` or `cert`).\n\nThe check would go in `establish.rs` before we send anything, and return `Error::Configuration` if the server asks for a method that isn't allowed. If `require_auth` isn't set, nothing changes.\n\nI left out `PGREQUIREAUTH` on purpose: `PgConnectOptions::new()` can't return an error, so a typo in the env var would quietly turn the check off.\n\n### Is this a breaking change? Why or why not?\n\nNo. It adds a method, a `#[non_exhaustive]` enum, and a URL parameter. Connections that don't set `require_auth` behave the same as they did before.",
+ "comments": [
+  {
+   "author": "iilish",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "I'd like to work on this if nobody has picked it up yet.\n\nI have a local branch that adds `PgConnectOptions::require_auth(...)` plus the `require_auth` URL parameter, following libpq's semantics:\n\n- `PgAuthMethod` is a `#[non_exhaustive]` enum with `None`, `Password`, `Md5`,  `ScramSha256` (`None` = the server didn't challenge us, e.g. `trust` or cert auth).\n- The URL accepts either an allow-list (`require_auth=scram-sha-256`) or a  deny-list (`require_auth=!password,!md5`); mixing the two is rejected like libpq.\n- The check runs in `establish.rs` before anything is sent, returning  `Error::Configuration` when the server asks for a method that isn't allowed.\n  Unset means unchanged behavior.\n- No `PGREQUIREAUTH` env var: `PgConnectOptions::new()` can't return an error, so a typo there would silently turn the check off. Happy to add it if you'd rather match libpq.\n\nTwo questions before I open the PR:\n\n1. Is the allow/deny-list design what you'd expect, or would you prefer to start with allow-list only and leave `!` for later?\n2. I added integration tests in `tests/postgres/postgres.rs` covering both the SCRAM server and the trust/client-cert server, since the `None` path is the easy one to get wrong. Is that the right place for them, or would you rather keep this to unit tests?\n\nI also noticed the URL parser already accepts a `require-auth` (hyphen alias for other SSL-ish params), so I kept the same leniency here; you probably prefer strict libpq spelling only, so I can change that too.\n"
+  },
+  {
+   "author": "endoze",
+   "assoc": "NONE",
+   "date": "2026-11-26",
+   "body": "I already have code for this issue as I'm relying on it and some other local changes for security work I'm doing. But before I just sent a pull request for my own issue I was waiting to see if the maintainers were interested in even supporting this."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/transact-rs/sqlx/pull/4506",
+   "title": "feat(postgres): add `PgConnectOptions::ssl_client_config()` for a caller-supplied rustls `ClientConfig`",
+   "state": "open",
+   "author": "endoze",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "iilish"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

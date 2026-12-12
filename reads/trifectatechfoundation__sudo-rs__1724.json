@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/trifectatechfoundation/sudo-rs/issues/1724",
+ "repo": "trifectatechfoundation/sudo-rs",
+ "number": 1724,
+ "title": "Add configuration file parser for `su`",
+ "state": "open",
+ "author": "squell",
+ "assoc": "MEMBER",
+ "created": "2026-11-10",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "squell"
+  },
+  {
+   "name": "C-su",
+   "by": "squell"
+  }
+ ],
+ "assignees": [],
+ "body": "Related: #1699\n\n`util-linux` su (and runuser) has a small configuration file (see below). Since `su-rs` isn't a rewrite of util-linux su but based on sudo-rs (and inspiration from BSD su), it never had this config file.\n\nThis could be especially useful to allow a bit more configuration for `su-rs`, such as whether `pwfeedback` needs to be enabled or not (since it is enabled for sudo-rs), and possibly a few others.\n\nThe format of the config file is `login.defs` and doesn't look as complex as the `/etc/sudoers` format. However, there are differences between util-linux su and shadow-maint su.\n\nWe should pick some reasonable common subset (and since util-linux is the dominant, we don't need to pick all of the ones that shadow-tools has)\n\nutil-linux su:\n```\nCONFIG FILES\n       su reads the /etc/default/su and /etc/login.defs configuration files.\n       The following configuration items are relevant for su:\n\n       FAIL_DELAY (number)\n           Delay in seconds in case of an authentication failure. The number\n           must be a non-negative integer.\n\n       ENV_PATH (string)\n           Defines the PATH environment variable for a regular user. The\n           default value is /usr/local/bin:/bin:/usr/bin.\n\n       ENV_ROOTPATH (string), ENV_SUPATH (string)\n           Defines the PATH environment variable for root. ENV_SUPATH takes\n           precedence. The default value is\n           /usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin.\n\n       ALWAYS_SET_PATH (boolean)\n           If set to yes and --login and --preserve-environment were not\n           specified su initializes PATH.\n\n           The environment variable PATH may be different on systems where\n           /bin and /sbin are merged into /usr; this variable is also affected\n           by the --login command-line option and the PAM system setting\n           (e.g., pam_env(8)).\n```\nshadow-maint su:\n```\nCONFIGURATION\n       The following configuration variables in /etc/login.defs change the behavior of this tool:\n\n       CONSOLE_GROUPS (string)\n           List of groups to add to the user's supplementary groups set when logging in on the console (as determined by the CONSOLE\n           setting). Default is none.\n\n           Use with caution - it is possible for users to gain permanent access to these groups, even when not logged in on the\n           console.\n\n       DEFAULT_HOME (boolean)\n           Indicate if login is allowed if we can't cd to the home directory. Default is no.\n\n           If set to yes, the user will login in the root (/) directory if it is not possible to cd to her home directory.\n\n       ENV_PATH (string)\n           If set, it will be used to define the PATH environment variable when a regular user login. The value is a colon separated\n           list of paths (for example /bin:/usr/bin) and can be preceded by PATH=. The default value is PATH=/bin:/usr/bin.\n\n       ENV_SUPATH (string)\n           If set, it will be used to define the PATH environment variable when the superuser login. The value is a colon separated\n           list of paths (for example /sbin:/bin:/usr/sbin:/usr/bin) and can be preceded by PATH=. The default value is\n           PATH=/sbin:/bin:/usr/sbin:/usr/bin.\n\n       SULOG_FILE (string)\n           If defined, all su activity is logged to this file.\n\n       SU_NAME (string)\n           If defined, the command name to display when running \"su -\". For example, if this is defined as \"su\" then a \"ps\" will\n           display the command is \"-su\". If not defined, then \"ps\" would display the name of the shell actually being run, e.g.\n           something like \"-sh\".\n\n       SYSLOG_SU_ENAB (boolean)\n           Enable \"syslog\" logging of su activity - in addition to sulog file logging.\n```",
+ "comments": [
+  {
+   "author": "squell",
+   "assoc": "MEMBER",
+   "date": "2026-11-10",
+   "body": "Related: #1699 "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}

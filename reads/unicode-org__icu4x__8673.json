@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/unicode-org/icu4x/issues/8673",
+ "repo": "unicode-org/icu4x",
+ "number": 8673,
+ "title": "Support beaufort in the units converter",
+ "state": "open",
+ "author": "younies",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "T-enhancement",
+   "by": "younies"
+  },
+  {
+   "name": "C-numbers",
+   "by": "younies"
+  }
+ ],
+ "assignees": [],
+ "body": "The units converter can't convert beaufort. Each Beaufort force covers a range of wind speeds, so CLDR gives beaufort no factor: in `supplemental/units.json` it only has `_special: \"beaufort\"` and the base unit `meter-per-second`.\n\nDatagen has been reading the missing factor as 1, so 5 Bft converted to 5 m/s (18 km/h). ICU4C gives 9.4 m/s, the middle of force 5's range (8.0 to 10.8 m/s). As a first step, datagen will skip units with `_special`, so converting beaufort returns `InvalidConversionError` instead of a wrong value.\n\nTo support beaufort, we can:\n\n- Port the table that both ICU4C (`minMetersPerSecForBeaufort` in `icu4c/source/i18n/units_converter.cpp`) and CLDR's Java tools (`UnitConverter.java`) hard-code. Beaufort to m/s rounds to the nearest force and returns the middle of its range, and m/s to beaufort finds the force whose range holds the speed. CLDR's `unitsTest.txt` expects 1000 Bft to convert to 58.6 m/s (force 17, the highest).\n- Or wait for CLDR to add the table to its data (CLDR-17421, ICU-22683).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/unicode-org/icu4x/pull/8674",
+   "title": "Return an error instead of converting beaufort as 1 m/s",
+   "state": "open",
+   "author": "younies",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:30Z"
+}
