@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/sqlalchemy/sqlalchemy/issues/13846",
+ "repo": "sqlalchemy/sqlalchemy",
+ "number": 13846,
+ "title": "`inserted_primary_key_rows` pairs unordered executemany RETURNING rows with parameter sets by position",
+ "state": "open",
+ "author": "sqlalchemy-bot",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sqlalchemy-bot"
+  },
+  {
+   "name": "sql",
+   "by": "sqlalchemy-bot"
+  },
+  {
+   "name": "returning",
+   "by": "sqlalchemy-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\n`CursorResult.inserted_primary_key_rows` for an executemany INSERT that uses `return_defaults()` builds each primary key by pairing RETURNING rows with parameter sets by position (`DefaultExecutionContext._setup_ins_pk_from_implicit_returning`, `SQLCompiler._inserted_primary_key_from_returning_getter`). For a primary key where some columns come back from RETURNING and others come from the parameters, such as a composite key of a server-generated `id` and a client-supplied `tenant_id`, each primary key tuple takes `id` from row *i* and `tenant_id` from parameter set *i*.\n\nThat pairing is only valid when the RETURNING rows are in the same order as the parameter sets. As documented in [Correlating RETURNING rows to parameter sets](https://docs.sqlalchemy.org/en/20/core/connections.html#correlating-returning-rows-to-parameter-sets), batched \"insertmanyvalues\" doesn't guarantee that order unless `sort_by_parameter_order=True` is passed. Without it, `inserted_primary_key_rows` can contain primary key tuples that were never inserted.\n\nThe problem is specific to batched \"insertmanyvalues\", where a single INSERT statement carries many VALUES rows and the rows come back in whatever order the database returns them. The other ways `inserted_primary_key_rows` is built are not affected:\n\n* **single-row INSERT**: one row and one parameter set.\n* **plain executemany with RETURNING**: among the included dialects, this is Oracle Database (cx_Oracle / python-oracledb), which uses `cursor.executemany()` with `RETURNING INTO` out-parameters. The driver runs one parameter set at a time and returns results per parameter set, so they are in order.\n* **\"insertmanyvalues\" with `sort_by_parameter_order=True`**: rows are re-sorted using sentinel columns. If no sentinel columns can be used, each parameter set is run as its own statement.\n* **\"insertmanyvalues\" run one statement per parameter set** for other reasons, such as when a backend can't use multi-row VALUES for the statement.\n\nThe affected backends are those that use \"insertmanyvalues\" with RETURNING: PostgreSQL, SQLite, SQL Server and MariaDB.\n\nThe ORM isn't affected, because the unit of work passes `sort_by_parameter_order=True` whenever it uses these values. Core code that calls `return_defaults()` on an executemany and then reads `inserted_primary_key_rows` is affected.\n\nThis is related to #13840, which fixes the case where RETURNING produces a *different number* of rows than there are parameter sets (upserts, `OR IGNORE`). The change for #13840 puts every primary key column into RETURNING for upserts, and raises on access when the counts differ. The case here has matching counts but rows in a different order, and it isn't addressed by that change.\n\n### To Reproduce\n\nPostgreSQL in practice returns `INSERT .. VALUES .. RETURNING` rows in VALUES order, so the repro below reverses each batch's RETURNING rows to stand in for a backend that doesn't. The pairing code is the same either way.\n\n```python\nfrom sqlalchemy import Column\nfrom sqlalchemy import create_engine\nfrom sqlalchemy import Identity\nfrom sqlalchemy import Integer\nfrom sqlalchemy import MetaData\nfrom sqlalchemy import String\nfrom sqlalchemy import Table\nfrom sqlalchemy.engine import default\n\ne = create_engine(\"postgresql+psycopg://scott:tiger@localhost/test\")\n\nm = MetaData()\nt = Table(\n    \"t\",\n    m,\n    Column(\"id\", Integer, Identity(), primary_key=True),\n    Column(\"tenant_id\", Integer, primary_key=True, autoincrement=False),\n    Column(\"data\", String(50)),\n)\n\n# simulate a backend that returns a batch's RETURNING rows in a different\n# order than the VALUES clause\norig = default.DefaultExecutionContext.fetchall_for_returning\n\n\ndef fetchall_reversed(self, cursor):\n    return list(reversed(orig(self, cursor)))\n\n\ndefault.DefaultExecutionContext.fetchall_for_returning = fetchall_reversed\n\nwith e.begin() as conn:\n    m.drop_all(conn)\n    m.create_all(conn)\n\n    result = conn.execute(\n        t.insert().return_defaults(),\n        [\n            {\"tenant_id\": 10, \"data\": \"a\"},\n            {\"tenant_id\": 20, \"data\": \"b\"},\n            {\"tenant_id\": 30, \"data\": \"c\"},\n        ],\n    )\n    print(\"inserted_primary_key_rows:\", result.inserted_primary_key_rows)\n    print(\n        \"actual rows:              \",\n        conn.execute(t.select().order_by(t.c.id)).all(),\n    )\n```\n\nOutput:\n\n```\ninserted_primary_key_rows: [(3, 10), (2, 20), (1, 30)]\nactual rows:               [(1, 10, 'a'), (2, 20, 'b'), (3, 30, 'c')]\n```\n\n`(3, 10)` and `(1, 30)` don't exist in the table. With `return_defaults(sort_by_parameter_order=True)` the same script gives `[(1, 10), (2, 20), (3, 30)]`.\n\nThe output is the same on main and with the current patch for #13840.\n\n### Possible fix\n\nWhen the statement is compiled for executemany with `return_defaults()` on a dialect that uses \"insertmanyvalues\", include every primary key column in RETURNING. The change for #13840 already does this for upserts. `crud._scan_cols` can check `compiler.for_executemany` and `dialect.use_insertmanyvalues` for this. `for_executemany` is already part of the compiled cache key, and the dialect is fixed for a given compiled form. Each primary key tuple then comes entirely from one returned row, so it's always a key that was inserted. Pairing with parameters would remain only where the rows are known to be in order: single-row executions and plain executemany such as Oracle's. Dialects that don't use \"insertmanyvalues\" would not get the extra RETURNING columns.\n\nWithout `sort_by_parameter_order=True`, the list could still be in a different order than the parameter sets. That is the documented behavior for RETURNING rows from batched inserts in general. The `inserted_primary_key_rows` docstring still describes the 1.4-era psycopg2-only behavior, and should say this and refer to `sort_by_parameter_order`.\n\nThe cost is one or more extra columns in RETURNING. `returned_defaults_rows`, and the result rows when `supplemental_cols` is used, would include them.\n\nAn alternative is to emit a warning when `inserted_primary_key_rows` is accessed for a multi-row result that wasn't sorted and whose primary key is partly taken from parameters. That has false positives for executions that run one statement per parameter set, which are in order, and the suggested remedy, `sort_by_parameter_order=True`, can itself fall back to one row at a time when no sentinel column is available.\n\n### SQLAlchemy Version in Use\n\nmain (2.1.11.dev), also 2.0\n\n### DBAPI (i.e. the database driver)\n\nany; repro uses psycopg\n\n### Database Vendor and Major Version\n\nPostgreSQL, SQLite, SQL Server, MariaDB (backends using \"insertmanyvalues\" with RETURNING); not Oracle Database. Repro uses PostgreSQL\n",
+ "comments": [
+  {
+   "author": "zealbala",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I'd be glad to work on this, starting with the sentinel-column approach proposed above and tests for PostgreSQL and SQLite. Before I start, would you accept a PR for it, or would you rather handle this one yourselves?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:45Z"
+}

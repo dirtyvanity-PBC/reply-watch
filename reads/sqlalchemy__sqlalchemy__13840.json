@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/sqlalchemy/sqlalchemy/issues/13840",
+ "repo": "sqlalchemy/sqlalchemy",
+ "number": 13840,
+ "title": "`inserted_primary_key_rows` wrong after upsert executemany with explicit primary keys",
+ "state": "open",
+ "author": "tzhern",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "sqlalchemy-bot"
+  },
+  {
+   "name": "sql",
+   "by": "sqlalchemy-bot"
+  },
+  {
+   "name": "upserts",
+   "by": "sqlalchemy-bot"
+  },
+  {
+   "name": "returning",
+   "by": "sqlalchemy-bot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nWhen I run an `on_conflict_do_nothing()` or `on_conflict_do_update()` insert with `return_defaults()` and several parameter sets that include the primary key, `inserted_primary_key_rows` gives back the keys from my parameters in order, not the keys of the rows that came back. With `do_nothing`, the skipped rows shift the list, so it reports 90 and 91 when 91 and 93 were inserted. With `do_update`, it reports 90 and 92 for rows whose stored keys are 8 and 7. `returned_defaults_rows` itself is correct.\n\n### Optional link from https://docs.sqlalchemy.org which documents the behavior that is expected\n\n_No response_\n\n### SQLAlchemy Version in Use\n\n2.1.11 (main @ 99a14215)\n\n### DBAPI (i.e. the database driver)\n\npysqlite\n\n### Database Vendor and Major Version\n\nSQLite 3.50.4\n\n### Python Version\n\n3.13\n\n### Operating system\n\nWindows\n\n### To Reproduce\n\n```python\nimport sqlalchemy as sa\nfrom sqlalchemy.dialects.sqlite import insert\n\nmd = sa.MetaData()\nt = sa.Table(\n    \"inv\",\n    md,\n    sa.Column(\"id\", sa.Integer, primary_key=True, autoincrement=False),\n    sa.Column(\"sku\", sa.String(20), nullable=False, unique=True),\n    sa.Column(\"qty\", sa.Integer, nullable=False),\n)\n\ne = sa.create_engine(\"sqlite://\")\n\ndata = [\n    {\"id\": 90, \"sku\": \"B\", \"qty\": 5},  # conflicts with stored id 8\n    {\"id\": 91, \"sku\": \"C\", \"qty\": 5},  # new row\n    {\"id\": 92, \"sku\": \"A\", \"qty\": 5},  # conflicts with stored id 7\n    {\"id\": 93, \"sku\": \"D\", \"qty\": 5},  # new row\n]\n\nfor action in (\"nothing\", \"update\"):\n    with e.begin() as conn:\n        md.drop_all(conn)\n        md.create_all(conn)\n        conn.execute(\n            t.insert(), [{\"id\": 7, \"sku\": \"A\", \"qty\": 1}, {\"id\": 8, \"sku\": \"B\", \"qty\": 1}]\n        )\n\n        stmt = insert(t)\n        if action == \"nothing\":\n            stmt = stmt.on_conflict_do_nothing(index_elements=[\"sku\"])\n        else:\n            stmt = stmt.on_conflict_do_update(\n                index_elements=[\"sku\"], set_={\"qty\": stmt.excluded.qty}\n            )\n        result = conn.execute(stmt.return_defaults(supplemental_cols=[t.c.sku]), data)\n\n        print(action)\n        print(\"  returned skus:            \", [r.sku for r in result.returned_defaults_rows])\n        print(\"  inserted_primary_key_rows:\", [tuple(r) for r in result.inserted_primary_key_rows])\n        print(\"  stored (id, sku):         \", conn.execute(sa.select(t.c.id, t.c.sku).order_by(t.c.id)).all())\n```\n\n### Error\n\n```\nnothing\n  returned skus:             ['C', 'D']\n  inserted_primary_key_rows: [(90,), (91,)]\n  stored (id, sku):          [(7, 'A'), (8, 'B'), (91, 'C'), (93, 'D')]\nupdate\n  returned skus:             ['B', 'C', 'A', 'D']\n  inserted_primary_key_rows: [(90,), (91,), (92,), (93,)]\n  stored (id, sku):          [(7, 'A'), (8, 'B'), (91, 'C'), (93, 'D')]\n```\n\n### Additional context\n\nThis only happens when the primary key isn't the autoincrement column (`autoincrement=False` in the example). It looks like the key is read from the parameters and matched to the returned rows by position, in `_setup_ins_pk_from_implicit_returning`. I have a small change to `crud.py` that adds the given primary key to RETURNING for upserts that use `return_defaults()`, with a SQLite test, and can open a PR if this gets the `open for pull requests` label.",
+ "comments": [
+  {
+   "author": "sqlalchemy-bot",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "Thanks for the detailed report and the clear reproduction.\n\nThis is confirmed, and it isn't specific to SQLite. The same thing happens on PostgreSQL with `on_conflict_do_nothing()` / `on_conflict_do_update()` and on MariaDB with `on_duplicate_key_update()`. On PostgreSQL it also happens when the primary key **is** the autoincrement column, as long as the values are passed explicitly. SQLite only escapes that variant because it already fetches the autoincrement column back even when a value is given. The behavior goes back to 2.0, so the fix will be backported to 2.0.x.\n\nThe fix takes the approach you described: when an upsert uses `return_defaults()`, the primary key columns that were given in the parameters are also added to RETURNING. `inserted_primary_key_rows` then comes from the returned rows rather than from the parameter sets. This applies to both executemany and single-row execution, since a single-row `on_conflict_do_update()` that hits a conflict had the same mismatch. A patch with tests for SQLite, PostgreSQL and MariaDB is going up for review shortly.\n"
+  },
+  {
+   "author": "sqla-tester",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "**Mike Bayer** has proposed a fix for this issue in the **main** branch:\n\n**include given primary key in RETURNING for upsert w/ return_defaults** https://gerrit.sqlalchemy.org/c/sqlalchemy/sqlalchemy/+/7329"
+  },
+  {
+   "author": "sqla-tester",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-10",
+   "body": "**Mike Bayer** has proposed a fix for this issue in the **rel_2_0** branch:\n\n**include given primary key in RETURNING for upsert w/ return_defaults** https://gerrit.sqlalchemy.org/c/sqlalchemy/sqlalchemy/+/7330"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:45Z"
+}

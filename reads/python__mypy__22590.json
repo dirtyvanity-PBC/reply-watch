@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/python/mypy/issues/22590",
+ "repo": "python/mypy",
+ "number": 22590,
+ "title": "working out types of os.path function arguments fails",
+ "state": "open",
+ "author": "hramrach",
+ "assoc": "NONE",
+ "created": "2026-12-02",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hramrach"
+  }
+ ],
+ "assignees": [],
+ "body": "**Bug Report**\n\nA call to os.path.join that can be executed is rejected by mypy\n\n**To Reproduce**\n\n```python\nimport os\n\ndef pa(d: bytes|str):\n    fn = 'somefile' if isinstance(d, str) else b'somefile'\n    return os.path.join(d, fn)\n\nprint(pa('a'))\n\n```\n\n**Expected Behavior**\n\n`mypy test.py`\n<success>\n\n**Actual Behavior**\n\n`mypy test.py`\ntest.py:5: error: Argument 1 to \"join\" has incompatible type \"bytes | str\"; expected \"str\"  [arg-type]\ntest.py:5: error: Argument 2 to \"join\" has incompatible type \"str | bytes\"; expected \"str\"  [arg-type]\nFound 2 errors in 1 file (checked 1 source file)\n\n`python3.11 test.py`\na/somefile\n\n**Your Environment**\n\n- Mypy version used: mypy 2.3.1 (compiled: yes)\n- Mypy command-line flags: -\n- Mypy configuration options from `mypy.ini` (and other config files): -\n- Python version used: 3.11",
+ "comments": [
+  {
+   "author": "AshutoshSingh840",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "I'd like to investigate and work on this issue. I'll first trace how mypy resolves the `os.path.join` overloads for union-typed arguments, identify the root cause, and then add a focused regression test with the fix. Please let me know if there are any pointers or existing investigations I should consider.\n"
+  },
+  {
+   "author": "hramrach",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "I found using a bound variable helps in many cases, including the simplistic case above:\n\n```\nimport os\n\nfrom typing import TypeVar\n\nBytesStr = TypeVar('BytesStr', bytes, str)\n\ndef pa(d: BytesStr):\n    fn: BytesStr = 'somefile' if isinstance(d, str) else b'somefile'\n    return os.path.join(d, fn)\n\nprint(pa('a'))\n```\n mypy test.py \nSuccess: no issues found in 1 source file\n\n\nThe problem is that mypy cannot hold the binding to a specific type unless a type variable is explicitly created by the user."
+  },
+  {
+   "author": "hramrach",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Also if I save the isinstance result (eg. because I want to assign multiple variables, or because it's class-wide) I get an error again:\n\n```\nimport os\n\nfrom typing import TypeVar\n\nBytesStr = TypeVar('BytesStr', bytes, str)\n\ndef pa(d: BytesStr):\n    is_bytes = isinstance(d, str)\n    fn: BytesStr = 'somefile' if is_bytes else b'somefile'\n    return os.path.join(d, fn)\n\nprint(pa('a'))\n```\nmypy test.py \ntest.py:9: error: Incompatible types in assignment (expression has type \"str | bytes\", variable has type \"bytes\")  [assignment]\ntest.py:9: error: Incompatible types in assignment (expression has type \"str | bytes\", variable has type \"str\")  [assignment]\nFound 2 errors in 1 file (checked 1 source file)\n"
+  },
+  {
+   "author": "catidegla",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "Saving the `isinstance` result is a separate limitation: mypy only narrows on the `isinstance(...)` call itself, so a bool stored in a variable carries no narrowing (that's #11979, pyright does support it). For several variables you can assign them all in one branch instead, `if isinstance(d, str): fn, ext = 'somefile', '.txt'` and `else: fn, ext = b'somefile', b'.txt'`, and with `-> BytesStr` on the function `pa('a')` comes out as `str` and `pa(b'a')` as `bytes` (checked on mypy 2.4.1).\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "royharden/mypy",
+   "pushed": "2026-12-02",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "studies/mypy-typed-boundary/README.md",
+    "studies/mypy-typed-boundary/boundary.py",
+    "studies/mypy-typed-boundary/run_windows.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:44Z"
+}

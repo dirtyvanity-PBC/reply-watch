@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/pandas-dev/pandas/issues/72910",
+ "repo": "pandas-dev/pandas",
+ "number": 72910,
+ "title": "BUG: Rolling.var/std/sem stay inaccurate after large values leave the window over several steps (case not covered by #63048)",
+ "state": "open",
+ "author": "Astralchemist",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Astralchemist"
+  },
+  {
+   "name": "Window",
+   "by": "rhshadrach"
+  },
+  {
+   "name": "Numeric stability",
+   "by": "rhshadrach"
+  }
+ ],
+ "assignees": [
+  "Astralchemist"
+ ],
+ "body": "### Pandas version checks\n\n- [x] I have checked that this issue has not already been reported.\n\n- [x] I have confirmed this bug exists on the [latest version](https://pandas.pydata.org/docs/whatsnew/index.html) of pandas.\n\n- [x] I have confirmed this bug exists on the [main branch](https://pandas.pydata.org/docs/dev/getting_started/install.html#installing-the-development-version-of-pandas) of pandas.\n\n\n### Reproducible Example\n\n```python\nimport pandas as pd\n\n  s = pd.Series(\n      [1.5e7, -1e7, 2e7, -1.5e7, 5e6]\n      + [1000000.5, 999999.25, 1000001.0, 999998.75, 1000000.0] * 3\n  )\n  print(s.rolling(5).var().tail(3).tolist())\n  print(s.iloc[-5:].var())\n```\n\n### Issue Description\n\nThe following was written with Claude Code (disclosure at the end):\n\n> After large values leave a rolling window over several steps, `Rolling.var` keeps returning\n> a wrong variance for every later window. In the example, the last window should be 0.83125;\n> 3.1.2 gives 0.8503 (2.3% off) and main gives 0.8190 (1.5% off), and the error does not go away\n> as the window moves on.\n>\n> Output on 3.1.2:\n>\n>     [0.8502929687558207, 0.8502929687558207, 0.8502929687558207]\n>     0.8312499999999999\n>\n> `roll_var` only flags a recompute when the sum of squares falls by more than ~4.5e12x in a\n> single step (`prev_m2 * InvCondTol > ssqdm_x`). When large values leave the window over\n> several steps, no single step trips it, and the round-off stays in every later window.\n> cov/corr (#65739) and skew/kurt (#68934) already guard against this by tracking the largest\n> deviation absorbed and anchoring to a window member; `roll_var` never got that. Affects\n> `Rolling`/`Expanding` `var`, `std` and `sem` with the default engine.\n>\n> This is a case #63048 does not cover: its check closed #52407, #54518, #47721 and others,\n> where the drop happens in one step. Here the drop is spread over several removals, and the\n> example above still fails on main. #72627 is the same symptom in the numba kernel. Since an\n> earlier fix was reverted for speed (#62694), note that the proposed fix was timed against\n> main on 1e6 rows with windows of 10 to 1000 and was not slower on any series.\n>\n> Worst relative error vs exact rational arithmetic, window 5, 5 seeds, earlier values\n> N(0, scale) followed by 1e6 + N(0, 1):\n>\n> | scale | pandas main | polars 2.2.0 | DuckDB 2.0.1 |\n> |---|---|---|---|\n> | 1e2 | 2.7e-3 | 6.9e-10 | 3.4e-10 |\n> | 1e6 | 1.0e-1 | 6.9e-10 | 3.4e-10 |\n> | 3e6 | 5.6e-1 | 6.9e-10 | 3.4e-10 |\n> | 1e7 | 1.7e-8 (per-step check fires) | 6.9e-10 | 3.4e-10 |\n>\n> A fix that has `roll_var` reuse the skew/kurt helpers (`track_moment_dev`,\n> `moment_cancellation_suspected`) brings all rows above to ~2e-14. I'd like to open a PR\n> with it.\n\nDisclosure: found, analysed and written up with Claude Code, model Claude Opus 5.5 (1M context), effort high (default). I reviewed it and reran the example myself.\n\n### Expected Behavior\n\n Each window should match the variance of that window computed directly, e.g. for the last one `s.iloc[-5:].var()` = 0.83125, to near machine precision.\n\n### Installed Versions\n\n<details>\n\n```\nINSTALLED VERSIONS\n------------------\ncommit                : c00460c6f8607524c07f0b506fb232256e1dded2\npython                : 3.14.4\npython-bits           : 64\nOS                    : Linux\nOS-release            : 7.0.0-42-generic\nVersion               : #42-Ubuntu SMP PREEMPT_DYNAMIC Thu Oct 15 08:06:44 UTC 2026\nmachine               : x86_64\nprocessor             :\nbyteorder             : little\nLC_ALL                : None\nLANG                  : C.UTF-8\nLOCALE                : C.UTF-8\n\npandas                : 3.1.2\nnumpy                 : 2.5.5\ndateutil              : 4.0.0\npip                   : 25.1.1\nCython                : None\nsphinx                : None\nIPython               : None\nadbc-driver-postgresql: None\nadbc-driver-sqlite    : None\nbs4                   : None\nbottleneck            : None\nfastparquet           : None\nfsspec                : None\nhtml5lib              : None\ngcsfs                 : None\njinja2                : None\nlxml.etree            : None\nmatplotlib            : None\nnumba                 : None\nnumexpr               : None\nodfpy                 : None\nopenpyxl              : None\npsycopg2              : None\npymysql               : None\npyarrow               : None\npyiceberg             : None\npyreadstat            : None\npytest                : None\npython-calamine       : None\npytz                  : None\npyxlsb                : None\ns3fs                  : None\nscipy                 : None\nsqlalchemy            : None\ntables                : None\ntabulate              : None\nxarray                : None\nxlrd                  : None\nxlsxwriter            : None\nzstandard             : None\nqtpy                  : None\npyqt5                 : None\n```\n\n</details>",
+ "comments": [
+  {
+   "author": "rhshadrach",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "Thanks for the report. I think we can use the same approach as #68934 did for skew/kurt, and share the helpers from that.\n\n@Astralchemist - I've assigned this issue to you."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T03:45Z"
+}
