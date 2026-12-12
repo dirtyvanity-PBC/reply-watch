@@ -178,7 +178,9 @@ QUALIFIED = re.compile(r"\b(?:unless|if you (?:have|did|do) not|if you (?:haven|
 AI_PATHS = CONTRIB_PATHS + ("AGENTS.md", "AI_POLICY.md", ".github/AI_POLICY.md", "docs/AI_POLICY.md",
                             ".github/copilot-instructions.md", "CLAUDE.md", "CODE_OF_CONDUCT.md",
                             ".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md",
-                            "PULL_REQUEST_TEMPLATE.md")
+                            "PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE.MD",  # MudBlazor (12-12)
+                            ".github/pull_request_template.MD", "docs/pull_request_template.md",
+                            ".github/PULL_REQUEST_TEMPLATE/pull_request_template.md")
 # "A human answers the maintainers" rules (ESLint's AI policy, 2026-12-11): AI may write the PR, but review replies must
 # come from a person. Our replies are written by Claude, so these bar a repo unless John answers its reviews himself and
 # it is listed in tracking/human-replies.txt (home-assistant: his own PRs). Kept apart from AI_BAN, which passes them.
@@ -220,7 +222,17 @@ HUMAN_AUTHOR = re.compile(
     # "Ask the user for confirmation before each of these actions: git commit, git push, gh pr create, gh pr comment"
     # (llama.cpp AGENTS.md, 12-12): John would have to approve every write.
     r"|\bask (?:the |your )?(?:user|human|operator|person) (?:for )?(?:confirmation|approval|permission) before (?:each|every|any)\b"
-    r"[^.]{0,120}?\b(?:push|commit|pr create|pr comment|issue comment|comment)",
+    r"[^.]{0,120}?\b(?:push|commit|pr create|pr comment|issue comment|comment)"
+    # "Include a before and after video that you recorded yourself, by hand ... Recordings in which an AI tool, agent or
+    # script operates the app are not accepted" (MudBlazor CONTRIBUTING, AGENTS.md and PR template, 12-12: 11704 was
+    # built and then stuck on John). A person must record, test or verify by hand; we can't.
+    r"|\b(?:videos?|recordings?|screen ?casts?|gifs?|screenshots?|captures?|media)\b[^.]{0,80}?\b(?:recorded|captured|made|taken|filmed)"
+    r"\b[^.]{0,30}?\b(?:by (?:a )?(?:human|person)|by hand|yourself)\b"
+    r"|\b(?:recordings?|videos?|screenshots?|screen ?casts?|gifs?|media|tests?|testing|verification)\b[^.]{0,80}?\b(?:ai|llms?|agents?|"
+    r"scripts?|bots?|automated|automation)\b[^.]{0,60}?\b(?:(?:are|is|will be) (?:not|never) (?:accepted|allowed|valid)|"
+    r"(?:are|is|will be) rejected|won'?t be accepted|do(?:es)? not count)\b"
+    r"|\ba (?:human|person) (?:must|needs? to|has to|is required to) (?:\w+ (?:and )?){0,2}?(?:test|verify|try|record|run)\b"
+    r"[^.]{0,60}?\b(?:by hand|manually|themsel(?:f|ves)|personally|on a live)\b",
     re.I)
 # "Only a human may sign off" rules (Nextcloud's AI policy, 2026-12-11): agents must not add Signed-off-by, because only
 # a person can certify the DCO. Our commits are made by the agent, so these bar a repo unless John signs off there himself
@@ -346,7 +358,7 @@ def ai_bar(repo, get=None, replies=REPLIES_FILE, signoff=SIGNOFF_FILE):
         checks.append((human_reply_line, "asks that a human, not an AI, answer review comments (fits only if John "
                                          "answers them; then list it in tracking/human-replies.txt)"))
         checks.append((human_author_line, "HUMAN-REQUIRED: asks that a human read and understand every line, be the "
-                                          "author, or approve every comment or push (fits only if John does that; then list it in tracking/human-replies.txt)"))
+                                          "author, approve every comment or push, or record, test or verify by hand (fits only if John does that; then list it in tracking/human-replies.txt)"))
     if not _john_does_it(repo, signoff):
         checks.append((human_signoff_line, "says only a human may add the DCO Signed-off-by (fits only if John signs "
                                            "off himself; then list it in tracking/human-signoff.txt)"))
