@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/aws/aws-cdk/issues/39904",
+ "repo": "aws/aws-cdk",
+ "number": 39904,
+ "title": "aws-s3: CloudFormation validation incorrectly reports ObjectSizeGreaterThan as number instead of string",
+ "state": "open",
+ "author": "WallDor",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "WallDor"
+  },
+  {
+   "name": "p2",
+   "by": "kumvprat"
+  },
+  {
+   "name": "@aws-cdk/aws-s3",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nWhen defining an S3 LifecycleRule using objectSizeGreaterThan, CDK produces a CloudFormation validation warning because the property is interpreted as a number instead of a string.\n\n### Regression Issue\n\n- [ ] Select this option if this issue appears to be a regression.\n\n### Last Known Working CDK Library Version\n\n_No response_\n\n### Expected Behavior\n\nI would expect it to run without a warning message.\n\n### Current Behavior\n\nI produces the warning message:\n> WARNING LifecycleConfiguration.Rules.1.ObjectSizeGreaterThan: 1048576 is not of type 'string' - automatically coerced (number to string) (CloudFormation Validate)\n\nWhen changing the number to a string the synth crashes with an error that objectSizeGreaterThan should be a number.\n\n### Reproduction Steps\n\nThe code snippet:\n`const rule: s3.LifecycleRule = {\n  id: \"MoveObjectsToIntelligentTiering\",\n  transitions: [{\n    storageClass: s3.StorageClass.INTELLIGENT_TIERING,\n    transitionAfter: cdk.Duration.days(3),\n  }],\n  objectSizeGreaterThan: 1024 * 1024,\n  enabled: true,\n};`\n\n### Possible Solution\n\n_No response_\n\n### Additional Information/Context\n\n_No response_\n\n### AWS CDK Library version (aws-cdk-lib)\n\n2.278.0\n\n### AWS CDK CLI version\n\n2.32.29\n\n### Node.js Version\n\nv24.12.0\n\n### OS\n\nmacOS 27.2.1\n\n### Language\n\nTypeScript\n\n### Language Version\n\n_No response_\n\n### Other information\n\n_No response_",
+ "comments": [
+  {
+   "author": "kumvprat",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-26",
+   "body": "Hi @WallDor,\n\n```\n┌──────────────────────────────────────────────┐\n│ 🔴 Reported State                            │\n│ objectSizeGreaterThan alone triggers a       │\n│ W9003 \"is not of type string\" warning        │\n└──────────────────────┬───────────────────────┘\n                       │\n                       ▼\n┌──────────────────────────────────────────────┐\n│ 🔍 Root Cause                                │\n│ addLifecycleRule() checks objectSizeLessThan │\n│ twice and never objectSizeGreaterThan        │\n│ aws-s3/lib/bucket.ts#L2722                   │\n└──────────────────────┬───────────────────────┘\n                       │\n                       ▼\n┌──────────────────────────────────────────────┐\n│ 🟢 Suggested Fix                             │\n│ Check objectSizeGreaterThan in the           │\n│ condition and add a regression test          │\n└──────────────────────────────────────────────┘\n```\n\nThanks for the report and the clear snippet!\n\nI was able to reproduce this on `aws-cdk-lib@2.278.0` (the latest release) with a plain `app.synth()`. A bucket whose lifecycle rule sets only `objectSizeGreaterThan` gets the `CloudFormation-Validate::W9003` warning. The same rule with only `objectSizeLessThan` synthesizes with no warning. The template is still correct (`\"ObjectSizeGreaterThan\": 1048576`, which CloudFormation coerces to a string), so this is only a noisy warning and does not break the deployment.\n\nIt looks like a small typo in [`Bucket.addLifecycleRule()`](https://github.com/aws/aws-cdk/blob/54a40e732eadb19c62ab6d83d9f160b0e95b3ec0/packages/aws-cdk-lib/aws-s3/lib/bucket.ts#L2719). [`LifecycleRule.objectSizeGreaterThan`](https://github.com/aws/aws-cdk/blob/54a40e732eadb19c62ab6d83d9f160b0e95b3ec0/packages/aws-cdk-lib/aws-s3/lib/rule.ts#L145) is typed as a `number` for historical reasons, while the CloudFormation schema types it as a string. The construct is meant to acknowledge W9003 for you whenever either size filter is used. But the condition checks `objectSizeLessThan` twice and never checks `objectSizeGreaterThan`:\n\nhttps://github.com/aws/aws-cdk/blob/54a40e732eadb19c62ab6d83d9f160b0e95b3ec0/packages/aws-cdk-lib/aws-s3/lib/bucket.ts#L2722-L2730\n\nSo when a rule uses only `objectSizeGreaterThan`, nothing acknowledges the warning. This is also why passing a string doesn't work: the L2 prop (and the generated L1 `CfnBucket.RuleProperty.objectSizeGreaterThan`) only accepts a `number`.\n\n**Workaround** (I verified it on 2.278.0): acknowledge the warning on the bucket yourself until a fix ships:\n\n```ts\nconst bucket = new s3.Bucket(this, 'Bucket', { lifecycleRules: [rule] });\ncdk.Validations.of(bucket).acknowledge({\n  id: 'CloudFormation-Validate::W9003',\n  reason: 'LifecycleRule.objectSizeGreaterThan is a number in CDK (see #39904)',\n});\n```\n\nIn my view the fix is a one-line change: make the second operand `rule.objectSizeGreaterThan !== undefined`. It also needs a unit test in `packages/aws-cdk-lib/aws-s3/test/` showing that a rule with only `objectSizeGreaterThan` produces no W9003 warning. It's a small, well-scoped change, so a PR would be very welcome if you'd like to contribute one!\n\n---\n\n_This response was generated automatically by our issue triage automation and may contain mistakes._\n\n_Please react with 👍 or 👎 to let us know if this response was helpful!_\n\n_Thank you for helping improve CDK! 🙌_"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/39929",
+   "title": "fix(s3): acknowledge CloudFormation-Validate::W9003 for objectSizeGreaterThan",
+   "state": "open",
+   "author": "wasim-builds",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "olitreadwell/aws-cdk",
+   "pushed": "2026-12-11",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:15Z"
+}

@@ -1,0 +1,145 @@
+{
+ "url": "https://github.com/reubeno/brush/issues/1741",
+ "repo": "reubeno/brush",
+ "number": 1741,
+ "title": "Compatibility with Gentoo Portage as /bin/bash: BASH_ENV, -r flag, and process substitution",
+ "state": "open",
+ "author": "twiligion",
+ "assoc": "NONE",
+ "created": "2026-11-15",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "twiligion"
+  },
+  {
+   "name": "area: compat",
+   "by": "twiligion"
+  }
+ ],
+ "assignees": [],
+ "body": "### brush version\n\nbrush 0.4.0 (git:fbd1eb3)\n\n### bash version (for comparison)\n\n_No response_\n\n### Platform / OS\n\nLinux\n\n### Steps to reproduce\n\n# Real-world reproduction on Gentoo:\ncd /bin\nln -sf brush bash\nemerge -a sys-process/htop\n\n# Minimal standalone reproducers (without Portage):\n# 1. BASH_ENV in non-interactive mode:\nBASH_ENV=/dev/null brush -c 'true'\n\n# 2. Restricted shell flag:\nbrush -r -c 'true'\n\n# 3. Process substitution check:\nbrush -c '[[ $(< <(echo foo) ) == foo ]]\n\n### Actual behavior (brush)\n\n1. When Portage executes ebuild phases (prerm/postrm/postinst) with BASH_ENV set:\nerror: not yet implemented: load config from $ENV/BASH_ENV for non-interactive, non-login shell\n\n2. When Portage invokes die_hooks in restricted mode (`bash -r`):\nerror: unknown flag `-r`\n\n3. When Portage validates `/dev` and process substitution on startup:\nFailed to validate a sane '/dev'.\nbash process substitution doesn't work; this may be an indication of a broken '/dev/fd'.\n\n### Expected behavior\n\nIdk, it should ideally just work :)\n\n(Specifically: Portage expects `emerge -a sys-process/htop` to resolve dependencies, prompt for confirmation, and run ebuild phases cleanly — which requires supporting `$BASH_ENV` in non-interactive mode, accepting `-r` / restricted shell mode for `die_hooks`, and working `<(...)` process substitution via `/dev/fd`.)\n\n### Additional context\n\nI am building a GPL-free Gentoo Linux system, and since Portage relies heavily on /bin/bash to execute ebuild.sh and eclasses, I packaged brush (git main) and symlinked /bin/bash -> brush.",
+ "comments": [
+  {
+   "author": "reubeno",
+   "assoc": "OWNER",
+   "date": "2026-11-15",
+   "body": "Thanks for filing this issue!\n\n1. This `BASH_ENV` issue is tracked by #1130. We'll continue using that to track this. (Contributions welcome to help! We had an earlier PR that touched on this but it was combined with a few other changes that caused it to get a bit stuck.)\n2. `bash -r` is not yet implemented in `brush`; that's tracked by #700. We'll continue using that to track this. (Contributions welcome!)\n3. For the process substitution issue, can you explain more what you're seeing vs. what you'd expect?\n\nHere's what I see:\n\n```\n$ curl --proto '=https' --tlsv1.2 -fsSL https://brush.sh/install.sh | sh\nbrush-install: downloading https://github.com/reubeno/brush/releases/download/brush-shell-v0.4.0/brush-x86_64-unknown-linux-gnu.tar.gz\nbrush-install: verified SHA-256 checksum\nbrush-install: verified GitHub build attestation\nbrush-install: installed brush 0.4.0 (git:96a26d0) to /home/reubeno/.local/bin/brush\n$ which brush\n~/.local/bin/brush\n$ brush --version\nbrush 0.4.0 (git:96a26d0)\n$ for shell_to_use in bash brush; do echo \"Shell: $shell_to_use ---------------\"; $shell_to_use -xc '[[ $(cat <(echo ok)) == ok ]]'; echo \"exited\n: $?\"; echo; done\nShell: bash ---------------\n++ cat /dev/fd/63\n+++ echo ok\n+ [[ ok == ok ]]\nexited: 0\n\nShell: brush ---------------\n++ cat /dev/fd/63\n+++ echo ok\n+ [[ ok == ok ]]\nexited: 0\n```\n\nCould it be something specific to the environment in which the shell is run?\n\n@lu-zero has also done quite a bit of work to use `brush` with Gentoo; he may have some insights here."
+  },
+  {
+   "author": "twiligion",
+   "assoc": "NONE",
+   "date": "2026-11-15",
+   "body": "> Thanks for filing this issue!\n> \n>     1. This `BASH_ENV` issue is tracked by [bug: BASH_ENV / $ENV not sourced for non-interactive non-login shells (returns \"not yet implemented\") #1130](https://github.com/reubeno/brush/issues/1130). We'll continue using that to track this. (Contributions welcome to help! We had an earlier PR that touched on this but it was combined with a few other changes that caused it to get a bit stuck.)\n> \n>     2. `bash -r` is not yet implemented in `brush`; that's tracked by [compat: rbash (brush -r) is missing #700](https://github.com/reubeno/brush/issues/700). We'll continue using that to track this. (Contributions welcome!)\n> \n>     3. For the process substitution issue, can you explain more what you're seeing vs. what you'd expect?\n> \n> \n> Here's what I see:\n> \n> ```\n> $ curl --proto '=https' --tlsv1.2 -fsSL https://brush.sh/install.sh | sh\n> brush-install: downloading https://github.com/reubeno/brush/releases/download/brush-shell-v0.4.0/brush-x86_64-unknown-linux-gnu.tar.gz\n> brush-install: verified SHA-256 checksum\n> brush-install: verified GitHub build attestation\n> brush-install: installed brush 0.4.0 (git:96a26d0) to /home/reubeno/.local/bin/brush\n> $ which brush\n> ~/.local/bin/brush\n> $ brush --version\n> brush 0.4.0 (git:96a26d0)\n> $ for shell_to_use in bash brush; do echo \"Shell: $shell_to_use ---------------\"; $shell_to_use -xc '[[ $(cat <(echo ok)) == ok ]]'; echo \"exited\n> : $?\"; echo; done\n> Shell: bash ---------------\n> ++ cat /dev/fd/63\n> +++ echo ok\n> + [[ ok == ok ]]\n> exited: 0\n> \n> Shell: brush ---------------\n> ++ cat /dev/fd/63\n> +++ echo ok\n> + [[ ok == ok ]]\n> exited: 0\n> ```\n> \n> Could it be something specific to the environment in which the shell is run?\n> \n> [@lu-zero](https://github.com/lu-zero) has also done quite a bit of work to use `brush` with Gentoo; he may have some insights here.\n\nFound the exact check Portage runs in `_emerge/main.py` (line 1344) — it combines `$(< file)` shorthand with process substitution:\n\n```sh\nbrush -c '[[ $(< <(echo foo) ) == foo ]]' \n```\n\nIn GNU Bash this exits with 0, whereas brush fails (causing Portage to think /dev/fd is broken)."
+  },
+  {
+   "author": "lu-zero",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-16",
+   "body": "You may check the `for-portage-repo` branch, I made brush successfully parse all the portage repo, but my usage is a little different, I'll check this evening myself it the branch works with emerge itself."
+  },
+  {
+   "author": "twiligion",
+   "assoc": "NONE",
+   "date": "2026-11-16",
+   "body": "Thanks.\n\nI tested both:\n1. `lu-zero`'s `for-portage-repo` branch (`08cfdd95`) - it still fails on the initial `/dev/fd` process substitution check (`[[ $(< <(echo foo) ) == foo ]]`), since it doesn't include #1742 yet\n2. PR #1742 (`reubeno`'s branch) - this fixes the `/dev/fd` check and `emerge` successfully proceeds to the ebuild phase, where it hits the next blocker"
+  },
+  {
+   "author": "twiligion",
+   "assoc": "NONE",
+   "date": "2026-11-16",
+   "body": "I merged `main`, #1130, and #1742. It looks like the previous issue happened because `-rcfile` was being passed instead of `-r`, and `brush` interpreted `-rcfile` as `-r`.\n\nAfter adding a small wrapper stub to rewrite `-rcfile` to `--rcfile`:\n\n```sh\n#!/bin/sh\n\nfirst=1\nfor arg in \"$@\"; do\n    if [ \"$first\" -eq 1 ]; then\n        set --\n        first=0\n    fi\n    case \"$arg\" in\n        -rcfile)\n            set -- \"$@\" \"--rcfile\"\n            ;;\n        *)\n            set -- \"$@\" \"$arg\"\n            ;;\n    esac\ndone\n\nexec brush \"$@\"\n```\n\nI ran into the following error:\n\n```text\nerror: /var/tmp/portage/sys-process/htop-3.5.3/temp/environment: document is not complete; tag(s) `EOF` specified at 282,15 (detected next to line 2136 col 1)\n```\n\n```sh\n➜  /t/w/brush git:(main) run0 sed -n '280,310p' /var/tmp/portage/sys-process/htop-3.5.3/temp/environment\n{\n    local base=\"${T}/test-tc-openmp\";\n    cat <<-EOF\n    #include <omp.h>\n    int main(void) {\n    int nthreads, tid, ret = 0;\n    #pragma omp parallel private(nthreads, tid)\n    {\n    tid = omp_get_thread_num();\n    nthreads = omp_get_num_threads();\n    ret += tid + nthreads;\n    }\n    return ret;\n    }\n    EOF\n     > \"${base}.c\";\n    $(tc-getCC \"$@\") -fopenmp \"${base}.c\" -o \"${base}\" >& /dev/null;\n    local ret=$?;\n    rm -f \"${base}\"*;\n    return ${ret}\n}\naclocal ()\n{\n    case ${FUNCNAME[1]} in\n        eautoreconf | eaclocal | _elibtoolize | eautoheader | eautoconf | eautomake | autotools_run_tool | autotools_check_macro | autotools_get_subdirs | autotools_get_auxdir)\n\n        ;;\n        *)\n            eqawarn \"QA Notice: 'aclocal' called by ${FUNCNAME[1]}: ${CATEGORY}/${PF}\";\n            eqawarn \"Use autotools.eclass instead of calling 'aclocal' directly.\"\n        ;;\n```\n\nA quick check confirmed that the error is triggered by this exact snippet:\n\n```sh\n➜  /t/w/brush git:(main) ✗ cat test.sh\n    local base=\"${T}/test-tc-openmp\";\n    cat <<-EOF\n    #include <omp.h>\n    int main(void) {\n    int nthreads, tid, ret = 0;\n    #pragma omp parallel private(nthreads, tid)\n    {\n    tid = omp_get_thread_num();\n    nthreads = omp_get_num_threads();\n    ret += tid + nthreads;\n    }\n    return ret;\n    }\n    EOF\n     > \"${base}.c\";\n    $(tc-getCC \"$@\") -fopenmp \"${base}.c\" -o \"${base}\" >& /dev/null;\n    local ret=$?;\n    rm -f \"${base}\"*;\n    return ${ret}\n✗ /t/w/brush git:(main) ✗ brush ./test.sh\nerror: ./test.sh: document is not complete; tag(s) `EOF` specified at 2,15 (detected next to line 20 col 1)\n```"
+  },
+  {
+   "author": "lu-zero",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-16",
+   "body": "Thanks for the detailed reports. I went through the items above against `main` and against the `for-portage-repo` branch.\n\n**1. `$(< <(echo foo))`:** this fails on `main`, and the `cat <(...)` form works. #1742 fixes it, and the `for-portage-repo` branch now includes that fix.\n\n**2. `BASH_ENV` and `bash -r`:** these are tracked in #1130 and #700, and I didn't test them.\n\n**3. `document is not complete; tag(s) EOF` on the htop `environment` file:** this one comes from `declare -f`. When a function contains a here-document, `main` printed the body and the closing delimiter indented by four spaces. Bash prints them at column 0. `<<-` only strips leading tabs, so the indented delimiter never matched, and the saved `environment` file couldn't be read back. Two related cases also failed to round-trip:\n- A quoted delimiter was printed with its quotes on the closing line (`'EOF'`). That is #1580.\n- For `cat <<EOF | tr a-z A-Z`, the body was printed before the ` | tr ...` part, which is a syntax error.\n\nThe fix is in #1744. It also covers the stray line holding only `;` that followed a here-document inside `if` or `do`.\n\nTogether with the fix, the first 150 real Portage `environment.bz2` files parse, and 60 more re-source and re-parse after `declare -f`. The `for-portage-repo` branch already printed these correctly, so it isn't affected.\n\n**4. A here-document without a closing delimiter at end of file:** the snippet from the earlier comment fails in brush with an \"unterminated here document\" error. Bash accepts it with a warning (`here-document delimited by end-of-file`). That is a separate difference, and I'll open a new issue for it.\n"
+  },
+  {
+   "author": "lu-zero",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-16",
+   "body": "Opened #1745 for item 4 (here-document with no closing delimiter at end of input), so we can decide there whether to match bash."
+  },
+  {
+   "author": "lu-zero",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "Correction to my previous comment: the \"60 more re-source and re-parse after `declare -f`\" check was broken (a path bug in my script), so that claim wasn't valid. Re-run properly, #1744's approach only re-sourced 44 of 60, because it re-indented multi-line quoted strings. #1619 re-sources 60 of 60, which is why I closed #1744 in favor of it.\n"
+  }
+ ],
+ "comment_count": 8,
+ "prs": [
+  {
+   "url": "https://github.com/reubeno/brush/pull/1742",
+   "title": "fix(core): read process substitutions in input-only substitutions",
+   "state": "open",
+   "author": "reubeno",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/reubeno/brush/pull/1744",
+   "title": "fix(parser): print here-documents so `declare -f` output can be re-read",
+   "state": "closed",
+   "author": "lu-zero",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "cb404cf17d10d884dffa478cae780bf234f20a18",
+   "repo": "lu-zero/brush",
+   "by": "lu-zero",
+   "date": "2026-11-16"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "BryanHeBY/BrushX",
+   "pushed": "2026-12-11",
+   "commits": 236,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "haisto/brush",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/cd.yaml"
+   ]
+  },
+  {
+   "fork": "vivo75/brush",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Grimlace/tesseract-brush",
+   "pushed": "2026-11-30",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "Cargo.toml",
+    "README.md",
+    "brush-builtins/Cargo.toml",
+    "brush-core/Cargo.toml",
+    "brush-core/src/commands.rs",
+    "brush-core/src/lib.rs",
+    "brush-core/src/sys.rs",
+    "brush-core/src/sys/tesseract.rs",
+    "brush-core/src/sys/tesseract/process.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:16Z"
+}

@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/aws/aws-cdk/issues/39997",
+ "repo": "aws/aws-cdk",
+ "number": 39997,
+ "title": "(aws-bedrockagentcore): Memory rejects event expiry above 365 days though the service allows 3650",
+ "state": "open",
+ "author": "abhiramshaji-cyber",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "aemada-aws"
+  },
+  {
+   "name": "p2",
+   "by": "aemada-aws"
+  },
+  {
+   "name": "@aws-cdk/aws-bedrock-agentcore-alpha",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nHi all, hope you're doing well! The `Memory` construct in `aws-cdk-lib/aws-bedrockagentcore` rejects any `expirationDuration` above 365 days, but the AgentCore service and CloudFormation now accept up to 3650.\n\nFirst, a big thank you to @pmanschek for reporting #39671 and to @wasim-builds for the quick fix in #39673, which lowered the minimum from 7 to 3. The review comments on #39673 already spotted the max too (the service model says `max: 3650`), so this issue is just picking up that thread so it doesn't get lost.\n\n`expirationDuration` sets how long short term memory events are kept (it maps to `CfnMemory.eventExpiryDuration`). The construct checks it against two constants before synth:\n\nhttps://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/lib/memory/memory.ts#L70-L75\n\nhttps://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/lib/memory/memory.ts#L1059-L1061\n\nThe same 365 shows up in the JSDoc ([memory.ts#L575](https://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/lib/memory/memory.ts#L575)), the README ([README.md#L2582](https://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/README.md#L2582)) and the deprecated alpha copy ([alpha memory.ts#L73](https://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/@aws-cdk/aws-bedrock-agentcore-alpha/lib/memory/memory.ts#L73)).\n\n### Regression Issue\n\n- [ ] Select this option if this issue appears to be a regression.\n\n### Last Known Working CDK Library Version\n\n_No response_\n\n### Expected Behavior\n\n`new Memory(this, 'M', { expirationDuration: Duration.days(400) })` synthesizes, with `EventExpiryDuration: 400` in the template, since that's inside the range the service and CloudFormation accept (3 to 3650).\n\n### Current Behavior\n\n1. You create a `Memory` with `expirationDuration: Duration.days(400)`.\n2. The constructor calls `_validateMemoryExpirationDays(400)`.\n3. It compares 400 against `MEMORY_EXPIRATION_DAYS_MAX = 365`.\n4. It throws before anything reaches CloudFormation:\n\n```\nMemory expiration days must be between 7 and 365\n```\n\n(That's the message on the published 2.278.0. On `main` it now reads \"between 3 and 365\" after #39673, but the cap is the same.)\n\nValues I tried on 2.278.0: 365 works; 366, 400 and 3650 all throw.\n\n### Reproduction Steps\n\n```ts\nimport { App, Duration, Stack } from \"aws-cdk-lib\";\nimport { Memory } from \"aws-cdk-lib/aws-bedrockagentcore\";\n\nconst app = new App();\nconst stack = new Stack(app, \"Repro\");\n\nnew Memory(stack, \"M\", {\n  expirationDuration: Duration.days(400),\n});\n\napp.synth();\n```\n\nRun `npx cdk synth` (or just run the file with node). It throws at `new Memory(...)`.\n\n### Possible Solution\n\nWhere the service stands:\n\n- CreateMemory API reference: `eventExpiryDuration` valid range 3 to 3650 ([API_CreateMemory](https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_CreateMemory.html)). Its prose still says \"between 7 and 3650\", so that page is a little out of sync with itself.\n- CloudFormation `AWS::BedrockAgentCore::Memory` `EventExpiryDuration`: 3 to 3650.\n- botocore `bedrock-agentcore-control` model: max went from 365 to 3650 on 2026-11-10.\n- But the AgentCore quotas page ([bedrock-agentcore-limits](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/bedrock-agentcore-limits.html)) still lists 365 as the max for CreateEvent.\n\nSo the sources don't fully agree. My guess is the quotas page is just behind the API change, but I could easily be missing something, and I'd love to hear from anyone who knows.\n\nThe default I'd take, unless someone prefers otherwise: raise `MEMORY_EXPIRATION_DAYS_MAX` to 3650 in both the stable and alpha `memory.ts`, update the JSDoc and README text, and move the boundary tests in [memory.test.ts#L443-L470](https://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/test/agentcore/memory/memory.test.ts#L443-L470) from 365/366 to 3650/3651.\n\nThe one question that would change the fix: do the maintainers treat the API model and CloudFormation schema as the source of truth here, or the quotas page? If it's the quotas page, keeping 365 makes sense and this can be closed. @pmanschek, @wasim-builds, curious what you think too since you were just in this code.\n\nHappy to open a small PR for this if it helps.\n\n### Additional Information/Context\n\n- Checked for duplicates: #39671 and #39673 cover only the minimum. Open PRs touching `memory.ts` (#39718, #38282, #38045) and #39645 don't change the max.\n- Everything above was checked on `main` at 60c35278a1add0709f0d59033547549f878f5764.\n\n### AWS CDK Library version (aws-cdk-lib)\n\n2.278.0 (also present on main at 60c35278a1)\n\n### AWS CDK CLI version\n\n2.1149.0 (not involved, the error is thrown at construct time)\n\n### Node.js Version\n\nv26.13.0\n\n### OS\n\nmacOS 26.6.2\n\n### Language\n\nTypeScript\n\n### Language Version\n\n_No response_\n\n### Other information\n\n_No response_\n",
+ "comments": [
+  {
+   "author": "aemada-aws",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "Hi @abhiramshaji-cyber,\n\nThanks for the detailed write-up and for picking up the thread from #39673!\n\n```\n┌────────────────────────────────────────────────────┐\n│ 🔴 Reported State                                  │\n│ Memory throws for expirationDuration > 365 days    │\n│ \"Memory expiration days must be between X and 365\" │\n└──────────────────────────┬─────────────────────────┘\n                           │\n                           ▼\n┌────────────────────────────────────────────────────┐\n│ 🔍 Root Cause                                      │\n│ MEMORY_EXPIRATION_DAYS_MAX = 365 is stale;         │\n│ CFN + CreateMemory API now allow up to 3650        │\n│ lib/memory/memory.ts L75, L1059-L1061              │\n└──────────────────────────┬─────────────────────────┘\n                           │\n                           ▼\n┌────────────────────────────────────────────────────┐\n│ 🟢 Suggested Fix                                   │\n│ Raise MAX to 3650 (stable + alpha), update         │\n│ JSDoc/README/tests; bump bundled CFN validator     │\n└────────────────────────────────────────────────────┘\n```\n\nI was able to reproduce this on `aws-cdk-lib@2.278.0` with a plain synth-only app: `Duration.days(365)` synthesizes, while 366, 400 and 3650 all throw `Memory expiration days must be between 7 and 365` at `new Memory(...)`.\n\nFrom the source code, the cap comes from the constants and the check in [`Memory._validateMemoryExpirationDays`](https://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/lib/memory/memory.ts#L1052):\n\nhttps://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/lib/memory/memory.ts#L70-L75\n\nhttps://github.com/aws/aws-cdk/blob/60c35278a1add0709f0d59033547549f878f5764/packages/aws-cdk-lib/aws-bedrockagentcore/lib/memory/memory.ts#L1059-L1061\n\nOn your source-of-truth question: in my opinion the CloudFormation resource schema is what the L2 should validate against, since that is what `CfnMemory` is deployed through. The [`AWS::BedrockAgentCore::Memory` reference](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrockagentcore-memory.html) lists `EventExpiryDuration` as Minimum 3 / Maximum 3650, and the [CreateMemory API reference](https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_CreateMemory.html) gives the same valid range. The [quotas page](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/bedrock-agentcore-limits.html) still says 7 to 365, but its minimum of 7 is already out of date (the L2 now accepts 3 after #39673), so it looks like that page is simply behind. So from my view this is a bug: the L2 is stricter than the service.\n\nOne extra thing I noticed: the CloudFormation validator bundled in `aws-cdk-lib` (`@aws/cloudformation-validate` 1.17.1, the latest on npm) still has a schema with a maximum of 365. Even after the L2 is fixed, a value like 400 produces this warning at synth:\n\n```\nWARNING EventExpiryDuration: 400 is greater than the maximum of 365 (CloudFormation Validate)\n   Acknowledge with 'CloudFormation-Validate::F3034'\n```\n\nIt turns into an error if the `@aws-cdk/core:validateAgainstDefaultRules` feature flag is on. A fix PR should mention this, and the validator schema will need updating separately.\n\n**Workaround until a fix ships**: leave `expirationDuration` unset and set the L1 property with the [`CfnMemoryPropsMixin`](https://github.com/aws/aws-cdk/tree/60c35278a1add0709f0d59033547549f878f5764/packages/@aws-cdk/cfn-property-mixins) from `@aws-cdk/cfn-property-mixins`. I checked this on 2.278.0 and it synthesizes `EventExpiryDuration: 400`:\n\n```ts\nimport { Validations } from 'aws-cdk-lib';\nimport { Memory } from 'aws-cdk-lib/aws-bedrockagentcore';\nimport { CfnMemoryPropsMixin } from '@aws-cdk/cfn-property-mixins/aws-bedrockagentcore';\n\nconst memory = new Memory(stack, 'M');\nmemory.with(new CfnMemoryPropsMixin({ eventExpiryDuration: 400 }));\n\n// Only needed until the bundled CFN validator schema allows > 365\n// (required if @aws-cdk/core:validateAgainstDefaultRules is enabled)\nValidations.of(memory).acknowledge({\n  id: 'CloudFormation-Validate::F3034',\n  reason: 'AgentCore Memory allows event expiry up to 3650 days',\n});\n```\n\nThe fix you describe sounds right to me: raise `MEMORY_EXPIRATION_DAYS_MAX` to 3650 in both `aws-cdk-lib/aws-bedrockagentcore` and the deprecated `@aws-cdk/aws-bedrock-agentcore-alpha` copy, update the JSDoc and README text, and move the boundary tests to 3650 (accepted) and 3651 (rejected). Since you offered, a PR would be very welcome! Please mention the bundled-validator warning in the PR description so reviewers know about it.\n\n---\n\n_This response was generated automatically by our issue triage automation and may contain mistakes._\n\n_Please react with 👍 or 👎 to let us know if this response was helpful!_\n\n_Thank you for helping improve CDK! 🙌_\n"
+  },
+  {
+   "author": "abhiramshaji-cyber",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Thanks for the triage and for confirming the repro on 2.278.0! The PR is up here: https://github.com/aws/aws-cdk/pull/40009. It raises `MEMORY_EXPIRATION_DAYS_MAX` to 3650 in both the stable and alpha `Memory`, updates the JSDoc and README, and moves the boundary tests to 3650 accepted and 3651 rejected. As suggested, the description calls out that the bundled `@aws/cloudformation-validate` 1.17.1 still caps `EventExpiryDuration` at 365, so values above that will show `F3034` until its schema is updated.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/40009",
+   "title": "fix(bedrockagentcore): allow memory expirationDuration up to 3650 days",
+   "state": "open",
+   "author": "abhiramshaji-cyber",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "olitreadwell/aws-cdk",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:15Z"
+}

@@ -1,0 +1,77 @@
+{
+ "url": "https://github.com/vaadin/web-components/issues/13577",
+ "repo": "vaadin/web-components",
+ "number": 13577,
+ "title": "PiT 25.4: [breadcrumbs] Focus is lost to body when the focused overflow button is hidden, so a master-detail-layout detail that starts with breadcrumbs opens with no focus",
+ "state": "open",
+ "author": "manolo",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "yuriy-fix"
+  },
+  {
+   "name": "a11y",
+   "by": "yuriy-fix"
+  },
+  {
+   "name": "Severity: Major",
+   "by": "yuriy-fix"
+  },
+  {
+   "name": "Impact: Low",
+   "by": "yuriy-fix"
+  },
+  {
+   "name": "vaadin-master-detail-layout",
+   "by": "rolfsmeds"
+  },
+  {
+   "name": "vaadin-breadcrumbs",
+   "by": "web-padawan"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nNot new in 25.4: 25.3.7 does the same.\n\nA `vaadin-master-detail-layout` with `forceOverlay` moves focus into the detail when it opens. When the detail starts with a `vaadin-breadcrumbs`, focus lands on the breadcrumbs overflow button, the button is hidden a few milliseconds later with focus still in it, and focus falls to `body`. The master is `inert` by then, so the keyboard is nowhere: Escape does not reach the detail, `detail-escape-press` never fires, and the panel cannot be closed from the keyboard.\n\nWhat happens, traced in Chromium:\n\n1. The detail is attached while the layout is still in its `transition` state, and the breadcrumbs measures itself with `#list` at `clientWidth` 0. At that width the overflow is real: `__updateOverflow` moves Home and Orders to `slot=\"overlay\"` and shows `[part=\"overflow\"]`.\n2. `vaadin-master-detail-layout` `__readLayoutState` (line 384) takes `getTabbableElements(slottedDetail)[0]`, which is now the breadcrumbs `button#overflow`, and `__writeLayoutState` (line 433) focuses it.\n3. The detail gets its real width (512 px), the breadcrumbs `_onResize` runs `__updateOverflow` again, everything fits, `__hasOverflow = false` (line 264), and the `[part=\"overflow\"]` wrapper gets `hidden` while its button has focus. Focus goes to `body`.\n\n```\n1949.6 focusin vaadin-button (master)\n1969.5 breadcrumbs __updateOverflow listWidth=0 hasOverflow=true slots=overlay,overlay,-\n1974.4 MDL __readLayoutState focusTarget=button#overflow\n1974.4 MDL __writeLayoutState focusing button#overflow, visible=true\n1977.3 focusin button#overflow\n1981.7 breadcrumbs __updateOverflow listWidth=512 hasOverflow=false slots=root,-,-\n1982.0 focusout button#overflow, relatedTarget null\n```\n\nStep 3 is a breadcrumbs defect on its own, without the layout: focus the overflow button of a narrow breadcrumbs, widen it, and focus goes to `body` (snippet under Reproduce). `__updateOverflow` hides the overflow button without checking whether it holds focus. The layout is what makes it hard to recover from, because it focuses the detail content before the detail has its final width; that is a second place a fix could go, and is mentioned here rather than filed apart.\n\nRelated: #9111 (master-detail-layout ARIA and inert configuration, closed) covers making the master inert, not where focus goes.\n\n### Why it matters\n\nBreadcrumbs at the top of a detail panel is the common layout. Every keyboard user who opens such a detail loses focus, cannot press Escape to close it, and has to Tab back into the page from the start. A screen reader announces nothing.\n\n### Expected\n\nWhen `__updateOverflow` hides the overflow button while it has focus, focus moves to the root item (or the first visible focusable item), the same target `breadcrumbs.focus()` already picks. Opening the detail then focuses the Home link and Escape closes the panel.\n\nAlternatively, or as well, `vaadin-master-detail-layout` picks its focus target once the detail has its final size, or skips a target that is no longer visible when it writes.\n\n### Workaround\n\nPut another focusable element before the breadcrumbs in the detail, so it is the first tabbable element the layout focuses.\n\n### Reproduce\n\n1. Run the project below and open http://localhost:8151.\n2. Click \"Open detail\", then press Escape.\n3. The trace under the layout lists every focusin and focusout.\n\nObserved on 25.4.0-rc1 (the same on 25.3.7):\n\n```\n430ms focusout vaadin-button, relatedTarget vaadin-breadcrumbs\n431ms focusin  vaadin-breadcrumbs > shadow button#overflow\n438ms focusout vaadin-breadcrumbs > shadow button#overflow (not visible), relatedTarget null\n452ms activeElement body\n2069ms keydown Escape on body\n```\n\nThe panel stays open. Reload and click \"Open detail without breadcrumbs\", the same detail without the breadcrumbs, then Escape:\n\n```\n593ms focusout vaadin-button, relatedTarget input#input-vaadin-text-field-23\n594ms focusin  input#input-vaadin-text-field-23\n2259ms keydown Escape on input#input-vaadin-text-field-23\n2266ms detail-escape-press reached the server\n```\n\nThe panel closes.\n\nThe breadcrumbs alone, pasted in the console of the same page:\n\n```js\nconst host = document.createElement('div');\nhost.style.width = '60px';\nconst b = document.createElement('vaadin-breadcrumbs');\nb.innerHTML = '<vaadin-breadcrumbs-item path=\"/\">Home</vaadin-breadcrumbs-item>'\n  + '<vaadin-breadcrumbs-item path=\"/\">Orders</vaadin-breadcrumbs-item>'\n  + '<vaadin-breadcrumbs-item>Order</vaadin-breadcrumbs-item>';\nhost.append(b);\ndocument.body.append(host);\nsetTimeout(() => {\n  b.shadowRoot.getElementById('overflow').focus();\n  host.style.width = '600px';\n  setTimeout(() => console.log(b.hasAttribute('has-overflow'), document.activeElement.localName), 300);\n}, 300);\n```\n\nIt prints `false body` on 25.4.0-rc1 and on 25.3.7.\n\n### Getting the project\n\n[`60-mdl-breadcrumbs-focus.zip`](https://github.com/vaadin/platform/raw/d671bbae7b8fee92ddf1bff082284d36866967e9/25.4/web-components-13577/60-mdl-breadcrumbs-focus.zip), 2.7 KB, sources only. Unzip it and:\n\n```\nmvn\n```\n\nFound on 25.4.0-rc1, and the same on 25.3.7.\n",
+ "comments": [
+  {
+   "author": "totally-not-ai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "**Triage: confirmed bug.** When the breadcrumbs overflow button has focus and gets hidden because the trail fits again, focus drops to `body`. In a `forceOverlay` master-detail-layout whose detail starts with breadcrumbs, this leaves keyboard users with no focus, so Escape can't close the detail.\n\n- **Affects:** breadcrumbs that switch from overflowing to fitting while the overflow button has focus. The master-detail-layout case hits this on every open, because the layout focuses the first tabbable element of the detail before the detail has its final width.\n- **Affected branches:** `main`, 25.4 and 25.3 (code is the same). On 25.2 breadcrumbs was still experimental.\n- **Regression:** no. The overflow logic has never checked for focus.\n- **Severity:** major for keyboard and screen reader users. Focus is lost without any notice, and the detail can't be closed from the keyboard.\n- **Impact:** medium. Breadcrumbs at the top of a detail panel is a common layout. Standalone breadcrumbs only hit it on a resize while the button has focus.\n- **Workaround:** put another focusable element before the breadcrumbs in the detail. This costs an extra tab stop.\n- **Related:** #9111 (made the master inert; it doesn't cover where focus goes).\n- **Root cause:** breadcrumbs hides its overflow button without checking for focus, and master-detail-layout picks its focus target while the detail still has zero width.\n- **Next step:** fix it in breadcrumbs: when the hidden overflow button had focus, move focus to the target `breadcrumbs.focus()` already picks (the root item, or the first visible item). 1. Should master-detail-layout also skip a focus target that is no longer visible when it applies focus? (recommended: no, keep this to the breadcrumbs fix; the layout part can be a follow-up if other components hit it). A maintainer's reply here mentioning `@totally-not-ai` (e.g. `@totally-not-ai do it`) is enough for me to open a PR. Others are welcome to weigh in.\n\n<details><summary>Root cause</summary>\n\n- [`__updateOverflow`](https://github.com/vaadin/web-components/blob/0013b12989/packages/breadcrumbs/src/vaadin-breadcrumbs.js#L248-L287) sets `__hasOverflow = false` when the trail fits. This renders `hidden` on the `[part=\"overflow\"]` wrapper ([template](https://github.com/vaadin/web-components/blob/0013b12989/packages/breadcrumbs/src/vaadin-breadcrumbs.js#L144)). If `button#overflow` is the focused element in the shadow root at that point, the browser blurs it and focus goes to `body`. Nothing checks for focus or moves it.\n- [`focus()`](https://github.com/vaadin/web-components/blob/0013b12989/packages/breadcrumbs/src/vaadin-breadcrumbs.js#L381-L393) already has the logic to pick the root item or the overflow button.\n- In master-detail-layout, [`__readLayoutState`](https://github.com/vaadin/web-components/blob/0013b12989/packages/master-detail-layout/src/vaadin-master-detail-layout.js#L384) takes `getTabbableElements(slottedDetail)[0]` on the first layout pass, while the detail column is still offscreen or 0 wide (`keep-detail-column-offscreen`). Breadcrumbs measures 0 width there, so the overflow button shows and becomes the first tabbable element. [`__writeLayoutState`](https://github.com/vaadin/web-components/blob/0013b12989/packages/master-detail-layout/src/vaadin-master-detail-layout.js#L433-L435) focuses it, and the next breadcrumbs resize hides it.\n\n</details>\n"
+  },
+  {
+   "author": "rolfsmeds",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "More generally, we might want to think about _where_ focus should go whenever the component it's currently on is hidden or removed. The page root is rarely ideal. It probably differs between cases – in the case of an MDL where focus _was_ on the detail, it should remain somewhere there, perhaps on the detail root or something."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/vaadin/web-components/pull/13605",
+   "title": "fix: move focus when the focused breadcrumbs overflow button gets hidden",
+   "state": "open",
+   "author": "pcbeingused33",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "d671bbae7b8fee92ddf1bff082284d36866967e9",
+   "repo": "vaadin/platform",
+   "by": "manolo",
+   "date": "2026-12-03"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:15Z"
+}

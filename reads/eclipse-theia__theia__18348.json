@@ -1,0 +1,85 @@
+{
+ "url": "https://github.com/eclipse-theia/theia/issues/18348",
+ "repo": "eclipse-theia/theia",
+ "number": 18348,
+ "title": "Debug adapter initialization always uses en-US instead of the selected display language",
+ "state": "open",
+ "author": "EightM",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ndoschek"
+  },
+  {
+   "name": "good first issue",
+   "by": "ndoschek"
+  },
+  {
+   "name": "debug",
+   "by": "ndoschek"
+  },
+  {
+   "name": "localization",
+   "by": "ndoschek"
+  }
+ ],
+ "assignees": [],
+ "body": "### Bug Description:\n\nTheia always sends `locale: \"en-US\"` when initializing a debug adapter, regardless of the selected display language. Adapters that use this field to localize their messages can therefore show English text in a non-English UI.\n\n### Steps to Reproduce:\n\n1. Select a non-English display language and reload Theia.\n2. Start a debug adapter that logs incoming requests. A mock adapter is sufficient.\n3. Inspect the `locale` field in the `initialize` request.\n\n**Expected:** The field contains the selected display language.\n\n**Actual:** It contains `en-US`.\n\n### Additional Information\n\n- Operating System: Windows.\n- Theia Version: 1.76.100 (custom build). The affected code is also present in 1.77.0.\n- [Hardcoded locale](https://github.com/eclipse-theia/theia/blob/v1.77.0/packages/debug/src/browser/debug-session.tsx#L425-L438).\n- The [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/specification#Requests_Initialize) defines this field as the client's UI locale.\n",
+ "comments": [
+  {
+   "author": "ndoschek",
+   "assoc": "MEMBER",
+   "date": "2026-11-17",
+   "body": "Thanks for reporting this, if you are interested in contributing a PR, that would be very welcome!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/eclipse-theia/theia/pull/18400",
+   "title": "fix(debug): send the display language as locale in the initialize request",
+   "state": "closed",
+   "author": "YashvanthSankar",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "juancristobalgd1/qaap",
+   "pushed": "2026-12-12",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "omoresearch/omo-spatial-ide",
+   "pushed": "2026-12-11",
+   "commits": 209,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "WolfThomas/theia",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "packages/core/src/electron-browser/electron-clipboard-command-contribution.spec.ts",
+    "packages/core/src/electron-browser/electron-clipboard-command-contribution.ts",
+    "packages/core/src/electron-browser/menu/electron-menu-module.ts",
+    "packages/core/src/electron-browser/preload.ts",
+    "packages/core/src/electron-common/electron-api.ts",
+    "packages/core/src/electron-main/electron-api-main.ts"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:14Z"
+}

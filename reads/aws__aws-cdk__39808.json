@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/aws/aws-cdk/issues/39808",
+ "repo": "aws/aws-cdk",
+ "number": 39808,
+ "title": "(aws-dynamodb): a TableV2 grant that adds a resource policy statement cannot be used as a dependency",
+ "state": "open",
+ "author": "fukunaga-kengo",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "alvazjor"
+  },
+  {
+   "name": "p2",
+   "by": "alvazjor"
+  },
+  {
+   "name": "@aws-cdk/aws-dynamodb",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nWhen a `TableV2` grant adds a statement to the table's resource policy, using the returned `Grant` as a dependency (`grant.applyBefore()` or `node.addDependency(grant)`) fails at synth.\n\n[`TableV2.addToResourcePolicy()`](https://github.com/aws/aws-cdk/blob/123417073c/packages/aws-cdk-lib/aws-dynamodb/lib/table-v2.ts#L900-L912) returns the table's `PolicyDocument` as `policyDependable`. `PolicyDocument` is not a construct and does not implement the dependable trait. `IDependable` is an empty interface, so this compiles. `Grant` only resolves its dependables when something depends on it, which is why the same grant works when nothing does. `addToStreamResourcePolicy()` returns the stream's `PolicyDocument` in the same way, and `TableV2MultiAccountReplica` has copies of both methods. #39780 (aws-kms) and #39800 (aws-ecr) reported the same bug.\n\nThe grant adds a statement to the resource policy when the principal is an `AccountRootPrincipal`, an `AccountPrincipal` of another account, or a principal whose account cannot be determined. Grants that only change the principal's policy are not affected. That includes a grant to a role in the same account and stream grants such as `grantStreamRead()`.\n\n### Regression Issue\n\n- [ ] Select this option if this issue appears to be a regression.\n\n### Last Known Working CDK Library Version\n\n_No response_\n\n### Expected Behavior\n\nThe stack synthesizes, and the dependent resource depends on the table, since the table and stream resource policies are properties of the replicas in `AWS::DynamoDB::GlobalTable`. The legacy `Table` construct already works this way, because its `addToResourcePolicy()` returns `this`.\n\n### Current Behavior\n\n```\nError: ${Token[PolicyDocument.N]} does not implement IDependable. Use \"Dependable.implement()\" to implement\n```\n\n### Reproduction Steps\n\n```ts\nimport * as cdk from 'aws-cdk-lib';\nimport * as dynamodb from 'aws-cdk-lib/aws-dynamodb';\nimport * as iam from 'aws-cdk-lib/aws-iam';\nimport * as sns from 'aws-cdk-lib/aws-sns';\n\nconst app = new cdk.App();\nconst stack = new cdk.Stack(app, 'Stack');\nconst table = new dynamodb.TableV2(stack, 'Table', {\n  partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },\n});\nconst topic = new sns.Topic(stack, 'Topic');\ntable.grantReadData(new iam.AccountRootPrincipal()).applyBefore(topic);\n\napp.synth();\n```\n\n`table.grants.readData()`, `table.grant()`, and the `policyDependable` returned by `addToResourcePolicy()` and `addToStreamResourcePolicy()` fail the same way.\n\n### Possible Solution\n\nReturn the `CfnGlobalTable` as `policyDependable` from the four methods.\n\nReturning `this` (the `TableV2` construct) would also remove the error, and the legacy `Table` and #39782 (aws-kms) do that. #39802 (aws-ecr) returns the L1 instead, because a dependency on `this` covers every resource under the construct. `TableV2` only creates the `CfnGlobalTable` today, but a user can create other constructs with the table as their scope, and those would end up in the dependency too. So I'd return the L1 here as well.\n\nI'd like to open a PR for this.\n\n### Additional Information/Context\n\n- Up to v2.221.0, `TableBaseV2.addToResourcePolicy()` returned `this`, so the dependency synthesized, but the statement never reached the template (#35554). #35554 (v2.222.0) fixed that and moved the method to `TableV2`, which started returning the `PolicyDocument`. `TableV2MultiAccountReplica` got the same code in #36895 (v2.239.0). I left the regression box unchecked, since no version both synthesized the dependency and deployed the statement.\n- Workaround: depend on the table instead of the grant, for example `topic.node.addDependency(table)`.\n\n### Acknowledgements\n\n- [x] I may be able to implement the fix for this bug\n\n### AWS CDK Library version (aws-cdk-lib)\n\n2.277.0\n\n### AWS CDK CLI version\n\nn/a\n\n### Node.js Version\n\nv24.22.1\n\n### OS\n\nLinux\n\n### Language\n\nTypeScript\n\n### Language Version\n\n_No response_\n\n### Other information\n\n_No response_\n",
+ "comments": [
+  {
+   "author": "alvazjor",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Hi @fukunaga-kengo,\n\n```\n┌──────────────────────────────────────────┐\n│ 🔴 Reported State                        │\n│ TableV2 grant that edits resource policy │\n│ fails synth when used as a dependency    │\n└─────────────────────┬────────────────────┘\n                      │\n                      ▼\n┌──────────────────────────────────────────┐\n│ 🔍 Root Cause                            │\n│ policyDependable is a PolicyDocument,    │\n│ not a construct (table-v2.ts L910/932)   │\n└─────────────────────┬────────────────────┘\n                      │\n                      ▼\n┌──────────────────────────────────────────┐\n│ 🟢 Suggested Fix                         │\n│ Return the CfnGlobalTable as             │\n│ policyDependable (4 methods)             │\n└──────────────────────────────────────────┘\n```\n\nThanks for the detailed report. I was able to reproduce this on `aws-cdk-lib@2.277.0`, the latest release, with a plain synth-only app. These cases all fail with `${Token[PolicyDocument.N]} does not implement IDependable`:\n- `grantReadData(new iam.AccountRootPrincipal()).applyBefore(topic)`\n- `topic.node.addDependency(table.grants.readData(new iam.AccountPrincipal('111122223333')))`\n- `addDependency` on the `policyDependable` returned by `addToResourcePolicy()` or `addToStreamResourcePolicy()`\n\nThese cases synthesize:\n- the same grant when nothing depends on it\n- a same-account `Role` grant, including `grantStreamRead()`\n- the legacy `Table`, where the topic gets `DependsOn: [TableCD117FA1]`\n- your workaround, `topic.node.addDependency(table)`\n\nFrom the source on `main`, [`TableV2.addToResourcePolicy()`](https://github.com/aws/aws-cdk/blob/387d29b506ecb1100271fedcec5c35953822f317/packages/aws-cdk-lib/aws-dynamodb/lib/table-v2.ts#L900-L912) and `addToStreamResourcePolicy()` return the bare `PolicyDocument`:\n\nhttps://github.com/aws/aws-cdk/blob/387d29b506ecb1100271fedcec5c35953822f317/packages/aws-cdk-lib/aws-dynamodb/lib/table-v2.ts#L900-L934\n\n[`TableV2MultiAccountReplica`](https://github.com/aws/aws-cdk/blob/387d29b506ecb1100271fedcec5c35953822f317/packages/aws-cdk-lib/aws-dynamodb/lib/table-v2.ts#L1429) has the same code:\n\nhttps://github.com/aws/aws-cdk/blob/387d29b506ecb1100271fedcec5c35953822f317/packages/aws-cdk-lib/aws-dynamodb/lib/table-v2.ts#L1566-L1594\n\n[`Grant`](https://github.com/aws/aws-cdk/blob/387d29b506ecb1100271fedcec5c35953822f317/packages/aws-cdk-lib/aws-iam/lib/grant.ts#L360-L364) only resolves its dependables lazily, through `Dependable.of()`. That is why the error only shows up once something depends on the grant:\n\nhttps://github.com/aws/aws-cdk/blob/387d29b506ecb1100271fedcec5c35953822f317/packages/aws-cdk-lib/aws-iam/lib/grant.ts#L360-L364\n\nI agree with your proposed fix: return the `CfnGlobalTable` (`this.resource`) from all four methods. Both the table and stream resource policies are rendered into the `Replicas` of that single L1, so it is the narrowest correct dependency. Locally I patched `addToResourcePolicy()` to return `table.node.defaultChild`. The stack then synthesized, the topic got `DependsOn: [TableCD117FA1]`, and the statement was still in the replica's `ResourcePolicy`. In my opinion returning the L1 is better than `this`, for the scoping reason you gave, and it matches #39802 (ecr). The maintainers may want the dynamodb, ecr and kms (#39782) fixes to agree on L1 vs `this`, so it would help to mention that in the PR description.\n\nThe PR is very welcome. It would be good to add unit tests in `packages/aws-cdk-lib/aws-dynamodb/test/table-v2.test.ts` for `grant.applyBefore()` and `node.addDependency(grant)`. They should cover a table grant, a stream resource policy statement, and `TableV2MultiAccountReplica`, and assert the `DependsOn` on the dependent resource.\n\nUntil then, the workaround is to depend on the table instead of the grant: `topic.node.addDependency(table)`.\n\n---\n\n_This response was generated automatically by our issue triage automation and may contain mistakes._\n\n_Please react with 👍 or 👎 to let us know if this response was helpful!_\n\n_Thank you for helping improve CDK! 🙌_"
+  },
+  {
+   "author": "fukunaga-kengo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "`table.grant()` runs into a second problem, which the fix for `policyDependable` does not cover.\n\n[`TableBaseV2.grant()`](https://github.com/aws/aws-cdk/blob/387d29b506/packages/aws-cdk-lib/aws-dynamodb/lib/table-v2-base.ts#L105-L123) does not pass `resourceSelfArns` to `Grant.addToPrincipalOrResource()`, unlike the other grant methods, which pass `['*']`. When the statement goes to the resource policy, its `Resource` is the table's own ARN (`Fn::GetAtt` of the `AWS::DynamoDB::GlobalTable`), so template validation reports a circular dependency on the table:\n\n```ts\nconst table = new dynamodb.TableV2(stack, 'Table', {\n  partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },\n});\ntable.grant(new iam.AccountRootPrincipal(), 'dynamodb:GetItem');\n// WARNING Resources/TableCD117FA1: Circular Dependencies for resource TableCD117FA1.\n// Circular dependency with [TableCD117FA1 -> TableCD117FA1] (CloudFormation Validate)\n```\n\nThis happens whether or not anything depends on the grant. The README says resource policy statements from grants use `*` to avoid this, so `grant()` looks like an oversight. I left it out of #39814, and I can open a separate issue for it.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/39810",
+   "title": "fix(dynamodb): a TableV2 grant that adds a resource policy statement cannot be used as a dependency",
+   "state": "open",
+   "author": "wasim-builds",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/aws/aws-cdk/pull/39814",
+   "title": "fix(dynamodb): a TableV2 grant that adds a resource policy statement cannot be used as a dependency",
+   "state": "open",
+   "author": "fukunaga-kengo",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "olitreadwell/aws-cdk",
+   "pushed": "2026-12-11",
+   "commits": 20,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:15Z"
+}
