@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/dapr/components-contrib/issues/4800",
+ "repo": "dapr/components-contrib",
+ "number": 4800,
+ "title": "AWS S3 binding and binary store: support server-side encryption headers (SSE-S3 / SSE-KMS) on upload",
+ "state": "open",
+ "author": "yangding14",
+ "assoc": "NONE",
+ "created": "2026-11-30",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "yangding14"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the feature\n\nAdd optional metadata to `bindings.aws.s3` and `binarystore.aws.s3` so uploads send the S3 server-side encryption request headers:\n\n- `x-amz-server-side-encryption` (`AES256` or `aws:kms`)\n- `x-amz-server-side-encryption-aws-kms-key-id` (when using a customer managed KMS key)\n\n### Why\n\nMany AWS organizations enforce encryption with a Service Control Policy or bucket policy that denies `s3:PutObject` unless the request itself carries `x-amz-server-side-encryption`. AWS documents this pattern here: https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html#require-sse-kms\n\nSuch a policy evaluates the request, not the bucket, so bucket default encryption does not satisfy it. Today neither component can set the header, so every upload through Dapr is rejected with `AccessDenied` in those accounts, and there is no metadata or passthrough that lets a user work around it.\n\nSeparately, with `aws:kms` and no key ID, S3 falls back to the AWS managed `aws/s3` key rather than the customer managed key, so the key ID needs to be configurable too: https://docs.aws.amazon.com/AmazonS3/latest/userguide/specifying-kms-encryption.html#s3-kms-key-id-api\n\n### Current behaviour (v1.19.0)\n\n- `bindings.aws.s3` `create` / `bulkCreate` build an `UploadObjectInput` with bucket, key, body, content type, storage class and tags only: https://github.com/dapr/components-contrib/blob/v1.19.0/bindings/aws/s3/s3.go\n- `binarystore.aws.s3` `putObject` sets bucket, key and body only: https://github.com/dapr/components-contrib/blob/v1.19.0/binarystore/aws/s3/s3.go#L274-L286\n\n### Proposal\n\nTwo optional component metadata fields on both components, following the existing `storageClass` field:\n\n| Field | Values | Maps to |\n|---|---|---|\n| `serverSideEncryption` | `AES256`, `aws:kms` | `ServerSideEncryption` |\n| `sseKmsKeyId` | KMS key ID or ARN, only valid with `aws:kms` | `SSEKMSKeyId` |\n\n- Unset means no header is sent, so existing users see no change.\n- For the binding, the fields could also be accepted as request metadata, as `storageClass` is today.\n- Applies to every write path: `create`, `bulkCreate`, and the binary store upload (including multipart, where the headers go on `CreateMultipartUpload`).\n\nPrevious additions of the same shape: storage class (#3369) and tags (#3799).\n\nI am happy to open the PR, with tests and the dapr/docs update, if this direction is acceptable.\n\n## Release Note\n\nRELEASE NOTE: **ADD** Server-side encryption metadata (`serverSideEncryption`, `sseKmsKeyId`) for the AWS S3 binding and binary store.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:59Z"
+}

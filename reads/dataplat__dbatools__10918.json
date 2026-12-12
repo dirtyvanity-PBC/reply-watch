@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/dataplat/dbatools/issues/10918",
+ "repo": "dataplat/dbatools",
+ "number": 10918,
+ "title": "Get-DbaDbQueryStoreTopQuery - top resource-consuming queries from Query Store",
+ "state": "open",
+ "author": "deepeshd87",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "deepeshd87"
+  },
+  {
+   "name": "new command",
+   "by": "deepeshd87"
+  },
+  {
+   "name": "triage required",
+   "by": "deepeshd87"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summarize Command's Functionality\n\nAdd Get-DbaDbQueryStoreTopQuery, a read-only command that returns the top resource-consuming queries from Query Store (sys.query_store_query, query_store_plan, query_store_runtime_stats, query_store_query_text) for a database, ranked by a chosen metric (CPU, Duration, Reads, Executions) over a chosen time window.\n\ndbatools reads Query Store configuration (Get/Set/Copy-DbaDbQueryStoreOption, Test-DbaDbQueryStore) and detects regressions (Find-DbaDbQueryStoreRegression), but has no command to answer the most common Query Store question: \"what are my worst queries over the last N days?\" Today that means SSMS's built-in Query Store reports or hand-written DMV queries.\n\nEach row would return: QueryId, PlanId, QueryText, the ranked metric totals, ExecutionCount, PlanCount (plan-instability signal), IsForcedPlan, LastExecutionTime, plus the standard ComputerName/InstanceName/SqlInstance/Database. Read-only; requires Query Store to be enabled (SQL Server 2016+).\n\n### Is there a command that is similiar or close to what you are looking for?\n\nYes\n\n### Technical Details\n\nSource views: sys.query_store_query, sys.query_store_plan, sys.query_store_runtime_stats, sys.query_store_query_text, sys.query_store_runtime_stats_interval.\nProposed parameters: -SqlInstance, -SqlCredential, -Database, -ExcludeDatabase, -InputObject (pipe from Get-DbaDatabase), -Type (CPU/Duration/Reads/Executions/All, mirroring Get-DbaTopResourceUsage), -Top (default 20), a time-window parameter (e.g. -Since), -EnableException.\nRead-only - only SELECTs against Query Store catalog views; forces no plans and changes no configuration.\nOpen design questions for maintainers: command name, the default time window, and whether the metric set should match Get-DbaTopResourceUsage exactly for consistency.\nRelated: Find-DbaDbQueryStoreRegression (#10770) established the pattern of reading Query Store runtime stats in dbatools; this complements it (regression = what got worse; this = what's expensive).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:00Z"
+}

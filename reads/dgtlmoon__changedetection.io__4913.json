@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/dgtlmoon/changedetection.io/issues/4913",
+ "repo": "dgtlmoon/changedetection.io",
+ "number": 4913,
+ "title": "[feature] \"Conditions\" feature on Watch Groups",
+ "state": "open",
+ "author": "Arcitec",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Arcitec"
+  }
+ ],
+ "assignees": [],
+ "body": "0.71.1\n\nThe \"Watch Groups\" allow us to override most things, so that we can simply tag something like \"Amazon\" and automatically have all our text extraction rules set up for us.\n\nHowever, the \"Conditions\" feature doesn't exist her and must be set per-item.\n\nIt would be nice if it was possible to override that too here, since it's nice to have group-wide defaults.",
+ "comments": [
+  {
+   "author": "uk-2149",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "I'd like to pick this up. I'd add a third override to Watch Groups next to the fetch method, proxy and recheck time: a mode on the group that is off by default, with 'only if the watch has none of its own' and 'instead of the watch's own'. The group's rules and its Match all/any setting would be applied in the same place the watch's conditions are read today, so a group's conditions work whether a watch has its own or not. Where a watch is in two groups that set different conditions, I'd treat it the same way the other group overrides do and refuse to guess. Happy to adjust the wording or the placement if you'd rather it went somewhere else."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/dgtlmoon/changedetection.io/pull/4933",
+   "title": "Groups - a group can decide the conditions of its watches",
+   "state": "open",
+   "author": "uk-2149",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "uk-2149"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:01Z"
+}

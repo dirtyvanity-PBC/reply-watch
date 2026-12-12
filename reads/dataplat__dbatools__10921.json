@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/dataplat/dbatools/issues/10921",
+ "repo": "dataplat/dbatools",
+ "number": 10921,
+ "title": "Add ExcludeDatabase to New-DbaDbRole",
+ "state": "open",
+ "author": "FraHolt",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "FraHolt"
+  },
+  {
+   "name": "new command",
+   "by": "FraHolt"
+  },
+  {
+   "name": "triage required",
+   "by": "FraHolt"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summarize Command's Functionality\n\nCan we have an ExcludeDatabase parameter in New-DbaDbRole? So that we can exclude database like you can do in New-DbaDbRole. Likewis a Database parameter would be nice as well.\n\n### Is there a command that is similiar or close to what you are looking for?\n\nNo\n\n### Technical Details\n\n_No response_",
+ "comments": [
+  {
+   "author": "andreasjordan",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "@FraHolt `New-DbaDbRole` has both already: `-Database` and `-ExcludeDatabase`, for example\n\n```powershell\nNew-DbaDbRole -SqlInstance sql01 -ExcludeDatabase db1, db2 -Role dbExecuter\n```\n\nThe issue names `New-DbaDbRole` twice, so maybe another command was meant. Of the commands around database roles, users and schemas, these have `-Database` but no `-ExcludeDatabase`: `Add-DbaDbRoleMember`, `Remove-DbaDbRoleMember`, `Get-DbaDbSchema`, `New-DbaDbSchema`, `Set-DbaDbSchema` and `Remove-DbaDbSchema`. Which one do you need it for?\n\n---\n*This text was created by Claude and reviewed by Andreas Jordan.*\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:00Z"
+}

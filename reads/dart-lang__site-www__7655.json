@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/dart-lang/site-www/issues/7655",
+ "repo": "dart-lang/site-www",
+ "number": 7655,
+ "title": "Document package:snippets for keeping Markdown code examples up to date",
+ "state": "open",
+ "author": "conooi",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "d.enhancement",
+   "by": "conooi"
+  },
+  {
+   "name": "p2-medium",
+   "by": "conooi"
+  },
+  {
+   "name": "e1-hours",
+   "by": "conooi"
+  },
+  {
+   "name": "dev.packages",
+   "by": "conooi"
+  },
+  {
+   "name": "from.team",
+   "by": "conooi"
+  }
+ ],
+ "assignees": [],
+ "body": "### Candidate pages\n\n- https://dart.dev/tools/pub/writing-package-pages#tip4 (`src/content/tools/pub/writing-package-pages.md`)\n- https://dart.dev/tools/pub/package-layout#examples (`src/content/tools/pub/package-layout.md`)\n- Optionally a brief cross-link from https://dart.dev/tools/dart-doc or https://dart.dev/effective-dart/documentation\n\n### Describe the problem\n\nFollow-up from review feedback on https://github.com/dart-lang/site-www/pull/7624#discussion_r4767176948.\n\nPR #7624 documents `dart doc`'s `{@example}` directive for embedding analyzed code samples in `///` API doc comments. However, package authors also write Dart code examples in Markdown files such as `README.md` and `doc/*.md`, where inline snippets can easily drift out of sync with the package API.\n\n### Expected fix\n\nDocument [`package:snippets`](https://pub.dev/packages/snippets) for syncing fenced code blocks in Markdown files with real, analyzed/tested Dart files in `example/` or `test/`:\n\n- Show the `@example <path>[#<region>]` fence info-string syntax using the same `#region`, `#endregion`, and `#hide` markers as `dart doc`'s `{@example}` directive.\n- Show updating Markdown snippets locally with `dart run snippets@ update` and validating in CI with `dart run snippets@ validate` (or the reusable workflow in `dart-lang/tools`).\n\n### Open questions / coordination\n\n- **Timing / maturity:** `package:snippets` is currently pre-1.0 (`0.9.0`). Confirm whether to document it now or wait for a `1.0.0` release.\n- **Page placement:** Confirm whether the primary home should be `/tools/pub/writing-package-pages` (for `README.md` usage examples), `/tools/pub/package-layout`, or both.\n- **Remote `dart run` syntax:** Coordinate `dart run snippets@` examples (requires Dart 3.12+) with https://github.com/dart-lang/site-www/pull/7625.\n\n### Additional context\n\n- Originated from @jonasfj's review comment on https://github.com/dart-lang/site-www/pull/7624#discussion_r4767176948.\n- Package & README: https://pub.dev/packages/snippets and https://github.com/dart-lang/tools/tree/main/pkgs/snippets\n- Reference guidance: https://github.com/dart-lang/skills/blob/main/skills/dart-use-doc-examples/SKILL.md#4-examples-in-markdown-files\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/dart-lang/site-www/pull/7624",
+   "title": "Recommend {@example} directive for code samples in Effective Dart",
+   "state": "closed",
+   "author": "conooi",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:00Z"
+}

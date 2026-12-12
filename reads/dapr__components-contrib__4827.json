@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/dapr/components-contrib/issues/4827",
+ "repo": "dapr/components-contrib",
+ "number": 4827,
+ "title": "Kafka bulk subscribe: debug log the reason a batch is sent (timer vs count) and timer resets",
+ "state": "open",
+ "author": "maheshrajannan",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "maheshrajannan"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- If you need to report a security issue please visit https://docs.dapr.io/operations/support/support-security-issues -->\n\n## Describe the feature\n\nWith Kafka bulk subscribe, a batch is sent to the app either when `maxMessagesCount` is reached or when `maxAwaitDurationMs` elapses. The sidecar logs don't say which one happened.\n\nToday, at debug level, the only line per batch is:\n\n```\nProcessing Kafka bulk message: <topic>\n```\n\nIt has no partition, no batch size and no reason. Timer resets after a count-triggered batch are not logged at all.\n\n**Proposal:** add debug-level lines in the bulk loop of `common/component/kafka/consumer.go` (`ConsumeClaim`):\n\n```\nKafka bulk flush: reason=count topic=<topic> partition=<n> size=<n>\nKafka bulk flush: reason=timer topic=<topic> partition=<n> size=<n>   # only when size > 0\nKafka bulk timer reset: topic=<topic> partition=<n> next=<maxAwaitDurationMs>ms\n```\n\nDebug level only, so nothing changes at the default log level.\n\n**Business value:** teams adopting bulk subscribe (for example in banking, where batching behaviour must be signed off by QA and explained to stakeholders) need to show when and why each batch was sent. Today they can only infer it from app-side counts and timestamps, and per-partition batching makes that hard to read: batches from different partitions interleave and look like uniform intervals. A sidecar log with the reason and partition makes batching behaviour verifiable without custom app code.\n\n## Release Note\n\nRELEASE NOTE: **ADD** Kafka bulk subscribe now logs, at debug level, why each batch is sent (count reached or timer elapsed), with partition and batch size, and when the batch timer resets.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:59Z"
+}

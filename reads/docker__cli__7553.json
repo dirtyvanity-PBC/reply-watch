@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/docker/cli/issues/7553",
+ "repo": "docker/cli",
+ "number": 7553,
+ "title": "add dynamic shell completion for --filter, provide available criteria",
+ "state": "open",
+ "author": "Wiktorro",
+ "assoc": "NONE",
+ "created": "2026-11-28",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "Wiktorro"
+  },
+  {
+   "name": "status/0-triage",
+   "by": "Wiktorro"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nHi All,\nAs developer in bigger team, I often search for specific docker objects, sometimes by name/ status etc, and see a value in providing dynamic shell completion for `--filter`, to provide column names to be used to improve maintenance.\n\nWhen command like `docker image ls` (and others) is about to display a table , it must know earlier at least column names - these could be provided by auto completion. It would improve user experience and allow to show in advance possible filtering criteria.\n\nCurrently the only option is using grep, so it limits to having available Unix utils,and also breaks formatting when having varying length of all displayed fields.\n\nIt might also improve performance in using \"filterable\" docker functions to avoid processing all available on given machine - especially useful when we work on shared machines with countless, versioned docker resources.",
+ "comments": [
+  {
+   "author": "iemafzalhassan",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Hi @thaJeztah, if this looks good to take out of triage, could you assign it to me?\n\n`cli/command/system/events.go` already uses `RegisterFlagCompletionFunc(\"filter\", completeEventFilters(dockerCLI))` to suggest `<key>=` with `cobra.ShellCompDirectiveNoSpace` plus values for keys like `container=`, `image=`, and `network=`. `docker image ls`, `docker container ps`/`ls`, `docker volume ls`, and `docker network ls` still have `--filter` with no completion wired up.\n\nOne thing to note from the issue description: the actual `--filter` keys (such as `reference` and `dangling` for `image ls`) do not match table column headers, so completion should expose each command's supported `--filter` keys. Does starting with `image ls` and `container ps`/`ls` (with tests alongside `cli/command/system/completion_test.go`) sound good?"
+  },
+  {
+   "author": "Wiktorro",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Will be great to improve these :)\nAlso adding some example to make sure we share the idea\nOfc I wish it to be for not only ps but ls and others ;)\n\nAlso first part of completion could be criteria name, while if second completion (post = sign) were suggested values, that would be truly a game changer !\n\n **docker container ps --filter ancestor=SomeObject** \n\n**CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES** # << these column names (and other valid criteria) could be provided to `--filter` flag\n`...PRIV DATA OUTPUT...`\n\n **docker container ps --filter  #TAB TAB** \n`no reaction...`\n\nwhat - in my opinion - would be the very best, not necessarily all for now to rework : \n1. to provided key name like `reference=` alongside others like column names\n2. with complete key,  to provide relevant value like `SomeObject` above"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "iemafzalhassan"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:03Z"
+}

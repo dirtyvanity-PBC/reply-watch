@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/dart-lang/site-www/issues/7654",
+ "repo": "dart-lang/site-www",
+ "number": 7654,
+ "title": "Document where to place package example code in Package layout conventions",
+ "state": "open",
+ "author": "conooi",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "d.enhancement",
+   "by": "conooi"
+  },
+  {
+   "name": "p2-medium",
+   "by": "conooi"
+  },
+  {
+   "name": "e1-hours",
+   "by": "conooi"
+  },
+  {
+   "name": "dev.packages",
+   "by": "conooi"
+  },
+  {
+   "name": "from.team",
+   "by": "conooi"
+  }
+ ],
+ "assignees": [],
+ "body": "### Page URL\n\nhttps://dart.dev/tools/pub/package-layout#examples\n\n### Page source\n\nhttps://github.com/dart-lang/site-www/blob/main/src/content/tools/pub/package-layout.md\n\n### Describe the problem\n\nFollow-up from review feedback on https://github.com/dart-lang/site-www/pull/7624#discussion_r4767176948.\n\nThe **Examples** section of `/tools/pub/package-layout` currently covers basic `example/` conventions and how pub.dev selects the **Example** tab file, but it doesn't explain the main options and tradeoffs for organizing example code that is analyzed, tested, and referenced from documentation comments (for example, via `dart doc`'s `{@example}` directive).\n\n### Expected fix\n\nExpand the **Examples** section of `src/content/tools/pub/package-layout.md` (and cross-link from `/effective-dart/documentation` as appropriate) to outline the three common patterns for placing example code and their tradeoffs, aligned with the [`dart-use-doc-examples` skill](https://github.com/dart-lang/skills/blob/main/skills/dart-use-doc-examples/SKILL.md#3-placement-of-example-code):\n\n1. **Dedicated standalone file in `example/`** (such as `example/say_hello.dart`):\n   - Low overhead; good for small, self-contained examples.\n   - Easy for users to run via `dart pub unpack <package>` or `dartpad.dev?package=<package>`.\n   - Checked by `dart format` and `dart analyze`, though not automatically executed by `dart test`.\n2. **Region in a `test/` file** (such as `test/example/request_example_test.dart`):\n   - Reuses existing test infrastructure and harnesses for more complex setup.\n   - Checked by `dart format`, `dart analyze`, and `dart test` in CI.\n   - Harder for package consumers to run directly as a standalone example.\n3. **Dedicated example app in `example/`** (such as `example/my_demo_app/`):\n   - Higher overhead, with its own `pubspec.yaml` for extra dependencies or full apps (like a Flutter app).\n   - Easy for users to run via `dart pub unpack <package>` or `dartpad.dev?package=<package>`.\n   - Supports `dart format`, `dart analyze`, and its own `dart test` suite inside the example app.\n\n### Additional context\n\n- Originated from @jonasfj's review comment on https://github.com/dart-lang/site-www/pull/7624#discussion_r4767176948.\n- Reference guidance: https://github.com/dart-lang/skills/blob/main/skills/dart-use-doc-examples/SKILL.md#3-placement-of-example-code.\n- Note: https://github.com/dart-lang/site-www/pull/7522 also modifies `src/content/tools/pub/package-layout.md`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/dart-lang/site-www/pull/7624",
+   "title": "Recommend {@example} directive for code samples in Effective Dart",
+   "state": "closed",
+   "author": "conooi",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:00Z"
+}

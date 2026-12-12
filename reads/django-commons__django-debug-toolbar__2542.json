@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/django-commons/django-debug-toolbar/issues/2542",
+ "repo": "django-commons/django-debug-toolbar",
+ "number": 2542,
+ "title": "Support hiding the toolbar handle entirely",
+ "state": "open",
+ "author": "tim-schilling",
+ "assoc": "MEMBER",
+ "created": "2026-12-01",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "tim-schilling"
+  }
+ ],
+ "assignees": [],
+ "body": "It was mentioned to me that some folks would like the way to hide the toolbar handle entirely so they can take screenshots locally without having to remove it from the DOM via the browser developer tools.\n\nI think I'm on board with that. Especially if we deliver #2414 which may allow us to bring it back. I suppose it could also be a Javascript call via the console too. 🤷 \n\nThis should be discussed before implementation.",
+ "comments": [
+  {
+   "author": "codingjoe",
+   "assoc": "MEMBER",
+   "date": "2026-12-01",
+   "body": "Yes, I had the same problem. I always want it hidden for Playwright, to avoid confusing my agent, see also:\n\nhttps://github.com/relays-to/relay/blob/f94f28969c6355199865e9bd3b4e56a07e20e6a5/root/settings.py#L94-L104\n\n\nHonestly, the `User-Agent` based approach worked pretty well for me, but I am here for a more sophisticated solution. But I am also still here for a browser extension, replacing the viewport solution. 🤷 "
+  },
+  {
+   "author": "Puneet-S16",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "For screenshots and Playwright runs, would an opt-in `HIDE_TOOLBAR_HANDLE` setting (default `False`) fit? With it enabled, the toolbar would start fully hidden even if the browser remembers it as open. Debug data would still be collected, and developers could reveal the toolbar through a documented console command. I’d keep keyboard shortcuts in #2414 so this can work on its own.\n\nIf that direction fits, I’d add coverage for the initial hidden state and reopening with shadow DOM both on and off. Would you prefer a settings flag or a console-only hide/show API?"
+  },
+  {
+   "author": "tim-schilling",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "I've always been partial to having helper functions for common patterns to configure in the show toolbar setting.\n\n@Puneet-S16, yes that's an option. I think we can consider other options for the time being."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:02Z"
+}

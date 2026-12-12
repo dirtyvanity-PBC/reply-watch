@@ -1,0 +1,76 @@
+{
+ "url": "https://github.com/dmlc/xgboost/issues/12944",
+ "repo": "dmlc/xgboost",
+ "number": 12944,
+ "title": "GPU Support for leaf refresh",
+ "state": "open",
+ "author": "IAmYashGoyal",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "trivialfis"
+  }
+ ],
+ "assignees": [],
+ "body": "Is GPU enabled for Leaf refresh,\nIf not is there any plan for this",
+ "comments": [
+  {
+   "author": "trivialfis",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "Not supported yet. Would you like to share what you use the leaf refresh for (use cases)?"
+  },
+  {
+   "author": "IAmYashGoyal",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "I am using leaf refresh to increase the accuracy of my model by refreshing the model on latest available data \n\nIt takes some time to refresh it, wanted to check if GPU support is planned so that refresh of the model takes less time "
+  },
+  {
+   "author": "arcusbuilds",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "@trivialfis if you're open to a PR for this, I'd like to try it. I was thinking one GPU thread per row, walking the trees the same way the GPU predictor does and adding its gradient pair into the node stats on the way down. The weight/leaf recompute after that can stay as it is. To keep results deterministic I'd quantise the gradients like gpu_hist.\n\nFor testing I'd refresh the same model on CPU and GPU and compare, with refresh_leaf on and off. Does that sound ok?\n"
+  },
+  {
+   "author": "RAMitchell",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "@arcusbuilds I think you can do it in double precision. At this stage don't try to bring in the quantisation code. A way of keeping determinism would be to first assign leaves to each row, then do a segmented reduction, instead of using atomics. But atomics is probably ok for a first version."
+  },
+  {
+   "author": "IAmYashGoyal",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Hi, just wanted to check in which version will this be available in future "
+  },
+  {
+   "author": "jaedmunt",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I have a GPU refresh working on a branch: https://github.com/jaedmunt/xgboost/tree/gpu-refresh\n\nEach row walks the trees on the GPU and adds its gradient and hessian to the leaf in doubles with atomics. The host sums leaves into parents, then the existing Allreduce and Refresh run as before. It matches CPU on a T4.\n\n@arcusbuilds heads up since you mentioned this. I'll open a PR shortly."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [
+  {
+   "url": "https://github.com/dmlc/xgboost/pull/12964",
+   "title": "[GPU] Add CUDA support to the refresh tree updater",
+   "state": "open",
+   "author": "jaedmunt",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "arcusbuilds"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:02Z"
+}
