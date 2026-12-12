@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Yoast/wordpress-seo/issues/23832",
+ "repo": "Yoast/wordpress-seo",
+ "number": 23832,
+ "title": "[Feature]: Add a Bulk Recalculate Content Analysis Feature for Existing Posts, Pages and WooCommerce Products",
+ "state": "open",
+ "author": "alyas235",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "featurerequest",
+   "by": "alyas235"
+  },
+  {
+   "name": "enhancement",
+   "by": "alyas235"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nYes. I am facing a significant problem when managing websites with hundreds or thousands of posts, pages, and WooCommerce products.\n\nWhen I import content and SEO information from Excel/CSV files using third-party import tools, Yoast SEO successfully receives the SEO metadata, including:\n\nSEO titles\n\nMeta descriptions\n\nFocus keyphrases\n\nOther SEO-related metadata\n\nHowever, Yoast does not automatically calculate the complete SEO content analysis for these imported entries.\n\nFor example, the following information remains uncalculated or outdated:\n\nSEO analysis scores\n\nInternal linking assessments\n\nInclusive language assessments\n\nOther content analysis results\n\nInterestingly, everything works correctly when I manually open an individual post, page, or product in the WordPress editor and click the Publish or Update button. Yoast then runs its analysis and calculates the relevant scores and assessments.\n\nThe problem is that manually opening and updating every entry is extremely time-consuming and impractical for websites with thousands of products or posts.\n\nI have already tried the following solutions:\n\nYoast SEO → Tools → Start SEO Data Optimization.\n\nYoast Test Helper plugin.\n\nRe-running the bulk import process.\n\nImporting SEO metadata through third-party tools.\n\nRebuilding and optimizing Yoast SEO data.\n\nUnfortunately, none of these approaches triggers the complete content analysis that happens when manually updating an individual entry.\n\nI understand that rebuilding indexables and recalculating content analysis are different processes. My request specifically concerns triggering the complete content analysis in bulk.\n\n### Describe the solution you'd like\n\nI would like Yoast SEO to introduce a built-in feature that allows administrators to recalculate the complete content analysis for existing posts, pages, WooCommerce products, and custom post types without manually opening and updating each entry.\n\nFor example:\n\nYoast SEO → Tools → Bulk Recalculate Content Analysis\n\nIdeally, this feature should provide the following functionality:\n\nAllow administrators to select specific post types, including Posts, Pages, WooCommerce Products, and Custom Post Types.\n\nAllow recalculation for all existing entries or only entries with missing or outdated analysis.\n\nTrigger the same complete content analysis process that runs when clicking Publish or Update in the WordPress editor.\n\nRecalculate SEO scores, readability assessments, internal linking assessments, and inclusive language assessments.\n\nProcess thousands of entries automatically in manageable background batches, such as 50 or 100 entries at a time.\n\nDisplay processing progress and provide an option to resume if the process is interrupted.\n\nAvoid unnecessary changes to post content, publication dates, or other existing post data.\n\nThe main objective is to provide an official and reliable way to trigger Yoast's complete content analysis engine in bulk.\n\n### Why do you think this feature is something we should consider for the Yoast SEO plugins?\n\nModern WordPress websites frequently manage large amounts of content using Excel/CSV files, bulk import/export tools, automated workflows, and website migration processes.\n\nThere are many situations where this functionality would be extremely useful:\n\nImporting thousands of WooCommerce products from Excel or CSV files.\n\nMigrating an existing website to a new WordPress installation.\n\nExporting website content, redesigning the website, and importing everything back.\n\nTransferring thousands of products, posts, and pages between WordPress websites.\n\nUpdating SEO metadata across large product catalogues using external tools.\n\nFor example, imagine a WooCommerce store with 10,000 published products. After importing all products and their SEO metadata, the administrator still needs to open and update all 10,000 products individually just to make Yoast calculate their SEO analysis.\n\nThis is not a scalable workflow.\n\nBulk importing and managing content is a normal part of modern WordPress website administration. Yoast already provides tools for optimizing SEO data, but there is currently no straightforward built-in option to trigger the complete content analysis for thousands of existing entries.\n\nAdding this functionality would:\n\nSave website administrators countless hours.\n\nMake website migrations and bulk imports easier.\n\nImprove the experience for WooCommerce stores with large product catalogues.\n\nReduce the need for custom scripts and unsupported workarounds.\n\nMake Yoast SEO more suitable for enterprise-level and content-heavy WordPress websites.\n\nI believe this would be a valuable addition to Yoast SEO and benefit a large number of users.\n\n### Additional context\n\nI have already discussed this issue with the Yoast support team and the WordPress.org support community.\n\nThe WordPress.org discussion can be found here:\n\n[WordPress.org Support Discussion](https://wordpress.org/support/topic/feature-request-bulk-recalculate-yoast-seo-analysis-for-imported-posts-types/)\n\nReference website:\n\n[Digital Delights](https://digitaldelights.co/)\n\nImportant clarification:\n\nI am not requesting another indexables optimization tool or a way to import focus keyphrases. Those processes have already been tried.\n\nI am specifically requesting a bulk mechanism that triggers the same complete content analysis process that occurs when an individual post, page, or product is manually opened and saved in the WordPress editor.\n\nIf this functionality already exists through an officially supported WP-CLI command, REST API endpoint, or PHP function, I would also appreciate technical documentation explaining how to use it.\n\nOtherwise, I strongly encourage the Yoast development team to consider implementing this as a built-in feature.\n\nThank you for considering this request.",
+ "comments": [
+  {
+   "author": "josevarghese",
+   "assoc": "MEMBER",
+   "date": "2026-11-19",
+   "body": "Hi @alyas235 \n\nThank you for suggesting a new feature for one of our plugins and for sharing why it needs to be there, with details. We understand that it's hard to open each page on a larger site for the assessment score to be saved.\n\n**What's next?** \nOur product team will assess feature requests in relation to other open reports and new features. Based on their assessment, the feature request will be given a priority level. Our developers work on the highest priority first. Unfortunately, this means we cannot give you an estimate if or when they'll start working on your request. \n\n\n\n"
+  },
+  {
+   "author": "josevarghese",
+   "assoc": "MEMBER",
+   "date": "2026-11-19",
+   "body": "> [!NOTE] \n> Internal Slack conversation: https://yoast.slack.com/archives/C01NCRHHN30/p1795087442784859 and previous issue: https://github.com/Yoast/wordpress-seo/issues/12342"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

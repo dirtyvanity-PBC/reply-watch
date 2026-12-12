@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/Ylianst/MeshCentral/issues/8356",
+ "repo": "Ylianst/MeshCentral",
+ "number": 8356,
+ "title": "OIDC: allow reading group/role claims from the access token, not only the id_token",
+ "state": "open",
+ "author": "kyc3",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "kyc3"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nThe OIDC auth strategy sources group/role claims **only from the `id_token`**. OAuth2\nauthorization servers that are not full OIDC providers put the user's authorities in the\n**access token** (`scope` / `authorities` claim) and keep the `id_token` to identity\nclaims only. As a result, `groups.required` / `groups.siteadmin` never match and every\nuser is denied, even with the correct roles assigned.\n\n- **OIDC IdPs** (Entra ID, Google, Keycloak OIDC, Okta) → groups/roles in the `id_token`.\n- **OAuth2 authorization servers** (Spring Authorization Server, Keycloak used as plain\n  OAuth2, and other OAuth2-first providers) → authorities in the **access token**.\n\n### Describe the solution you'd like\n\nAn opt-in setting on the OIDC strategy that controls **where group/role claims are read\nfrom**, defaulting to current behavior (no regression):\n\n```jsonc\n\"authStrategies\": {\n  \"oidc\": {\n    \"groups\": {\n      \"claim\": \"scope\",\n      \"tokenSource\": \"access_token\"   // \"id_token\" (default) | \"access_token\" | \"userinfo\"\n    }\n  }\n}\n```\n\nAn even safer variant is a fallback list, trying each source until the claim is found:\n\n```jsonc\n\"tokenSource\": [\"id_token\", \"access_token\"]\n```\n\nThe implementation is small and mirrors the existing id_token decode: when `tokenSource`\nincludes `access_token`, base64-decode `tokenset.access_token` and read\n`strategy.groups.claim` from it (merging into the claims used for group mapping). Identity\nresolution stays on the id_token / userinfo as today. Default is `id_token`, so existing\ndeployments are unaffected only installs that opt in read the access token.\n\n### Describe alternatives you've considered\n\n- **`userinfo` as the source** works for IdPs that expose groups at the userinfo\n  endpoint, but many OAuth2 servers return only identity attributes there, not authorities.\n  (Still worth offering as a third `tokenSource` value.)\n- **A reverse proxy / app router that injects a Bearer token** doesn't fit: MeshCentral\n  runs its own session-based login and has no \"trust upstream identity\" mode, and the\n  agent/relay endpoints can't perform an interactive OAuth login.\n- **A local source patch** works, but every consumer re-implements the same injection and\n  it breaks on upgrades; hence this request to support it in core.\n\n### Additional context\n\n**Current behavior** in `oidcCallback` (`webserver.js`), the strategy decodes\n`tokenset.id_token` to build `profile`, then maps groups with:\n\n```js\nuser.groups = profile[strategy.groups.claim];\n```\n\n`tokenset.access_token` is only used outbound for the azure/google group-API presets; its\nclaims are never considered for group mapping. With an OAuth2 provider the configured\nclaim simply isn't present in the decoded `id_token`, so the required/siteadmin checks fail.\n\n**Security** the access token comes from the same token-endpoint response that produced\nthe id_token (held in `tokenset`, received over TLS directly from the IdP). Reading its\nclaims for authorization trusts a token the server just obtained from the trusted issuer\nthe same trust basis as the id_token. The access token's signature could additionally be\nverified against the issuer JWKS if preferred.\n\n**Version:** MeshCentral 1.3.1.\n\n**Contribution** happy to submit a PR implementing `groups.tokenSource` (default\n`id_token`). Would you prefer a single value or the fallback-list form?",
+ "comments": [
+  {
+   "author": "kyc3",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "Just checking in, @Ylianst, @si458 - I am happy to submit a PR if you want to. "
+  },
+  {
+   "author": "si458",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-23",
+   "body": "@kyc3 sure any PRs welcome to improve/fix/add things!"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "daangnservice-com/MeshCentral",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/release.yml",
+    "package-lock.json",
+    "package.json"
+   ]
+  },
+  {
+   "fork": "samschultzponsys/MeshCentral",
+   "pushed": "2026-12-10",
+   "commits": 82,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

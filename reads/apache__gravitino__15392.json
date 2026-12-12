@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/apache/gravitino/issues/15392",
+ "repo": "apache/gravitino",
+ "number": 15392,
+ "title": "[FEATURE] Support multi-value policy-to-tag selectors and atomic selector updates",
+ "state": "open",
+ "author": "roryqi",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-26",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "roryqi"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nSupport multiple exact values in a policy-to-tag selector and atomically update an existing binding's selector.\n\n### Motivation\n\nA tag assignment already supports multiple values. Policy bindings currently support ALL_VALUES or one TAG_VALUE. Users need several selected values per binding and selector editing without a delete/recreate enforcement gap.\n\n### Describe the solution\n\n- Add case-sensitive OR matching for multiple values; valueless assignments match only ALL_VALUES.\n- Preserve existing selector compatibility and validate every value against the tag's constraint.\n- Support atomic selector replacement, preserving binding identity and creation audit metadata. Keep POST create-only behavior.\n- Reuse existing authorization checks and update modification metadata, concurrency handling, caches and events consistently.\n- Return the complete selector when listing bindings and add backend tests.\n\n### Additional context\n\nThis changes policy-to-tag selectors, not object-to-tag assignment semantics. Related: #15296 covers the Web UI for existing single-value selectors.\n",
+ "comments": [
+  {
+   "author": "PiotrAndrzejewsky",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-27",
+   "body": "Hi @roryqi, I'd like to take this issue!\n\nBefore I start implementing, could you quickly confirm two things? \n1. Should multi-value selectors use a new `TAG_VALUES` type (`\"values\": [...]`) alongside `TAG_VALUE`, or extend `TAG_VALUE` itself while keeping single-value compatibility? \n2. Is `PUT /api/metalakes/{metalake}/tags/{tag}/policies/{policy}` the preferred endpoint for atomic updates (keeping `POST` create-only)?\n3. Should this PR also cover the Java/Python clients or focus on backend + Java first? \n\nOnce aligned, I'll open a PR with the changes and tests. \n"
+  },
+  {
+   "author": "PiotrAndrzejewsky",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "Hey @roryqi just a follow up to my previous message"
+  },
+  {
+   "author": "roryqi",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "> Hey [@roryqi](https://github.com/roryqi) just a follow up to my previous message\n\nSorry for late reply. This is an urgent issue. I have raised the pull request."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "PiotrAndrzejewsky"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

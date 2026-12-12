@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/ansible/ansible/issues/87978",
+ "repo": "ansible/ansible",
+ "number": 87978,
+ "title": "Set SYSLOG_IDENTIFIER when logging to journal",
+ "state": "open",
+ "author": "yrro",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "waiting_on_contributor",
+   "by": "Shrews"
+  },
+  {
+   "name": "feature",
+   "by": "ansibot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nI am trying to filter the journal for messages logged by ansible modules.\n\nCurrently `SYSLOG_IDENTIFIER` is not set, which means that the syslog identifier is based on the process name (e.g., `python3.12`).\n\n    Nov 25 16:42:38 myhost python3.12[263921]: ansible-ansible.legacy.command Invoked with _raw_params=uptime _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None\n\nThis isn't very useful for searching/filtering.\n\nIf `SYSLOG_IDENTIFIER=\"ansible\",` was added at https://github.com/ansible/ansible/blob/cd313f0a8650ded36707a24e2bad61375f1214ce/lib/ansible/module_utils/_internal/_logging.py#L79 then the log messages would be more useful:\n\n    Nov 25 16:46:26 myhost ansible[264110]: ansible-ansible.legacy.command Invoked with _raw_params=uptime _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None\n \n`journalctl -t ansible` could be used to show them all, for instance.\n\n### Issue Type\n\nFeature Idea\n\n### Component Name\n\nmodule_utils\n\n### Additional Information\n\n<!--- Paste example playbooks or commands between quotes below -->\n```yaml (paste below)\n\n```\n\n\n### Code of Conduct\n\n- [x] I agree to follow the Ansible Code of Conduct",
+ "comments": [
+  {
+   "author": "ansibot",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-25",
+   "body": "Files identified in the description:\n\n* [`lib/ansible/module_utils`](https://github.com/ansible/ansible/blob/devel/lib/ansible/module_utils)\n\nIf these files are incorrect, please update the `component name` section of the description or use the [component](https://github.com/ansible/ansibotmini#commands) bot command.\n\n<!--- boilerplate: components_banner --->\n"
+  },
+  {
+   "author": "bcoca",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "So we go from useful information (python version) to redundant information (ansible already appears as first thing in message)?"
+  },
+  {
+   "author": "yrro",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "I guess 'it depends'. For me there's value in a meaningful syslog identifier field. I've got many utilities written in Python that log, and never once have I found any value in the syslog identifier being the Python version instead of a distinguishable utility name."
+  },
+  {
+   "author": "bcoca",
+   "assoc": "MEMBER",
+   "date": "2026-12-03",
+   "body": "I'm saying the fix is not just changing the identifier, which I'm not against, but also keep the python information, which is very useful when looking into things. Probably also a toggle for those that expect and have built tooling around the current output.\n```Nov 25 16:42:38 myhost ansible[263921]: python3.12-ansible.legacy.command Invoked with _raw_params=uptime _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None```"
+  },
+  {
+   "author": "thebrownhuman",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Thanks, that makes sense. Here is what I have in mind before I open a PR.\n\nAdd a new option `TARGET_SYSLOG_IDENTIFIER` (env `ANSIBLE_TARGET_SYSLOG_IDENTIFIER`, ini `target_syslog_identifier`, var `ansible_target_syslog_identifier`). It is unset by default, so nothing changes for anyone who built tooling on the current output. When it is set, modules pass it as `SYSLOG_IDENTIFIER` to the journal (and use it for `openlog` in the syslog fallback), and the journal entry also gets `PYTHON_VERSION` and `PYTHON_EXECUTABLE` fields so the interpreter info is kept. The message text itself stays the same.\n\nSo with `target_syslog_identifier = ansible` you get `ansible[263921]: ansible-ansible.legacy.command Invoked with ...` and `journalctl -t ansible` works, while `journalctl -o verbose` still shows `PYTHON_VERSION=3.12.3`.\n\nWould you rather have the Python info in the message too (like your example), or the new identifier on by default with the option to turn it off? Happy to go either way.\n"
+  },
+  {
+   "author": "bcoca",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "inserting a config that allows arbitrary writes to the remote log is not optimal. A toggle between formats is something I would consider, but adds layers of complexity that I'm not sure are worth it for this kind of change.\n\nAt this point I'm leaning to just pass on this feature and keep the current output."
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

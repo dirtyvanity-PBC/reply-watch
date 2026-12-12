@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/ansible/ansible/issues/87920",
+ "repo": "ansible/ansible",
+ "number": 87920,
+ "title": "$REDACTED$ in role names in the console output gives away possible secrets",
+ "state": "open",
+ "author": "sa-CtrlAltDel",
+ "assoc": "NONE",
+ "created": "2026-11-13",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ansibot"
+  },
+  {
+   "name": "affects_2.22",
+   "by": "ansibot"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\nSummary:\nWhile I understand the intentions of protecting secret values, I think it goes too far and as a consequence lowers the security in certain cases as it makes values of actual secrets guessable.\n\n### Issue Type\n\nBug Report\n\n### Component Name\n\nroles\n\n### Ansible Version\n\n```console\n$ ansible --version\nansible [core 2.22.0]\n  config file = /etc/ansible/ansible.cfg\n  configured module search path = ['/home/username/.ansible/plugins/modules', '/usr/share/ansible/plugins/modules']\n  ansible python module location = /usr/lib/python3.15/site-packages/ansible\n  ansible collection location = /home/username/.ansible/collections:/usr/share/ansible/collections\n  executable location = /usr/bin/ansible\n  python version = 3.15.2 (3.15.2-1.fc45.x86_64, Oct 26 2026, 00:00:00) [GCC 16.2.1 20260819 (Red Hat 16.2.1-2)] (/usr/bin/python3)\n  jinja version = 3.1.6\n  pyyaml version = 6.0.3 (with libyaml v0.2.5)\n```\n\n### Configuration\n\n```console\n# if using a version older than ansible-core 2.12 you should omit the '-t all'\n$ ansible-config dump --only-changed -t all\n```\n\n### OS / Environment\n\nFedora 45\n\n### Steps to Reproduce\n\nI've got a role named `myproject1-docker` with tasks named `MyProject1-docker: create directory for the project` and later on (after copying the secrets.env file) one named `MyProject1-docker: compose up the project`.\nI'm using an ansible-vault inline-encrypted `vars/main.yml` which stores the values which are written to a `secrets.env` file. This file contains a database USERNAME and PASSWORD. Both values are encrypted, as I think _not_ giving away the USERNAME in addition to the PASSWORD raises the entropy of the combined credentials.\nThe USERNAME is simply \"mypro\". Yes, it's not creative or secure by itself, but as it's encrypted and it could be _anything_ if you can't easily read it in plain text from the source files, it's good enough.\nThis is only an example, but the idea is that some secret might be part of a string used somewhere else - not every secret would by definition have to be a unique string that may never be used (even by accident or pure chance) somewhere else.\n\nNOW: when running this role the console output will show the first task completely correct:\n`TASK [myproject1-docker : MyProject1-docker: create directory for the project]`\n...\nand after copying the secrets.env file it switches to\n`TASK [$REDACTED$ject1-docker : MyProject1-docker: compose up the project]`\n\nSo everybody who sees this output now can immediately know that _some_ (not which, but at least one) secret would be \"mypro\", as that's the part that was written out in plain text earlier and now being $REDACTED$.\n\n### Expected Results\n\nRegular console output should be unaffected by the \"$REDACTED$\"-filter. Role- and Task-names should be writte as defined by the user without being filtered. Ansible should not be a gatekeeper for what a \"good\" secret should look like but leave that to usecase and user choice.\n\n### Actual Results\n\n```console\nThe console output shows the $REDACTED$ in the role-names.\n```\n\n### Code of Conduct\n\n- [x] I agree to follow the Ansible Code of Conduct",
+ "comments": [
+  {
+   "author": "ansibot",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "Files identified in the description:\n\nNone\n\nIf these files are incorrect, please update the `component name` section of the description or use the [component](https://github.com/ansible/ansibotmini#commands) bot command.\n\n<!--- boilerplate: components_banner --->\n"
+  },
+  {
+   "author": "theoo",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "I absolutely agree with this report. This is a very questionable design choice that works against the original purpose: it can leak naive secrets.\n\nIn our case we must store key-value pairs and some array in vaults because merging vars isn't as straight forward as I wished it and we end up having words like `docker` or `loki` being redacted, polluting the output of task names (literals) unnecessarily.\n\nPlease ensure that it can at least be disabled in `ansible.cfg`."
+  },
+  {
+   "author": "timewasted",
+   "assoc": "NONE",
+   "date": "2026-11-17",
+   "body": "I have something that may or may not be related to this, but is at least related to `$REDACTED$`.  I have two plays in my playbook that have the following criteria: `hosts: all:!pbs:!pve`.  One such play is at the start of the playbook, and the other is at the end.  At the start of the playbook, `ansible-playbook ...` will display `PLAY [all:!pbs:!pve]` as expected.  However, at the end it's printing `PLAY [all:$REDACTED$pbs:$REDACTED$pve]`.  While this is kind of amusing to see, it's also not even remotely helpful.  At least for my usage, I agree with the `Expected Results` section of the original report."
+  },
+  {
+   "author": "sedrubal",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Secrets masking in the output should at least be configurable, but I couldn't find anything in the docs.\n\nAs far as I can see, it was introduced with 5b6e188 and @jborean93 @nitzmahone @mkrizek @pkingstonxyz have authored this commit. Please consider prioritizing this issue. This feature makes the console output pretty unusable and it is a security issue as mentioned before. "
+  },
+  {
+   "author": "velotiger",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "Another annoyance is the cluttered output of the TASKS RECAP in a playbook run: The task titles which contain a redacted secret get longer than the terminal width. Fake example (terminal width is 80 chars):\n```\nTASKS RECAP ********************************************************************\nrole-without-redacted-secret : build fake environment -------------------- 0.69s\nrole with-redacted-secret : run deployment task, user $REDACTED$ ------------- 0.\n64s\n```\nFrom the output, you can guess that one of the secrets is 6 chars long (4 chars shorter than ‘$REDACTED$’)."
+  },
+  {
+   "author": "mrdrmmn",
+   "assoc": "NONE",
+   "date": "2026-12-08",
+   "body": "I just ran across this issue myself.  I encrypt all of my group/host var files and this redaction ends up making the ansible output pretty useless as it looks like this:\n\nTASK [software/$REDACTED$ : mark role appl$REDACTED$ed] $REDACTED$\nok: [$REDACTED$.$REDACTED$]\n\nShould definitely allow configuring of this behavior even if this is the default behavior.  The intent is good, but makes a lot of assumptions which don't hold true in all cases.\n\nIn the short term a simple option to disable all redaction that is not explicitly called for would be great,"
+  }
+ ],
+ "comment_count": 6,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

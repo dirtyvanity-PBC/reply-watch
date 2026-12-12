@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/apache/logging-log4j2/issues/4475",
+ "repo": "apache/logging-log4j2",
+ "number": 4475,
+ "title": "Published `log4j-config-2.xsd` rejects `additivity` on `<Logger>`",
+ "state": "open",
+ "author": "fcorneli",
+ "assoc": "NONE",
+ "created": "2026-11-12",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ramanathan1504"
+  },
+  {
+   "name": "configuration",
+   "by": "ramanathan1504"
+  },
+  {
+   "name": "priority: P3",
+   "by": "ramanathan1504"
+  }
+ ],
+ "assignees": [],
+ "body": "Expected: `<Logger name=\"...\" additivity=\"false\">` validates against https://logging.apache.org/xml/ns/log4j-config-2.xsd, as documented in the manual.\nActual: validation fails with \"The attribute 'additivity' is not allowed\"; `<Root additivity=\"...\">` validates.\nAffects: the published schema only. Log4j 2.25.5 and 2.26.1 load the configuration and apply `additivity=\"false\"`.\nReproducer: `xmllint --noout --schema log4j-config-2.xsd log4j2.xml` with the configuration below.\n\nOriginal report:\n\nWhen validating the `log4j2.xml` against the XML schema at:\nhttps://logging.apache.org/xml/ns/log4j-config-2.xsd\nthe `additivity` attribute is located only on the `Root`, not on the `Logger`.\nHence XML schema validation fails on for example:\n```xml\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Configuration status=\"WARN\"\n               xmlns=\"https://logging.apache.org/xml/ns\"\n               xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n               xsi:schemaLocation=\"https://logging.apache.org/xml/ns https://logging.apache.org/xml/ns/log4j-config-2.xsd\">\n    <Appenders>\n        <Console name=\"Console\" target=\"SYSTEM_OUT\">\n            <PatternLayout pattern=\"%highlight{%-5level} [%logger{1}] %msg%n\"/>\n        </Console>\n    </Appenders>\n    <Loggers>\n        <Logger name=\"my.package.here\" level=\"DEBUG\" additivity=\"false\">\n            <AppenderRef ref=\"Console\"/>\n        </Logger>\n        <Logger name=\"another.package.here\" level=\"DEBUG\" additivity=\"false\">\n            <AppenderRef ref=\"Console\"/>\n        </Logger>\n        <Root level=\"WARN\">\n            <AppenderRef ref=\"Console\"/>\n        </Root>\n    </Loggers>\n</Configuration>\n```\nCould this get fixed?",
+ "comments": [
+  {
+   "author": "ramanathan1504",
+   "assoc": "MEMBER",
+   "date": "2026-11-14",
+   "body": "Thanks for the report. Log4j applies `additivity` on `<Logger>` correctly. Only the published schema leaves it out, the same gap as #3313 and apache/logging-log4j-tools#135.\nThe schema generator skipped boxed attributes such as `Boolean additivity`. That is fixed in apache/logging-log4j-tools#190 but not released yet, so `log4j-config-2.xsd` still needs a regenerate and republish.\nThe same republish adds other missing attributes, such as `useRawMsg` on `RegexFilter` and most of `SocketOptions`. Keeping this open until the new schema is published.\n@ppkarwasz, is a `log4j-docgen` release planned, so `log4j-config-2.xsd` can be regenerated? #2997 part b can close with this one then."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

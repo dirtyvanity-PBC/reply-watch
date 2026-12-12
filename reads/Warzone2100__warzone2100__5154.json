@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/Warzone2100/warzone2100/issues/5154",
+ "repo": "Warzone2100/warzone2100",
+ "number": 5154,
+ "title": "Moddable truck range",
+ "state": "open",
+ "author": "aco4",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "aco4"
+  }
+ ],
+ "assignees": [],
+ "body": "Truck range is currently tile-based. They repair any structure on the 8-tile ring around them.\n\nWe should change trucks so that they can work on any structure whose rectangular bounding box intersects their circular range. Truck range would normally be 1 tile (128 world units) but mods could increase this.\n\n# 😁 This should happen!\n- More power to mods\n- Easily support features such as \"close-enough\" truck range\n- More realistic\n- Detecting intersection between axis-aligned rectangular bounding boxes (structures) and circles in a 2D plane is trivial using the Closest Point Method (using some `min()`s, `max()`s, and distance squared)\n\n# 😔 This is not going to happen.\n- Need to consider terrain collision (should trucks be able to build through mountains?)\n- Need to consider building through other objects (should trucks be able to build through friendly structures?)\n- Need to consider building through enemies (should trucks be able to build through enemy structures?)\n- Need to consider visibility (should trucks be able to build in unexplored areas? what if there is an enemy structure there?)\n- Need to consider pathfinding (naively pathing to the structure's center is not always optimal anymore)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Siegfried89/Warzone2100-modernized",
+   "pushed": "2026-12-12",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "josephdriver/warzone-2100-web",
+   "pushed": "2026-11-28",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:30Z"
+}

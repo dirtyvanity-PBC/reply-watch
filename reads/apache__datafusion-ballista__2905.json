@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/apache/datafusion-ballista/issues/2905",
+ "repo": "apache/datafusion-ballista",
+ "number": 2905,
+ "title": "Release a task's vcores as its partitions finish",
+ "state": "open",
+ "author": "Dandandan",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Dandandan"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem or challenge? Please describe what you are trying to do.**\n\nA task that packs N partitions is charged N vcores (`bind_one`) and holds all of them until its slowest partition ends. When the partitions of a task are skewed, for example one large file or one hot key next to many small ones, most of those vcores sit idle for most of the task. Meanwhile other stages and other jobs wait for an executor with free vcores, so the cluster looks full while a good part of it is doing nothing.\n\nThis got more visible when `ballista.scheduler.max_partitions_per_task` started defaulting to `0` (unbounded): a single task now commonly holds every free vcore of an executor.\n\n**Describe the solution you'd like**\n\nHand a partition's vcore back as soon as that partition finishes, while the rest of the task keeps running:\n\n- The shuffle writers report each input partition they finish draining.\n- A task needs `min(running partitions, vcores)` vcores and keeps at least one until it ends.\n- Pull mode: the task releases the finished partitions' semaphore permits, so the next `poll_work` reports them as free.\n- Push mode: the executor reports the released vcores in a running task status, and the scheduler refunds them from the task's reservation. The terminal status returns whatever is left.\n- A session setting turns it off.\n\nCollapse stages hold a single vcore and pipelined jobs reserve vcores per job, so neither is affected.\n\n**Describe alternatives you've considered**\n\n- Lowering `ballista.scheduler.max_partitions_per_task`. Smaller tasks free their vcores sooner, but every stage then pays for more tasks whether its partitions are skewed or not, and a task of several partitions still waits for its slowest one.\n- Splitting skewed partitions at planning time. This helps where the skew is known up front, but not when it only shows at run time.\n\n**Additional context**\n\nOpen questions:\n\n- A task's memory pool is sized by the vcores it was charged and is not shrunk when vcores are released, so the task pools on an executor can temporarily add up to more than its memory.\n- Vcores freed mid-stage are bound to that stage's remaining partitions as extra small tasks, which may cost more than it gains for stages without skew.\n- Pipelined jobs could release from their per-job reservation in a similar way, as a follow-up.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/apache/datafusion-ballista/pull/2904",
+   "title": "feat: release a task's vcores as its partitions finish",
+   "state": "open",
+   "author": "Dandandan",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

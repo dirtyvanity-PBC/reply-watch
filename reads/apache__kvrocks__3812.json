@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/apache/kvrocks/issues/3812",
+ "repo": "apache/kvrocks",
+ "number": 3812,
+ "title": "Proposal: dedicated admin listener and lock-free health command for controller probes",
+ "state": "open",
+ "author": "martinrvisser",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-19",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "martinrvisser"
+  }
+ ],
+ "assignees": [],
+ "body": "### Search before asking\n\n- [x] I had searched in the [issues](https://github.com/apache/kvrocks/issues) and found no similar issues.\n\n\n### Motivation\n\n### Motivation\nkvrocks-controller decides on failover by sending `CLUSTER INFO` (every 3s, 3s timeout, 5 consecutive failures). That probe goes through the same path as application traffic:\n\n- Every worker opens its own `SO_REUSEPORT` listener, so the controller's connection lands on whichever worker the kernel picks. The probe then waits behind everything else that worker is doing (slow commands, large values, writes held up by RocksDB stalls).\n- Every command takes `works_concurrency_rw_lock_` (shared). While an exclusive command holds it, the probe blocks on every worker. Exclusive commands include `CLUSTERX SETNODES/SETSLOT/IMPORT`, `MULTI/EXEC` and some script paths.\n\nResult: a single busy worker can make a healthy node look dead and trigger a failover it doesn't need. \n\nSimply moving the probe off the workers would cause the opposite problem: a node whose workers are all stuck would keep passing health checks and never fail over. The probe should report liveness (is the process reachable) and data-path health (are the workers making progress) separately.\n\n### Proposal\nImplement priority-client work similar to the recent improvements in Valkey 9.2.\n\n**1. Priority clients and reserved capacity (port from Valkey #3918 / #4005)**\n- `priority-subnets`: CIDR list; peers that match are flagged as priority at accept time\n- `maxclients-reserved`: normal clients are capped at `maxclients - maxclients-reserved`\n- `INFO clients`: `connected_priority_clients`\nFixes the situation that when an application connection leak fills `maxclients`, the controller's reconnects are rejected with resulting failover triggered.\n\n**2. Dedicated admin worker for priority connections**\n- After accept, priority connections are moved (`MigrateConnection`) to a single dedicated worker thread. No new port is needed; `admin-port` can be added later if needed\n- Unlike Valkey, where every command runs on the main thread, Kvrocks runs commands on the owning thread, so this genuinely isolates control-plane traffic from busy workers\n\n**3. Lock-free health command** (e.g. `CLUSTERX HEALTH`)\n- Never takes `works_concurrency_rw_lock_`; reads only atomics: per-worker heartbeat lag, age of the oldest in-flight command, cluster epoch snapshot, loading state, RocksDB write-stop and delayed-write rate\n- This required for the admin thread because an answer alone doesn't say whether the workers are healthy\n\n### Controller follow-up (kvrocks-controller)\n- Probe the admin port when it is configured; otherwise fall back to `CLUSTER INFO`\n- Admin port unreachable : count a failure (as is)\n- All workers lagging past a threshold for N probes : count a failure\n- Some workers lagging, or write-stopped : mark as degraded and alert; no failover by default, because the replica usually has the same stall\n- Complements apache/kvrocks-controller#392 (quorum-based health checking)\n\n### Open questions\n- Command name and reply format (RESP3 map vs RESP2 flat array)\n- Default lag thresholds, and whether stuck-worker failover should be opt-in\n- Whether the admin listener should require a separate password\n\n### Solution\n\n_No response_\n\n### Are you willing to submit a PR?\n\n- [x] I'm willing to submit a PR!",
+ "comments": [
+  {
+   "author": "martinrvisser",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "For easier review, here is a concrete proposal with a phased PR breakdown.\n\n### Proposed defaults\n\n- **Command and reply format:** `CLUSTERX HEALTH` returns a single bulk string of `field:value\\r\\n` lines, the same format as `CLUSTER INFO`. It works identically on RESP2 and RESP3, and kvrocks-controller can reuse its existing `CLUSTER INFO` parser. Fields:\n  - `status`: `ok` (all workers healthy, writes not stopped) | `degraded` (some workers stalled, or RocksDB write-stopped/delayed) | `stalled` (no worker healthy)\n  - `workers_total`, `workers_healthy`, `workers_stalled`\n  - `max_worker_heartbeat_lag_ms`, `oldest_inflight_cmd_ms`\n  - `cluster_current_epoch` (same name as in `CLUSTER INFO`), `loading` (`0`/`1`), `rocksdb_write_stopped` (`0`/`1`), `rocksdb_delayed_write_rate`\n- **Stall threshold:** a worker counts as stalled when its heartbeat lag exceeds `health-worker-stall-threshold-ms` (new config, default 1000ms; heartbeat timer ~100ms).\n- **Authentication and listener:** same as the other `CLUSTERX` subcommands (`admin` flag, so `requirepass` is required). `admin-port` stays out of v1; `priority-subnets` + `maxclients-reserved` handle admission on the existing listener without extra port or TLS config.\n- **Controller failover rules (follow-up in kvrocks-controller):** partial worker lag or `rocksdb_write_stopped:1` is degraded/alert-only by default, to avoid cascading failovers when a storage stall affects the replica too. A probe counts as failed only when the node is unreachable or `workers_healthy:0`, using the existing consecutive-failure window.\n\n### Incremental PR plan\n1. **Priority client admission control:** `priority-subnets`, `maxclients-reserved`, and `connected_priority_clients` in `INFO clients`, matching Valkey 9.2 semantics. Self-contained; prevents controller/admin lockout when an application connection leak fills `maxclients`.\n2. **Lock-free `CLUSTERX HEALTH`:** per-worker heartbeat timestamp and oldest in-flight command start time as atomics, plus cached RocksDB write-stop/delay stats, served without taking `works_concurrency_rw_lock_`. On its own this removes blocking behind exclusive commands; the reply still comes from whichever worker accepted the connection.\n3. **Dedicated admin worker:** connections matching `priority-subnets` are migrated (`MigrateConnection`) to one dedicated worker, so `CLUSTERX HEALTH` can't queue behind slow commands on data workers. Open question for this PR: should priority clients be limited to an allowlist of admin commands, so one can't stall the admin worker with a heavy command?\n4. **kvrocks-controller:** use `CLUSTERX HEALTH` when the node supports it, falling back to `CLUSTER INFO`. (Will open a linked issue there.)\n\ncc @git-hulk @PragmaTwice @jihuayu: does this phasing and reply format look reasonable as a basis for starting on PR 1 and PR 2?"
+  },
+  {
+   "author": "git-hulk",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "@martinrvisser Thanks for your proposal. It now did has an issue for mixing data process workers with the probe requests.\n\n> Priority client admission control: priority-subnets, maxclients-reserved, and connected_priority_clients in INFO clients, matching Valkey 9.2 semantics. Self-contained; prevents controller/admin lockout when an application connection leak fills maxclients.\n\n\nI'm good with this improvements.\n\n> Lock-free CLUSTERX HEALTH: per-worker heartbeat timestamp and oldest in-flight command start time as atomics, plus cached RocksDB write-stop/delay stats, served without taking works_concurrency_rw_lock_. On its own this removes blocking behind exclusive commands; the reply still comes from whichever worker accepted the connection.\n\n`CLUSTERX HEALTH` or `CLUSTERX STATUS` are good to me.\n\n> Open question for this PR: should priority clients be limited to an allowlist of admin commands, so one can't stall the admin worker with a heavy command?\n\nYes, I think so. Maybe we could have a flag to identify if commands are allowed in priority clients."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

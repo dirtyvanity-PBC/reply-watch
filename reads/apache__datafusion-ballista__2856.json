@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/apache/datafusion-ballista/issues/2856",
+ "repo": "apache/datafusion-ballista",
+ "number": 2856,
+ "title": "Job hangs instead of failing after executors are OOM-killed",
+ "state": "open",
+ "author": "andygrove",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "andygrove"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nWhen executors are OOM-killed by Kubernetes during a query and their containers restart, the job can stop making progress indefinitely instead of either recovering or failing.\n\nFound while measuring how little executor memory TPC-H q18 at SF1000 needs (#2855). Ballista `d9872080`, default settings (memory pool 70% of the container, `pull-staged` scheduling, AQE on), 2 executors of 16 vcores, 32 partitions:\n\n| Executor memory limit | Memory pool | Executor OOM kills | Outcome |\n| ---: | ---: | ---: | --- |\n| 8 GiB | 5.6 GiB | 0 | Passed, ~131 s per iteration |\n| 6 GiB | 4.2 GiB | 2 | Passed after the restarts, ~363 s per iteration (2.8x slower) |\n| 5 GiB | 3.5 GiB | 2 (one per executor) | **No progress; stopped after 50 minutes** |\n| 4 GiB | 2.8 GiB | 2 (one per executor) | **No progress; stopped after 50 minutes** |\n\nAt 5 and 4 GiB, each executor's container was OOM-killed once and restarted by its Deployment (`restartCount` 1, `lastState.terminated.reason: OOMKilled`). After that, the job neither completed nor failed: the runner was still waiting when the sweep stopped it after ~3,000 s, against ~360 s for the whole 6 GiB run including two iterations.\n\nThe executors' anonymous memory reached 3.7-4.3 GiB of the 4-5 GiB limits, so the process outgrew the ~30% of the container outside the DataFusion memory pool rather than the pool itself.\n\n**To Reproduce**\n\nWith the cluster scripts in `benchmarks/cluster` (data on node-local disk in our case; S3 should behave the same):\n\n```sh\npython3 run.py --engine ballista --query 18 --iterations 2 \\\n  --executors 2 --executor-cpus 16 --vcores 16 --executor-memory-gib 5 \\\n  --driver-cpus 4 --driver-memory-gib 16 --keep\n```\n\nThen watch the executor pods restart (`kubectl get pods -w`) and the runner (`kubectl logs -f job/<run>-runner`) stop progressing.\n\nUnfortunately the scheduler and executor logs of the two hung runs were not captured before their pods were deleted, so the cause is not known yet. Things worth checking:\n- whether a restarted executor re-registers, and whether the scheduler treats the old executor ID as lost (and reruns its shuffle outputs) or keeps waiting for its running tasks;\n- whether the restarted executor's in-flight tasks or vcore reservations are ever released;\n- whether the runner keeps polling a job whose stages can no longer be scheduled.\n\n**Expected behavior**\n\nThe job should recover as it did at 6 GiB (lost tasks and shuffle outputs rerun), or fail with an error once retries are exhausted. It should not wait indefinitely.\n\n**Additional context**\n\nThe memory sweep's per-run records are in the memory usage page proposed in #2855.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/apache/datafusion-ballista/pull/2860",
+   "title": "fix(scheduler): fail jobs whose executor-loss rollback fails instead of hanging them",
+   "state": "closed",
+   "author": "goingforstudying-ctrl",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

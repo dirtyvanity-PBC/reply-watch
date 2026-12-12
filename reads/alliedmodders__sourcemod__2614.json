@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/alliedmodders/sourcemod/issues/2614",
+ "repo": "alliedmodders/sourcemod",
+ "number": 2614,
+ "title": "[Bug]: `FindMap` always returns `FindMap_FuzzyMatch` when the output buffer is an empty string",
+ "state": "open",
+ "author": "EricZhang456",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "EricZhang456"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I have checked that my issue doesn't exist yet in the [issue tracker](https://github.com/alliedmodders/sourcemod/issues)\n\n### Operating System and Version\n\nWindows 11\n\n### Game / AppID and Version\n\nTF2 11191711\n\n### SourceMod Version\n\n1.12.0.7259\n\n### Metamod:Source Version\n\n1.12.0-dev+1226V\n\n### Version Verification\n\n- [x] I have updated SourceMod to the [latest version](https://www.sourcemod.net/downloads.php) and the issue persists\n- [x] I have updated SourceMod to the [latest snapshot](https://www.sourcemod.net/downloads.php?branch=dev) and the issue persists\n- [ ] I have updated Metamod:Source to the [latest snapshot](https://sourcemm.net/downloads.php?branch=dev) and the issue persists\n\n### Updated SourceMod Version\n\n1.13.0.7491\n\n### Updated Metamod:Source Version\n\n_No response_\n\n### Description\n\n`FindMap` will always return `FindMap_FuzzyMatch` when the output buffer is an empty string\n\n### Steps to Reproduce\n\nReproducible example:\n\n```sourcepawn\npublic void OnPluginStart() {\n    FindMapResult result1 = FindMap(\"ctf_2fort\", \"\", 0);\n    LogMessage(\"result1: %d\", result1);\n    char found[PLATFORM_MAX_PATH];\n    FindMapResult result2 = FindMap(\"ctf_2fort\", found, sizeof(found));\n    LogMessage(\"result2: %d\", result2);\n}\n```\n\nOutput:\n\n```\nL 11/12/2026 - 16:52:38: [findmap.smx] result1: 2\nL 11/12/2026 - 16:52:38: [findmap.smx] result2: 0\n```\n\n### Relevant Log Output\n\n```shell\n\n```",
+ "comments": [
+  {
+   "author": "Fyren",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-12",
+   "body": "https://github.com/alliedmodders/sourcemod/blob/1fa24557e35b8453cc248f22203f1a47ccebd04f/core/HalfLife2.cpp#L1523\n\nWell, this has been bugged for 11 years.  Also not sure what the intent is immediately above with `szTemp`."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}

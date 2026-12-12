@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/apache/arrow-adbc/issues/5071",
+ "repo": "apache/arrow-adbc",
+ "number": 5071,
+ "title": "java: explore an optional FFM-based driver",
+ "state": "open",
+ "author": "Wouittone",
+ "assoc": "NONE",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "Type: enhancement",
+   "by": "Wouittone"
+  }
+ ],
+ "assignees": [],
+ "body": "### What feature or improvement would you like to see?\n\nI was looking at the Java driver and realised it was based on JNI; since FFM is now in LTS with Java 25, would there be any interest in a separate FFM-based Java driver (e.g. `org.apache.arrow.adbc.driver.ffm.FfmDriver`)?\n\n[Issue #2027](https://github.com/apache/arrow-adbc/issues/2027) requested generic JNI bindings so Java users could use any driver that exposes the ADBC C API. A driver built on Java’s Foreign Function & Memory (FFM) API could offer another way to do that: call the C API directly from Java and avoid requiring a JNI-specific native shim, for FFM users. It would still depend on the native ADBC driver manager and driver libraries; I wouldn’t expect a performance improvement without benchmarking.\n\nSince FFM is finalized in Java 22, this would require Java 22 or newer; it would be a separate, opt-in implementation — not a replacement for or deprecation of the existing JNI driver.\n\nWould this be of interest? If so, I’d be happy to propose a contribution (and happy to accept any pointers as well, I'm not (yet) well-versed in ADBC 😃)\n\n> Assisted-by: GitHub Copilot",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:31Z"
+}
