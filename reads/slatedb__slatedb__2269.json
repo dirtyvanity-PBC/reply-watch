@@ -1,0 +1,111 @@
+{
+ "url": "https://github.com/slatedb/slatedb/issues/2269",
+ "repo": "slatedb/slatedb",
+ "number": 2269,
+ "title": "CDC from in-process SlateDb instance",
+ "state": "open",
+ "author": "mdwaud",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-15",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mdwaud"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nFor a single-node usage of SlateDb I would like to subscribe to a CDC changefeed, but avoid reading from object store and instead read from local memory.\n\n**Describe the solution you'd like**\nIdeally `SlateDbWalReaderBuilder` (or something like it) could be built to operate as either\n* an in-process CDC feed triggered directly by a WAL flush status signal\n* the current out-of-process, poll based configuration\n\nA few nice to haves:\n* the same interface for in-process and out-of-process CDC (easy to share an implementation between single and primary-replica setups)\n* ability for multiple independent consumers (like pg replication slots)\n\n**Describe alternatives you've considered**\n* Wrapping the ObjectStore or custom WAL - complicated\n* write-through cache - easiest\n* `Db.subscribe` emits the WAL number and an `Arc` of the WAL's contents - simple, flexible, could work, offloads potential issues with slow consumers to implementers",
+ "comments": [
+  {
+   "author": "mdwaud",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "additional context on potential solution: https://discord.com/channels/1232385660460204122/1571907316230529067\n\ntl;dr - modifying DbStatus is acceptable, changing it to receive a mpsc::sender is also acceptable / may be preferable"
+  },
+  {
+   "author": "criccomini",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-17",
+   "body": "> changing it to receive a mpsc::sender is also acceptable / may be preferable\n\nLooks like we're using:\n```rs\n    fn subscribe(&self) -> tokio::sync::watch::Receiver<DbStatus> {\n        self.inner.status_manager.subscribe()\n    }\n```\nRight now. I'm curious: why do you want mpsc vs. this?"
+  },
+  {
+   "author": "mdwaud",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "For some reason I thought you could use `mpsc` as a generic handle to also send to a broadcast, which you can't. I switched over to broadcast and I'm confirming that works for my use case.\n\nI briefly looked into changing `DbStatus` to have the last WAL, however a manifest write also emits a `DbStatus` so we'd maybe have to keep the last WAL around somewhere so we don't lose it. My plan is to get my use case working, then see how it fits in with `DbStatus` and potentially non-WAL uses."
+  },
+  {
+   "author": "criccomini",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-23",
+   "body": "Sounds good! Keep us posted. It would be nice to have this addressed cleanly in the SlateDB codebase if we can mange it."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ONREZA/slatedb",
+   "pushed": "2026-12-10",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Midwess/slatedb",
+   "pushed": "2026-12-08",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "slatedb/src/batch.rs",
+    "slatedb/src/batch_write.rs",
+    "slatedb/src/block_iterator.rs",
+    "slatedb/src/block_iterator_v2.rs",
+    "slatedb/src/compaction_filter_iterator.rs",
+    "slatedb/src/db.rs",
+    "slatedb/src/db_cache/foyer.rs",
+    "slatedb/src/db_cache/mod.rs",
+    "slatedb/src/db_reader.rs",
+    "slatedb/src/db_snapshot.rs",
+    "slatedb/src/format/block.rs",
+    "slatedb/src/format/block_v2.rs",
+    "slatedb/src/lib.rs",
+    "slatedb/src/mem_table.rs",
+    "slatedb/src/merge_operator.rs",
+    "slatedb/src/reader.rs",
+    "slatedb/src/retention_iterator.rs",
+    "slatedb/src/segment_iterator.rs",
+    "slatedb/src/shared_value.rs",
+    "slatedb/src/test_utils.rs",
+    "slatedb/src/types.rs",
+    "slatedb/src/wal/mod.rs",
+    "slatedb/src/wal/slatedb/writer.rs",
+    "slatedb/src/wal/test_utils.rs",
+    "slatedb/tests/custom_wal.rs",
+    "slatedb/tests/shared_values.rs"
+   ]
+  },
+  {
+   "fork": "prisma/slatedb",
+   "pushed": "2026-12-08",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "HelixDB/slatedb",
+   "pushed": "2026-12-04",
+   "commits": 19,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:50Z"
+}

@@ -1,0 +1,58 @@
+{
+ "url": "https://github.com/runatlantis/atlantis/issues/7128",
+ "repo": "runatlantis/atlantis",
+ "number": 7128,
+ "title": "Drift detection: expose project lock state as structured data in the drift status API",
+ "state": "open",
+ "author": "r0bj",
+ "assoc": "NONE",
+ "created": "2026-11-23",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "r0bj"
+  }
+ ],
+ "assignees": [],
+ "body": "<!--- Please keep this note for the community --->\n\n### Community Note\n\n- Please vote on this issue by adding a 👍 [reaction](https://blog.github.com/2016-03-10-add-reactions-to-pull-requests-issues-and-comments/) to the original issue to help the community and maintainers prioritize this request. Searching for pre-existing feature requests helps us consolidate datapoints for identical requirements into a single place, thank you!\n- Please do not leave \"+1\" or other comments that do not add relevant new information or questions, they generate extra noise for issue followers and do not help prioritize the request.\n- If you are interested in working on this issue or have submitted a pull request, please leave a comment.\n\n<!--- Thank you for keeping this note for the community --->\n\n---\n\n- [ ] I'd be willing to implement this feature ([contributing guide](https://github.com/runatlantis/atlantis/blob/main/CONTRIBUTING.md))\n\n**Describe the user story**\n\nAs an operator running scheduled drift detection (Atlantis v0.50.0) with alerting on `GET /api/drift/status`, I want to distinguish a project that could not be checked because a pull request holds its lock from a project whose check actually failed.\n\nThese cases need different responses:\n\n- A failed check (for example, a broken `terraform init` or missing credentials) needs attention soon.\n- A locked project is often expected. Infrastructure work can keep a PR and its lock open for days. It only becomes a problem if the lock is forgotten, because drift in that project goes unchecked.\n\nToday both cases look the same in the API: `has_drift: false` and a free-text `error`.\n\n```json\n{\n  \"project_name\": \"prod\",\n  \"directory\": \"envs/prod\",\n  \"workspace\": \"default\",\n  \"ref\": \"main\",\n  \"has_drift\": false,\n  \"last_checked\": \"2026-11-23T05:00:00Z\",\n  \"error\": \"This project is currently locked by an unapplied plan from pull #123. To continue, delete the lock from ...\"\n}\n```\n\nThe only way to classify this is to match the human-readable message, which is not a stable contract. If the wording changes, consumers silently misclassify locks as failures. Without classification, every long-lived PR raises a false \"drift check failed\" alert on each scan.\n\n**Describe the solution you'd like**\n\nAdd optional structured fields to `DriftProjectAPI`, returned by both `GET /api/drift/status` and `POST /api/drift/detect`:\n\n```json\n{\n  \"project_name\": \"prod\",\n  \"directory\": \"envs/prod\",\n  \"workspace\": \"default\",\n  \"ref\": \"main\",\n  \"has_drift\": false,\n  \"last_checked\": \"2026-11-23T05:00:00Z\",\n  \"error\": \"This project is currently locked by an unapplied plan from pull #123. ...\",\n  \"error_code\": \"project_locked\",\n  \"lock\": {\n    \"pull_request_id\": 123,\n    \"pull_request_url\": \"https://github.com/org/repo/pull/123\",\n    \"locked_at\": \"2026-11-20T09:15:00Z\"\n  }\n}\n```\n\n- `error_code` is a stable, machine-readable value. It is omitted when there is no error or the error has no specific code. Only `project_locked` is needed initially.\n- `lock` is present only when `error_code` is `project_locked`. `locked_at` lets consumers alert on the real age of a lock, even after Atlantis restarts and in-memory drift results are lost.\n- `error` stays unchanged, so the change is backward compatible.\n\nA possible implementation is to carry the conflicting lock on `TryLockResponse` in `server/events/project_locker.go`, next to `LockFailureReason`, and propagate it through the project result to `ProjectDrift`.\n\n**Describe the drawbacks of your solution**\n\n- It adds a small amount of API surface to an experimental feature, and `error_code` values become a contract that must be kept stable.\n- The lock details must be propagated through the plan path, which currently returns the lock failure as a plain string. This touches shared command code, not only the drift controller.\n- It exposes lock metadata to holders of a secret used for the drift routes. The PR reference is already present in the `error` text. `locked_at` is new, and `locked_by` is intentionally left out to keep the exposure minimal.\n\n**Describe alternatives you've considered**\n\n- **Matching the `error` message.** This is the current workaround. It works, but it depends on wording that can change between releases.\n- **Using `GET /api/locks`.** It has the needed data, but it requires the `api` experiment, which also enables `/api/plan` and `/api/apply`. Granting a read-only monitoring workflow a secret on an instance with those routes enabled is too broad.\n- **Exposing `/api/locks` under the `drift-detection` experiment.** This would avoid new response fields, but it conflicts with the separation introduced in #7030, where permitting drift alone does not expose command or lock routes. Consumers would also have to join locks to projects themselves.\n- **Delaying or suppressing alerts for all failed checks.** This would also delay alerts for real failures.\n\nRelated: #7033",
+ "comments": [
+  {
+   "author": "spymobilfon",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "I agree with the author of this feature request and would like to expand on the topic a bit further.\n\nI'd suggest going one step further: drift detection should not be blocked by project locks at all.\n\nThe purpose of drift detection is to reveal discrepancies between the code on the default branch, the Terraform state, and the real infrastructure. An open PR holding a lock does not make that question irrelevant. On the contrary, it is often the very cause of the discrepancy. Skipping the check in this situation hides exactly the information drift detection exists to provide.\n\nWhy the lock isn't needed here:\n\n- Drift detection only runs plan and never applies, so it doesn't need the lock that protects against conflicting plans and applies. Currently it goes through the regular plan path, where doPlan calls Locker.TryLock before running anything. This also works the other way around: while a drift run holds the lock, a plan in a real PR is rejected.\n\n- A lock often coincides with real drift. With an apply-before-merge workflow, the lock stays in place after atlantis apply until the PR is merged or closed (it is only released in pull_closed_executor.go). During that window the infrastructure already differs from main, so the drift is real, but today an error is returned instead of a diff.\n\n- Long-lived PRs create blind spots. While a PR stays open for weeks, manual changes to the same project (via the console or other tools) go unnoticed.\n\n- One locked project affects the whole run. driftDetectionHasErrors treats a lock failure like any other error, so DetectDrift skips drift webhooks and storage reconciliation for all projects in the repository and returns 207. A single long-lived PR silences notifications about real drift elsewhere.\n\nProposed behavior:\n\n- Run the drift plan regardless of the lock and return has_drift and the diff as usual.\n\n- Treat the lock as context, not as an error. The lock object from the original proposal (pull_request_id, pull_request_url, locked_at) fits perfectly, but as information alongside the result rather than a reason the check didn't run.\n\n- Consumers can then decide for themselves: drift with an open lock is most likely related to the PR, while drift without a lock is unexpected and needs attention.\n\nThings to consider\n\n- The drift run should not acquire, modify, or release the Atlantis lock. It already uses a separate working directory (synthetic pull number), so the PR's checkout and plan files are not affected.\n\n- Terraform backend state locking during plan still applies, so collisions with an ongoing plan or apply in the PR are possible. Retries are worth considering.\n\n- Setting repo_locks to on_apply or disabled already avoids the lock on plan, which shows the lock isn't technically required there, but it changes PR behavior too, so it isn't a real solution. If changing the default for drift is risky, the current behavior could be kept behind a flag.\n\nAs a result, instead of \"couldn't check, project is locked\", operators get \"here is the diff, and here is an open PR that may explain it\"."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "memfault/atlantis",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "maxkrivich/atlantis",
+   "pushed": "2026-12-10",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "auto1-oss/atlantis",
+   "pushed": "2026-12-04",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:44Z"
+}

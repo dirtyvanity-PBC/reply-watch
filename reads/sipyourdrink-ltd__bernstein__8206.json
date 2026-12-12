@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/sipyourdrink-ltd/bernstein/issues/8206",
+ "repo": "sipyourdrink-ltd/bernstein",
+ "number": 8206,
+ "title": "fix(resume): runner exception marks resume request resumed and blocks retry",
+ "state": "open",
+ "author": "chernistry",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "chernistry"
+  },
+  {
+   "name": "size/s",
+   "by": "chernistry"
+  },
+  {
+   "name": "P2",
+   "by": "chernistry"
+  }
+ ],
+ "assignees": [],
+ "body": "Follow-up to #8196 (`src/bernstein/core/persistence/task_resume.py`, `src/bernstein/core/run_service/supervisor.py`).\n\n### Problem\nWhen a resume runner raises an exception, both `consume_resume_request` (`src/bernstein/core/persistence/task_resume.py:739-743`) and `advance_run` (`src/bernstein/core/run_service/supervisor.py:173-176`) call `record_resume_outcome`, transitioning the request to `resumed`. Because `claim_resume_request` (`src/bernstein/core/persistence/task_resume.py:672`) refuses `resumed` records, a failed resume reports `runtime_acknowledged: true` and cannot be reclaimed or retried for the same `request_id`.\n\n### Expected\nEither introduce a distinct failed/retryable state (keeping failed attempts reclaimable or clearly distinguished from succeeded resumes) or align the acknowledgement semantics and CLI reporting so a failed runner does not silently prevent retry while reporting acknowledged resume. Include a failing-first regression test covering a runner exception and subsequent reclaim/reporting behavior.\n\nReported by @LangerSword on #8196.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/sipyourdrink-ltd/bernstein/pull/8196",
+   "title": "fix(resume): deterministic request ids and real runtime acknowledgement",
+   "state": "closed",
+   "author": "chernistry",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/sipyourdrink-ltd/bernstein/pull/8210",
+   "title": "fix(resume): record a raised resume runner as failed, not resumed",
+   "state": "open",
+   "author": "Chirag6722",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:49Z"
+}

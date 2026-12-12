@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/satijalab/seurat/issues/10550",
+ "repo": "satijalab/seurat",
+ "number": 10550,
+ "title": "Feature Request: optional Rust-based kNN backend for `FindNeighbors()` (annsearchR)",
+ "state": "open",
+ "author": "GregorLueg",
+ "assoc": "NONE",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "GregorLueg"
+  }
+ ],
+ "assignees": [],
+ "body": "### Motivation\n\nSubstantially faster kNN searches in Seurat's `FindNeighbors()`. (And can be integrated into other parts of the package longer term that need kNN indices and graph generation.)\n\n### Feature Description\n\nHi Seurat team,\n\nThanks for the great work on one of the OG packages in the single cell space.\nI maintain [annsearchR](https://github.com/GregorLueg/annsearchR) (on CRAN), R bindings to [ann-search-rs](https://github.com/GregorLueg/ann-search-rs), a Rust crate for approximate nearest neighbour search. Would you be open to adding it as an optional backend in `FindNeighbors()`?\n\nThe idea is small: one more value for `nn.method` next to `\"annoy\"` and `\"rann\"`, guarded by `requireNamespace()`, with annsearchR in `Suggests`. Annoy stays the default. Nothing changes for anyone who doesn't ask for it.\n\nWhy bother? Time to the full k = 15 graph over 1M cells (one Tahoe-100M plate, 32 PCs, 10 threads, M1 Max), recall against the exact graph:\n\n| backend | time | recall |\n|---|---:|---:|\n| RcppAnnoy, Seurat default (`n.trees = 50`, `search.k = -1`) | 61.1 s | 0.873 |\n| annsearchR, NN-Descent | 4.9 s | 0.995 |\n| annsearchR, IVF (`nprobe = 4`) | 2.9 s | 0.967 |\n| annsearchR, exact (KMKNN) | 12.6 s | 1.000 |\n\n**So 12x faster with better neighbours, or the exact graph in a fifth of the time.** (The numbers will be different pending on OS and hardware, but ballpark it is going to be much faster.) 45 of RcppAnnoy's 61 s is the single-threaded index build. At 500k cells it's 29.4 s for RcppAnnoy against 2.1 s for NN-Descent at recall 0.996. Methods, sweeps across recall targets and the scripts to rerun it all are [here](https://gregorlueg.github.io/annsearchR/articles/benchmarks.html#single-cell-tahoe-pca).\n\nI'd do the work: a PR with the backend, tests and docs, and I'll maintain it on my side. NN-Descent would be the default there, since it has nothing to tune and keeps the graph closest to exact. If you'd rather not take on another backend, a lighter option is letting `FindNeighbors()` accept a precomputed kNN, so external backends can plug in without touching Seurat.\n\nFurther down the line there's more to gain in the sNN construction and the 2D embeddings ([manifoldsR](https://github.com/GregorLueg/manifoldsR) for `umap.method` and `tsne.method`), but one step at a time. (Assuming there is interest on your side to start with.)\n\nHappy to adjust the scope to whatever suits you.\n\nCheers,\nGregor\n\n### Alternatives\n\nNot applicable",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:46Z"
+}

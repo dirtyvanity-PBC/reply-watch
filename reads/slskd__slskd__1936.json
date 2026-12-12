@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/slskd/slskd/issues/1936",
+ "repo": "slskd/slskd",
+ "number": 1936,
+ "title": "Add mutual verification for Relay Agents during login",
+ "state": "open",
+ "author": "jpdillingham",
+ "assoc": "MEMBER",
+ "created": "2026-11-21",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jpdillingham"
+  },
+  {
+   "name": "area: relay",
+   "by": "jpdillingham"
+  }
+ ],
+ "assignees": [],
+ "body": "When a Relay Agent connects to a Controller, the Controller sends an authentication 'challenge' to identify the Agent and ensure it knows the shared secret.\n\nThe Controller doesn't do anything to prove that knows the secret, too.  Because of this, an attacker could hijack a domain and masquerade as a trusted Controller.  How this would actually be done, what harm it would cause (none?), and whether it would ever actually happen (it wouldn't) isn't important!  I'd like it to be 'correct'.\n\nCurrently the login sequence for an Agent is:\n\n* Agent connects to the Controller's Relay SignalR hub (with an API key)\n* Controller generates a random, 32 byte, base 62 encoded string, adds it to cache, and sends it over the SignalR connection as a `Challenge` call\n* Agent generates a signing key using PBKDF2 and the shared Relay secret, the Agent's name (from instance name)\n* Agent AES encrypts the challenge token using the derived key and sends it back\n* Controller generates the same signing key and encrypted token\n* Controller compares the provided token to the one it encrypted, and if they match login succeeds\n\nEssentially the Controller gives the agent some random text, then the Agent and Controller both encrypt it using the shared secret and the Controller makes sure it matches, indicating that the shared secret is indeed shared.\n\nTo implement mutual verification (Controller proves it knows the secret to the Agent), I'm thinking I'll modify the sequence above so that the `Challenge` call includes a digest of the challenge token.  The Agent will then encrypt the challenge token with the shared secret and compare the provided digest.  If the digests match, the Controller has the correct secret.\n\nThis is pretty low priority since this \"issue\" is basically hypothetical, I just had the idea and wanted to capture so I don't forget.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "deviationist/cratedig",
+   "pushed": "2026-12-12",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cameronrose/slskd",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ToxaDev/slskd",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/aura-release.yml",
+    ".github/workflows/aura-upstream.yml",
+    "README.md",
+    "src/slskd/Transfers/Downloads/DownloadService.cs"
+   ]
+  },
+  {
+   "fork": "snapetech-org/slskdN",
+   "pushed": "2026-12-10",
+   "commits": 64,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gunnarbeutner/slskd",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:50Z"
+}

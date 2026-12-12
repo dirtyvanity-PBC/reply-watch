@@ -1,0 +1,94 @@
+{
+ "url": "https://github.com/slskd/slskd/issues/1927",
+ "repo": "slskd/slskd",
+ "number": 1927,
+ "title": "Add support for Forwarded, X-Forwarded-For, X-Real-IP, and provider specific headers when evaluating CIDR filters",
+ "state": "open",
+ "author": "jpdillingham",
+ "assoc": "MEMBER",
+ "created": "2026-11-15",
+ "updated": "2026-11-15",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jpdillingham"
+  }
+ ],
+ "assignees": [],
+ "body": "When slskd is run behind a reverse proxy or other network layers the remote IP address for the request can be that of something between the caller and slskd, and this prevents any CIDR filters from working as intended.\n\nMost things that forward requests include (or can include) additional HTTP headers that preserve the caller's remote IP.  These headers are:\n\n* `Forwarded`: there's a standard format described in [RFC 7239](https://www.rfc-editor.org/info/rfc7239/), but I don't know how commonly used it is (I had never heard of it until today) \n* `X-Forwarded-For`: a comma separated list, with each hop appended\n* `X-Real-IP`: nginx, Traefik, others?\n* `X-Client-IP`: Apache\n* `CF-Connecting-IP`: Cloudflare\n* `True-Client-IP`: Akamai\n\nThe presence of these headers isn't guaranteed, and I think that in all cases, the user _MUST_ opt themselves into this, with a specific header name for their unique setup; to begin handling all of these by default would allow an attacker to set one or all of these headers to a local IP address and (probably?) bypass the CIDR filter.\n\nThis would be safe if a user opts themselves into it only if whatever is in front of slskd is guaranteed to set/overwrite the header, instead of allowing the caller to set it themselves.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "deviationist/cratedig",
+   "pushed": "2026-12-12",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cameronrose/slskd",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ToxaDev/slskd",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/aura-release.yml",
+    ".github/workflows/aura-upstream.yml",
+    "README.md",
+    "src/slskd/Transfers/Downloads/DownloadService.cs"
+   ]
+  },
+  {
+   "fork": "snapetech-org/slskdN",
+   "pushed": "2026-12-10",
+   "commits": 74,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "gunnarbeutner/slskd",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "bstiawan/slskd",
+   "pushed": "2026-11-19",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "AGENTS.md",
+    "docs/ai-control.md",
+    "scripts/configure-soulseek.py",
+    "scripts/organize-download.py",
+    "scripts/soulseek.py",
+    "tests/ai-control/test_organize_download.py",
+    "tests/ai-control/test_organizer_naming.py",
+    "tests/ai-control/test_soulseek.py"
+   ]
+  },
+  {
+   "fork": "xctwt/webseekd",
+   "pushed": "2026-11-19",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:51Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/rust-windowing/winit/issues/4843",
+ "repo": "rust-windowing/winit",
+ "number": 4843,
+ "title": "Windows: Support Text Services Framework (TSF) API for IME",
+ "state": "open",
+ "author": "recatek",
+ "assoc": "NONE",
+ "created": "2026-11-17",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "S - enhancement",
+   "by": "recatek"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nAs of 0.30.13, winit IME is currently built around the older IMM32 API, which has some limitations. For example, in winit's IMM32-based API, it is not possible (at least, AFAICT) for you to move the open candidate window with subsequent calls to `Window::set_ime_cursor_area` without also updating the IME with new text in composition. The Text Services Framework (TSF) API lets you signal a layout change (`ITextStoreACPSink::OnLayoutChange`) that prompts the IME to re-query the text position.\n\nThe use case here is moving an IME candidate window to follow text that is scrolling. This doesn't appear to be possible in winit on Windows due to the IMM32 backing, but the scroll-supported IME behavior can be seen in e.g. Chromium browsers. This was found/tested in Windows 11.\n\n### Relevant platforms\n\nWindows",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "neomacs-deps/winit",
+   "pushed": "2026-12-12",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "glory-rs/wingy",
+   "pushed": "2026-12-12",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:45Z"
+}

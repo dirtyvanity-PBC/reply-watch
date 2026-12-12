@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/rustsbi/rustsbi/issues/490",
+ "repo": "rustsbi/rustsbi",
+ "number": 490,
+ "title": "[Feature]: Isolate concurrent xtask inputs and improve payload layout diagnostics",
+ "state": "open",
+ "author": "x402",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-13",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "C-enhancement",
+   "by": "luojia65"
+  },
+  {
+   "name": "help wanted",
+   "by": "luojia65"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem Statement\n\nAll Prototyper builds sharing a `CARGO_TARGET_DIR` currently use the same `target/prototyper` build-input directory. Two concurrent `cargo prototyper build` invocations with different payloads or configurations can overwrite the generated files that the other invocation is about to copy into `OUT_DIR`.\n\nThe build documentation describes single command invocations and does not promise support for this concurrent use, so this is a tooling-hardening request. The payload-build case is particularly confusing because it can produce a valid-looking artifact containing the other invocation's payload.\n\nThe same area also has a diagnostics gap: when the configured `payload_address` overlaps the completed firmware image, `rust-lld` rejects the build, but the error does not explain which configuration values caused the overlap.\n\n## Motivation and Use Cases\n\nLocal automation and CI jobs can share a target directory for caching. Independent builds should either be isolated or fail with a clear concurrency error. Configuration errors should likewise point to `payload_address`, image size, and heap/BSS placement instead of requiring linker-script debugging.\n\n## Proposed Solution\n\n- Include the build mode and a hash of the configuration and embedded inputs in `build_inputs_dir`, so independent builds no longer share generated files.\n- Keep artifact output naming unchanged unless it would reintroduce collisions.\n- Document `payload_address` as requiring the complete firmware image, including heap and BSS reservations, to end at or below that address.\n- Optionally compare `sbi_end` with `payload_address` after linking and emit a configuration-focused diagnostic.\n\n## Alternatives Considered\n\nAn advisory lock around input generation and the corresponding Cargo build would prevent concurrent contamination without changing directory names, but it would serialize otherwise independent builds. Documenting the current single-invocation restriction alone would leave the tooling fragile.\n\n## References\n\n- `xtask/src/prototyper/generate.rs`: shared `build_inputs_dir` and generated payload source\n- `firmware/prototyper/build.rs`: copying generated inputs into `OUT_DIR`\n- `firmware/README.md`: build and `payload_address` documentation\n- `firmware/prototyper/rustsbi-prototyper.ld.in`: payload section placement\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Kozmosa/rustsbi",
+   "pushed": "2026-12-04",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".agents/skills/rustsbi-code-review/scripts/rustsbi-review-cli/src/pass.rs",
+    ".agents/skills/rustsbi-code-review/scripts/rustsbi-review-cli/tests/fixtures/unescaped-quote-in-string.json",
+    ".github/scripts/agent-review.sh",
+    ".github/scripts/pi-endpoint.sh",
+    ".github/scripts/pi-run.sh",
+    ".github/workflows/Agent Issue.yml",
+    ".github/workflows/Agent Patch.yml",
+    ".github/workflows/Agent Review.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:46Z"
+}
