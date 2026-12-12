@@ -72,6 +72,18 @@ class Flags(unittest.TestCase):
         ours = {"author": US, "body": "done", "createdAt": "2026-12-10T06:00:00Z", "url": "o"}
         self.assertNotIn("waiting", ms.assess(pr(comments={"nodes": [c, ours]}), NOW)["flags"])
 
+    def test_plain_approval_is_not_waiting(self):
+        # rules_python 4614, 2026-12-12: aignas approved with "Thanks!" and the page listed it as ours to unblock.
+        r = {"author": MAINT, "state": "APPROVED", "body": "Thanks!", "submittedAt": "2026-12-10T05:00:00Z", "url": "r"}
+        i = ms.assess(pr(reviews={"nodes": [r]}), NOW)
+        self.assertNotIn("waiting", i["flags"])
+        self.assertEqual(i["last_human"]["by"], "maint")
+        self.assertEqual(i["approved_by"], ["maint"])
+        asks = dict(r, body="LGTM, but could you also add a changelog entry?")
+        self.assertIn("waiting", ms.assess(pr(reviews={"nodes": [asks]}), NOW)["flags"])
+        comment = dict(r, state="COMMENTED", body="Thanks!")
+        self.assertIn("waiting", ms.assess(pr(reviews={"nodes": [comment]}), NOW)["flags"])
+
     def test_conflict_and_behind(self):
         self.assertEqual(ms.assess(pr(mergeable="CONFLICTING", mergeStateStatus="DIRTY"), NOW)["flags"], ["conflict"])
         self.assertEqual(ms.assess(pr(mergeStateStatus="BEHIND"), NOW)["flags"], ["behind"])

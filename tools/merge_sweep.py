@@ -128,6 +128,16 @@ def check_state(c):
     return c.get("name") or "", out, c.get("detailsUrl"), c.get("title") or ""
 
 
+def plain_approval(event, reviews):
+    """True when a last-word event is an APPROVED review whose text asks nothing: empty or short, no question."""
+    _, _, body, url = event
+    r = next((r for r in reviews if url and r.get("url") == url), None)
+    if not r or r.get("state") != "APPROVED":
+        return False
+    text = (r.get("body") or "").strip()
+    return len(text) <= 120 and "?" not in text
+
+
 def assess(pr, now, quiet_days=QUIET_DAYS):
     """One sweep item: flags and what a builder needs to act without reading GitHub."""
     flags, item = [], {"url": pr["url"], "repo": pr["repository"]["nameWithOwner"], "n": pr["number"],
@@ -186,8 +196,12 @@ def assess(pr, now, quiet_days=QUIET_DAYS):
     if theirs:
         t, a, body, url = theirs[-1]
         item["last_human"] = {"by": a["login"], "at": iso(t), "url": url, "text": short(body)}
-    if theirs and (not ours or theirs[-1][0] > ours[-1][0]):
+    # An approval that asks nothing ("Thanks!", "LGTM") owes no answer: rules_python 4614 showed as "PRs we can
+    # unblock" on the public page for an approval (2026-12-12). It stays last_human, but is no longer "waiting".
+    if theirs and (not ours or theirs[-1][0] > ours[-1][0]) and not plain_approval(theirs[-1], reviews):
         flags.append("waiting")
+    if latest and all(r.get("state") == "APPROVED" for r in latest.values()) and not changes:
+        item["approved_by"] = sorted(latest)
     if running:
         item["running"] = sorted(running)   # for mark_base only, which drops it: a rerun under way keeps its memory
     if red:
