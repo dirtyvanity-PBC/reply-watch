@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Agent-Field/agentfield/issues/1093",
+ "repo": "Agent-Field/agentfield",
+ "number": 1093,
+ "title": "add 'decision' primitive similar to skill and reasoner",
+ "state": "open",
+ "author": "ddbaron",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-03",
+ "updated": "2026-10-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ddbaron"
+  }
+ ],
+ "assignees": [],
+ "body": "I've started using Jev from TypeSafe and it seems like there may be a useful fit in AgentField between traditional LLM reasoning and deterministic skills/code\n\nAgentField currently has a useful distinction between reasoner() for AI judgment, and skill() for deterministic code. Jev seems like it could fill a third category: bounded semantic decisions where we want AI judgment, but don't need an autoregressive LLM or free-form generation.\n\na few ideas:\n1. SWE-AF exposes build vs implement_issue along with routing descriptions. Selecting between those seems like a good Jev problem rather than requiring an LLM router or hardcoded heuristics.\n2. QA synthesizer currently combines QA and code-review results into a bounded decision such as FIX | APPROVE | BLOCK. existing output provides the state, Jev makes the decision, and normal code handles the selected branch\n\nThe broader idea would be something conceptually like an `app.decide(...)` primitive alongside `app.ai(...)`, where the output space is explicitly bounded and probabilities/confidence are first-class and traceable.\n\nI'm mainly raising this for discussion. You may already be looking at Jev/System One models or have something similar planned. Does this fit with how you're thinking about the reasoning layer?",
+ "comments": [
+  {
+   "author": "AbirAbbas",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-03",
+   "body": "## Triage\n\n**Classification:** feature ✓\n**Suggested labels:** enhancement\n\n**Likely affected files:**\n- ./reasoners/mock_llm.py (matched: reasoner, llm, reasoner, llm, llm, one)\n- ./reasoners/models.py (matched: reasoner, reasoner, one, models)\n- ./reasoners/webhook_router.py (matched: reasoner, reasoner, router, one)\n- ./reasoners/__init__.py (matched: reasoner, reasoner, one)\n- ./reasoners/conversational.py (matched: reasoner, reasoner, one)\n\n---\n\n_Triage by github-buddy_\n\n<!-- github-buddy:triage:v1 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SaurabhCodes-16/agentfield",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "sdk/python/tests/test_decorator_metadata.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:52Z"
+}

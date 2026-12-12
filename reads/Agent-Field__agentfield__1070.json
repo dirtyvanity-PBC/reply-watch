@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Agent-Field/agentfield/issues/1070",
+ "repo": "Agent-Field/agentfield",
+ "number": 1070,
+ "title": "Optional task-eligibility checkpoint for ranked external ARD results",
+ "state": "open",
+ "author": "lokesh0186",
+ "assoc": "NONE",
+ "created": "2026-09-22",
+ "updated": "2026-09-22",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "AbirAbbas"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nAgentField's current ARD flow can discover and rank external resources, then proceed through import, binding, authorization, and invocation.\n\nWould you be open to an optional eligibility checkpoint between ranked ARD search results and import?\n\nThe use case is:\n\n- rank 1 is the most relevant result, but cannot satisfy a task-specific requirement such as required authentication being unavailable;\n- rank 2 is slightly lower-ranked, but does satisfy the requirement;\n- the caller preserves the original ARD ordering while selecting the highest-ranked eligible candidate before import.\n\n## Proposed solution\n\nAn optional, implementation-neutral checkpoint after external ARD search and before import. This could be exposed as a bounded callback or sidecar interface; AgentField would continue to own import, binding, authorization, and invocation.\n\nI tested this against current AgentField main (`297e330b8e39d380bc78451ef59eb01f9ffbe7fc`) using [ARDGuard 0.1.0b4](https://github.com/lokesh0186/ardguard) as one reference implementation:\n\n- rank 1: score 98, authentication unavailable;\n- rank 2: score 91, required operation allowed and authentication available;\n- original ordering and scores were preserved;\n- rank 2 was selected;\n- nothing was imported or invoked during eligibility evaluation.\n\nARDGuard is only one implementation of the pattern. The question is whether the optional checkpoint itself fits AgentField's intended ARD lifecycle.\n\n## Alternatives considered\n\n1. Document how to compose AgentField ARD search JSON with an external eligibility evaluator, without changing AgentField core.\n2. Keep this decision entirely manual and make no core change.\n\n## Additional context\n\nHappy to prepare the smallest implementation or documentation change if either direction would be useful.\n",
+ "comments": [
+  {
+   "author": "AbirAbbas",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-09-22",
+   "body": "## Triage\n\n**Classification:** feature ✓\n**Suggested labels:** enhancement\n\n**Likely affected files:**\n- ./requirements-dev.txt (matched: requirement, requirement)\n- ./requirements.txt (matched: requirement, requirement)\n- ./reasoners/models.py (matched: one, one)\n- ./reasoners/__init__.py (matched: one, one)\n- ./reasoners/conversational.py (matched: one, one)\n\n---\n\n_Triage by github-buddy_\n\n<!-- github-buddy:triage:v1 -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "SaurabhCodes-16/agentfield",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "sdk/python/tests/test_decorator_metadata.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:52Z"
+}

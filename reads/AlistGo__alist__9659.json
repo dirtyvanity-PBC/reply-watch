@@ -1,0 +1,114 @@
+{
+ "url": "https://github.com/AlistGo/alist/issues/9659",
+ "repo": "AlistGo/alist",
+ "number": 9659,
+ "title": "Copy Pipeline 支持单文件多连接传输",
+ "state": "open",
+ "author": "Captain-Nemo-Xu",
+ "assoc": "NONE",
+ "created": "2026-09-25",
+ "updated": "2026-09-26",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Captain-Nemo-Xu"
+  }
+ ],
+ "assignees": [],
+ "body": "### Please make sure of the following things\n\n- [x] I have read the [documentation](https://alistgo.com).\n- [x] I'm sure there are no duplicate issues or discussions.\n- [x] I'm sure this feature is not implemented.\n- [x] I'm sure it's a reasonable and popular requirement.\n\n### Description of the feature / 需求描述\n\n# [Feature] Copy Pipeline 支持单文件多连接传输\n\n## 背景\n\nAlist挂载的公共网盘上，存在大量 .zip、.iso、.mp4等大文件，有时需要归集到NAS本地，目前通过跨storage 复制到挂载的NAS本地路径上大文件性能较低，经常得通过aria2离线下载方式“曲线救国”，通过ChatGPT分析了一下当前实现，特提功能建议，以下由ChatGPT根据我的需求描述生成：\n\nAList 当前支持不同 Storage 之间的 Copy，并可以通过 `tasks.copy.workers` 并发执行多个 Copy Task。\n\n但 `copy.workers` 解决的是**任务/文件级并发**，对于单个超大文件并不能提高该文件本身的传输并发度。\n\n例如：\n\n```text\ncopy.workers = 5\n\nFile A ───── Worker 1\nFile B ───── Worker 2\nFile C ───── Worker 3\nFile D ───── Worker 4\nFile E ───── Worker 5\n```\n\n如果只有一个 100 GB 文件：\n\n```text\nFile A ───── Worker 1\n```\n\n仍然主要依赖单一传输连接。\n\n对于“公共网盘 → 本地 NAS”的大文件汇聚场景，这可能成为吞吐瓶颈。\n\n## Feature\n\n希望在现有 **Copy Pipeline** 中增加**单文件多连接 / Range 分段传输能力**。\n\n整体 Copy 架构仍然保持不变：\n\n```text\nCopy\n  ↓\nCopy Task\n  ↓\nCopy Pipeline\n  ↓\nSource → Destination\n```\n\n只是在处理单个文件时，可以根据 Source Driver 的能力选择更加高效的传输方式。\n\n\n\n### Suggested solution / 实现思路\n\n## 单文件多连接的实现方式\n\n具体的单文件多连接实现**不必限定为 AList 自己维护多个 Range 请求**。\n\n可以考虑直接复用现有的 **Aria2** 能力。\n\n例如：\n\n```text\nSource Storage\n      │\n      │ Link()\n      ↓\n  Direct URL\n      │\n      ↓\n    Aria2\n      │\n      │ multiple connections / Range\n      ↓\nTemporary File\n      │\n      ↓\nDestination Storage\n```\n\n这样 Copy Pipeline 仍然负责：\n\n* 创建和管理 Copy Task；\n* 确定 Source / Destination；\n* 处理任务状态；\n* 处理失败和重试；\n* 更新总体进度；\n* 完成后处理目标文件。\n\n而具体的**单文件多连接下载**可以交给 Aria2 完成。\n\n这样可以复用 AList 当前已经存在的 Aria2 集成，避免在 Copy Pipeline 中重新实现和维护：\n\n* HTTP Range；\n* 多连接；\n* 分段调度；\n* 连接失败重试；\n* 分段合并；\n* 断点续传。\n\n当然，如果维护者认为直接在 Copy Pipeline 中实现 Range/并发传输更加合适，也可以采用原生实现。\n\n**希望增加的是 Copy Pipeline 的能力，而不是限定具体实现方式。**\n\n## 建议的配置\n\n可以考虑增加类似：\n\n```yaml\ntasks:\n  copy:\n    workers: 5\n    connections: 4\n```\n\n其中：\n\n* `workers`：同时执行多少个 Copy Task / 文件；\n* `connections`：单个文件使用多少个并发连接。\n\n两个参数解决不同层面的并发：\n\n```text\ncopy.workers\n    ↓\n多个文件同时 Copy\n\nper-file connections\n    ↓\n单个文件多连接传输\n```\n\n具体配置名称和实现方式可以根据现有 AList 配置体系调整。\n\n## 能力检测与回退\n\n建议根据 Source Driver 的能力自动选择传输方式。\n\n例如：\n\n```text\nSource 支持 Range？\n       │\n      Yes\n       ↓\n启用单文件多连接\n       │\n       ├── AList 原生 Range\n       │\n       └── Aria2\n```\n\n如果 Source 不支持 Range，或者无法通过 Aria2 获取可用下载链接，则自动回退到当前 Copy 实现。\n\n这样不会影响现有 Storage Driver。\n\n## 典型使用场景\n\n例如：\n\n```text\nBaidu / 115 / Quark / OneDrive\n              ↓\n             AList\n              ↓\n           Local NAS\n```\n\n多个文件：\n\n```text\nFile A ───── Worker 1\nFile B ───── Worker 2\nFile C ───── Worker 3\n```\n\n单个大文件：\n\n```text\n             ┌─ Connection 1\nFile A ──────┼─ Connection 2\n             ├─ Connection 3\n             └─ Connection 4\n```\n\n两种并发可以同时存在。\n\n## 进度\n\n无论最终采用原生 Range 还是 Aria2，希望 Copy Task 对外仍然表现为一个 Copy Task，并正确显示：\n\n* 总进度；\n* 已传输大小；\n* 当前速度；\n* ETA；\n* 失败/重试状态。\n\n例如：\n\n```text\nexample.iso\n62% | 320 MB/s | 38.4 GB / 62 GB\n```\n\n用户不应该需要进入 Aria2 任务列表才能了解最终 Copy 状态。\n\n## 目标\n\n核心目标是：\n\n> **在不改变现有 Cross-Storage Copy Pipeline 的前提下，为单个大文件增加多连接传输能力。**\n\n具体采用 AList 自己实现 Range/并发，还是调用现有 Aria2 能力，可以由项目维护者根据现有架构和维护成本决定。\n\n对于公共云盘 → NAS 的几十 GB / 数百 GB 大文件场景，这可以避免单连接成为网络带宽瓶颈。\n\n\n### Additional context / 附件\n\n_No response_",
+ "comments": [
+  {
+   "author": "362227",
+   "assoc": "NONE",
+   "date": "2026-09-26",
+   "body": "https://github.com/AlistGo/alist/issues/9639"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "fffonion/alist",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cenjinqing/jscode_alist",
+   "pushed": "2026-12-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "AUDIT-NOTES.md",
+    "VIDEO-NOTES.md"
+   ]
+  },
+  {
+   "fork": "fidelia199006007-create/alist",
+   "pushed": "2026-12-06",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    "subscription/.dockerignore",
+    "subscription/.env.example",
+    "subscription/.env.production.example",
+    "subscription/.gitignore",
+    "subscription/Dockerfile",
+    "subscription/README.md",
+    "subscription/docker-compose.yml",
+    "subscription/go.mod",
+    "subscription/go.sum",
+    "subscription/internal/api/api.go",
+    "subscription/internal/api/totp.go",
+    "subscription/internal/store/store.go",
+    "subscription/main.go",
+    "subscription/tools/totp_code.py",
+    "subscription/web/_check.js",
+    "subscription/web/admin.html",
+    "subscription/web/assets/advancedFormat.js",
+    "subscription/web/assets/antd.min.js",
+    "subscription/web/assets/customParseFormat.js",
+    "subscription/web/assets/dayjs.min.js",
+    "subscription/web/assets/localeData.js",
+    "subscription/web/assets/qrcode.min.js",
+    "subscription/web/assets/quarterOfYear.js",
+    "subscription/web/assets/reset.css",
+    "subscription/web/assets/vue.global.prod.js",
+    "subscription/web/assets/weekOfYear.js",
+    "subscription/web/assets/weekYear.js",
+    "subscription/web/assets/weekday.js",
+    "subscription/web/index.html"
+   ]
+  },
+  {
+   "fork": "lsxon/alist",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "drivers/lanzou/util.go"
+   ]
+  },
+  {
+   "fork": "denxbluemonday/alist",
+   "pushed": "2026-12-01",
+   "commits": 10,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "chenweiyj/alist",
+   "pushed": "2026-11-13",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:53Z"
+}

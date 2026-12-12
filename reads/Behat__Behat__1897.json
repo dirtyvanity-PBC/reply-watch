@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/Behat/Behat/issues/1897",
+ "repo": "Behat/Behat",
+ "number": 1897,
+ "title": "Improve support for `Rule` keyword",
+ "state": "open",
+ "author": "acoulton",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-25",
+ "updated": "2026-09-25",
+ "labels": [
+  {
+   "name": "Feature",
+   "by": "acoulton"
+  },
+  {
+   "name": "Idea",
+   "by": "acoulton"
+  }
+ ],
+ "assignees": [],
+ "body": "The next Behat 3.x and 4.0 releases will require Behat/Gherkin ^4.18.0, which introduces support for the Rule keyword.\n\nThat will allow us to parse and execute Features that contain Rules, but initially through Behat/Gherkin's backwards-compatibility layer.\nThis creates some limitations that we can work to improve in later releases:\n\n* RuntimeFeatureTester needs to migrate from `FeatureNode::getScenarios()` so that `Rule` information isn't lost during testing.\n* Using TagExpressionFilter will mean the filtered features lose any `Rule` information due to use of `FeatureNode::getScenarios()`. It needs to be refactored to use the new Rule-aware patterns of the core Behat/Gherkin filters.\n* Pretty formatter needs to be updated to detect and print Rules (and therefore also Rule backgrounds). This might mean we need to fire new events - or it might be the Pretty formatter looks up the Rule information based on the Feature and Scenario it already receives.\n* We may anyway want to fire events (and support hooks) before & after testing a Rule, for parity with other Scenario collections. We'd need to consider whether to also fire separate events for a Rule Background.\n\nOnce we have 4.0 released, we can consider this in more detail and split into sub-issues. Some of these might be doable in 3.x, but it may be that some are too complex to do without breaking BC and have to go in 4.x (where we have more scope to change the non-`@api` code).",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:54Z"
+}

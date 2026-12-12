@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/Apicurio/apicurio-registry/issues/10295",
+ "repo": "Apicurio/apicurio-registry",
+ "number": 10295,
+ "title": "[Feature] Operator support for AI Agent Registry components (config, registry MCP server, MCPServer sync)",
+ "state": "open",
+ "author": "carlesarnal",
+ "assoc": "MEMBER",
+ "created": "2026-09-29",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "type/enhancement",
+   "by": "carlesarnal"
+  },
+  {
+   "name": "priority/normal",
+   "by": "carlesarnal"
+  },
+  {
+   "name": "area/operator",
+   "by": "carlesarnal"
+  },
+  {
+   "name": "area/sdk",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area/AI",
+   "by": "carlesarnal"
+  },
+  {
+   "name": "area/AI/MCP",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area/CLI",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Parent Epic\nPart of #6991: AI Agent Registry (MCP & A2A Support)\n\n## Background\n\nGate C of the epic (cluster automation on OpenShift AI) and any production evaluation require the agent registry features to be deployable the supported way, through the Apicurio operator. Today:\n\n- The operator model (`operator/model`) has **no AI-specific configuration**. Features can only be enabled through the generic `env` list on a component (`ComponentSpec.env`). This works, but it is undocumented, untyped and invisible in the CRD.\n- The **registry MCP server** (`mcp/` module) is a separate deployable, and the operator does not manage it.\n- The **Kubernetes `MCPServer` sync** (#10116) is planned as another standalone deployable. Its packaging is listed as \"optional later: operator/Helm wiring\".\n- Outbound-call features (#10115 tools/list import, upstream MCP registry import) need allowlists, credential references and NetworkPolicy/egress guidance that the operator should be able to express.\n\n## Proposal\n\n### Phase 1: documented configuration (no CRD change)\n\n- Docs and example CRs enabling each AI surface through `spec.app.env`, covering the experimental gate, AI Catalog/ARD and discovery. Each example is tested in the operator test suite.\n- Example manifests for deploying `mcp/` next to an operator-managed registry, with the same OIDC client-credentials setup.\n\n### Phase 2: first-class operator support\n\nThe design is to be agreed first. The questions below are open, not decided:\n\n- Should the registry MCP server become a managed component (like `app`/`ui`) with its own Deployment, Service, optional Ingress and OIDC settings?\n- Should the Kubernetes `MCPServer` sync (#10116) be a managed component? That brings RBAC: a `ServiceAccount` and `Role`/`ClusterRole` with `get/list/watch` on `mcpservers.mcp.x-k8s.io`, limited to watched namespaces.\n- Should AI features be typed CRD fields or stay as env? Follow the operator's existing conventions and the #9235 guidance on CRD field lifecycle; typed fields cost CRD compatibility later.\n- How outbound allowlists and credential references (Secrets) are expressed.\n\n### Helm\n\nThe project does not currently ship a Helm chart for the registry. Whether to add one for the AI components is a **decision to record here**, not an assumption. The default answer is operator plus plain manifests, unless there is demonstrated demand.\n\n## Acceptance criteria\n\n- [ ] Phase 1: docs plus example CRs enabling the AI features. An operator integration test deploys a registry with AI Catalog/ARD enabled and asserts that `/.well-known/ai-catalog.json` returns 200.\n- [ ] Phase 1: example manifests for `mcp/` against an operator-managed registry, verified on kind and on OpenShift.\n- [ ] Phase 2 design recorded (component model, CRD fields vs env, RBAC scope, and the Helm decision) and approved by an operator maintainer.\n- [ ] Phase 2 (if approved): the MCP server and/or `MCPServer` sync are reconciled by the operator, with least-privilege RBAC, OLM bundle updated, and upgrade tested from the previous operator release.\n- [ ] No default value of any existing CRD field changes.\n\n## Out of scope\n\n- Deploying or managing MCP servers or agents themselves (a deliberate epic scope decision; see #7233).\n- Operator integration for federation (#8578, tracked under #8424).\n\n## Related\n\n- #10116: Kubernetes `MCPServer` sync (packaging dependency)\n- #10115: tools/list import (outbound allowlist configuration)\n- #10293: upstream MCP registry import (outbound configuration)\n- #8578: operator integration for federation (same patterns; coordinate)\n\n## Helm decision input (2026-09-29)\n\n#10296 (time-to-value track) records how many evaluations needed a Kubernetes install on day one. Use that as the demand evidence for the Helm decision above. Competing agent registries use `helm install` as their primary quick start, so the decision should be explicit and recorded, not left to default.\n\n\n## Delivery-stage scope clarification (2026-10-07)\nGate 3 deployment packaging; Phase 1 configuration/manifests can start earlier. Select ownership through #10480 before building managed components, typed AI CRD fields or a Helm chart. Reuse the platform's gateway, workload lifecycle and identity components; this issue must not introduce a Registry runtime platform. Package and test the selected #10481/#10482 reference integration, plus #10116 only if cluster inventory is selected. Platform installation is not a prerequisite for the core Registry + LangChain4j story.\n\nCanonical stages and acceptance: #6991; execution board: https://github.com/orgs/Apicurio/projects/30.\n",
+ "comments": [
+  {
+   "author": "dexterhere-2k",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "Hi @carlesarnal, I'd like to work on the Phase 1 part of this issue.\n\nI noticed that #11336 and ADR-0028 now implement inventory sync through an on-demand Registry endpoint rather than a standalone sync deployment as originally proposed.\n\nWould it make sense to first add example CRs using the existing ComponentSpec.env configuration, along with an operator integration test for the AI Catalog and ARD endpoints?\n\nWe could then address inventory configuration and namespace-scoped RBAC based on the current implementation, without introducing new CRD fields or managed components before the Phase 2 design is agreed.\n\nCould I take this initial scope?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "dexterhere-2k"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "YuvrajVerma09arch/apicurio-registry-pr",
+   "pushed": "2026-12-03",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:53Z"
+}

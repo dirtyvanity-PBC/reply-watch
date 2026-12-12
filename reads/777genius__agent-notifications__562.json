@@ -1,0 +1,118 @@
+{
+ "url": "https://github.com/777genius/agent-notifications/issues/562",
+ "repo": "777genius/agent-notifications",
+ "number": 562,
+ "title": "test(qoder): qualify physical Stop/StopFailure audio after packaged cues",
+ "state": "open",
+ "author": "777genius",
+ "assoc": "OWNER",
+ "created": "2026-11-01",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Confirmed behavior\nWhile reviewing #558 (Qoder StopFailure), CodeRabbit identified that the native `qoderpackage.Build` copies the executable, manifests and notices, **but no `sounds/` assets**, even though `getPluginRootForProduct(\"qoder\")` resolves `QODER_PLUGIN_ROOT` and the existing `defaultStatuses` references `sounds/task-complete.mp3`, `sounds/error.mp3`, etc. The source repository contains five tracked MP3s; no runtime guarantee places them inside the managed Qoder UAP package. On macOS, `nativeNotificationSound` checks `os.Stat` and quietly omits the configured custom cue if the file does not exist. The new Qoder `agent_error` sound uses the same existing missing asset path. This bug predates the StopFailure hook.\n\n## Acceptance\n- Determine the authorized packaging source for all **five** existing built-in MP3 files (not only the new error class), without copying foreign user assets, accidental upgrades, new global registries, or runtime lookup outside owned roots.\n- Package content exactly once per Qoder native package in both standalone `cmd/build-qoder-package` and managed `internal/qoderinstall/setup.go` flows; preserve installed UAP ownership and update/remove E2E.\n- Verify the expected files and hashes in the real produced native bundle and ZIP on Linux/macOS/Windows; test no asset injection/path traversal, version/source mismatch or silent missing payload.\n- Installed E2E: Qoder Stop and StopFailure produce one configured cue with actual native delivery on claimed OS; mute/dnd disable and privacy remain unchanged. Do not equate `nativeNotificationSound` selecting a path with **audible physical cue**.\n- Until this is qualified, docs must not imply that a standalone Qoder package certainly plays custom sounds.\n\nThis follows from CodeRabbit inline comment on #558; the StopFailure event itself can be separately merged once its functional E2E passes, but this built-in audio asset parity remains unresolved.",
+ "comments": [
+  {
+   "author": "777genius",
+   "assoc": "OWNER",
+   "date": "2026-11-01",
+   "body": "E2E/source checkpoint after merge #558: [`5fe17e5a`](https://github.com/777genius/agent-notifications/commit/5fe17e5a0895e81594e9ca8963e7e7dfd7dab8a8) is now in `main`, and post-merge Ubuntu, Windows, macOS and Landing CI all passed. Source adds `sounds/assets.go` (`go:embed` for the five original tracked MP3s); `internal/qoderpackage/build.go` now puts the exact bytes in standalone/managed native Qoder packages, and `build_test.go` checks the built package and ZIP against the embedded reviewed source. This addresses the missing-bundle portion of this issue. **Do not close yet**: no new release is published (GitHub Latest remains v1.49.11); physical audible Stop/StopFailure playback, mute/DND/consent and host-OS confirmation are still unqualified. Native package bytes/tests alone are not an observed audio cue."
+  },
+  {
+   "author": "777genius",
+   "assoc": "OWNER",
+   "date": "2026-11-02",
+   "body": "[v1.50.0 is released](https://github.com/777genius/agent-notifications/releases/tag/v1.50.0) with the five packaged Qoder MP3 cues and StopFailure/agent_error handling from #558. Source, package and runtime coverage is included. Physical audible playback and focus qualification are still pending, so this issue remains open. The new agent_error status requires runtime v1.50.0 or newer.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/558",
+   "title": "feat(qoder): notify on native StopFailure without leaking provider errors",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/556",
+   "title": "chore(release): v1.50.0 with Pi integration",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/557",
+   "title": "chore(release): promote v1.50.0 platform channels",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/617",
+   "title": "fix(portable): re-read RemoveGroup clients after coordinator lease (#608)",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/626",
+   "title": "refactor: isolate notifier, Linux focus and summary responsibilities",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/628",
+   "title": "docs(plan): Click-to-Focus for Qoder, Gemini and Cursor CLI (OpenCode excluded)",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/670",
+   "title": "docs: simplify README agent support and focus verification",
+   "state": "closed",
+   "author": "777genius",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/777genius/agent-notifications/pull/680",
+   "title": "fix(ci): repair operation deadlines and SDK/Pages runners",
+   "state": "closed",
+   "author": "777genius",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "63d26e35f75ea7bbb7f2fa9547d75c59344aad8a",
+   "repo": "777genius/agent-notifications",
+   "by": "777genius",
+   "date": "2026-11-01"
+  },
+  {
+   "sha": "8ba730aee881f545e689ba01c867412f962c2b28",
+   "repo": "777genius/agent-notifications",
+   "by": "777genius",
+   "date": "2026-11-01"
+  },
+  {
+   "sha": "29b6fd4c99708bb3ff52c0b34663345a2fcbd3b0",
+   "repo": "777genius/agent-notifications",
+   "by": "777genius",
+   "date": "2026-11-02"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:51Z"
+}

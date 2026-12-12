@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/BrianPugh/cyclopts/issues/1034",
+ "repo": "BrianPugh/cyclopts",
+ "number": 1034,
+ "title": "Env prefix by shared config",
+ "state": "open",
+ "author": "noirbizarre",
+ "assoc": "NONE",
+ "created": "2026-10-30",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "BrianPugh"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi 👋🏼 \n\nOn multiple project, I have often the same need:\n- application specific config use a `<APP>_` environment prefix\n- shared configuration (that maybe shared by multiple applications), share a different environment prefix\n\nTo illustrate, let's say we have an application whose environment prefix is `APP_`. This app have a shared domain and shared backend with some other application, that have respectively `DOMAIN_` and `BACKEND_` prefix.\n\nCurrently, I have 2 possibilities:\n\n```python\nfrom dataclasses import dataclass\nfrom cyclopts import App, Parameter\nfrom cyclopts.config import Env\n\napp = App(\n    name=\"app\",\n    config=[\n        Env(\"APP_\", command=False),\n        Env(\"DOMAIN_\", command=False),\n        Env(\"BACKEND_\", command=False),\n    ],\n)\n\n@Parameter(name=\"*\")\n@dataclass\nclass DomainConfig:\n    somtehing: str\n    \"Some domain config\"\n\n@Parameter(name=\"*\")\n@dataclass\nclass BackendConfig:\n    url: str\n    \"URL of remote server.\"\n\n    port: int  = 8080\n    \"Port of remote server.\"\n\n@Parameter(name=\"*\")\n@dataclass\nclass Config:\n    domain: DomainConfig\n    backend: BackendConfig\n\n\n@app.command\ndef command(config: Config):\n    ...\n\napp()\n```\n\nThat renders:\n\n```console\n$ python app.py command --help\nUsage: app command ROOT SOMETHING URL [ARGS]\n\n╭─ Parameters ────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ *  ROOT --root            [env var: APP_ROOT, DOMAIN_ROOT, BACKEND_ROOT] [required]                                 │\n│ *  SOMETHING --something  Some domain config [env var: APP_SOMETHING, DOMAIN_SOMETHING, BACKEND_SOMETHING]          │\n│                           [required]                                                                                │\n│ *  URL --url              URL of remote server. [env var: APP_URL, DOMAIN_URL, BACKEND_URL] [required]              │\n│    PORT --port            Port of remote server. [env var: APP_PORT, DOMAIN_PORT, BACKEND_PORT] [default: 8080]     │\n╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n```\n\nor\n\n```python\nfrom dataclasses import dataclass\nfrom cyclopts import App, Parameter\nfrom cyclopts.config import Env\n\napp = App(\n    name=\"app\",\n    config=[Env(command=False)],\n)\n\n@dataclass\nclass DomainConfig:\n    something: str\n    \"Some domain config\"\n\n@dataclass\nclass BackendConfig:\n    url: str\n    \"URL of remote server.\"\n\n    port: int  = 8080\n    \"Port of remote server.\"\n\n@Parameter(name=\"*\")\n@dataclass\nclass Config:\n    root: str\n    domain: DomainConfig\n    backend: BackendConfig\n\n\n@app.command\ndef command(config: Config):\n    ...\n\napp()\n```\n\nResulting in:\n```console\n$ python sample.py command --help\nUsage: app command ROOT DOMAIN.SOMETHING BACKEND.URL [ARGS]\n\n╭─ Parameters ────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ *  ROOT --root                          [env var: ROOT] [required]                                                  │\n│ *  DOMAIN.SOMETHING --domain.something  Some domain config [env var: DOMAIN_SOMETHING] [required]                   │\n│ *  BACKEND.URL --backend.url            URL of remote server. [env var: BACKEND_URL] [required]                     │\n│    BACKEND.PORT --backend.port          Port of remote server. [env var: BACKEND_PORT] [default: 8080]              │\n╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n```\n\nThe first one works but can parse a lot more variables and make help harder to read and is subject to collision/silent overwrites.\nThe second one is the closest to what I want if we drop the `APP_` namespacing (which is not always possible)\n\n\nI would like to be able to write something like:\n\n```python\nfrom dataclasses import dataclass\nfrom cyclopts import App, Parameter\nfrom cyclopts.config import Env\n\napp = App(\n    name=\"app\",\n    config=[\n        Env(\"APP_\", command=False),\n    ],\n)\n\n@Parameter(env_prefix=\"DOMAIN_\")\n@dataclass\nclass DomainConfig:\n    something: str\n    \"Some domain config\"\n\n@Parameter(env_prefix=\"BACKEND_\")\n@dataclass\nclass BackendConfig:\n    url: str\n    \"URL of remote server.\"\n\n    port: int  = 8080\n    \"Port of remote server.\"\n\n@Parameter(name=\"*\")\n@dataclass\nclass Config:\n    domain: DomainConfig\n    backend: BackendConfig\n\n\n@app.command\ndef command(config: Config):\n    ...\n\napp()\n```\n\nand have the resulting help:\n\n```console\n$ python app.py command --help\nUsage: app command ROOT DOMAIN.SOMETHING BACKEND.URL [ARGS]\n\n╭─ Parameters ────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ *  ROOT --root                          [env var: APP_ROOT] [required]                                              │\n│ *  DOMAIN.SOMETHING --domain.something  Some domain config [env var: DOMAIN_SOMETHING] [required]               │\n│ *  BACKEND.URL --backend.url            URL of remote server. [env var: BACKEND_URL] [required]                 │\n│    BACKEND.PORT --backend.port          Port of remote server. [env var: BACKEND_PORT] [default: 8080]          │\n╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n```\n\nNote that it should be compatible with other parameters like\n\n```python\nfrom dataclasses import dataclass\nfrom cyclopts import App, Parameter\nfrom cyclopts.config import Env\n\napp = App(\n    name=\"app\",\n    config=[\n        Env(\"APP_\", command=False),\n    ],\n)\n\n@Parameter(\"*\", env_prefix=\"DOMAIN_\")\n@dataclass\nclass DomainConfig:\n    something: str\n    \"Some domain config\"\n\n@Parameter(name=\"*\")\n@dataclass\nclass Config:\n    domain: DomainConfig\n\n\n@app.command\ndef command(config: Config):\n    ...\n\napp()\n```\n\nand have the resulting help:\n\n```console\n$ python app.py command --help\nUsage: app command ROOT SOMETHING [ARGS]\n\n╭─ Parameters ────────────────────────────────────────────────────────────────────────────────────────────────────────╮\n│ *  ROOT --root                          [env var: APP_ROOT] [required]                                              │\n│ *  SOMETHING --something  Some domain config [env var: DOMAIN_SOMETHING] [required]               │\n╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n```\n\nWould it be something acceptable to you?\n\n> [!NOTE]\n> It should also be possible to reuse the `Parameter.env_var` which doesn't seem to do anything when used on classes",
+ "comments": [
+  {
+   "author": "yash-bitla",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "I'd be interested in implementing this. Would you prefer a new `env_prefix` field on `Parameter`, or making the existing `env_var` work on classes as a prefix? Happy to go with whichever you'd like. @BrianPugh "
+  },
+  {
+   "author": "yash-bitla",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "@BrianPugh Do you want me to work on this?"
+  },
+  {
+   "author": "BrianPugh",
+   "assoc": "OWNER",
+   "date": "2026-11-06",
+   "body": "sure! i'd appreciate it! only reason i haven't had a strong stance yet is because I'm still not 100% sure what a \"good\" solution would look like for this problem. Just don't feel offended if we need to iterate on the PR a bit!\n\nI've also been under various time crunches, so i haven't had a chance to think deeply about this 🙈 "
+  },
+  {
+   "author": "yash-bitla",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-10",
+   "body": "Thanks @BrianPugh! Before I write code, here's the design I'd propose, so we can settle the rules first.\n\n**API:** a new `Parameter.env_prefix`. I looked at reusing `env_var` on a class, but that already reads one env var holding JSON for the whole object (`tests/test_json_string_dict.py`), so a prefix meaning would break it.\n\n```python\napp = App(config=[Env(\"APP_\", command=False)])\n\n@Parameter(env_prefix=\"BACKEND_\")\n@dataclass\nclass BackendConfig:\n    url: str\n    port: int = 8080\n\n@app.default\ndef main(root: str, backend: BackendConfig): ...\n```\n\n`root` reads `APP_ROOT`, `backend.url` reads `BACKEND_URL`, `backend.port` reads `BACKEND_PORT`, and the help page shows exactly those names.\n\n**Rules:**\n1. Name = prefix + the field path below the class (same transform as `Env`).\n2. `Env` sources skip fields that have a class prefix, so `APP_BACKEND_URL` isn't read. That removes the collision from the issue.\n3. Nested prefixed classes: the nearest prefix wins, so a shared class keeps the same names in every app.\n4. It works without an `Env` in `config`, like `env_var`. Command names aren't added.\n5. A field's own `env_var` still comes first. CLI > field `env_var` > class prefix > config > default.\n6. `Annotated[BackendConfig, Parameter(env_prefix=\"REPLICA_\")]` overrides the class prefix, for using one class twice.\n\nImplementation-wise, the derived names go into each field's `env_var`, so binding and the help page need no new machinery.\n\nDoes this match what you had in mind? Main things I'd like your call on: rule 2 (skip vs keep `APP_` as a fallback) and rule 3 (nearest wins vs joining prefixes).\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "armadillo-mononoke/cyclopts",
+   "pushed": "2026-11-12",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "cyclopts/argument/_argument.py",
+    "cyclopts/validators/_group.py",
+    "tests/test_argument.py",
+    "tests/validators/test_validator_group.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:55Z"
+}

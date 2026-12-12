@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/Azure/azure-functions-dotnet-worker/issues/3509",
+ "repo": "Azure/azure-functions-dotnet-worker",
+ "number": 3509,
+ "title": "Warn / Error for unsupported input binding / parameter types",
+ "state": "open",
+ "author": "fowl2",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-09-14",
+ "updated": "2026-09-14",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "fowl2"
+  },
+  {
+   "name": "Needs: Triage (Functions)",
+   "by": "microsoft-github-policy-service[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nCurrently if you add a parameter of the wrong/unsupported type, it's just null/default at runtime, even if you've used a non-nullable reference type.\n\n```csharp\n[FunctionName(\"MyFunction\"]\nstring MyFunction([HttpTrigger] string oopsWhyDoesThisNotWarn)\n{\n// oopsWhyDoesThisNotWarn is null even though it's \"string\" not \"string?\"!\n}\n```\n\nIt'd be great if this could be picked up earlier.\n\nIdeally at design/build time, but if not possible, at startup, and then as a last resort, at invocation time.\n\nBuild time might be tricky since `IInputConverter` and `IFunctionsWorkerMiddleware` allow fully dynamic types, but new registration APIs could be added.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "abtrip/azure-functions-dotnet-worker",
+   "pushed": "2026-11-17",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/workflows/main_ardiantest.yml",
+    "samples/FunctionApp.MSBuildSdk/Hello.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:54Z"
+}

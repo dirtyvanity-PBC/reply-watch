@@ -1,0 +1,115 @@
+{
+ "url": "https://github.com/CatimaLoyalty/Android/issues/3371",
+ "repo": "CatimaLoyalty/Android",
+ "number": 3371,
+ "title": "Change rows x columns and sizes of the card list in widgets",
+ "state": "open",
+ "author": "olivertzeng",
+ "assoc": "NONE",
+ "created": "2026-10-14",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "TheLastProject"
+  },
+  {
+   "name": "severity: minor",
+   "by": "TheLastProject"
+  },
+  {
+   "name": "common: occasional",
+   "by": "TheLastProject"
+  }
+ ],
+ "assignees": [],
+ "body": "Right now, the card looks too small for me, especially with thumbnails\n![Screenshot_20261014-104409_Kvaesitso Nightly.png](https://github.com/user-attachments/assets/f74374de-7f10-41fb-9c54-79b3df9489ce)\n\n",
+ "comments": [
+  {
+   "author": "TheLastProject",
+   "assoc": "MEMBER",
+   "date": "2026-10-14",
+   "body": "The amount of columns is currently automatically decided based on the width given, but maybe being able to explicitly set the amount of columns would be good.\n\nSomewhat related to #2595."
+  },
+  {
+   "author": "Seje7",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Hi, I’m interested in working on this issue. I’d appreciate being assigned and will focus on implementing the requested card grid and size changes without modifying unrelated source code.\n\n"
+  },
+  {
+   "author": "TheLastProject",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "I don't assign issues to people because from my experience most people never actually finish any work and either never send anything or never respond to the initial round of reviews and then others won't pick it up because the issue is \"already assigned to someone\".\n\nYou're free to work on this, though I wonder if it isn't more sensible to work on #2594 first, especially because Glance seems to allow us to lazy load images, which would allow us to revert #3442 and have it be infinitely scrollable again. Also, anything added now will have to be redone in Glance so it seems like a waste of work to add more stuff before migrating it to a more modern stack."
+  },
+  {
+   "author": "Seje7",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Thank you so much for the thoughtful feedback. I understand the concern about adding work that may need to be redone during the move to Glance, and that #2594 may be a better priority for the project.\n\nI’ve completed a small change for this issue: the existing portrait and landscape column presets remain available, with a **Custom…** option added to each list. Choosing it lets the user enter a positive whole number. The existing grid continues to use the same settings, so the custom value is picked up by the current card grid.\n\nThe modified files are:\n\n- `app/src/main/java/protect/card_locker/preferences/SettingsActivity.kt`\n- `app/src/main/res/xml/preferences.xml`\n- `app/src/main/res/values/settings.xml`\n- `app/src/main/res/values/strings.xml`\n\nThe Foss Debug build succeeds. Here is my fork: (https://github.com/Seje7/Android). \n\nI also made a video showing the change: \n\nhttps://github.com/user-attachments/assets/ae8a6f1b-0dfa-4e5e-997e-b70301e5b843\n\n\nWould you prefer that I open a pull request from my fork for review, or should I wait for your feedback on the changes first?"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [
+  "Seje7"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Seje7/Android",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "app/src/main/java/protect/card_locker/preferences/SettingsActivity.kt",
+    "app/src/main/res/values/settings.xml",
+    "app/src/main/res/values/strings.xml",
+    "app/src/main/res/xml/preferences.xml"
+   ]
+  },
+  {
+   "fork": "PrathameshBhagat/OSS-Catima-Android",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "JorySeverijnse/Catima",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ShiroiKuma0/shiroikuma-nekokan",
+   "pushed": "2026-11-29",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "SuperNorthApps/Cards",
+   "pushed": "2026-11-25",
+   "commits": 11,
+   "mentions": [],
+   "files": [
+    "app/src/main/java/protect/card_locker/DBHelper.java",
+    "app/src/main/java/protect/card_locker/LoyaltyCard.java",
+    "app/src/main/java/protect/card_locker/LoyaltyCardEditActivity.java",
+    "app/src/main/java/protect/card_locker/LoyaltyCardField.java",
+    "app/src/main/java/protect/card_locker/Utils.java",
+    "app/src/main/java/protect/card_locker/compose/theme/Theme.kt",
+    "app/src/main/res/layout/loyalty_card_edit_activity.xml",
+    "app/src/main/res/values/colors.xml",
+    "app/src/main/res/values/strings.xml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:55Z"
+}

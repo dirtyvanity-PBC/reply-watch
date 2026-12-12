@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/AFLplusplus/LibAFL/issues/3924",
+ "repo": "AFLplusplus/LibAFL",
+ "number": 3924,
+ "title": "Conversion between anyhow <-> libafl Errors",
+ "state": "open",
+ "author": "wanghenry-msft",
+ "assoc": "NONE",
+ "created": "2026-09-18",
+ "updated": "2026-09-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "wanghenry-msft"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nSo right now, we are having issues of parts of our code that implements a custom Executor to the rest of libafl mainly in the department of converting between errors. We also have on the other end a (slightly smaller) issue of converting libafl -> anyhow (i.e. being able to copy in an existing backtrace into anyhow instead of anyhow generating their own, and/or by using the provide API to provide the backtrace, tho this is still unstable, see https://github.com/dtolnay/anyhow/issues/462)\n\n**Describe the solution you'd like**\nTo convert anyhow -> libafl: Having an `Other(Box<dyn Error>, Option<Backtrace>)`. The backtrace here is only created if the underlying error does not contain a backtrace to work from. This, however, is hard blocked on the `error_generic_member_access` feature in stabilizing.\n\nTo convert libafl -> anyhow: in the short term there probably should just be a couple of functions that we can use to destruct the backtrace and message components of libafl (since fmt::Display always shows the backtrace even if we don't want it). Then converting to an anyhow should be straight-forward. Alternatively, I think perhaps we could adopt of how `anyhow:Error` does it where in `fmt::Debug` it prints out the error message + backtrace (pretty formatted) and in `fmt::Display` only the top error message gets printed out.\n\nIn the long term, libafl::Error should also expose its backtrace via `error_generic_member_access ` once that feature stabilizes.\n\nRelated issues: \n* #3923: the formatted error shows the debug version of the backtrace. \n* https://github.com/dtolnay/anyhow/issues/462: currently we can't construct an anyhow Error with an existing backtrace object, and since `error_generic_member_access` is still unstable\n\n**Describe alternatives you've considered**\nFor converting anyhow -> libafl, currently the hack is to take anyhow's error and unsafely move out the Backtrace object (since Backtrace is not Clone):\n```rust\nfn into_libafl_error(e: anyhow::Error) -> libafl_bolts::Error {\n    let e = ManuallyDrop::new(e);\n    let msg = e.to_string();\n    let mut backtrace_val = MaybeUninit::uninit();\n    let backtrace = unsafe {\n        // SAFETY: this is the same thing as a move semantics, moving the Backtrace\n        // owned by `e` into `backtrace_val`. This however does do some minor leaks\n        // of all the other heap-allocated objects owned by `e`, but nothing we can\n        // really do because anyhow does not have any take backtrace semantics at all\n        (e.backtrace() as *const Backtrace).copy_to_nonoverlapping(backtrace_val.as_mut_ptr(), 1);\n        backtrace_val.assume_init()\n    };\n\n    libafl_bolts::Error::Runtime(msg, backtrace)\n}\n```\n\nFor converting libafl -> anyhow, currently I've been doing a workaround that involves separating out the `\"\\nBacktrace:\"` component out from the error message. I then also just pull out the backtraces via matching on all the libafl error types. This then all gets fed into \n\n**Additional context**",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Scarletto/LibAFL-AFLNet",
+   "pushed": "2026-11-24",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "crates/libafl/src/lib.rs",
+    "crates/libafl/src/state_machine/feedbacks.rs",
+    "crates/libafl/src/state_machine/fuzzer.rs",
+    "crates/libafl/src/state_machine/mod.rs",
+    "crates/libafl/src/state_machine/observers.rs",
+    "crates/libafl_libfuzzer_runtime/Cargo.lock",
+    "flake.lock",
+    "flake.nix",
+    "rust-toolchain.toml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:52Z"
+}
