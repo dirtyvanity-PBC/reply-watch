@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/VoidenHQ/voiden/issues/674",
+ "repo": "VoidenHQ/voiden",
+ "number": 674,
+ "title": "[Feature] Headers block: collapse long descriptions, and Binary file block: allow multiple files",
+ "state": "open",
+ "author": "aryannbulandi",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "aryannbulandi"
+  },
+  {
+   "name": "up-for-grabs",
+   "by": "davinder-sudo"
+  }
+ ],
+ "assignees": [],
+ "body": "## Use Case\n\n1. **HTTP headers block:** \nwhen a header has a long description, the full text shows in the headers table. The row gets very tall and the table is hard to scan.\n\n2. **Binary file block:** \nit only accepts one file. You can't select or attach several files at once, so bulk uploads and multi-file endpoints are hard to test.\n\n## Proposed Solution\n\n**Headers block descriptions**\n- Show only the first 4–5 lines by default, ending with \"…\"\n- Click the description (or a \"Show more\" link) to expand the full text\n- Click again to collapse it\n\n**Binary file block**\n- Allow selecting multiple files in the file picker (Cmd/Ctrl+click or Shift+click)\n- Show the selected files as a list, with an option to remove each one\n- Send all the selected files with the request\n\n## Alternatives Considered\n\n- Keeping descriptions short by hand, which means less useful documentation.\n- Sending one request per file, which is slow and doesn't test endpoints that expect several files in one request.\n\n## Additional Context\n\nThe headers change is UI-only. The binary file block would also need the request to send every selected file.",
+ "comments": [
+  {
+   "author": "Priyeshshrivastav",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Hi @aryannbulandi, I'd like to work on this issue.\n\nI can implement the expandable header descriptions and multi-file selection/removal in the Binary file block, including request serialization and tests.\n\nCould you please assign this issue to me? Thanks!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "Priyeshshrivastav"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:37Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/VictoriaMetrics/VictoriaTraces/issues/350",
+ "repo": "VictoriaMetrics/VictoriaTraces",
+ "number": 350,
+ "title": "Tempo API: API compatibility test suite",
+ "state": "open",
+ "author": "andriibeee",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "andriibeee"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe\n\nVT implements the Tempo HTTP API and TraceQL so it can act as a drop-in replacement for Tempo\nThe implementation can drift from Tempo in many places (endpoints, query semantics, response formats, edge cases, etc)\nThese compatibility bugs are currently only found manually which is slow and error-prone \n\n### Describe the solution you'd like\n\nAdd and maintain a lightweight test suite that verifies the behavior of VT’s Tempo compatibility layer against the Tempo API\nEach test case should reference the corresponding Tempo documentation section or source code line that defines the expected behavior\nA full e2e suite (running Tempo and VT side-by-side in containers, feeding them the same data and comparing API responses) would be ideal later, but a lightweight unit/integration test suite is sufficient for now \n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional information\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:37Z"
+}

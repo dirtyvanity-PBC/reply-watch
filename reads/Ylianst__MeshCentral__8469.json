@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/Ylianst/MeshCentral/issues/8469",
+ "repo": "Ylianst/MeshCentral",
+ "number": 8469,
+ "title": "Feature request: show how many devices are selected and how many match the search in My Devices",
+ "state": "open",
+ "author": "redaot",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "redaot"
+  }
+ ],
+ "assignees": [],
+ "body": "**Problem**\nIn My Devices there is no quick way to know:\n- how many devices are currently selected before running a Group Action (easy to run an action on more or fewer devices than intended, especially when some groups are collapsed or hidden by the search)\n- how many devices match the current search text or filter (All / Online / Offline / ...)\n\n**Proposal**\nTwo small badges in the My Devices toolbar:\n1. Next to \"Group Action\": \"3 selected\". Hidden when nothing is selected. Hovering it lists the names of the selected devices.\n2. Next to the filter dropdown: \"4 / 15\" (shown / total). Only visible while a search text or a filter is active. Turns to a warning colour when nothing matches (\"0 / 15\").\n\n**Implementation notes**\nThe data is already in the page:\n- selection: Object.keys(checkedNodeids).length\n- search/filter: nodes[i].v === true for the devices currently shown\n\nThe badges refresh right after p1updateInfo() and onSearchInputChanged(), so they are correct after single clicks, Select All / Select None, group \"Select All\" from the context menu, and search or filter changes.\n\n**Proof of concept**\nAttached: a working implementation (~100 lines of plain JS, no server changes), tested on MeshCentral 1.3.2 with the modern UI. It runs as a theme pack script and uses standard Bootstrap badges, so it fits every theme. Screenshots with the default theme are attached.\n\nNatively this would likely be just a few lines in default3.handlebars (two <span> elements in the toolbar, updated in p1updateInfo() and onSearchInputChanged()), and the same could be added to the classic UI.\n\nHappy to help test.\n\n[device-counters-meshcentral.zip](https://github.com/user-attachments/files/36096619/device-counters-meshcentral.zip)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "daangnservice-com/MeshCentral",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/release.yml",
+    "package-lock.json",
+    "package.json"
+   ]
+  },
+  {
+   "fork": "samschultzponsys/MeshCentral",
+   "pushed": "2026-12-10",
+   "commits": 15,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:38Z"
+}

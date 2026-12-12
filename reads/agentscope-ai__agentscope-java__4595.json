@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/agentscope-ai/agentscope-java/issues/4595",
+ "repo": "agentscope-ai/agentscope-java",
+ "number": 4595,
+ "title": "[Feature]: Are There Any Plans to Integrate with Spring AI?",
+ "state": "open",
+ "author": "tradeshark",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "tradeshark"
+  }
+ ],
+ "assignees": [],
+ "body": "**<u>AgentScope-Java is an open-source project. To involve a broader community, we recommend asking your questions in English.</u>**\n\n**Is your feature request related to a problem? Please describe.**\n\nAgentScope currently defines its own `Model` and `ChatResponse` abstractions, which are also provided by Spring AI. Additionally, AgentScope currently uses `OtelMiddleware` for observability. Would it be possible to consider integrating with Spring Boot Actuator to provide a unified monitoring and observability solution?\n\n**Describe the solution you'd like**\n\nI would like AgentScope-Java to support integration with Spring AI, allowing developers to reuse Spring AI's existing capabilities, such as model abstractions and integrations, rather than maintaining duplicate implementations. It would also be beneficial to support integration with Spring Boot Actuator for unified application monitoring and observability.",
+ "comments": [
+  {
+   "author": "wuning159",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "Hi maintainers, would you be open to a small PR that exposes the existing agent invocation count through Spring Boot’s standard `/actuator/metrics` endpoint? The admin starter already exposes this count through `/actuator/agentscope-usage`. I’d reuse `MetricsRecorder.globalSnapshot().calls()` as the source for a Micrometer `FunctionCounter` and keep the first PR scoped to that one metric."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:40Z"
+}

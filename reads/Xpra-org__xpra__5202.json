@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/Xpra-org/xpra/issues/5202",
+ "repo": "Xpra-org/xpra",
+ "number": 5202,
+ "title": "Add option to ignore harden_process()",
+ "state": "closed",
+ "author": "garywill",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "garywill"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nI want to do some debug, trace or sysadmin managing of Xpra processes. But I found I can't access Xpra server's all path under `/proc/<pid>`. (I'm on Linux)\n\n**Describe the solution you'd like**\nAdd options to not execute `harden_process()`, or one of its inner function . (I see the code it contains `disable_ptrace()` , `disable_core_dumps()`  , `mark_memory_nondumpable()` )\n\n**Describe alternatives you've considered**\nroot? NO. I don't want to do that with root\n\n**Additional context**\n\n",
+ "comments": [
+  {
+   "author": "totaam",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-11",
+   "body": "Thanks for the report.\nAs of 7e34c2ff3956204670acfba55a6536bb25262100, you can use `XPRA_HARDENING=0` to turn off hardening."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "7e34c2ff3956204670acfba55a6536bb25262100",
+   "repo": "Xpra-org/xpra",
+   "by": "totaam",
+   "date": "2026-12-11"
+  },
+  {
+   "sha": "9b1994df5cc47dc12808b90e267b37533ce482c7",
+   "repo": "Xpra-org/xpra",
+   "by": "totaam",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:37Z"
+}

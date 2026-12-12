@@ -1,0 +1,83 @@
+{
+ "url": "https://github.com/ZeusLN/zeus/issues/5958",
+ "repo": "ZeusLN/zeus",
+ "number": 5958,
+ "title": "CashuStore: retry the owed Nostr mint restore during the session, not only at startup",
+ "state": "open",
+ "author": "kaloudis",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Nostr",
+   "by": "kaloudis"
+  },
+  {
+   "name": "Enhancement",
+   "by": "kaloudis"
+  },
+  {
+   "name": "Backups",
+   "by": "kaloudis"
+  },
+  {
+   "name": "Wallet recovery",
+   "by": "kaloudis"
+  },
+  {
+   "name": "Ecash",
+   "by": "kaloudis"
+  },
+  {
+   "name": "Cashu",
+   "by": "kaloudis"
+  }
+ ],
+ "assignees": [],
+ "body": "Follow-up to #5845 (stacked on #5386).\n\nWith #5845, a Nostr mint restore that reaches no relay stores `<nodeDir>-cashu-nostrMintRestorePending`, and backups stay held back until a later restore reaches a relay. That restore runs only in `CashuStore.initializeWallets`. As a result:\n\n- If a session starts with no relay reachable, backups stay held back for the whole session even after the network comes back. `addMint` and `removeMint` skip their backup, and mints added in that session are not in any backup until a later start reaches a relay.\n- A manual \"Restore Mints from Nostr\" (`NostrMintSync.handleRestore` -> `nostrRestoreMints`) that a relay answers does not clear the key or `nostrMintRestorePending`, so even then backups stay held back until the next start.\n- On a network that drops packets to the relays, every start waits up to `FETCH_TIMEOUT_MS` (10 s, `utils/NostrMintBackup.ts`) for the read. For embedded LND this happens before `initializeLnd` (`views/Wallet/Wallet.tsx`).\n\nProposed:\n\n1. Run the owed restore again during the session from `connectivityStore.onReconnect` (already registered in `startConnectivityMonitoring`) and before a held-back backup. Do the same as at startup: append the restored mints to the stored list, store it, clear the key, add the restored mints that are not in CDK through `addMintAndRestore`, then publish once. This must follow #5386's rules for restores that run while the wallet is usable (`waitForRestoreRetry`, `removingMints`).\n2. End the owed state when a manual restore is answered by a relay, after the user adds or declines the mints it found.\n3. Optionally skip the startup read when `connectivityStore` reports offline, leaving the key set.\n\nOut of scope here: partial reachability. If only relays that do not hold the backup answer, that counts as \"answered, no backup\", the key is cleared, and later publishes replace the backup on the other relays. That follows #5370's design.\n",
+ "comments": [
+  {
+   "author": "aswin-dev-debug",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "I'd like to take this. Context: I reviewed #5845 through its last cycle,\nso the fail-closed invariants here are fresh.\n\nApproach\n--------\n1. Extract #5845's sequence from initializeWallets into one private helper\n   (read relays -> merge by mintUrlKey -> store list -> clear key -> add\n   missing to CDK -> publish once), used by startup, reconnect, and the\n   manual path. That keeps #5845's ordering: key cleared only after the\n   merged list is stored.\n2. In-session retry: call the helper from connectivityStore.onReconnect\n   when nostrMintRestorePending is set. Single-flight so it cannot race\n   startup or #5386's pendingRestoreMints queue; follows #5386's\n   waitForRestoreRetry / removingMints, and passes the predicate\n   explicitly to addMintAndRestore:\n       () => isCurrent() && isConfigured()\n   (the same call-site gap I flagged on #5845's per-mint loop - it matters\n   more here, since reconnect restores run longer).\n3. Manual restore: clear the key once the relay answers, after the user\n   adds or declines in NostrMintSync.handleRestore, and only after the\n   merged list is stored.\n4. Optional: if offline at startup, skip the read and leave the key, so\n   the 10 s pre-initializeLnd wait is not paid on known-offline devices.\n\nOut of scope: partial reachability (\"answered, no backup\" clears the key).\n\nTests, fail-before against #5845's head: reconnect clears the key;\nreconnect while unreachable keeps it; wallet switch mid-reconnect;\nmanual restore clears after store; no concurrent double restore; offline\nstartup skips.\n\nBranch base: master after #5845 merges, or its head if I start earlier.\nHappy to split the manual-restore clear out if you want reconnect first."
+  },
+  {
+   "author": "aswin-dev-debug",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "@kaloudis - flagging in case you have a different plan for this before I\nstart. If #5845's approach is final, I'll branch from its head and open a\ndraft PR. If you'd rather land the reconnect path yourself, let me know\nand I'll pick up a different follow-up."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/ZeusLN/zeus/pull/5845",
+   "title": "stores: CashuStore: keep retrying the Nostr mint restore until it reaches a relay",
+   "state": "open",
+   "author": "kaloudis",
+   "merged": false
+  }
+ ],
+ "claims": [
+  "aswin-dev-debug",
+  "aswin-dev-debug"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "FrankAleke/zeus",
+   "pushed": "2026-12-06",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:38Z"
+}

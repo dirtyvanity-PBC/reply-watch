@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/ag2ai/faststream/issues/3415",
+ "repo": "ag2ai/faststream",
+ "number": 3415,
+ "title": "Feature: choose the Kafka concurrent consumption mode after router composition",
+ "state": "open",
+ "author": "ce1ebrimbor",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ce1ebrimbor"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\n\nWith `max_workers > 1`, a Kafka (aiokafka) subscriber has two concurrent modes:\n\n- `AckPolicy.ACK_FIRST`: one consumer, messages handled concurrently, at-most-once.\n- any other policy: concurrent between partitions and sequential within a partition (`ConcurrentBetweenPartitionsSubscriber`).\n\nThe factory picks the mode when the subscriber is declared, from the policy visible at that moment. A router subscriber declared before `include_router` cannot see the broker's\npolicy yet, so it gets the first mode. After #3394 it then inherits the broker's policy, and `broker.start()` refuses it:\n\n```python\nSetupError: max_workers=2 needs ACK_FIRST, but ack_policy 'ack' is inherited from the broker or router. Set max_workers=1, or declare ack_policy= on the subscriber.\n```\n\nThe same options declared after the include are accepted and select the partition-aware mode. Equivalent configurations therefore behave differently depending on registration\norder. #3394 documents the restriction and its workarounds; this issue is about removing it.\n\n**Describe the solution you'd like**\n\nChoose the mode when the subscriber starts, from the effective policy, so both orders give the partition-aware mode.\n\nOne possible shape:\n \n- The factory returns one concurrent subscriber for every non-batch `max_workers > 1`, whatever the policy.\n- That subscriber picks the mode in `_setup()`, the hook #3394 runs before any transport opens, in both real and `TestKafkaBroker` startup: a single consumer with the concurrent\ndispatcher for `ACK_FIRST`, the consumer subgroup with direct dispatch otherwise.\n- The rules of the partition-aware mode (a single plain topic, no `pattern`, no `partitions`) move into `KafkaSubscriberConfig.validate_ack_policy()`, which already runs at\ndeclaration and before connect. The \"inherited\" refusal and the docs warning go away.\n- `ConcurrentBetweenPartitionsSubscriber` already subclasses `DefaultSubscriber`, so the `subscriber()` overloads can stay as they are.\n\n**Feature code example**\n\n```python\nfrom faststream import AckPolicy\nfrom faststream.kafka import KafkaBroker, KafkaRouter\n\nbroker = KafkaBroker(ack_policy=AckPolicy.ACK)\nrouter = KafkaRouter()\n\n\n@router.subscriber(\"orders\", group_id=\"workers\", max_workers=2)\nasync def handler(body: str) -> None: ...\n\n\nbroker.include_router(router)\n\n# Today (after #3394): `await broker.start()` raises SetupError.\n# Wanted: it starts concurrent between partitions, as it does when the\n# subscriber is declared after `include_router`.\n```\n\n**Describe alternatives you've considered**\n\n- Keep the refusal, as #3394 does. It is documented, with two workarounds: set `ack_policy=` on the subscriber, or include the router before declaring the subscriber.\n- Fold both modes into `DefaultSubscriber` and keep the old class as an alias. The naming is cleaner, but it changes the return types of the `subscriber()` overloads on\n`KafkaBroker` and the FastAPI router, and the typing contract tests.\n\n**Additional context**\n\n- Follow-up to #3394, point 3 of [this review](https://github.com/ag2ai/faststream/pull/3394#pullrequestreview-6169633449). First raised in [this\ncomment](https://github.com/ag2ai/faststream/pull/3394#discussion_r4671851205).\n- Confluent is not affected: it has no partition-aware mode, so `max_workers > 1` needs `ACK_FIRST` in both orders.\n- Batch subscribers ignore `max_workers`, so they are not affected either.\n- Docs to update: the warning \"The mode is chosen when the subscriber is declared\" on the Kafka Subscriber page.\n\n Notes:\n - The issue references _setup() and validate_ack_policy(), which exist only once #3394 merges.\n - Once filed, swap \"will open a follow-up issue\" in the reply to Ivan for the issue number.\n - Aside from the run: local uv prints a TOML parse error on [tool.uv.dependency-groups] (pyproject.toml:187, \"unknown field\") on every uv run. Runs still succeed; probably an\n   outdated local uv.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:39Z"
+}

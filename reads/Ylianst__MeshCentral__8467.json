@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/Ylianst/MeshCentral/issues/8467",
+ "repo": "Ylianst/MeshCentral",
+ "number": 8467,
+ "title": "L.E: Feature request: My Devices / Group Action improvements — per-device results report, confirmations, counters, group checkbox, saved commands (working PoC attached)",
+ "state": "open",
+ "author": "redaot",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "redaot"
+  }
+ ],
+ "assignees": [],
+ "body": "UPDATE 2026.12.10 \n\nHi! We manage ~800 devices with MeshCentral and use Group Actions daily. Below are a few improvements for My Devices in the modern UI. All of them work today as a proof of concept (plain JS, no server changes, tested on 1.3.2), attached as a zip with a README and screenshots, so they can be taken as-is or used as a reference for a native version.\n\n## 1. Per-device results for every Group Action (screenshots 03, 05, 06, 07)\n**Problem:** after a Group Action on many devices there is no feedback per device: you can't see which failed, which were offline, and you can't collect Run commands output (e.g. serial numbers) without opening each device.\n\n**Proposal:** after OK, a results window that fills in live, one row per device:\n- status: OK / Failed (with reason) / Offline (not sent) / Check / No answer. Offline devices stay listed, so you know where to come back.\n- Run commands output; \"Show only problems\"; \"Select problem devices\" to run again only on those\n- Table view with \"Copy table\" (pastes into Excel) and \"Download CSV\". Output is cleaned (cmd.exe banner, prompt, exit); a shared first line like \"Manufacturer | Model | Serial\" becomes the column titles and the values are split into columns.\n- Upload files: a short check afterwards verifies each file exists with the right size (\"Verify again\" for big files)\n- history of the last reports\n\n**How (no server changes):**\n- Run commands, Edit tags, toast, Move, Delete and Wake already support `responseid`; Run commands supports `reply: true` (used by meshctrl since #5932). Answers carry no nodeid, so the PoC sends one message per device with a unique responseid.\n- Power off / Reset / Sleep / Uninstall have no per-device answer: the PoC follows `nodes[i].conn` (agent disconnects / reconnects).\n- Upload files: the `batchupload` event marks each device the server sent to, then runcommands + reply checks the files.\n\n## 2. Confirmation before Power off / Reset / Sleep (screenshot 02)\nThese run immediately when OK is pressed in the Group Action dialog, unlike Delete and Uninstall. With collapsed groups or an active search it is easy to power off more devices than intended. Proposal: show the number of devices (online / offline), the device list, and an \"I confirm\" checkbox that enables OK. The same list also helps in the Delete / Uninstall confirmations.\n\n## 3. Selected / search counters (screenshot 01)\n- \"3 selected\" next to Group Action (hover lists the names)\n- \"4 / 15\" next to the filter while a search or filter is active (warning colour on 0)\nData is already in the page: `checkedNodeids` and `nodes[i].v`.\n\n## 4. \"Select all\" checkbox on each device group header (screenshots 01, 02)\nToday the only way is right-click on the group name > Select All. A header checkbox (checked / half-checked) is the expected pattern.\n\n## 5. Saved commands in the Run commands dialog (screenshot 04)\nA dropdown with built-in inventory commands (serial, model, logged-in user, Windows version, disk, RAM/CPU, BIOS, IPs) plus \"Save…\" / \"Delete\" for your own. Ideally stored on the server so a team shares the same library (the PoC uses the browser).\n\n## Known limits of the PoC\n- the agent returns no exit code for Run commands, so \"Check\" is a keyword guess\n- an agent runs one command at a time; a busy agent gives \"No answer\" after the timeout\n- power / reset / uninstall results are inferred from the connection state\n- reports, saved commands and history are stored in the browser\n\nFiles in the zip: `group-action-reports.js` (1, 2, 5), `device-counters.js` (3), `group-checkboxes.js` (4), `theme.js` (loader to try them as a theme pack), `README.md`.\n\nHappy to help test, and to split this into separate issues if you prefer.\n\n[meshcentral-ui-poc.zip](https://github.com/user-attachments/files/36169188/meshcentral-ui-poc.zip)",
+ "comments": [
+  {
+   "author": "redaot",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Update: I've expanded this request (title marked \"L.E.\" and description edited).\n\nIt now covers per-device results for all Group Actions (not only Run commands), plus a few related improvements: confirmation before Power off / Reset / Sleep, selected / search counters, a \"select all\" checkbox per device group, and saved commands in the Run commands dialog.\n\nThe new attachment (meshcentral-ui-poc.zip) replaces the earlier one. It contains a working proof of concept for all of them (plain JS, no server changes, tested on 1.3.2), a README and screenshots.\n\nHappy to split this into separate issues if that's easier to track."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "daangnservice-com/MeshCentral",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/release.yml",
+    "package-lock.json",
+    "package.json"
+   ]
+  },
+  {
+   "fork": "samschultzponsys/MeshCentral",
+   "pushed": "2026-12-10",
+   "commits": 15,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:38Z"
+}

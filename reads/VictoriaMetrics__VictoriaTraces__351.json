@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/VictoriaMetrics/VictoriaTraces/issues/351",
+ "repo": "VictoriaMetrics/VictoriaTraces",
+ "number": 351,
+ "title": "Tempo API: Support streaming search for Grafana",
+ "state": "open",
+ "author": "andriibeee",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "andriibeee"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe\n\nGrafana shows no trace search results until the whole query finishes. Tempo can stream results over gRPC and the Tempo data source has a Streaming toggle for this. VictoriaTraces doesn't support streaming so the toggle must be off. If you copy a Tempo data source config with streaming enabled search breaks.\n\n### Describe the solution you'd like\n\nGrafana sends the stream to the host and port from the data source URL. Our main port can't accept it because HTTP/2 is disabled in the shared VM HTTP server. An optional separate listener, like the one vtinsert uses for OTLP gRPC could serve both the Tempo HTTP API and the stream on a single port. Search would run over the time range in chunks, newest first sending results after each chunk.\nThe listener is off by default and enabled with a flag (e.g. -tempo.grpcListenAddr), so existing setups on the main port don't change. Chunk size is configurable via a flag and search stops as soon as it hits the result limit, so recent traces appear quickly and older chunks are not scanned if the limit is already reached\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional information\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:37Z"
+}
