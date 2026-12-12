@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/julianxhokaxhiu/FFNx/issues/1113",
+ "repo": "julianxhokaxhiu/FFNx",
+ "number": 1113,
+ "title": "[ FF7 ] Extend auto-size field text box to battle",
+ "state": "open",
+ "author": "KuraudoXS",
+ "assoc": "NONE",
+ "created": "2026-11-29",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "KuraudoXS"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature request: Extend auto-size field text box feature to battle\n\nFFNx already supports automatically resizing field text dialogue boxes to fit their text. I'd like to request extending the feature to battle UI text boxes.\n\nSpecifically, the aforementioned text boxes are:\n\n1. The help box above the battle UI during battles.\n2. The dialogue box displayed at the top of the screen during battles.\n\nThe idea would be to have these windows automatically adjust their size to fit the displayed text, rather than always using a fixed size.\n\nThanks!\n\n<img width=\"1920\" height=\"1080\" alt=\"extend-autosizetext\" src=\"https://github.com/user-attachments/assets/09868124-4ec6-448b-9fed-3e3f9db9d5fb\" />",
+ "comments": [
+  {
+   "author": "chrcoluk",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "This would impact ESUI as it also touches that part of the code.  Plus the top box can be auto sized in ESUI, and the bottom box can also be used as text only, and if its configured with box it is auto hidden when is no text to display.  So they already available in my mod."
+  },
+  {
+   "author": "KuraudoXS",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "This feature request is simply about extending the current **Auto-size Field Text Box** functionality to battles targeting number 1 and number 2 window in the attached screenshot (no other UI elements); the Auto-size Field Text Box flag is already available as a toggle in Game Driver Settings. Also, mod authors can enable or disable it in their own mod.xml through the `<FFNxConfig>` tag paired with the config mod option ID.\n\nWith that in mind, I don't believe enhancements or bug fixes to FFNx should necessarily be held back because of potential implications for individual mods, particularly when the functionality is optional and can be easily disabled by mod authors if needed. Of course, **compatibility with existing mods is super important.** However, from an end-user perspective, having this functionality available in the vanilla experience, without requiring additional mods or configuration, would be a meaningful improvement for those who simply want to play the original game with FFNx.\n\nThat said, **I believe this enhancement can coexist with ESUI** without compromising its existing functionality, speaking of the battle \"no box, text only\" option, which should continue to work as intended, as seen already with field option \"Field Dialog Box Transparency, No Boxes\". \nCorrect me If I'm wrong.\n\nUltimately, I see this as an opportunity for FFNx to improve the vanilla experience while continuing to provide mod authors with the flexibility they need.\n\nOn a separate note, I also want to express how grateful I am for ESUI, ESUI themes, and the people behind them. The continued effort involved in maintaining and supporting these projects over so many years is a huge undertaking, and their contribution to the community is greatly appreciated."
+  },
+  {
+   "author": "chrcoluk",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Disabling auto width for a mod that has the most advantage from it, ESUI is the one mod that benefits the most from the feature, you may notice even in the description of SAC the option was specifically added for UI mods with non standard font width.  You cant just disregard the impact on mods unless you happy for mod developers to retire, and how much should the driver be doing, these changes can be done in a mod if you dont like stock UI, and are already available in a mod.\n\nIf this was implemented because of the impact it would need to be a different setting, which then adds more clutter to FFNx.\n\nSo yes I disagree with this proposal, the existing setting is a field feature, for something that has proven impossible to implement in mods.\n\nAlso resizing these boxes means its no longer the vanilla experience, you basically embedding a UI mod into FFNx by changing things this way, the vanilla experience in the field with vanilla field scripts by default has proper sized boxes.  So auto width doesnt move away from that.  "
+  },
+  {
+   "author": "KuraudoXS",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "\"the bottom box can also be used as text only\" in ESUI, not auto-sized though. \nIf this is implemented as a different toggable flag 'Auto-size Battle Text Box', I don't see the issue here. It's a natural extension of the previous feature.\n\n\"Also resizing these boxes means its no longer the vanilla experience\" can be said the same of Auto-size Field Text Box and many other enhancements and bugfixes already implemented in FFNx. That's not necessarily a reason to reject a feature, particularly when it's optional.\n\nI also don't see why auto-sizing battle text boxes should be considered something exclusive to ESUI. The feature could benefit other UI mods and potentially users of the vanilla UI as well.\n\nWhy should this functionality be locked behind ESUI when it could be offered as an independent, optional FFNx feature?\n"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:31Z"
+}

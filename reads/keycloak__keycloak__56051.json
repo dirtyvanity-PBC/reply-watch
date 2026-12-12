@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/keycloak/keycloak/issues/56051",
+ "repo": "keycloak/keycloak",
+ "number": 56051,
+ "title": "Write volatile offline sessions to the database through the changelog",
+ "state": "open",
+ "author": "ahus1",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "kind/task",
+   "by": "keycloak-github-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nReplace the direct persister calls for offline sessions in volatile mode with the changelog and `JpaChangesPerformer`, as already done in persistent mode. Online sessions stay in memory only.\n\n### Value Proposition\n\nWith a single writer, the volatile offline path becomes identical to the persistent one, and measures like DB-first publication and loading markers apply to both. The workaround `Tasks.removeSyncCacheOnly` that avoids duplicate DB deletions would no longer be needed. Users who want in-memory only online sessions keep that behavior.\n\n### Goals\n\n- Offline sessions are written to the database by the changelog in volatile mode.\n- Remove the direct persister writes for offline sessions and `removeSyncCacheOnly`.\n- Remove the periodic bulk update of the last session refresh for volatile offline sessions: `PersisterLastSessionRefreshStore` and its factory, `UserSessionPersisterProvider.updateLastSessionRefreshes` (deprecated since 26.8) with its implementations, `getPersisterLastSessionRefreshStore()` in the providers, and the offline branch in `UserSessionAdapter.setLastSessionRefresh`. The changelog already persists the last session refresh in persistent mode.\n- Add tests for the volatile configuration, in particular for reading back offline sessions within the same request.\n- Measure the DB load compared to today.\n\n### Non-Goals\n\n- Move online sessions to the database in volatile mode.\n- Merge the two providers.\n\n### Discussion\n\nSplit out of https://github.com/keycloak/keycloak/pull/53235 and the parent issue https://github.com/keycloak/keycloak/issues/53251.\n\n### Notes\n\nThis changes when the database write happens, from the time of the call to the transaction commit. All callers that write offline sessions through the persister, for example `UserSessionManager`, expiration, and realm and user removal, need to be audited. Depends on the shared offline component.\n\nDepends on keycloak/keycloak#56048.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:33Z"
+}

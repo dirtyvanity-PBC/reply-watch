@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/jupyterhub/jupyterhub/issues/5617",
+ "repo": "jupyterhub/jupyterhub",
+ "number": 5617,
+ "title": "Breaking: prevent renaming users",
+ "state": "open",
+ "author": "manics",
+ "assoc": "MEMBER",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "manics"
+  },
+  {
+   "name": "breaking",
+   "by": "manics"
+  }
+ ],
+ "assignees": [],
+ "body": "### Proposed change\n\nJupyterHub allows admins to rename users. We should disable this feature.\n\n### Alternative options\nDo nothing\n\n### Who would use this feature?\n\nJupyterHub developers benefit, JupyterHub admins are affected.\n\nThis is rarely used, not well tested, and contains a lot of bugs. It's also likely to lead to unexpected behaviour, for example renaming a user may mean new resources are created instead of being renamed (e.g. home/storage directories).\n\nIf we agree to disable renaming then we can use the username as the `sub` field of the OIDC userinfo endpoint which must be immutable:\nhttps://github.com/jupyterhub/jupyterhub/pull/5577\n\n### (Optional): Suggest a solution\n- Disable username renames\n- Document what admins should do if they need to change a username, i.e. create a new user and migrate resources",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/jupyterhub/jupyterhub/pull/5577",
+   "title": "Make JupyterHub an OIDC provider",
+   "state": "open",
+   "author": "minrk",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:32Z"
+}

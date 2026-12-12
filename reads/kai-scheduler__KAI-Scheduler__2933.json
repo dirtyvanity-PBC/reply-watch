@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/kai-scheduler/KAI-Scheduler/issues/2933",
+ "repo": "kai-scheduler/KAI-Scheduler",
+ "number": 2933,
+ "title": "Let the owning queue reclaim in-quota squatters from its assigned nodes",
+ "state": "open",
+ "author": "itsomri",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "itsomri"
+  },
+  {
+   "name": "feedback-wanted",
+   "by": "gshaibi"
+  }
+ ],
+ "assignees": [],
+ "body": "### What you would like to be added?\n\nA configuration option for the `nodeassignment` plugin (#2465) that lets the owning queue reclaim squatters that are within their own queue's quota, when they run on its assigned nodes.\nOff by default: without it, squatters are reclaimed only under the usual reclaim rules, as today.\n\nWhen the option is on:\n\n- A pending job of the owning queue may evict preemptible pods of other queues from its assigned nodes, even if their queues are within their deserved quota.\n- Only squatters on the owning queue's assigned nodes lose their protection. Pods of the same queues on unassigned nodes, or on nodes owned by other queues, are still protected.\n- Non-preemptible squatters are never evicted, with or without the option.\n\nThe option name and where it lives (a `nodeassignment` plugin argument, next to `labelKey`, seems natural) are up to the implementer.\nToday the reclaim check in the `proportion` plugin sees reclaimed resources per queue, not the nodes they run on, so the implementation needs a way for the two plugins to agree on which victims are squatters.\n\nUnit and integration tests should cover at least:\n\n- An owner within its quota reclaims an in-quota squatter from its assigned node when the option is on, and doesn't when it's off.\n- The same in-quota pod on an unassigned node is not reclaimed.\n- The owner's own quota, according to how the open question below is settled.\n\n### Open question\n\nShould the owning queue have to be within its own quota to reclaim in-quota squatters?\nMy recommendation is to require it: the job must fit within the owning queue's deserved quota (and its non-preemptible deserved quota, for a non-preemptible job), so an owner over its quota can't evict other queues' in-quota pods.\nWithout the guard, owning nodes would let a queue grow past its quota at the expense of other queues' guaranteed resources.\nWe're open to user feedback on this, for example from admins who see assigned nodes as a guarantee in their own right, regardless of quota.\n\n### Why is this needed?\n\nPreemptible pods of other queues can be in-quota while they squat on assigned nodes, for example when the unassigned nodes are fragmented, unavailable, or under-provisioned.\nUnder the usual reclaim rules these pods are protected, so the owning queue can't get its nodes back even though they are assigned to it, and a large native job stays pending.\nThis is the \"Overriding fairness\" open question in the design doc (#2508); the option lets admins choose to give node assignment precedence over quota protection.\nSee #2464 for details.\n\nPart of #2465\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:33Z"
+}

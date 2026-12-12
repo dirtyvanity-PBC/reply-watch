@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/keepassxreboot/keepassxc/issues/14254",
+ "repo": "keepassxreboot/keepassxc",
+ "number": 14254,
+ "title": "macOS: Global Auto-Type matches against the window title of a different (inactive) application",
+ "state": "open",
+ "author": "normanre",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "platform: macOS",
+   "by": "droidmonkey"
+  },
+  {
+   "name": "feature: Auto-Type",
+   "by": "droidmonkey"
+  }
+ ],
+ "assignees": [],
+ "body": "### Have you searched for an existing issue?\n\n- [x] Yes, I tried searching and reviewed the pinned issues\n\n### Brief Summary\n\nOn macOS, Global Auto-Type often fails to find an entry even though its window association matches the title of the focused window. The \"search all entries\" dialog opens instead. It happens inconsistently, depending on the window order on screen.\n\n`AutoTypePlatformMac::activeWindowTitle()` returns the title of the **first titled layer-0 window in the global `CGWindowListCopyWindowInfo` list**, regardless of which application owns it. That list spans all applications and displays, so the first entry often belongs to an inactive app:\n\n1. **Window tiling (macOS 15+):** for two tiled windows, the macOS `WindowManager` process adds a small window (12×52 px) titled `Tiling Handle Window` at their shared edge. It often sits above the focused window in the list.\n2. **Multiple displays with \"Displays have separate Spaces\":** windows on another display never overlap the focused window, so they can stay above it in the list even though their app is inactive.\n\n`activeWindow()`, by contrast, correctly uses `NSWorkspace.frontmostApplication`. So KeePassXC types into the right application but matches against another application's title.\n\n### Steps to Reproduce\n\n**Variant A – window tiling**\n\n1. Open two applications, App 1 (window title \"Title 1\") and App 2 (window title \"Title 2\").\n2. Tile them side by side using macOS window tiling (Window menu → Move & Resize, or drag a window to the screen edge).\n3. In KeePassXC, create an entry with the window association `Title 2`.\n4. Click into App 2 and press the Global Auto-Type shortcut.\n5. → The \"search all entries\" dialog opens instead of performing Auto-Type.\n\n**Variant B – multiple displays**\n\n1. Use two displays with \"Displays have separate Spaces\" enabled. Put App 1 (\"Title 1\") on display 1 and App 2 (\"Title 2\") on display 2.\n2. Create an entry with the window association `Title 2`.\n3. Click into App 1, then click into App 2.\n4. Press the Global Auto-Type shortcut.\n5. → Depending on the window order, the \"search all entries\" dialog opens because the title of App 1 is used.\n\n**Diagnosis**\n\nThis script prints the window list in the order KeePassXC reads it; `*` marks the frontmost app. Titles need Screen Recording permission for the terminal, but the order is visible without it:\n\n```bash\nosascript -l JavaScript -e '\nObjC.import(\"CoreGraphics\"); ObjC.import(\"AppKit\");\nconst pid = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;\nconst l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, $.kCGNullWindowID)));\nl.filter(w => w.kCGWindowLayer === 0).slice(0, 8)\n .map(w => { const b = w.kCGWindowBounds; return (w.kCGWindowOwnerPID === pid ? \"* \" : \"  \") + w.kCGWindowOwnerName + \" | \" + (w.kCGWindowName || \"<no title>\") + \" | \" + b.Width + \"x\" + b.Height + \" @\" + b.X + \",\" + b.Y; }).join(\"\\n\")'\n```\n\nExample output, Variant A (app names anonymized):\n\n```\n  WindowManager | Tiling Handle Window | 12x52 @1274,680\n* App 2 | Title 2 | 1280x1353 @1280,30\n  App 1 | Title 1 | 1280x1353 @0,30\n```\n\nExample output, Variant B (app names anonymized):\n\n```\n  App 1 | Title 1 | 1280x1410 @3840,30\n  App 3 | Title 3 | 864x1083 @-864,33\n* App 2 | Title 2 | 1280x1353 @1280,30\n```\n\nIn both cases KeePassXC uses the title from the first line. Auto-Type works only when the focused window happens to be first in the list, which is why the bug looks random.\n\n### Expected Versus Actual Behavior\n\n- **Expected:** the title used for matching is the frontmost window **of the frontmost application**. That's the same application `activeWindow()` returns and Auto-Type types into.\n- **Actual:** the title of the topmost titled window of **any** application is used, e.g. `Tiling Handle Window` or a window on another display.\n\n**Proposed fix**\n\nIn `src/autotype/mac/AutoTypeMac.cpp`, `activeWindowTitle()`, skip windows whose `kCGWindowOwnerPID` doesn't match `macUtils()->activeProcessId()`:\n\n```cpp\nconst pid_t activePid = macUtils()->activeProcessId();\n...\nif (windowLayer(window) == 0 && windowOwnerPid(window) == activePid) {\n    title = windowStringProperty(window, kCGWindowName);\n    if (!title.isEmpty()) {\n        break;\n    }\n}\n```\n\n`kCGWindowOwnerPID` is already in the window dictionary, so only a small `windowOwnerPid()` helper is needed. This makes title lookup consistent with `activeWindow()`, and would make the `StatusIndicator` special case (#7418) unnecessary. Happy to open a PR.\n\n### KeePassXC Debug Information\n\n```Text\nKeePassXC - Version 2.8.0\nBuild-Typ: Release\nRevision: 82ab2fd\nDistribution: Native\n\nQt 6.11.2\nDiagnosemodus ist deaktiviert.\n\nBetriebssystem: macOS Golden Gate (27.2.1)\nCPU-Architektur: arm64\nKernel: darwin 27.2.0\n\nAktivierte Erweiterungen:\n- Auto-Type\n- KeeShare\n- Hardwareschlüssel\n- Schnelle Entsperrung\n- Browser-Integration\n- Passkeys\n- SSH-Agent\n\nKryptographische Bibliotheken:\n- Botan 3.13.0\n```\n\n### Operating System\n\nmacOS\n\n### Linux Desktop Environment\n\n_No response_\n\n### Linux Windowing System\n\n_No response_",
+ "comments": [
+  {
+   "author": "droidmonkey",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "@phoerious is auto-type on macos this fundamentally broken or is this perhaps a new issue?\n\n@normanre this may only be triggered because of special rules in place such as tiling windows and spaces. That may be why this hasn't manifested in the past."
+  },
+  {
+   "author": "phoerious",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "Never noticed anything to be broken. Will have to try to reproduce. But I also don't auto-type very much into random applications, and from Linux/Wayland I'm used to using the search field anyway."
+  },
+  {
+   "author": "normanre",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "@droidmonkey Thanks for looking into this! To confirm: yes, I have both \"Displays have separate Spaces\" and macOS window tiling enabled. I also use multiple Spaces (several desktops per display). I'm not sure whether that's what you meant by \"spaces\", so I wanted to mention both.\n\nHowever, turning the tiling options off in System Settings doesn't make the bug go away. As far as I can tell, those settings only affect creating new tiles, and windows that are already tiled keep their tiling handle. Apart from that, the multi-display case (Variant B) doesn't involve tiling at all. Windows on another display can simply stay above the focused window in the window list.\n\nI was on macOS 26 before, and I believe Auto-Type worked there. That said, I don't use Auto-Type very often, so it may simply have been luck that the focused window happened to be at the top of the list.\n\nSo you're probably right that specific setups trigger this more often. But the root cause seems to be the same in every case: `activeWindowTitle()` picks the topmost titled window of *any* application rather than the frontmost window of the *active* application. Filtering by the frontmost application's PID would make it independent of tiling, Spaces and display layout."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:33Z"
+}

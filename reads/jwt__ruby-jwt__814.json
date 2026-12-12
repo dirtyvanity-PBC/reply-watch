@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/jwt/ruby-jwt/issues/814",
+ "repo": "jwt/ruby-jwt",
+ "number": 814,
+ "title": "Remove custom kid generation and always use the RFC 7638 thumbprint",
+ "state": "open",
+ "author": "anakinj",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "anakinj"
+  },
+  {
+   "name": "breaking change",
+   "by": "anakinj"
+  }
+ ],
+ "assignees": [],
+ "body": "Every JWK gets a `kid` automatically when none is given. By default it is a SHA-256 digest that the gem computes its own way, not based on any standard. The standard way to derive a `kid` from a key, the RFC 7638 thumbprint, is only used if you opt in:\n\n```ruby\nJWT.configuration.jwk.kid_generator_type = :rfc7638_thumbprint\n# or\nJWT.configuration.jwk.kid_generator = JWT::JWK::Thumbprint\n# or\nJWT::JWK.new(key, nil, kid_generator: JWT::JWK::Thumbprint)\n```\n\nIn the next major release, a JWK without a `kid` should always get its RFC 7638 thumbprint, and the custom generation should go.\n\n**What to remove**\n\n- `JWT.configuration.jwk`, with `kid_generator` and `kid_generator_type`. Those are the only settings it has.\n- The `kid_generator:` option, and the third argument to `JWT::JWK.new`, which is only used for it. Also the older way of passing `kid_generator` together with the key parameters.\n- `JWT::JWK::KidAsKeyDigest`, and the `key_digest` methods on RSA, EC and HMAC keys.\n- The \"Key ID (kid) and JWKs\" section of the README.\n\n`JWT::JWK::Thumbprint` stays.\n\n**What changes for users**\n\n- If you use the default, the generated `kid` of every key changes. Tokens signed with the old `kid` won't find their key in a JWKS built after the upgrade. To keep the old values, save `jwk.kid` before upgrading and pass it in: `JWT::JWK.new(key, kid: saved_kid)`.\n- If you already use `:rfc7638_thumbprint`, your `kid`s stay the same. Just remove the setting.\n- If you use your own generator, compute the `kid` yourself and pass it in the same way.\n- A `kid` you pass in yourself is never changed.\n\nSee also #813, which changes the thumbprint of secp256k1 keys.\n\n_Posted by Claude on behalf of @anakinj._\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:32Z"
+}

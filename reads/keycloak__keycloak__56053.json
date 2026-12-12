@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/keycloak/keycloak/issues/56053",
+ "repo": "keycloak/keycloak",
+ "number": 56053,
+ "title": "Add loading markers and compare-and-set imports for DB-backed session reads",
+ "state": "open",
+ "author": "ahus1",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "ahus1"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nReplace the `get` followed by `putIfAbsent` pattern for loading DB-backed sessions into the cache with a loading marker that the reader places atomically and replaces with the loaded data using compare-and-set. This applies to the persistent user session path and to the offline session fallback of the volatile path.\n\n### Value Proposition\n\nA reader that loads from the database and then puts the result into the cache can resurrect a session that has been deleted in the meantime, or overwrite a concurrent update with a stale snapshot. The marker and the compare-and-set make both races fail safely: the data is used for the current request but not cached.\n\n### Goals\n\n- Place a marker with `putIfAbsent`, load from the database, and replace the marker by compare-and-set.\n- A reader that doesn't own a marker loads into the transaction without caching.\n- Markers expire automatically to cover crashed readers.\n- Document the pattern and add concurrency tests.\n- Replace the tombstone approach of keycloak/keycloak#51127.\n\n### Non-Goals\n\n- Change cache-only sessions.\n- Change the database isolation level, which is tracked separately.\n\n### Discussion\n\nSplit out of https://github.com/keycloak/keycloak/pull/53235 and the parent issue https://github.com/keycloak/keycloak/issues/53251.\n\n### Notes\n\nDesign and implementation are in keycloak/keycloak#53235. Depends on the shared marker bookkeeping, the shared offline component, the single writer for volatile offline sessions, and DB-first publication.\n\nDepends on keycloak/keycloak#56047, keycloak/keycloak#56048, keycloak/keycloak#56051, keycloak/keycloak#56045.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/keycloak/keycloak/pull/56132",
+   "title": "Publish DB-backed session cache changes after commit",
+   "state": "open",
+   "author": "ahus1",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/keycloak/keycloak/pull/56133",
+   "title": "Confirm refresh token use at the client-session store",
+   "state": "open",
+   "author": "ahus1",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:33Z"
+}

@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/jwt/ruby-jwt/issues/813",
+ "repo": "jwt/ruby-jwt",
+ "number": 813,
+ "title": "Export secp256k1 JWKs with the registered curve name",
+ "state": "open",
+ "author": "anakinj",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "anakinj"
+  },
+  {
+   "name": "breaking change",
+   "by": "anakinj"
+  }
+ ],
+ "assignees": [],
+ "body": "Split out from #786.\n\nruby-jwt exports secp256k1 keys with `crv: \"P-256K\"`, a name from early drafts. [RFC 8812](https://www.rfc-editor.org/rfc/rfc8812#section-3.1) registered `\"secp256k1\"` instead.\n\n```ruby\nkey = OpenSSL::PKey::EC.generate('secp256k1')\nJWT::JWK.new(key).export[:crv] # => \"P-256K\"\n```\n\nSince 3.3.1 (#787), ruby-jwt reads both names. In 4.0, it should also export `\"secp256k1\"`.\n\n**What changes for users**\n\n- Software that only understands `\"P-256K\"`, including ruby-jwt 3.3.0 and older, will no longer be able to use the exported keys.\n- If you use `kid_generator_type = :rfc7638_thumbprint`, existing secp256k1 keys get a new `kid`, so tokens signed with the old `kid` won't find their key. The default `kid` generator is not affected.\n\nUntil then, you can export the registered name yourself:\n\n```ruby\nJWT::JWK.new(key).export.merge(crv: 'secp256k1')\n```\n\n_Posted by Claude on behalf of @anakinj._\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:32Z"
+}

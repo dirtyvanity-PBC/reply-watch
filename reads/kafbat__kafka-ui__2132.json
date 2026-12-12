@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/kafbat/kafka-ui/issues/2132",
+ "repo": "kafbat/kafka-ui",
+ "number": 2132,
+ "title": "Add a rows-per-page selector to the UI",
+ "state": "open",
+ "author": "okleinschmidt",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "type/enhancement",
+   "by": "kapybro[bot]"
+  },
+  {
+   "name": "scope/frontend",
+   "by": "kapybro[bot]"
+  },
+  {
+   "name": "status/triage",
+   "by": "okleinschmidt"
+  },
+  {
+   "name": "type/feature",
+   "by": "okleinschmidt"
+  },
+  {
+   "name": "area/ux",
+   "by": "kapybro[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Issue submitter TODO list\n\n- [x] I've searched for an already existing issues [here](https://github.com/kafbat/kafka-ui/issues)\n- [x] I'm running a supported version of the application which is listed [here](https://github.com/kafbat/kafka-ui/blob/main/.github/SECURITY.md) and the feature is not present there\n\n### Is your proposal related to a problem?\n\nWith a few hundred topics, paging through them 25 at a time is tedious. There is no way to change the page size from the UI. It already works via the URL, `?perPage=100` is picked up correctly, but users have to know that and edit the address bar by hand.\n\n### Describe the feature you're interested in\n\nA page-size selector next to the pagination controls, with a few fixed options (25 / 50 / 100 / 250 / 500 / 1000).\nIt should write to the existing perPage query param so links keep working, and ideally remember the choice in localStorage.\n\n\n### Describe alternatives you've considered\n\nAppending ?perPage=100 manually. Works, but nobody finds it on their own.\n\n### Version you're running\n\nv1.5.1\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "kapybro[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "**AI Summary**\n\nUsers dealing with large numbers of topics find the fixed pagination limit of 25 tedious, as there is currently no UI control to change it despite the backend supporting a `perPage` query parameter. The proposed solution is to add a page-size selector next to the pagination controls offering options up to 1000. This selector will update the URL parameter and ideally persist the user's preference in localStorage.\n\n---\n<sub>powered by [Kapybro](https://kapybro.dev/?utm_source=github&utm_medium=bot_comment)</sub>"
+  },
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Hi okleinschmidt! 👋\n\nThanks for the report. A maintainer will triage it; until then there is nothing to do on your side.\n\nWant to fix it yourself? Ask to be assigned here first and read [Contributing](https://github.com/kafbat/kafka-ui/blob/main/.github/CONTRIBUTING.md). PRs for unassigned issues wait.\n\nWe work on this in our spare time. [Sponsoring](https://github.com/kafbat) helps."
+  },
+  {
+   "author": "Mittalnew",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "Hi! I'd like to pick this up once it's triaged. NewTable already reads `perPage` from the search params, so I'd add a small page-size select next to the pagination that updates it and remembers the choice in localStorage, plus a test. Could you assign it to me?"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "Mittalnew"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:33Z"
+}

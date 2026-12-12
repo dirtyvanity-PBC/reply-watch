@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/k2-fsa/sherpa-onnx/issues/4456",
+ "repo": "k2-fsa/sherpa-onnx",
+ "number": 4456,
+ "title": "[FEATURE] Support Kitten TTS 2 (KITTEN2_MINI) multilingual models",
+ "state": "open",
+ "author": "nedmah",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nedmah"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi!\n\nFirst of all, thank you for your work on sherpa-onnx.\n\n### Describe the feature\n\nI'd like to request support for the new Kitten TTS 2 https://huggingface.co/KittenML/kitten-tts-2-mini models in sherpa-onnx.\n\nThis is different from the currently supported Kitten TTS v0.8 models. Kitten TTS 2 introduces a new architecture and multilingual support.\n\n### Motivation / Use Case\n\nVery small model sizes (Pico is approximately 4 MB for INT4 weights per language).\n\nMultilingual support.\n\nDesigned for CPU inference and resource-constrained devices.\n\nPotentially a great fit for mobile and embedded offline TTS applications.\n\n### Additional context\n\nOfficial model repository: https://github.com/KittenML/KittenTTS\n\nWould it be possible to consider adding support for this architecture?\n\nThank you!\n",
+ "comments": [
+  {
+   "author": "csukuangfj",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-09",
+   "body": "Would you like to contribute?\n\nIf yes, please make the PR small, e.g.,\n- A PR to export the model to sherpa-onnx and add Python tests with the onnxruntime Python API. (Please follow the pattern in scripts/kitten)\n- A PR to add C++ runtime support\n- Then separate PRs to add bindings for different programming languages."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "graehl/sherpa-onnx-fusion",
+   "pushed": "2026-12-10",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:32Z"
+}
