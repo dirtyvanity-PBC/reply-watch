@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/morpheus65535/bazarr/issues/3792",
+ "repo": "morpheus65535/bazarr",
+ "number": 3792,
+ "title": "SubSource provider returns 0 results for titles that clearly have subtitles (e.g. Saw X 2023, Danish + English)",
+ "state": "open",
+ "author": "KimGadamGames",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "morpheus65535"
+  },
+  {
+   "name": "awaiting feedback",
+   "by": "morpheus65535"
+  },
+  {
+   "name": "fixed",
+   "by": "morpheus65535"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nWith a valid SubSource API key, the SubSource provider never returns any subtitles – not for movies and not for episodes – even for popular titles where subsource.net has many subtitles in the requested languages. No error is logged; the provider status stays \"Good\".\n\nThe API key itself works: the SubSource dashboard counts every request Bazarr makes (56 requests within ~15 minutes while testing, well below the free limits of 60/min, 1,800/h, 7,200/day).\n\n**To Reproduce**\n1. Create a free SubSource account and an API key, enter it under Settings → Providers → SubSource.\n2. Language profile: Danish + English (not forced, not HI).\n3. Do a manual search for *Saw X (2023)* (or any other movie/episode).\n4. OpenSubtitles.com returns Danish and English results (score 90); SubSource returns nothing.\n5. On subsource.net the same title has 10+ Danish subtitles (e.g. Saw.X.2023.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-FLUX, Saw.X.2023.1080p.BluRay.x264-ROEN), plus English ones.\n\nSame result for several other movies (The Adventures of Tintin 2011, 12 Strong, 22 Jump Street) and series episodes (Raising Hope, Inside No. 9, Kitchen Nightmares US).\n\n**Expected behavior**\nSubSource results should be listed next to the other providers and be downloadable.\n\n**Logs**\nWith debug logging enabled, the only SubSource lines during a manual search are:\n```\nINFO Listing subtitles with provider 'subsource' and languages {<Language: alpha3=dan>, <Language: alpha3=eng>}\n```\nNo \"Query returned N subtitles\", no exception, nothing else from the provider.\n\n**Possible causes (from reading custom_libs/subliminal_patch/providers/subsource.py)**\n- The API key is sent as a query parameter (`api_key=`), while the current SubSource API docs say to authenticate with the `X-API-Key` header. Requests are counted, so the key is accepted at some level, but maybe the search/subtitles endpoints then reject or filter the call.\n- `if 'success' in result and not result['success']: return []` silently swallows API errors, which would explain why nothing is logged. Logging the error message there would make this much easier to debug.\n- `query()` only searches the first language of the set (already reported in #3735 and marked fixed – maybe not in the 1.6.2 stable build yet). But even then at least one language should return results here.\n\nI can't call the SubSource API directly from my network to compare, but I'm happy to test a beta build or enable more logging if that helps.\n\n**Software (please complete the following information):**\n - Bazarr: v1.6.2 (TrueNAS SCALE app)\n - Radarr / Sonarr: current TrueNAS SCALE apps\n - OS: TrueNAS SCALE\n\n**Additional context**\nPossibly related closed SubSource issues: #3735, #3764, #3750, #3481.",
+ "comments": [
+  {
+   "author": "morpheus65535",
+   "assoc": "OWNER",
+   "date": "2026-12-07",
+   "body": "Thanks for the detailed report. We went through the SubSource provider and made several changes on `development`.\n\n**What we found**\n- Bazarr 1.6.2 searches only one language per request. It takes the first item of the requested language set, so with Danish and English only one of them is searched, depending on set ordering. Against the live API for Saw X, that returned the 4 Danish items and dropped the 21 English ones. The fix is commit `3c9ecae44` (#3735) on `development`, but it is not in 1.6.2.\n- Failed and empty answers were cached. Title lookups and subtitle queries were cached for 6 hours and 1 hour. An empty result or a missing title was stored like a valid one, so later searches returned nothing without logging anything.\n\n**What changed on `development`**\n- Answers with `success: false` are raised as errors instead of being cached. The API's message is logged at debug level.\n- A title that was not found is not cached, and neither is an empty subtitle list. A title or subtitle added later is found on the next search.\n- Empty results are logged at debug level with the title and languages searched.\n- The API key is sent in an `X-API-Key` header instead of a query parameter, as the SubSource API docs describe.\n- Requests are paced using the `X-RateLimit-*` headers the API returns. The pacing is shared across all searches, so parallel searches stay under the per-minute limit. A 429 now pauses every search, not only the one that received it.\n\n**Current status**\n- With the current `development` code, a Saw X search for Danish and English returns both languages. The Adventures of Tintin (2011), 12 Strong (2018) and 22 Jump Street (2014) also return Danish and English results.\n- We have not reproduced the complete absence of results from the report, so these changes may not fix it on your setup.\n\nCould you test a build from `development`, or wait for the next release? If you still get zero results, please send a debug log from a manual search. It would also help to know whether clearing the subliminal cache and restarting changes anything.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "35017a4f6ed27d37b9801ffe258831ad2840f63b",
+   "repo": "morpheus65535/bazarr",
+   "by": "morpheus65535",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "LavX/bazarr",
+   "pushed": "2026-12-11",
+   "commits": 59,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "finalpi/bazarr",
+   "pushed": "2026-12-09",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:31Z"
+}

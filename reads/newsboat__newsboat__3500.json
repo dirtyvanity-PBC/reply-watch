@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/newsboat/newsboat/issues/3500",
+ "repo": "newsboat/newsboat",
+ "number": 3500,
+ "title": "OcNewsApi (Nextcloud) adds asterisk to feedurl and feed title after editing urls file",
+ "state": "open",
+ "author": "dennisschagt",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Minoru"
+  }
+ ],
+ "assignees": [],
+ "body": "**Newsboat version**: Current master (86052051b837f404e2674ddeb2004168532d2a08)\n\nConfig file:\n```\nurls-source \"ocnews\"\nocnews-url \"http://localhost:8080\"\nocnews-login \"<username>\"\nocnews-password \"<password>\"\nocnews-flag-star \"s\"\n```\n\nSteps to reproduce the issue:\n1. Setup Nextcloud with some \"News\" subscriptions. Configure Newsboat to use Nextcloud as a remote.\n2. Start Newsboat\n3. Press shift+e to execute `edit-urls` operation. Exit editor\n4. Observe that the feed title has an asterisk appended to the end (`edit-urls` can be repeated. Every time you run it, an extra asterisk is added)\n\n**Other info you think is relevant**:\nI expect this part of the code is responsible for adding the extra asterisks:\nhttps://github.com/newsboat/newsboat/blob/86052051b837f404e2674ddeb2004168532d2a08/src/ocnewsapi.cpp#L108-L110\n\nFound while executing some manual testing for https://github.com/newsboat/newsboat/pull/3493\nReproduced on current master before merging that PR, so looks like this is an already existing issue.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/newsboat/newsboat/pull/3507",
+   "title": "Keep Nextcloud feed titles stable when refreshing subscriptions",
+   "state": "open",
+   "author": "fuadsn",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:33Z"
+}

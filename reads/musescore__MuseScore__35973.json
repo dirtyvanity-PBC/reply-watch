@@ -1,0 +1,90 @@
+{
+ "url": "https://github.com/musescore/MuseScore/issues/35973",
+ "repo": "musescore/MuseScore",
+ "number": 35973,
+ "title": "Korean IME (macOS): Right arrow while composing a lyric syllable nudges the lyric instead of just committing it",
+ "state": "open",
+ "author": "buhmhan",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "P3",
+   "by": "avvvvve"
+  },
+  {
+   "name": "community",
+   "by": "avvvvve"
+  },
+  {
+   "name": "regression MS4",
+   "by": "igorkorsukov"
+  },
+  {
+   "name": "UX/interaction",
+   "by": "igorkorsukov"
+  },
+  {
+   "name": "notation",
+   "by": "avvvvve"
+  }
+ ],
+ "assignees": [],
+ "body": "### Issue type\n\nUX/Interaction bug (incorrect behaviour)\n\n### Description with steps to reproduce\n\n1. On macOS, enable the built-in Korean input source (2-Set Korean).\n2. Select a note and press Cmd+L to enter lyrics.\n3. Switch to Korean input and type \"gks\" (composes 한; the syllable is still in IME composition).\n4. Press Right arrow once, then again.\n\n**Actual behaviour:**\nThe first Right arrow commits the syllable but also nudges the lyric to the right (its horizontal offset changes). The second Right arrow moves to the next note, leaving the previous lyric shifted off-center. Every Korean syllable entered this way ends up offset, so continuous typing is not possible; the workaround is Enter/Esc and then navigating manually.\n\n**Expected behaviour:**\nThe first Right arrow should only commit the IME composition (as in any macOS text field), and the second should move to the next note, with no offset change. This is how it worked in earlier 4.x versions.\n\nWith English input, a single Right arrow moves to the next note and the lyric stays centered, as expected.\n\n### Supporting files, videos and screenshots\n\nhttps://github.com/user-attachments/assets/99d99ad8-1226-4793-a46f-500ac9d56132\n\nRecording on 4.7.7: 한 and 글 typed with the Korean IME end up shifted right of their notes; ab and cd typed with US input stay centered.\n\n### In which versions of MuseScore Studio is this issue present?\n\n4.7.7\n\n### Regression\n\nYes, this used to work in a previous version of MuseScore 4.x\n\n### Operating system\n\nmacOS 26.3.1 (Apple Silicon)\n\n### Additional context\n\n_No response_\n\n### Checklist\n\n- [x] This report follows the [guidelines](https://github.com/musescore/MuseScore/wiki/Reporting-bugs-and-issues) for reporting bugs and issues\n- [x] I have verified that this issue has not been logged before, by searching the [issue tracker](https://github.com/musescore/MuseScore/issues) for similar issues\n- [x] I have attached all requested files and information to this report\n- [x] I have attempted to identify the root problem as concisely as possible, and have used minimal reproducible examples where possible",
+ "comments": [
+  {
+   "author": "avvvvve",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "@buhmhan In the meantime, pressing space should advance the cursor without nudging the syllable (we haven't tested this with IME input so let us know if that works)"
+  },
+  {
+   "author": "buhmhan",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "Thanks, I tested this on 4.7.8 with the macOS Korean IME (2-Set Korean).\n\nSpace does advance, but not cleanly: the first Space is taken by the IME, which commits the syllable and inserts a literal space into the lyric. Only the second Space advances to the next note. Every syllable then ends with a trailing space in the file (e.g. `<text>한 </text>`), which is why I've been using Right arrow instead.\n\nRight arrow still nudges the lyric in 4.7.8. One more detail: the nudge is not written to the file. After saving and reopening the score, the lyric is centered again, so it may only be a stale layout state after the IME commit.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "bariskaraelma/TurkScore",
+   "pushed": "2026-12-11",
+   "commits": 30,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "engrave-music/engrave",
+   "pushed": "2026-12-11",
+   "commits": 53,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Amadeus-/Reprise",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "PedrixzZDev/MuseScore",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "src/engraving/dom/repeatlist.cpp",
+    "src/engraving/playback/filters/chordfilter.cpp"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:33Z"
+}

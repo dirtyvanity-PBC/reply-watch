@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/nexu-io/openmotion/issues/1199",
+ "repo": "nexu-io/openmotion",
+ "number": 1199,
+ "title": "Windows WorkBuddy 使用个人访问令牌连接 OpenMotion Cloud，POST /mcp 初始化返回 404",
+ "state": "open",
+ "author": "xzhongy14",
+ "assoc": "NONE",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "lefarcen"
+  }
+ ],
+ "assignees": [],
+ "body": "你好，我在 Windows 版 WorkBuddy 中配置 OpenMotion Cloud 自定义连接器，使用官方地址 https://motion.open-design.ai/mcp，传输类型为 Streamable HTTP，并通过 Authorization: Bearer <已隐藏> 传入个人访问令牌（PAT）。配置可以保存，连接器也能在列表中显示，但无法连接工作区。\n\n2026 年 12 月 1 日 14:45（北京时间），WorkBuddy 日志显示 SSE error: Non-200 status code (404)。为排除客户端影响，我在同一台电脑上使用相同地址和令牌，独立发送了 MCP initialize 请求（POST /mcp），同样收到 HTTP 404。\n\n请问 https://motion.open-design.ai/mcp 是否支持使用 PAT 初始化连接？如果还需要特定请求头、协议版本或工作区设置，烦请提供一份隐藏令牌的最小可用请求示例，方便对照排查。谢谢！",
+ "comments": [
+  {
+   "author": "lefarcen",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-01",
+   "body": "你好 @xzhongy14，谢谢你把 WorkBuddy 日志和独立 `POST /mcp` 的结果都补充得这么清楚；这也说明问题不只是客户端界面里的连接状态。\n\n目前还有一个未关闭的 issue #1162，报告同一 `motion.open-design.ai/mcp` 主机上的 MCP 路由返回 404；它也记录了 POST 初始化请求返回 404。你提供的 PAT 场景是很有价值的补充，但两条报告看起来首先都指向服务端点当前不可达，而不是令牌校验失败（404 本身还不能判断 PAT 是否受支持）。#1162 关联的文档修复 PR #1180 已关闭，我会把这条复现也挂到现有排查上，避免重复追踪同一个端点问题。\n\n目前仍待确认：服务是否已经恢复，以及恢复后 PAT 是否是该端点支持的认证方式。等维护者确认端点状态后，再给你一份隐藏令牌的最小请求示例会更可靠；请继续不要贴出真实令牌。\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:34Z"
+}

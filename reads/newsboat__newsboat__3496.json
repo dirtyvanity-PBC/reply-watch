@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/newsboat/newsboat/issues/3496",
+ "repo": "newsboat/newsboat",
+ "number": 3496,
+ "title": "Replace our usage of stfl's ipool with `utils::convert_text()`",
+ "state": "open",
+ "author": "dennisschagt",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Minoru"
+  }
+ ],
+ "assignees": [],
+ "body": "**Newsboat version**: Current master (0d42a0975010438dfcfed8a692a2a1d6633888fd)\n\nTaken from https://github.com/newsboat/newsboat/issues/3489 so we don't forget these opportunities/concerns.\n\nIt might be possible to replace our stfl_ipool usage with `utils::convert_text()` (both use iconv for the actual conversions)\nHowever, I see a few potential issues which we might need to fix first:\n- `utils::convert_text()` calls `iconv_open()` for every individual string. This might be expensive. stfl_ipool caches the iconv handle between calls.\n- I have my doubts about the correctness of the `static mut STATE: TranslitState` in `utils::translit()`. It looks like the state is set once with the first tocode/fromcode inputs given to the function and then reused without checking if the tocode/fromcode values are always the same.\n  https://github.com/newsboat/newsboat/blob/e234ad07f91c773acf6e0b41336e3bffc86ee927/rust/libnewsboat/src/utils.rs#L844-L848\n- Maybe another small issue: the `tocode == \"utf-8\"` check doesn't handle the common case where \"UTF-8\" is capitalized)\n  https://github.com/newsboat/newsboat/blob/e234ad07f91c773acf6e0b41336e3bffc86ee927/rust/libnewsboat/src/utils.rs#L850-L853",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:33Z"
+}
