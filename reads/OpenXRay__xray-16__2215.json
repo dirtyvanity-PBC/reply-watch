@@ -1,0 +1,190 @@
+{
+ "url": "https://github.com/OpenXRay/xray-16/issues/2215",
+ "repo": "OpenXRay/xray-16",
+ "number": 2215,
+ "title": "Misery 2.2.1 mod on Linux",
+ "state": "open",
+ "author": "illiliti",
+ "assoc": "NONE",
+ "created": "2026-11-22",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "Xottab-DUTY"
+  },
+  {
+   "name": "Portability",
+   "by": "Xottab-DUTY"
+  },
+  {
+   "name": "Call of Pripyat",
+   "by": "Xottab-DUTY"
+  },
+  {
+   "name": "Mods",
+   "by": "Xottab-DUTY"
+  }
+ ],
+ "assignees": [],
+ "body": "Got the misery mod running natively on Linux Wayland(no X11) and thought it might be useful to share how to run it.\n\nHere's an exact installation order:\n\n1. Extract vanilla COP 1.6.02 into the game directory\n2. Download and apply this fix to the engine:\n```diff\ndiff --git a/src/xrCore/net_utils.h b/src/xrCore/net_utils.h\nindex 9aa23ac7b..3a20b1098 100644\n--- a/src/xrCore/net_utils.h\n+++ b/src/xrCore/net_utils.h\n@@ -16,7 +16,7 @@ class shared_str;\n \n #pragma pack(push, 1)\n \n-const u32 NET_PacketSizeLimit = 16 * 1024;\n+const u32 NET_PacketSizeLimit = 128 * 1024;\n \n struct XRCORE_API IIniFileStream\n {\n```\n3. Compile xr_3da with above fix and put it into bin/ directory of the game\n4. Extract misery's gamedata into the game directory\n5. Copy res/fsgame.ltx and res/gamedata/shaders from openxray into the game directory\n6. Run this script that renames all files to lowercase: `python3 -c 'import os, sys; [print(f, \"->\", f.lower()) or os.rename(os.path.join(r, f), os.path.join(r, f.lower())) for r, d, fs in os.walk(sys.argv[1], topdown=False) for f in fs + d if f != f.lower()]' path/to/game`\n7. Run this script that fixes freezing during the texture load(maybe it's just an intel arc quirk, dunno):\n```python\npython3 -c '\nimport os, shutil, struct\n\nos.makedirs(\"_dds_bak\", exist_ok=True)\nfor r, _, fs in os.walk(\"gamedata/textures\"):\n    for f in fs:\n        if not f.endswith(\".dds\"): \n            continue\n        p = os.path.join(r, f)\n        with open(p, \"r+b\") as fp:\n            hdr = bytearray(fp.read(128))\n            if len(hdr) >= 128 and hdr[:4] == b\"DDS \":\n                flags, h, w, pitch, depth, mips = struct.unpack(\"<IIIIII\", hdr[8:32])\n                if (flags & 0x20000) and mips == 0:\n                    shutil.copy2(p, os.path.join(\"_dds_bak\", f))\n                    caps = struct.unpack(\"<I\", hdr[108:112])[0]\n                    flags &= ~0x20000\n                    caps &= ~(0x400000 | 0x8)\n                    struct.pack_into(\"<I\", hdr, 8, flags)\n                    struct.pack_into(\"<I\", hdr, 108, caps)\n                    fp.seek(0)\n                    fp.write(hdr)\n                    print(\"Repaired:\", p)\n'\n```\n8. Run the game: `./bin/xr_3da -fsltx ./fsgame.ltx`\n\nNote: an engine and texture fixes are developed by llm. I have not really investigated whether they are correct, but at least I got the game working\n\nSome bugs I noticed almost immediately:\n\n1. When you start playing as assaulter, a script that triggers animation that should get you over the fence does not work at all, so you have to go around of the building and find exit somewhere else.\n2. Fonts are blurry on HiDPI monitor(with scaling of 2). I guess that's a more general bug, not really related to the mod\n3. In-game class switching does not work at all. You can change class only by manually swapping gamedata files\n\nI'll keep playing for now and check if there are more bugs\n",
+ "comments": [
+  {
+   "author": "illiliti",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "More bugs to come:\n\n1. Handheld flashlight(the one you start the game with) is completely unusable. The light is messed up badly.\n2. Cutscenes don't work. I noticed that when I tried to complete quest where you need to help stalkers kill morgan at the ranger station. Cutscene don't start when you approach a building\n3. There's noticeable memory leak somewhere that eventually triggers OOM killer to kill the game. This bug makes the game almost unplayable\n4. Misery's stashes don't spawn. I checked common locations and found no stash where it should be, so I assume they simply didn't spawn\n5. UI is messed up in some places, not critical. Some actions don't have translations also.\n6. Overall the game feels sluggish and laggy, sometimes it freezes for 3-5 seconds to load something"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "r0shn1ch/xray-16",
+   "pushed": "2026-12-11",
+   "commits": 250,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "adajifn5-max/open_xray-16_multy_thread_sRGB",
+   "pushed": "2026-12-10",
+   "commits": 25,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "SavantEnvs/xray-16",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".dockerignore",
+    ".github/workflows/mayhem.yml",
+    ".github/workflows/sync.yml",
+    "mayhem/Dockerfile",
+    "mayhem/Mayhemfile_archive",
+    "mayhem/Mayhemfile_cdb",
+    "mayhem/Mayhemfile_chunks",
+    "mayhem/Mayhemfile_gamemtl",
+    "mayhem/Mayhemfile_ini",
+    "mayhem/Mayhemfile_lzhuf",
+    "mayhem/Mayhemfile_motion",
+    "mayhem/Mayhemfile_net-compressor",
+    "mayhem/Mayhemfile_postprocess",
+    "mayhem/Mayhemfile_ppmd",
+    "mayhem/Mayhemfile_soundenv",
+    "mayhem/Mayhemfile_xml",
+    "mayhem/archive/testsuite/seed0.bin",
+    "mayhem/archive/testsuite/seed1.bin",
+    "mayhem/build.sh",
+    "mayhem/cdb/testsuite/tree.bin",
+    "mayhem/chunks/testsuite/a.bin",
+    "mayhem/config.json",
+    "mayhem/gamemtl/testsuite/gamemtl0.xr",
+    "mayhem/gamemtl/testsuite/gamemtl1.xr",
+    "mayhem/harnesses/fuzz_archive.cpp",
+    "mayhem/harnesses/fuzz_cdb.cpp",
+    "mayhem/harnesses/fuzz_chunks.cpp",
+    "mayhem/harnesses/fuzz_common.h",
+    "mayhem/harnesses/fuzz_gamemtl.cpp",
+    "mayhem/harnesses/fuzz_ini.cpp",
+    "mayhem/harnesses/fuzz_lzhuf.cpp",
+    "mayhem/harnesses/fuzz_motion.cpp",
+    "mayhem/harnesses/fuzz_net_compressor.cpp",
+    "mayhem/harnesses/fuzz_postprocess.cpp",
+    "mayhem/harnesses/fuzz_ppmd.cpp",
+    "mayhem/harnesses/fuzz_soundenv.cpp",
+    "mayhem/harnesses/fuzz_xml.cpp",
+    "mayhem/ini/testsuite/a.ini",
+    "mayhem/ini/testsuite/b.ltx",
+    "mayhem/lsan_off.cc",
+    "mayhem/lzhuf/testsuite/a.bin",
+    "mayhem/motion/testsuite/a.bin",
+    "mayhem/net-compressor/testsuite/a.bin",
+    "mayhem/no-lto-launcher.sh",
+    "mayhem/postprocess/testsuite/v1.ppe",
+    "mayhem/postprocess/testsuite/v2.ppe",
+    "mayhem/ppmd/testsuite/mt1.bin",
+    "mayhem/ppmd/testsuite/raw0.bin",
+    "mayhem/selftest/expected.txt",
+    "mayhem/selftest/selftest.cpp",
+    "mayhem/soundenv/testsuite/senvironment.xr",
+    "mayhem/test.sh",
+    "mayhem/xml/testsuite/a.xml"
+   ]
+  },
+  {
+   "fork": "GerKaYZeR/xray-16_xrRender_VK",
+   "pushed": "2026-12-02",
+   "commits": 10,
+   "mentions": [],
+   "files": [
+    "README.md",
+    "src/Include/xrRender/xrRender.h",
+    "src/Layers/CMakeLists.txt",
+    "src/Layers/xrRender_VK/CMakeLists.txt",
+    "src/Layers/xrRender_VK/error.log",
+    "src/Layers/xrRender_VK/shaders/triangle.frag",
+    "src/Layers/xrRender_VK/shaders/triangle.vert",
+    "src/Layers/xrRender_VK/shaders/triangle_frag.h",
+    "src/Layers/xrRender_VK/shaders/triangle_vert.h",
+    "src/Layers/xrRender_VK/shaders/ui.frag",
+    "src/Layers/xrRender_VK/shaders/ui.vert",
+    "src/Layers/xrRender_VK/shaders/ui_frag.h",
+    "src/Layers/xrRender_VK/shaders/ui_vert.h",
+    "src/Layers/xrRender_VK/stdafx.h",
+    "src/Layers/xrRender_VK/vk_compat.cpp",
+    "src/Layers/xrRender_VK/vk_compat.hpp",
+    "src/Layers/xrRender_VK/vk_core.cpp",
+    "src/Layers/xrRender_VK/vk_core.hpp",
+    "src/Layers/xrRender_VK/vk_font.cpp",
+    "src/Layers/xrRender_VK/vk_objects.cpp",
+    "src/Layers/xrRender_VK/vk_render.cpp",
+    "src/Layers/xrRender_VK/vk_render.hpp",
+    "src/Layers/xrRender_VK/vk_stubs.hpp",
+    "src/Layers/xrRender_VK/vk_texture.cpp",
+    "src/Layers/xrRender_VK/vk_texture.hpp",
+    "src/Layers/xrRender_VK/vk_ui.cpp",
+    "src/Layers/xrRender_VK/xrRender_VK.cpp",
+    "src/Layers/xrRender_VK/xrRender_VK.h",
+    "src/xrAim_Assist/xrAim_Assist .cpp",
+    "src/xrAim_Assist/xrAim_Assist.h",
+    "src/xrEngine/GameFont.h",
+    "src/xrGame/CMakeLists.txt",
+    "src/xrGame/console_commands.cpp",
+    "src/xr_3da/CMakeLists.txt",
+    "src/xr_3da/entry_point.cpp"
+   ]
+  },
+  {
+   "fork": "blackboxprogramming/xray-16",
+   "pushed": "2026-11-27",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "AHMUNDSUN.md"
+   ]
+  },
+  {
+   "fork": "xxcactussell/unxray",
+   "pushed": "2026-11-24",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "roman01la/xray-16",
+   "pushed": "2026-11-22",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:22Z"
+}

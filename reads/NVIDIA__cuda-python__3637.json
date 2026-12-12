@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/NVIDIA/cuda-python/issues/3637",
+ "repo": "NVIDIA/cuda-python",
+ "number": 3637,
+ "title": "[BUG]: One `CUDA_ERROR_LAUNCH_FAILED` in `test_launcher.py` cascades to ~350 failures and a segfault on Linux, free-threaded Python 3.14",
+ "state": "open",
+ "author": "rparolin",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rparolin"
+  },
+  {
+   "name": "triage",
+   "by": "rparolin"
+  },
+  {
+   "name": "test",
+   "by": "rparolin"
+  },
+  {
+   "name": "cuda.core",
+   "by": "rparolin"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is this a duplicate?\n\n- [x] I confirmed there appear to be no [duplicate issues](https://github.com/NVIDIA/cuda-python/issues) for this bug and that I agree to the [Code of Conduct](CODE_OF_CONDUCT.md)\n\n### Type of Bug\n\nRuntime Error\n\n### Component\n\ncuda.core\n\n### Describe the bug\n\nOn Linux with free-threaded Python 3.14, one kernel launch failed with `CUDA_ERROR_LAUNCH_FAILED`. After that about 350 later tests failed with the same error, and the run ended in a segmentation fault.\n\nJob: [140106126239](https://github.com/NVIDIA/cuda-python/actions/runs/45872614316/job/140106126239) (#3613, `619b4d50e06a`)\n\n- `Test linux-64 / pathfinder+bindings12+core12+meta12 / py3.14t, CTK12.9.1 (local CTK; bindings PR), GPU t4`\n- Python 3.14.10 free-threaded, CUDA Toolkit 12.9.1, Tesla T4, driver 595.99.02\n- `pytest-run-parallel` 0.10.0\n\nFirst failure, at 42% of the `cuda_core` tests. Everything before it passed:\n\n```text\ntests/test_launcher.py::test_cooperative_launch PARALLEL PASSED          [ 42%]\ncupy_backends.cuda.api.driver.CUDADriverError: CUDA_ERROR_LAUNCH_FAILED: unspecified launch failure\ntests/test_launcher.py::test_launch_with_buffers_allocated_by_memory_resource[device_memory_resource] PARALLEL FAILED [ 42%]\ntests/test_launcher.py::test_launch_with_buffers_allocated_by_memory_resource[device_memory_resource] ERROR [ 42%]\n```\n\nThen the cascade: 349 tests report `FAILED`, and `CUDA_ERROR_LAUNCH_FAILED` appears 389 times in the log.\n\nThe end, at 92%:\n\n```text\ntests/test_texture_surface.py::test_texture_border_color_is_sampled_on_device PARALLEL FAILED [ 92%]\nFatal Python error: Segmentation fault\n\nStack (most recent call first):\n  File \".../cuda_core/tests/test_texture_surface.py\", line 1395 in test_surface_creation_rejects_foreign_context_resource\n  File \".../cuda_core/tests/conftest.py\", line 125 in wrapper\n  File \".../site-packages/pytest_run_parallel/plugin.py\", line 83 in closure\n```\n\nLine 1395 is `init_cuda.create_context(ContextOptions(resources=[groups[0]]))`. The step ended with exit code 139.\n\nThere are two things here:\n\n1. Why the first launch failed. I do not know. The test is `test_launch_with_buffers_allocated_by_memory_resource[device_memory_resource]`, and the error is reported through CuPy.\n2. One failed launch takes down the rest of the run. The log gives no sign that the test session notices the context is unusable, so the real failure is buried under 350 others and a crash.\n\nSeen while watching CI on the pathfinder cleanup stack (#3616). Those PRs change only `cuda_pathfinder/`, and the pathfinder tests passed in the same job each time, so this looks unrelated to them.\n\n### How to Reproduce\n\nCI only so far. Not reproduced locally. Seen once so far.\n\n### Expected behavior\n\nThe launch succeeds. If a launch does fail, the run should stop or recover instead of failing every later test and crashing.\n\n### Operating System\n\nLinux x86_64 (GitHub Actions self-hosted runner)\n\n### nvidia-smi output\n\nTesla T4, driver 595.99.02, CUDA 13.2 (from the job log).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hacksider/cuda-python",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "cuda_core/cuda/core/_stream.pyx"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:21Z"
+}

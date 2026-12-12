@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/MaaXYZ/MaaFramework/issues/1634",
+ "repo": "MaaXYZ/MaaFramework",
+ "number": 1634,
+ "title": "[功能建议] ProjectInterface V2：支持同一任务按控制器切换设置和执行阶段",
+ "state": "open",
+ "author": "XingHaiHuShen",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "XingHaiHuShen"
+  }
+ ],
+ "assignees": [],
+ "body": "### 功能描述 / Feature Description\n\n希望 ProjectInterface V2 支持把同一个操作作为一个任务提供给用户和预设，并根据当前选择的控制器，自动使用对应的设置、执行方式和执行阶段。\n\n以 MaaEnd 的「打开游戏」为例：\n\n- 使用 Win32 或 PlayCover 时，目前通过预任务（pretask）在连接控制器前启动游戏。\n- 使用 ADB 时，目前通过普通任务（task）在连接设备后启动游戏。\n\n对用户来说，这两种情况都是「打开游戏」。目前，项目需要把它们分别声明为预任务和普通任务，预设也要分别引用。现有的控制器过滤可以决定各条目在哪些控制器下可用，但它们仍是两个独立的任务。\n\n希望用户只需选择一次「打开游戏」，预设也只需引用一次。切换控制器后，仍保留这项选择，设置菜单自动切换为当前平台适用的内容。实际运行时，只执行当前平台对应的启动操作一次：需要在连接前启动的仍在连接前执行，需要在连接后启动的仍在连接后执行。\n\n### MaaFramework 版本 / Version\n\n_No response_\n\n### 其他信息 / Additional Information\n\nMaaEnd 现有配置：[Win32 启动游戏（pretask）](https://github.com/MaaEnd/MaaEnd/blob/v2/assets/tasks/pretasks/LaunchGamePC.json)、[ADB 启动游戏（task）](https://github.com/MaaEnd/MaaEnd/blob/v2/assets/tasks/AndroidOpenGame.json)。\n相关客户端需求：MaaXYZ/MXU#456，讨论切换控制器后，任务列表和设置菜单应如何呈现。",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "zoisythe/MaaFramework",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "DanielZhangyc/MaaFramework",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    ".github/workflows/deploy-manual.yml",
+    ".github/workflows/deploy-website.yml",
+    ".github/workflows/finewine-release.yml",
+    ".github/workflows/finewine-sync-upstream.yml",
+    ".github/workflows/format.yml",
+    ".github/workflows/meta.yml",
+    ".github/workflows/mirrorchyan.yml",
+    ".github/workflows/mirrorchyan_release_note.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/schema.yml",
+    ".github/workflows/test.yml",
+    "source/MaaMacOSControlUnit/Base/UnitBase.h",
+    "source/MaaMacOSControlUnit/CMakeLists.txt",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.cpp",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.h",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.cpp",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.h"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:21Z"
+}

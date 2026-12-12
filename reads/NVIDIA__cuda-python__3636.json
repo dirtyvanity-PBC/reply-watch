@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/NVIDIA/cuda-python/issues/3636",
+ "repo": "NVIDIA/cuda-python",
+ "number": 3636,
+ "title": "[BUG]: Segfault inside libNVVM in `test_compile_program_with_minimal_nvvm_ir` on linux-aarch64, free-threaded Python 3.14",
+ "state": "open",
+ "author": "rparolin",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-26",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rparolin"
+  },
+  {
+   "name": "P2",
+   "by": "Andy-Jost"
+  },
+  {
+   "name": "test",
+   "by": "rparolin"
+  },
+  {
+   "name": "cuda.bindings",
+   "by": "rparolin"
+  }
+ ],
+ "assignees": [
+  "mdboom"
+ ],
+ "body": "### Is this a duplicate?\n\n- [x] I confirmed there appear to be no [duplicate issues](https://github.com/NVIDIA/cuda-python/issues) for this bug and that I agree to the [Code of Conduct](CODE_OF_CONDUCT.md)\n\n### Type of Bug\n\nRuntime Error\n\n### Component\n\ncuda.bindings\n\n### Describe the bug\n\nOn Linux aarch64 with free-threaded Python 3.14, the `cuda_bindings_13` test `tests/test_nvvm.py::test_compile_program_with_minimal_nvvm_ir` crashed with a segmentation fault inside `libnvvm.so.4`. It was the first failure in the job.\n\nJob: [140095670292](https://github.com/NVIDIA/cuda-python/actions/runs/45869644518/job/140095670292) (#3606, `0b7c8c3fa17f`)\n\n- `Test linux-aarch64 / pathfinder+bindings13+core13+meta13 / py3.14t, CTK13.5.0 (local CTK; bindings PR), GPU l4`\n- Python 3.14.10 free-threaded, CUDA Toolkit 13.5.0, NVIDIA L4, driver 595.99.02\n- `pytest-run-parallel` 0.10.0; the test ran under it\n\nThe Python frame is the `nvvm.compile_program(...)` call at line 134. The C stack is inside libNVVM, reached through the bindings:\n\n```text\ntests/test_nvvm.py::test_compile_program_with_minimal_nvvm_ir[txt-options1] PARALLEL PASSED [ 92%]\nFatal Python error: Segmentation fault\n\nStack (most recent call first):\n  File \".../cuda_bindings_13/tests/test_nvvm.py\", line 134 in test_compile_program_with_minimal_nvvm_ir\n  File \".../cuda_bindings_13/tests/conftest.py\", line 180 in wrapper\n  File \".../site-packages/pytest_run_parallel/plugin.py\", line 83 in closure\n\nCurrent thread's C stack trace (most recent call first):\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x9d2b08\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x377804\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x37af9c\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x380994\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x382490\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x36a410\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x36abbc\n  Binary file \".../cuda_toolkit/nvvm/lib64/libnvvm.so.4\", at +0x34cd14\n  Binary file \".../cuda/bindings/cynvvm.cpython-314t-aarch64-linux-gnu.so\", at +0x11d88\n  Binary file \".../cuda/bindings/nvvm.cpython-314t-aarch64-linux-gnu.so\", at +0x1d91c\n```\n\nThe step ended with exit code 139. The job passed when re-run.\n\nMy reading, not verified: several threads were inside `nvvm.compile_program` at once, each on its own program. If libNVVM is not safe for that, the test needs a lock or a `thread_unsafe` marker.\n\nSeen while watching CI on the pathfinder cleanup stack (#3616). Those PRs change only `cuda_pathfinder/`, and the pathfinder tests passed in the same job each time, so this looks unrelated to them.\n\n### How to Reproduce\n\nCI only so far. Not reproduced locally. Intermittent: the job passed on re-run with the same commit.\n\n### Expected behavior\n\nThe test passes, or is marked so it does not run in parallel if libNVVM does not support that.\n\n### Operating System\n\nLinux aarch64 (GitHub Actions self-hosted runner)\n\n### nvidia-smi output\n\nNVIDIA L4, driver 595.99.02, CUDA 13.2 (from the job log).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hacksider/cuda-python",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "cuda_core/cuda/core/_stream.pyx"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:22Z"
+}

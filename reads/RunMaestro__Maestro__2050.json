@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/RunMaestro/Maestro/issues/2050",
+ "repo": "RunMaestro/Maestro",
+ "number": 2050,
+ "title": "Feature: one app-level Primary Agent setting (unify voice default agent and Quick Chat home agent)",
+ "state": "open",
+ "author": "pedramamini",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pedramamini"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nMaestro now has more than one idea of a \"default\" agent, and the settings are separate:\n\n- Acappella voice: `controls.defaultAgentSessionId` (`src/shared/acappella/voice-settings-schema.ts`). The Conductor router uses it as the fallback when an utterance names no agent (`src/main/acappella/router/conductor-router.ts`).\n- Quick Chat: `homeAgentSessionId` (`src/shared/quickChat.ts`), the agent every new Quick Chat talks to.\n\nUsers who run a large fleet usually have one agent they treat as their right hand. Today they must set it again in each feature, and each new feature (Cue schedule defaults, fleet notices, the Delegation Graph) will add another setting.\n\n## Proposal\n\nAdd one app-level **Primary Agent** setting.\n\n- Voice routing and Quick Chat use it as their default. Each feature can still override it.\n- Other places can use it as the default too: `cue schedule` and `cue trigger` source agent, where fleet escalations go, and the centre node of the Delegation Graph.\n- Show it in the Left Bar (for example a crown or pin), and expose it in the CLI: `maestro-cli settings get/set primaryAgent`, plus `primary: true` in `list agents --json` / `show agent --json`.\n- Migration: seed it from the existing voice default, or the Quick Chat home agent when the voice default is unset.\n\n## What Primary Agent must not do\n\nPrimary means **the default receiver of the user's input**. It does not mean **every agent may reach it**. The primary agent usually holds the most context (several projects or clients), so giving every agent an implicit peer grant to it would open a path between compartments. Grants to the primary agent stay explicit, the same as for any other agent. An optional \"primary may consult every agent\" grant, from the primary outward, is reasonable. The reverse direction is not.\n",
+ "comments": [
+  {
+   "author": "pedramamini",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-16",
+   "body": "Thanks for the detailed write-up. We think we have a fix in #2051.\n\nIt adds a `primaryAgentId` setting (Settings > General > Primary Agent), a crown in the Left Bar, a Quick Chat fallback (Quick Chat's own agent, then the Primary Agent, then the active agent), a one-time seed from the Quick Chat agent, and CLI parity (`settings set primaryAgentId <name|id>`, plus `primary` in `list agents --json` / `show agent --json`). It grants nothing: no agent gets implicit access to the Primary Agent.\n\nThe PR targets `rc`, because Quick Chat exists only there. Acappella voice routing is not wired yet, because that code is on the `acappella` branch and not on `rc` or `main`. Cue defaults, fleet escalations, and the Delegation Graph centre node are listed as follow-ups in the PR.\n\nWhat do you think? Does the scope and the fallback order match what you had in mind?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/RunMaestro/Maestro/pull/2051",
+   "title": "feat(settings): app-level Primary Agent setting (#2050)",
+   "state": "closed",
+   "author": "pedramamini",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "a43db9f2daae27540fecf5c58f6d29824ebee103",
+   "repo": "DRAZY/Maestro",
+   "by": "DRAZY",
+   "date": "2026-11-25"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "tunganh036/Maestro",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-personal.yml"
+   ]
+  },
+  {
+   "fork": "CHANxuanyu/maestro-harness-bridge",
+   "pushed": "2026-11-21",
+   "commits": 104,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:24Z"
+}

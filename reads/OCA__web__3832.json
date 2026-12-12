@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/OCA/web/issues/3832",
+ "repo": "OCA/web",
+ "number": 3832,
+ "title": "Dark Mode Setting",
+ "state": "open",
+ "author": "much-nikoklaiber",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "much-nikoklaiber"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem?**\nYes, currently when the module is installed and dark mode is selected, most menus are not usable, as the text color is dark and the menu background is also dark.\n\n**Describe the solution you'd like**\nEither leave the menu text color as standard, so in light mode it is a dark text color and in dark mode it is a light text color.\nOr an adaptable text color, so if the \"difference\" between the menu background and the text color is too small, it switches to the other \"spectrum\" -> E.g. a bright yellow background needs a black text, even in dark mode. And a dark blue needs white text, even in light mode.",
+ "comments": [
+  {
+   "author": "ljmnoonan",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "Hello, thanks for the bug report.\nWhat version is this affecting?\nDo you have any other coler modifying modules installed, like web_company_color?"
+  },
+  {
+   "author": "much-nikoklaiber",
+   "assoc": "NONE",
+   "date": "2026-11-27",
+   "body": "Hi, I am experiencing this in Odoo 18. And yes, I have web_company_color installed. \n\nThese are the colors for the 2 companies we have set up:\nNavbar Bottom Border Color,\tNavbar Hintergrundfarbe Hover, Navbar-Hintergrundfarbe, #5112c4, #8b5cff, #b9a4ff, #007c8a, #3ac0cd, #8ad2d9"
+  },
+  {
+   "author": "ljmnoonan",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "Ah, yes, that's the issue then. web_company_color injects css directly, bypassing odoo's themeing mechanism and so does not respect theme variables at all. This is a known problem.\n\nUnfortunately, although I have some ideas on how to make web_comany_color play nicely with dark mode, I do not use this module, and so have a hard time justifying the time to implement it.\n\nBasically, I would like to create a separate repo for themes with a base module that introduces some more asset bundling bundling logic on top of odoo web.assets_web_dark, etc. we could then separate the concept of a mode (light/dark) and theme (company colors, etc). Each theme would be built for both modes."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:22Z"
+}

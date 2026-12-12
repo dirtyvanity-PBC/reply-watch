@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/MaaXYZ/MaaFramework/issues/1648",
+ "repo": "MaaXYZ/MaaFramework",
+ "number": 1648,
+ "title": "[RFC] ProjectInterface v3（PI v3）协议规范与 MaaPIResolve 解析内核提案",
+ "state": "open",
+ "author": "Windsland52",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Windsland52"
+  }
+ ],
+ "assignees": [],
+ "body": "## 功能描述 / Feature Description\r\n\r\n### 一、背景与想解决的问题\r\n\r\n目前 `ProjectInterface v2` 在生态实践中暴露出三类底层结构与实现不一致问题：\r\n\r\n1. **多客户端各自解析、行为分歧**：没有一份可复用的参考解析实现（`MaaPiCli` 长期停在 v2.5 且部分语义缺失），导致同一份 `interface.json` 在不同客户端/工具上的 `name/label/title` 回退、`$key` i18n 回退、默认值补全与过滤效果出现分歧（如 #1641 类问题），IDE / 编辑器 / CLI / 各通用 GUI 不得不各写一套逻辑。\r\n2. **v2 的概念耦合与历史包袱**：\r\n   - `resource` 与 `controller.attach_resource_path` 混用，多区服/多控制器叠加资源只能靠大量复制整条 `resource` 表达，且 `resource.hash` 在叠加/局部覆盖场景下难以独立校验单目录完整性（用户覆盖更新残留文件也较难定位）；\r\n   - `option` 将取值形态与作用机制（`select/checkbox/switch/input/hotkey`）杂糅，同时引入 `controller.option` / `resource.option` / `task.option` / `global_option` 四处特化；\r\n   - `agent.identifier` 常与逻辑 ID 混用，缺少多进程统一抽象与明确的 `PI_*` / 参数序列化契约。\r\n3. **缺少明确的“通用契约边界”**：部分单一前端展示需求倒逼 `interface.json` 增加私有字段，容易造成各端无法对齐或事后回退。\r\n\r\n为此，我们在整理 **PI v3 协议规范草案（v0.3，见 https://gist.github.com/Windsland52/13f3850705cd25d5103069b6afdb8a8f）** 的同时，另建了配套参考实现仓库（拟开源），专门承担协议的解析内核 **MaaPIResolve** 与一致性测试集，希望在本 Issue 中面向 MaaFramework 维护者、各通用 GUI / 开发工具开发者与资源作者公开征求意见。\r\n\r\n---\r\n\r\n### 二、提案核心设计（PI v3 + MaaPIResolve）\r\n\r\n#### 1. 定位与硬性边界\r\n\r\n- **`interface.json` 是「通用 GUI ↔ 项目资源」之间的中性契约**，只提供机制、不内置游戏领域词汇，也不承接单一 GUI 的私有页面布局、交互指令或自定义 HTML/WebView 扩展。\r\n- **表层作者可读，内核正交展开**：作者手写 `interface.json` 保持低样板、直观的内联写法；由 **MaaPIResolve** 的纯数据管线 `Parse() → Resolve()` 确定性展开为正交中间模型并产出规范化 `IR` + 诊断信息，各 GUI / 工具不再各自实现解析与回退规则。\r\n\r\n#### 2. 协议结构要点\r\n\r\n| 模块 | v2 痛点 | v3 设计 |\r\n|---|---|---|\r\n| 顶层分区 | 字段扁平混杂、`name`/`desc`/`doc` 不统一 | 分成 `manifest` / `environment` / `program` / `ui` 四区；统一使用 `id` + `description` |\r\n| 展示层 (`ui`) | `group` / `setting` 与逻辑概念混合 | 严格收敛且只读：`ui.groups`（支持 `task.group` 多分组）与 `ui.settings`（v2.8 兼容）仅留 `id/label/description/icon/default_expand`，不承载运行或选择调度语义 |\r\n| 控制器与变体 (`environment`) | `resource` + `attach_resource_path` 硬耦合 | 拆成 `controllers` + `dimensions`（自定义变体轴 + 内建 `controller` 维度，支持 `user`/`connection` 来源）+ `bundles`（顺序覆盖叠加，`when` 谓词过滤；支持 `\"./base\"` 与 `{ \"path\", \"when\" }` 简写） |\r\n| 配置项 (`options`) | `select/switch/checkbox/input/hotkey` 规则分散 | 表层保留 `switch` / `select` / `checkbox` / `record`（合入 `input`+`hotkey`），`choices[].patch` 就近内联、`target: \"process\"` 标明进程消费；`Parse()` 统一展开为正交的 `value × effect` 模型 |\r\n| 预设与选择 (`Selection` / `presets`) | 难以跨端无损对齐用户配置状态 | 作用域严格分离：顶层 `values` 专管 `global_options`，各 `task`/`process`（含嵌套子选项）取值挂在 `plan[].values`，支持多任务共用同 `option id` 独立设值 |\r\n| 进程与代理 (`processes` / `agents`) | `pretask` 缺唯一 ID、`agent.identifier` 混淆 | `pretask` 泛化为 `program.processes`；`agents[].id` 与 IPC 用的 `identifier` 分离；统一注入 `PI_*`（`PI_CONTROLLER` 与 `IR.controller` 对齐；取消 `PI_RESOURCE`，改为 `PI_DIMENSIONS` 与 `PI_BUNDLES`）；`process.args` 末尾 JSON 对单选 `enum(max == 1)` 自动拆箱以兼容既有消费端 |\r\n| i18n 解析 | 多端各自实现 `$key` 与 `label/id` 回退导致分歧 | 收口至 `MaaPIResolve` 在 `Parse/Resolve` 管线内按 `Selection.locale` 统一解析与诊断 |\r\n\r\n#### 3. 涉及 MaaFramework 本体的联动提案：`bundle_hash`\r\n\r\n为替代 v2.6 难以覆盖单目录/叠加场景的 `resource.hash`：\r\n\r\n- **建议由 MaaFramework 本体（`ResourceMgr`）计算单目录确定性指纹**：加载每个 bundle 时按相对路径稳定排序参与哈希（替代当前依赖 `directory_iterator` 系统枚举顺序的累加方式），在 `MaaResourceGetLoadDetail` 中透出 `bundle_hash` 并写入 `maa.log`；\r\n- **PI v3 职责**：提供可选的 `environment.bundle_hashes`（`bundle_path -> expected_hash` 字典，可由 CI/打包脚本调用 MaaFW 自动填入），`Resolve()` 将匹配到的预期值透传给 `IR.bundles`；客户端加载后对比并只告警不阻断，用于排查资源被篡改或覆盖更新残留旧文件问题。\r\n\r\n*(注：MaaFramework 本体该改动完全兼容现有 v2 使用，可在协议迁移之前独立合入。)*\r\n\r\n#### 4. `MaaPIResolve` 交付与一致性验证机制\r\n\r\n- **API 形态**：无状态纯数据变换（外部文件读取 / `import` /翻译表通过宿主回调传入，适配浏览器沙盒）：\r\n  - `Parse(interfaceJson) -> (NormalizedDocument, Diagnostics)`\r\n  - `Resolve(NormalizedDocument, Selection) -> IR`\r\n- **交付形态**：基于 C++（复用 `meojson`）构建 `MaaPIResolve` 动态库（C ABI，供 C# / Rust / Python / Kotlin 等接入，优先考虑随 MaaFramework 官方包分发）+ Emscripten 编译 `WASM`（供 TS / Node / VSCode 插件 / 浏览器编辑器使用）。\r\n- **两层一致性测试（gold 为规范实体）**：\r\n  - **L1（持久化/解释一致性）**：`Selection → GUI 私有 config → Selection'`；\r\n  - **L2（解析一致性）**：`interface + Selection → IR == gold`（独立实现可通过 gold 对拍对齐，无需强制绑定参考库）。\r\n\r\n---\r\n\r\n## 其他信息 / Additional Information\r\n\r\n### 初步验证情况\r\n\r\n目前配套仓库已附带机械迁移脚本 `tools/migrate_v2_to_v3.py`，对两个真实复杂项目做了本地迁移对比验证（不改运行逻辑，验证表层可读性与语法覆盖）：\r\n- **MaaEnd**（主 `interface.json` + 81 个 import 片段）：完整跑通；\r\n- **M9A**（主 `interface.json` + 34 个 import 片段，按 `server` 维度建模）：完整跑通。\r\n\r\n### 希望社区与维护者重点讨论确认的问题\r\n\r\n1. **`MaaFramework` 本体 `bundle_hash` 细节**：单目录指纹计算范围（按相对路径排序的目录下全文件 vs 仅 `pipeline`/`image`/`model` 资源文件；参与计算的信息是相对路径+大小还是文件内容哈希）及 `MaaResourceGetLoadDetail` 字段命名确认。\r\n2. **各通用 UI 与开发工具接入方式**：\r\n   - MFAAvalonia / MXU / MWU / MFW-CFA / MaaFwApp / MaaCtl 与 `maa-support-extension` / `MaaPipelineEditor` 对接入 C ABI / WASM（或通过 L1/L2 gold 独立对齐）的意愿与打包分发诉求（是否期望直接随 MaaFramework 发行包附带）。\r\n3. **默认行为规则（当前文档标记为 `[默]`）是否有违直觉之处**：\r\n   - **i18n 回退顺序**：规范化 `locale` 精确匹配 → 语言前缀匹配 → `zh_cn` → 首个声明语言；缺键 `label` 回退实体 `id` 并产生 warning；\r\n   - **`record` 缺省值与必填**：`required: true` 且无 `default`/传值时报错；`required: false` 时 `string` 按 `\"\"` 处理，非字符串标量（`int`/`float`/`bool`/`hotkey`）无默认值且未传值时跳过对应模板节点覆盖并告警；\r\n   - **`bundles` 去重策略**：在 `when` 过滤后保留最后一次出现（与后者覆盖前者一致）并发 warning；\r\n   - **`applies_to` 空数组 `[]`**：视作永不匹配任何取值并发 warning；\r\n   - **`source: \"connection\"` 维度求值**：预览态不做硬剔除（标未决），运行态未提供合法值按 error 处理。\r\n4. **明确不纳入 v3.0 的范围**（后续按实际需求演进）：`derived`/`constant` 维度、`bundle.priority` 数值逃生口、跨任务流程编排（#1603）。\r\n\r\n### 后续演进计划（同步推进中）\r\n\r\n- **M0**：根据本 RFC 反馈定稿，产出 `interface-v3` / `Selection` / `IR` JSON Schema、逐字段参考文档及首批 `cases/` gold 用例；\r\n- **M1 / M2**：C++ `Parse/Resolve` + C ABI 与 WASM / TS 端接入；\r\n- **MaaFramework**：提交独立的 `bundle_hash` PR；待 PI v3 规范与参考实现稳定落地后，再在 `MaaFramework` 主仓补充正式 PI v3 文档并引导平滑过渡（v2 长期保持兼容）。\r\n\r\n---\r\n\r\n### 参考链接\r\n\r\n- PI v3 协议草案（v0.3）：https://gist.github.com/Windsland52/13f3850705cd25d5103069b6afdb8a8f\r\n- `MaaPIResolve` 解析内核设计与 v2→v3 转换工具：随配套参考实现仓库（拟开源）一并提供（`docs/design.md`、`tools/migrate_v2_to_v3.py`）\r\n- 现行 PI v2 协议：https://github.com/MaaXYZ/MaaFramework/blob/main/docs/zh_cn/3.3-ProjectInterfaceV2%E5%8D%8F%E8%AE%AE.md\r\n",
+ "comments": [
+  {
+   "author": "Craun718",
+   "assoc": "MEMBER",
+   "date": "2026-11-28",
+   "body": "我想把这两个issue也列入考虑范围\nhttps://github.com/MaaXYZ/MaaFramework/issues/1368\nhttps://github.com/MaaXYZ/MaaFramework/issues/1494"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "zoisythe/MaaFramework",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "DanielZhangyc/MaaFramework",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    ".github/workflows/deploy-manual.yml",
+    ".github/workflows/deploy-website.yml",
+    ".github/workflows/finewine-release.yml",
+    ".github/workflows/finewine-sync-upstream.yml",
+    ".github/workflows/format.yml",
+    ".github/workflows/meta.yml",
+    ".github/workflows/mirrorchyan.yml",
+    ".github/workflows/mirrorchyan_release_note.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/schema.yml",
+    ".github/workflows/test.yml",
+    "source/MaaMacOSControlUnit/Base/UnitBase.h",
+    "source/MaaMacOSControlUnit/CMakeLists.txt",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.cpp",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.h",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.cpp",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.h"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:21Z"
+}

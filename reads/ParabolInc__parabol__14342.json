@@ -1,0 +1,81 @@
+{
+ "url": "https://github.com/ParabolInc/parabol/issues/14342",
+ "repo": "ParabolInc/parabol",
+ "number": 14342,
+ "title": "poker: evaluate ways to improve AI estimates",
+ "state": "open",
+ "author": "jordanh",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-22",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jordanh"
+  }
+ ],
+ "assignees": [],
+ "body": "Our AI poker estimate runs about a step low. I replayed 250 of our own Story Points rounds: it leaned on 3s and 5s where we leaned on 8s and 13s, and it lost to just guessing the team's usual number (62% vs 68% within one step). Showing it stories like the one on the table helped. The team briefing didn't. Numbers are in #14340.\n\nPart of the trouble is what it gets to look at. Today it compares a story to the 10 issues we estimated most recently, so a database migration gets sized against last sprint's copy tweaks. And we keep the number but not the story, which lives in Jira and gets refetched every time.\n\nWe'll build a method to evaluate a few options for improving AI-based poker estimations:\n- Should we store past estimates locally? Should they be in a straight table indexed by vote value, or embedded?\n- Should we include the team briefing?\n- Should we request information from an integration? Should the shape of that information be added to the task integrations interface (`IssueReadCapability`), and optionally implemented? What information would we want? Linked PRs, sub-tasks, components, how long similar work took?\n\nThe nice part: every finished round already has the right answer, the team's own estimate. No grading needed, so we can measure each option before we ship it.\n",
+ "comments": [
+  {
+   "author": "jordanh",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-22",
+   "body": "Third question, more from the integration: no, at least not on our replay.\n\nI added each kind of integration data on top of #14343's prompt and ran the same 250 rounds 3 times. Everything is as it stood an hour before the votes were shown:\n\n| added to the prompt | exact | within one | steps off |\n|---|---|---|---|\n| nothing (#14343, 6 runs) | 34.6% | 73.3% | 1.01 |\n| labels | 34.5% | 72.5% | 1.01 |\n| linked PRs (title, size once merged) | 32.7% | 72.8% | 1.04 |\n| how long similar stories took | 32.9% | 72.7% | 1.03 |\n| comments on the story | 32.7% | 72.8% | 1.04 |\n| all four | 32.0% | 70.4% | 1.08 |\n\nNone is better, by round or by meeting. All four together is worse on steps off, by round only. Two halves of #14343's own runs differ by about this much, so the small drops are mostly noise. Where the story already had a PR (52 rounds), the PR hurt: within one fell 9 points. Line counts don't track our points. None of them fixes the lean toward low numbers.\n\nSub-tasks couldn't be tested. GitHub sub-issues didn't exist when these rounds were played, so none of the stories had any. The checklists most of them carry are already in the description the model sees.\n\nSo I wouldn't add anything to `IssueReadCapability` for this. If we ever do, note that today's labels give the answer away: Parabol writes `Story Points: 5` back as a label and posts its own comment. Both would need filtering. I rebuilt labels from the issue timeline for this test.\n\nCaveats: one team and GitHub issues, but the estimate runs on Jira Cloud, whose components and sub-tasks this can't speak for. The replay also uses today's descriptions; one of the 250 was later edited to include its estimate. That touches every number here and in #14343 equally. Cost $0.94.\n"
+  },
+  {
+   "author": "jordanh",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-22",
+   "body": "One more on storing estimates locally, for integrations other than Jira. The AI estimate only runs for Jira Cloud today. For every other service Parabol already keeps each past vote in `TaskEstimate`, but not the story, so a new local store would start with the spread line and no reference stories. I tested that start on the same 250 rounds, otherwise using #14343's prompt:\n\n| what the AI gets besides the story | exact | within one | avg steps off |\n|---|---|---|---|\n| nothing, no past votes | 13.2% | 44.4% | 1.62 |\n| spread line only (a store's first day) | 27.3% | 68.0% | 1.12 |\n| spread line + 10 similar stories (#14343) | 34.6% | 73.3% | 1.01 |\n| today's Jira estimate (master) | 22.0% | 60.1% | 1.30 |\n| the team's most common estimate | 24.8% | 68.0% | 1.27 |\n\nThe spread line alone beats master on within one and steps off, by round and by meeting, and it ties the team's-habit guess; stored stories make up the rest of the gap. With no past votes at all the model mostly picks 3 and does far worse than any of these, so a team without past votes shouldn't get an AI estimate. Cost $0.17.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/ParabolInc/parabol/pull/14343",
+   "title": "fix(poker): stop the AI estimate running a step low",
+   "state": "closed",
+   "author": "jordanh",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/ParabolInc/parabol/pull/14344",
+   "title": "feat(poker): AI estimates for every integration from the team's own past stories",
+   "state": "closed",
+   "author": "jordanh",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DataPromptTest/parabol",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "docs/alternative-licenses/commercial-self-hosted/LICENSE",
+    "docs/images/20160207_Action_Snapshot.gif",
+    "docs/images/20160813_Action_Snapshot.gif",
+    "docs/images/20161121_Action_Snapshot.gif",
+    "docs/images/20180116_Action_Snapshot.gif",
+    "docs/images/20180718_Action_Snapshot.gif",
+    "docs/images/d1.gif",
+    "docs/images/d2.gif"
+   ]
+  },
+  {
+   "fork": "yoonka/parabol",
+   "pushed": "2026-11-25",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:23Z"
+}

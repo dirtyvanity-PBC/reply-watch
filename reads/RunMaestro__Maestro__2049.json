@@ -1,0 +1,74 @@
+{
+ "url": "https://github.com/RunMaestro/Maestro/issues/2049",
+ "repo": "RunMaestro/Maestro",
+ "number": 2049,
+ "title": "maestro-cli list agents: show group name and whether the group is hidden",
+ "state": "open",
+ "author": "pedramamini",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "pedramamini"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\n`maestro-cli list agents` does not say which group an agent is in, or whether that group is hidden.\n\n- `--json` gives `groupId` only. There is no `groupName` and no `hidden` flag.\n- The text output shows no group at all.\n\nTo find out if an agent is in a hidden group, a script or agent must also call `list groups --json` and join the two lists on `groupId`. Agents that clean up the fleet, set peer grants or write peer descriptions need this every time. Hidden groups are where users park stale, retired or private agents, so a tool that skips this join acts on agents the user has put away.\n\n## Proposal\n\n1. In `list agents --json`, add `groupName` and `groupHidden` (boolean) to each row. Add the same fields to `show agent --json`, next to the existing `groupName`.\n2. In the text output, print the group name, and mark agents in a hidden group (for example `[hidden group]`).\n3. Optional: add `--visible-only` / `--hidden-only` filters to `list agents`.\n\n## Repro\n\n```bash\nmaestro-cli list agents --json | head -c 600   # groupId only\nmaestro-cli list groups --json                 # hidden lives here\n```\n\nSeen on 1.1.1-RC.\n",
+ "comments": [
+  {
+   "author": "pedramamini",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-16",
+   "body": "Thanks for the detailed write-up. We think we have a fix in #2052:\n\n- `list agents --json` rows now carry `groupName` and `groupHidden`; `show agent --json` adds `groupHidden` next to `groupName`.\n- The text list names each agent's group and tags `[hidden group]`.\n- `list agents --visible-only` / `--hidden-only` are in too.\n\n`groupHidden` follows the Left Bar's rule, so an agent in a child of a hidden group reads as hidden. On a Federation peer whose host cannot list its groups, both fields are `null` and `--visible-only` leaves that agent out.\n\nWhat do you think? Does this cover your fleet-cleanup and peer-grant scripts?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/RunMaestro/Maestro/pull/2052",
+   "title": "feat(cli): list agents and show agent report groupName and groupHidden",
+   "state": "closed",
+   "author": "pedramamini",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "c890372beeabdbd9046bbd18a0944d7f9e95f8fb",
+   "repo": "RunMaestro/Maestro",
+   "by": "pedramamini",
+   "date": "2026-11-16"
+  },
+  {
+   "sha": "b6747b6ebf50c5d0daab1e823cdd113b6e837514",
+   "repo": "DRAZY/Maestro",
+   "by": "DRAZY",
+   "date": "2026-11-25"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "tunganh036/Maestro",
+   "pushed": "2026-12-07",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows-personal.yml"
+   ]
+  },
+  {
+   "fork": "CHANxuanyu/maestro-harness-bridge",
+   "pushed": "2026-11-21",
+   "commits": 104,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:24Z"
+}

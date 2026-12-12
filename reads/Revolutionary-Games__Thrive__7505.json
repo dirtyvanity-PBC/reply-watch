@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/Revolutionary-Games/Thrive/issues/7505",
+ "repo": "Revolutionary-Games/Thrive",
+ "number": 7505,
+ "title": "Make cells being added during membrane generation safe to a colony",
+ "state": "open",
+ "author": "hhyyrylainen",
+ "assoc": "MEMBER",
+ "created": "2026-11-12",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "difficult",
+   "by": "hhyyrylainen"
+  },
+  {
+   "name": "programming",
+   "by": "hhyyrylainen"
+  },
+  {
+   "name": "bug",
+   "by": "hhyyrylainen"
+  },
+  {
+   "name": "C#",
+   "by": "hhyyrylainen"
+  },
+  {
+   "name": "stage:multicellular",
+   "by": "hhyyrylainen"
+  }
+ ],
+ "assignees": [],
+ "body": "https://github.com/Revolutionary-Games/Thrive/pull/7471#discussion_r4538886189\n\nIn short: the 2-phase membrane build algorithm can behave incorrectly if it is in progress and a cell is added to the colony. This is likely only possible with cheats.\n\nHowever, we should implement a safety fix that safely handles this case.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Revolutionary-Games/Thrive/pull/7471",
+   "title": "Membrane stretch rework",
+   "state": "closed",
+   "author": "Patryk26g",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/Revolutionary-Games/Thrive/pull/7550",
+   "title": "Fix multicellular membrane generation race when cells are added mid-batch",
+   "state": "open",
+   "author": "EnesKartal",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MatterNoise/Thrive",
+   "pushed": "2026-12-06",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "chckdddmfw/Thrive",
+   "pushed": "2026-11-28",
+   "commits": 20,
+   "mentions": [],
+   "files": [
+    "simulation_parameters/Constants.cs",
+    "src/microbe_stage/systems/MicrobeAISystem.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:23Z"
+}

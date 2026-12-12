@@ -1,0 +1,94 @@
+{
+ "url": "https://github.com/MaaXYZ/MaaFramework/issues/1643",
+ "repo": "MaaXYZ/MaaFramework",
+ "number": 1643,
+ "title": "RFC: 手动终止任务时进行截图",
+ "state": "open",
+ "author": "Craun718",
+ "assoc": "MEMBER",
+ "created": "2026-11-22",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Craun718"
+  }
+ ],
+ "assignees": [],
+ "body": "### 功能描述 / Feature Description\n\nrt， 用于在遇到无限循环时保留页面证据。\n\n### MaaFramework 版本 / Version\n\n/\n\n### 其他信息 / Additional Information\n\n可能遇到的问题如下：\n1. 如何分辨任务终止信号是在ui由用户手动发出还是agent server流程发出。\n2. 频繁人工介入任务是否会导致截图数量较多，是否尽在调试模式启用这个特性。\n3. 页面识别失败导致的两个页面来回跳转时，如何确保切图得到的是所需的画面。",
+ "comments": [
+  {
+   "author": "Windsland52",
+   "assoc": "MEMBER",
+   "date": "2026-11-22",
+   "body": "这用sink就行吧"
+  },
+  {
+   "author": "Craun718",
+   "assoc": "MEMBER",
+   "date": "2026-11-23",
+   "body": "sink能知道是用户停止的还是其他方式停止的吗？"
+  },
+  {
+   "author": "Windsland52",
+   "assoc": "MEMBER",
+   "date": "2026-11-23",
+   "body": "用户停止的话， Tasker.Task.Succeeded 的 details 里有 reason == \"cancelled\""
+  },
+  {
+   "author": "Craun718",
+   "assoc": "MEMBER",
+   "date": "2026-11-23",
+   "body": "我试试"
+  },
+  {
+   "author": "MistEO",
+   "assoc": "MEMBER",
+   "date": "2026-11-25",
+   "body": "感觉适合让 UI 做（）"
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "zoisythe/MaaFramework",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "DanielZhangyc/MaaFramework",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yml",
+    ".github/workflows/deploy-manual.yml",
+    ".github/workflows/deploy-website.yml",
+    ".github/workflows/finewine-release.yml",
+    ".github/workflows/finewine-sync-upstream.yml",
+    ".github/workflows/format.yml",
+    ".github/workflows/meta.yml",
+    ".github/workflows/mirrorchyan.yml",
+    ".github/workflows/mirrorchyan_release_note.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/schema.yml",
+    ".github/workflows/test.yml",
+    "source/MaaMacOSControlUnit/Base/UnitBase.h",
+    "source/MaaMacOSControlUnit/CMakeLists.txt",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.cpp",
+    "source/MaaMacOSControlUnit/FineWine/FineWineBridgeUnit.h",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.cpp",
+    "source/MaaMacOSControlUnit/Manager/MacOSControlUnitMgr.h"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:21Z"
+}

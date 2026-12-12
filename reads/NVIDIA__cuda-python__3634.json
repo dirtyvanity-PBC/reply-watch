@@ -1,0 +1,68 @@
+{
+ "url": "https://github.com/NVIDIA/cuda-python/issues/3634",
+ "repo": "NVIDIA/cuda-python",
+ "number": 3634,
+ "title": "[BUG]: cuda.core `run_in_threads` timeout tests fail intermittently on Windows",
+ "state": "open",
+ "author": "rparolin",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-26",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "rparolin"
+  },
+  {
+   "name": "P2",
+   "by": "Andy-Jost"
+  },
+  {
+   "name": "test",
+   "by": "rparolin"
+  },
+  {
+   "name": "cuda.core",
+   "by": "rparolin"
+  }
+ ],
+ "assignees": [
+  "juenglin"
+ ],
+ "body": "### Is this a duplicate?\n\n- [x] I confirmed there appear to be no [duplicate issues](https://github.com/NVIDIA/cuda-python/issues) for this bug and that I agree to the [Code of Conduct](CODE_OF_CONDUCT.md)\n\n### Type of Bug\n\nRuntime Error\n\n### Component\n\ncuda.core\n\n### Describe the bug\n\nTwo tests added in #3544 fail now and then on Windows CI:\n\n- `tests/test_helpers.py::test_run_in_threads_reports_a_thread_that_does_not_finish`\n- `tests/test_helpers.py::test_run_in_threads_reports_a_stuck_thread_before_another_threads_failure`\n\nBoth start a worker that blocks in `threading.Event.wait(30)` and expect `run_in_threads(..., timeout=0.1)` (or `0.2`) to raise `TimeoutError(\"... still running\")`. In the failing runs no `TimeoutError` is raised.\n\nThree failures on 2026-11-26, on three different runners:\n\n| Job | Python | GPU | What happened |\n|---|---|---|---|\n| [140048724195](https://github.com/NVIDIA/cuda-python/actions/runs/45856829546/job/140048724195) (#3610, `b596490c6520`) | 3.14.10 | 2x Tesla T4, TCC | `..._a_thread_that_does_not_finish`: `Failed: DID NOT RAISE TimeoutError` |\n| [140036079992](https://github.com/NVIDIA/cuda-python/actions/runs/45853675280/job/140036079992) (#3621, `538e3edc7c4a`) | 3.14.10 free-threaded | A100 40GB, MCDM | `..._a_stuck_thread_before_another_threads_failure`: `ValueError: worker failed` was raised instead of `TimeoutError` |\n| [140105744483](https://github.com/NVIDIA/cuda-python/actions/runs/45872612934/job/140105744483) (#3610, `88b6f5cce3e9`) | 3.15.2 free-threaded | RTX 2080, WDDM | `..._a_thread_that_does_not_finish`: `Failed: DID NOT RAISE TimeoutError` |\n\n```text\n    def test_run_in_threads_reports_a_thread_that_does_not_finish():\n        release = threading.Event()\n        try:\n>           with pytest.raises(TimeoutError, match=\"still running\"):\nE           Failed: DID NOT RAISE TimeoutError\n\ntests\\test_helpers.py:719: Failed\n```\n\n`run_in_threads` raises `TimeoutError` only if a thread is still alive after `join(timeout)`. So in these runs the waiting worker was no longer alive 0.1 to 0.2 seconds after it started. I do not know why. It is not limited to free-threaded Python: the first failure is on regular 3.14.\n\nAll three are Windows, driver 596.36, `pytest-run-parallel` 0.10.0. I have not seen it on Linux.\n\nSeen while watching CI on the pathfinder cleanup stack (#3616). Those PRs change only `cuda_pathfinder/`, and the pathfinder tests passed in the same job each time, so this looks unrelated to them.\n\n### How to Reproduce\n\nCI only so far. Not reproduced locally. It is intermittent: in the CI round of the first two failures, the same jobs passed on other PRs of the stack that carry the same `cuda_core` code (for example #3609, #3611, #3619, #3620).\n\n### Expected behavior\n\nBoth tests pass every time.\n\n### Operating System\n\nWindows (GitHub Actions self-hosted runners)\n\n### nvidia-smi output\n\nDriver 596.36 on all three runners. GPUs as listed in the table.\n",
+ "comments": [
+  {
+   "author": "rahulcomet",
+   "assoc": "NONE",
+   "date": "2026-12-07",
+   "body": "Hi @rparolin, all three CI failures took about 30 seconds, matching the worker’s `Event.wait(30)`. That’s consistent with python/cpython#161712, though I haven’t confirmed the cause in CI. A local change to `run_in_threads` raised the expected `TimeoutError` when I simulated `Thread.join()` losing its deadline.\n\nWould it make sense to rerun the affected Windows jobs with Python 3.14.11 and 3.15.3 once the pinned `uv` supports them? If you’d like to cover older Python versions too, I can open a PR with the workaround."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/NVIDIA/cuda-python/pull/3461",
+   "title": "Add GraphDefinition.clone()",
+   "state": "open",
+   "author": "martindurant",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hacksider/cuda-python",
+   "pushed": "2026-12-02",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "cuda_core/cuda/core/_stream.pyx"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:21Z"
+}
