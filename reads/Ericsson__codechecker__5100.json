@@ -1,0 +1,47 @@
+{
+ "url": "https://github.com/Ericsson/codechecker/issues/5100",
+ "repo": "Ericsson/codechecker",
+ "number": 5100,
+ "title": "Feature request: User form to file a product creation / deletion request",
+ "state": "open",
+ "author": "barnabasdomozi",
+ "assoc": "COLLABORATOR",
+ "created": "2026-09-14",
+ "updated": "2026-09-14",
+ "labels": [
+  {
+   "name": "GUI :art:",
+   "by": "barnabasdomozi"
+  },
+  {
+   "name": "new feature :+1:",
+   "by": "barnabasdomozi"
+  },
+  {
+   "name": "good to go :rocket:",
+   "by": "barnabasdomozi"
+  }
+ ],
+ "assignees": [],
+ "body": "Right now, only a `SUPERUSER` can add (`addProduct`) or delete\n(`removeProduct`) a product on the Products page. Normal logged-in users\ncannot do this. They have to reach out to a server administrator.\n\nThis feature adds a simple request flow:\n\n- Any **logged-in user** can fill in a short form to ask for a **new product**\n  or to **remove a product** they already have.\n- Each request is saved in a new `requests` table in the *configuration*\n  database.\n\nTable structure:\n\n| Column | Type | Notes |\n|--------|------|-------|\n| `id` | Integer, PK, autoincrement | Row id (kept to match the other tables). |\n| `user_name` | String, not null | Who made the request. **Set by the server** from the login session, the user does not need to provide it. |\n| `contact_email` | String, not null | The user types this in the form. |\n| `endpoint` | String, not null | The product endpoint (the new name to add, or the name of the product to remove). The server should check that the endpoint is valid. For a removal request, the endpoint must belong to a product that already exists. For a new product request, the endpoint must follow the naming rules (for example, no spaces).|\n| `request_type` | Enum(`NEW_PRODUCT`, `PRODUCT_REMOVAL`) | What the user wants. |\n| `status` | Enum(`NEW`, `APPROVED`, `REJECTED`) | Starts as `NEW`. |\n| `approver` | String, nullable | The `SUPERUSER` who approved or rejected it. Set when the status changes from `NEW`. |\n| `request_date` | DateTime, not null | Set to `datetime.now()` when the request is made. |\n\n- **`SUPERUSER`s** get their own page that shows all requests, with simple\n  **Approve** and **Reject** buttons.\n- When a request is approved, the action runs right away (it adds or removes\n  the product).\n- In the form, users do not type their user name. The server gets it from the\n  login session.\n- When requesting a new product, the requester will be the product's admin. This information should also be added to the form in the GUI.\n- Only an admin of a product can delete the product. If a non-product-admin user tries to file a request to remove a product, the\nserver should immediately reject the request and not add it to the requests table at all.\n\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "userstoriesbot-showcase/codechecker",
+   "pushed": "2026-11-03",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".userstoriesbot.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:01Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/EPPlusSoftware/EPPlus/issues/2588",
+ "repo": "EPPlusSoftware/EPPlus",
+ "number": 2588,
+ "title": "ExcelWorksheet.InsertRow expansion",
+ "state": "open",
+ "author": "OssianEPPlus",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-19",
+ "updated": "2026-10-19",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "OssianEPPlus"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nThe `ExcelWorksheet.InsertRow(int rowFrom, int rows, int copyStylesFromRow)` method allows for specifying copying styling via 'copyStylesFromRow' parameter.\n\nHowever there are multiple row properties such as Data Validations, Conditional Formattings, Formulas, Filter Addresses, SparkLines addresses, ChartSerieAddresses etc. That are not strictly Style properties but that users in most scenarios would likely wish to copy as well. Though in some cases users may Only want the styling properties.\n\n**Describe the solution you'd like**\nIdeally an additional overload to the InsertRow method. Something like:\n`ExcelWorksheet.InsertRow(int rowFrom, int rows, int copyStylesFromRow, RowCopySettings additionalPropertiesToCopy)`\n\nWhere RowCopySettings is either an enum with flags or a class. This would allow us to more easily give users the ability to copy different style properties with more modularity and granular control.\n\n**Additional context**\nThis is a somewhat larger variant of the feature request in #2585 \n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:00Z"
+}

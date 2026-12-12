@@ -1,0 +1,83 @@
+{
+ "url": "https://github.com/FabricMC/fabric-api/issues/5640",
+ "repo": "FabricMC/fabric-api",
+ "number": 5640,
+ "title": "[Feature Request] Add transfer API support for container entities",
+ "state": "open",
+ "author": "RedstoneDubstep",
+ "assoc": "NONE",
+ "created": "2026-10-11",
+ "updated": "2026-10-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Patbox"
+  }
+ ],
+ "assignees": [],
+ "body": "Fabric API's `transfer-api` package is great for fine-tuning extraction and insertion of items/fluids into block and item containers. However, the same logic is currently not available for entity containers, e.g. modded variants of the vanilla Chest Boat. While the `Container` of such an entity can be wrapped by Fabric API's `ContainerStorage`, making it compatible with the transfer API, there is no way for other parts of the game, like hoppers or modded interfaces, to access this wrapper, since there is no entity equivalent to `BlockApiLookup<Storage<ItemVariant>, @Nullable Direction> SIDED` and `ItemApiLookup<Storage<ItemVariant>, ContainerItemContext> ITEM` within the transfer API.\n\nSince an `EntityApiLookup` class already exists within the `lookup` api, this can likely be used to manage entity item/fluid transfers within the `transfer` api. Updating the mixins of the Hopper, Dropper and Crafter classes would also be required to ensure that vanilla blocks are able to interact with entities that expose their container solely through the transfer API.",
+ "comments": [
+  {
+   "author": "cputnam-a11y",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-10-11",
+   "body": "Vanilla doesn't fill / extract from entities though, right? I'm not opposed to having a way to interact with entity inventories transactionally, but I think that having built in support that changes vanilla behavior without a mod requesting it might be a bit much for fabric API \nEdit: I suppose hopper minecarts exist"
+  },
+  {
+   "author": "RedstoneDubstep",
+   "assoc": "NONE",
+   "date": "2026-10-12",
+   "body": "Yeah hopper minecarts are another example of a container entity with extraction/insertion logic. \nRegarding mods requesting this feature, I am a co-author of SecurityCraft which is currently being ported from NeoForge to a multiloader setup. In Fabric and NF for blocks, and NF for entities, we are able to handle owner-dependent extraction (so that e.g. only ownable Hoppers owned by the same player as ownable Chest Boats are able to extract from them) through the respective transfer systems. For entities on the Fabric side, we would need to implement our own solution using Mixins, and we decided to post a feature request here to track an extension of Fabric's transfer API to entities, which would benefit our usecase."
+  },
+  {
+   "author": "Patbox",
+   "assoc": "MEMBER",
+   "date": "2026-10-12",
+   "body": "Honestly even if Vanilla didn't interact with entity inventories and such, this would be a valid requests for mod usage alone."
+  },
+  {
+   "author": "zubairSEO12",
+   "assoc": "NONE",
+   "date": "2026-10-28",
+   "body": "This gap stands out for entities like chest boats and hopper minecarts, where blocks and items already have a lookup but entities do not. An entity equivalent would let hoppers and modded interfaces work with those containers without each mod writing its own workaround."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Lonmo0208/fabric",
+   "pushed": "2026-12-12",
+   "commits": 41,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "zOnlyKroks/fabric-api",
+   "pushed": "2026-12-10",
+   "commits": 36,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ADON15c/fabric-api",
+   "pushed": "2026-12-07",
+   "commits": 50,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Wyvest/fabric-api",
+   "pushed": "2026-12-03",
+   "commits": 46,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:01Z"
+}

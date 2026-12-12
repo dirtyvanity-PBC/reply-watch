@@ -1,0 +1,42 @@
+{
+ "url": "https://github.com/FailproofAI/failproofai/issues/962",
+ "repo": "FailproofAI/failproofai",
+ "number": 962,
+ "title": "Adding policy module to agent's message stream for blocking agent's output",
+ "state": "open",
+ "author": "Redeye04",
+ "assoc": "NONE",
+ "created": "2026-10-31",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Redeye04"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem / Motivation\n\nRight now, policies apply to tool calls and their outputs but there's no way to apply it to agent's output stream. Lets say a prompt injection happens and the agents falls for it. It can leak informations without any tool calls only with it's training data. So we restrict what the agent should say and do by applying the policy directly to the agent's message streams.\n\n### Proposed Solution\n\nWe can monitor the whole message stream of the agent looking for patterns that the agent should avoid speaking as all cost.\n\n### Alternatives Considered\n\n_No response_\n\n### Additional Context\n\nI have already implemented this in my another project and it works really well. Let me know if y'all have any concerns and I'll start working on the PR. Thanks.",
+ "comments": [
+  {
+   "author": "santoshikumbhar3-art",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "Hi! I'm interested in exploring this issue. Could you clarify how the policy module is currently applied to tool calls and their outputs, and where you envision integrating the checks into the agent's message stream? I'd like to understand the existing architecture before suggesting an implementation. \n"
+  },
+  {
+   "author": "Redeye04",
+   "assoc": "NONE",
+   "date": "2026-11-29",
+   "body": "Hello @santoshikumbhar3-art, Currently when the model makes a tool call, it is intercepted by something called 'Hooks' which is essentially a function that is called before or after an event, so it provides extra functionality without modifying the core code. FailproofAI uses these hooks and custom logics to deny, warn the LLM about the tool calls (i.e. events) that it creates.\n\nSo it is entirely possible to have failproof assert the chats ie the output stream or input stream of the agent."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T11:02Z"
+}

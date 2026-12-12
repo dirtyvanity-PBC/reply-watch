@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/DataSQRL/sqrl/issues/2473",
+ "repo": "DataSQRL/sqrl",
+ "number": 2473,
+ "title": "Agent: verify that served queries can use their indexes, and rewrite filters that cannot",
+ "state": "open",
+ "author": "ferenc-csaky",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-15",
+ "updated": "2026-10-15",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ferenc-csaky"
+  },
+  {
+   "name": "performance",
+   "by": "ferenc-csaky"
+  },
+  {
+   "name": "postgres-engine",
+   "by": "ferenc-csaky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n#2461 taught the `implement-sqrl` skill to write index-friendly filters, and to check the compiled\nplan by hand (\"Checking the indexes\", `agent/skills/implement-sqrl/SKILL.md:600`). That check is\nprose, and the agent can skip it or misread the plan. Following the \"Validation and rules\" loop in\n`agent/README.md:122`, add a deterministic verifier that flags served-query filters Postgres cannot\nserve with an index, and have the agent fix the ones it can.\n\nCompiler-side fixes cover part of this: #2471 (subqueries) and #2472 (wrapped columns).\nThe verifier checks what Postgres actually does with the result, including tables with `index`\nhints, where automatic selection and its warnings do not apply.\n\n## What the verifier checks\n\nIt checks every served query in `deploy/plan/vertx.json` against the `CREATE INDEX` statements and\nprimary keys in `deploy/plan/postgres.json`:\n\n1. **Wrapped column.** A column that is compared with a parameter, or with a column of another\n   table, is wrapped in a function or arithmetic: `\"agency_id\" + 1 = $1`,\n   `CAST(\"agency_id\" AS TEXT) = $1`. After #2472, the compiler warning covers most of this.\n2. **Missing index.** No index or primary key leads with a column that is compared with a\n   parameter. This includes filters inside `EXISTS` and `IN (SELECT ...)`, and the left side of\n   `JOIN ... ON` conditions.\n3. **Postgres check (optional, stronger).** Run `EXPLAIN` on each served query with\n   `SET enable_seqscan = off`, against the Postgres instance that `test` already starts. A Seq Scan\n   that remains on a table means that no usable index exists. This tests Postgres itself instead of\n   re-implementing its index-matching rules. It also works with small test fixtures, where Postgres\n   would otherwise choose a Seq Scan anyway. Verified on Postgres 17 with a 10-row table and a hash\n   index on `agency_id`:\n\n   | Served filter                            | Default plan | `enable_seqscan = off`           |\n   |------------------------------------------|--------------|----------------------------------|\n   | `\"agency_id\" = CAST($1 - 1 AS BIGINT)`   | Seq Scan     | Index Scan using the hash index  |\n   | `\"agency_id\" + 1 = $1`                   | Seq Scan     | Seq Scan                         |\n   | `CAST(\"agency_id\" AS TEXT) = $1`         | Seq Scan     | Seq Scan                         |\n\n## Corrections the agent applies\n\nThese follow the rules that \"Indexes for API queries\" in `implement-sqrl/SKILL.md` already lists:\n\n| Finding                                         | Correction                                                                       |\n|-------------------------------------------------|----------------------------------------------------------------------------------|\n| Arithmetic on the column                        | Move it to the parameter side: `agency_id = :agency - 1`                         |\n| `CAST` on the column to match the parameter type | Declare the parameter with the column's type                                     |\n| Function on the column (`LOWER(email)`)         | Compute the value in a `/*+engine(flink) */` table and filter on the result      |\n| Filter inside a subquery                        | Rewrite it as a `JOIN` when that adds no duplicate rows, otherwise add an `index` hint |\n| Filtered table on the left side of a `JOIN`     | Reorder the tables in `FROM`                                                     |\n\nA correction that changes the API contract, such as a parameter type, or the query's semantics\nneeds confirmation. The agent proposes it instead of applying it silently. Findings that the agent\ncannot fix go into its final report.\n\n## Open questions\n\n- **Packaging.** Options are a script in the agent image (next to `cmd.sh`), a `sqrl` CLI\n  subcommand or compile flag, or a step in the skill. A CLI-side check could also run in CI as the\n  final gate that `agent/README.md` describes.\n- **Table size.** The verifier cannot tell which tables are large. It could flag every finding and\n  let the agent judge from the requirements and source data, as the skill does today, or support a\n  per-table allowlist.\n\n## Acceptance criteria\n\n- The verifier flags each reproducer query in #2471 and #2472 with the matching\n  correction.\n- Agent loop: after a compile, the agent runs the verifier, applies the corrections and compiles\n  again, and the findings clear.\n- A clean filter such as `agency_id = :agency` produces no finding.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:58Z"
+}

@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/DataSQRL/sqrl/issues/2540",
+ "repo": "DataSQRL/sqrl",
+ "number": 2540,
+ "title": "Don't generate mutation endpoints for the internal tables of standalone included projects",
+ "state": "open",
+ "author": "ferenc-csaky",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-29",
+ "updated": "2026-10-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ferenc-csaky"
+  },
+  {
+   "name": "compiler",
+   "by": "ferenc-csaky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nWith `\"standalone\": true` on a `script.include` entry (#2534), the included project is deployed on its own and owns its internal tables: the including project lists their topics under `includedTopics` in `kafka.json` and leaves creating and configuring them to the included project.\n\nThe including project's API still exposes mutation endpoints for those tables, and they write into the topics the included project owns. Both projects then accept writes for the same table through their own APIs.\n\n## Example\n\nThe `kafka-include-compile` use case, compiled with `package-standalone.json`, includes `kafka-include-shared` as standalone. Its `kafka.json` lists `CustomerEvent` and `OrderEvent` under `includedTopics`, yet its GraphQL schema still has\n\n```graphql\ntype Mutation {\n  CustomerEvent(event: CustomerEventInput!): CustomerEventResultOutput!\n  Feedback(event: FeedbackInput!): FeedbackResultOutput!\n  OrderEvent(event: OrderEventInput!): OrderEventResultOutput!\n}\n```\n\nand the server model's `CustomerEvent` and `OrderEvent` mutations write to the `CustomerEvent` and `OrderEvent` topics. Only `Feedback` belongs to the project.\n\nA project with an explicit GraphQL schema that leaves these mutations out is not affected.\n\n## Proposal\n\nFor a standalone include, generate no mutation endpoints for its internal tables, so the API of the project that owns them is the only one that writes to them. Keep their query endpoints, their Flink sources and `EXPORT`s into them, which are explicit.\n\n`SqlScriptPlanner.getMutationBuilder` already takes a `generateAccess` flag, and `DAGPlanner` only adds a mutation to the server plan when it is set (`MutationTable.generateAccess`: \"Whether this mutation should be exposed in the interface\"). It could be `false` whenever the table belongs to a standalone include.\n\n`TableNode.isSink()` also checks `generateAccess`: a mutation table only counts as a sink when its access is generated. Turning it off must not prune an included table that the project uses, and it should be decided whether an unused included table should still be listed in `includedTopics`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/DataSQRL/sqrl/pull/2534",
+   "title": "feat: List the Kafka topics of `standalone` included projects under `includedTopics` in `kafka.json`",
+   "state": "closed",
+   "author": "ferenc-csaky",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/DataSQRL/sqrl/pull/2596",
+   "title": "fix: Don't write Kafka topics that a standalone include's own deployment writes",
+   "state": "closed",
+   "author": "ferenc-csaky",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:58Z"
+}

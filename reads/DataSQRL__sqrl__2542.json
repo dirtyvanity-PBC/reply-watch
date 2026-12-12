@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/DataSQRL/sqrl/issues/2542",
+ "repo": "DataSQRL/sqrl",
+ "number": 2542,
+ "title": "Cover internal Iceberg tables of standalone included projects",
+ "state": "open",
+ "author": "ferenc-csaky",
+ "assoc": "COLLABORATOR",
+ "created": "2026-10-30",
+ "updated": "2026-10-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ferenc-csaky"
+  },
+  {
+   "name": "iceberg-engine",
+   "by": "ferenc-csaky"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\n`\"standalone\": true` on a `script.include` entry (#2534) makes the included project own its internal **Kafka** tables: the including project lists their topics under `includedTopics` in `kafka.json` and leaves creating and configuring them to the included project.\n\nInternal tables also support the `iceberg` engine, and `standalone` does not cover those yet. `IcebergEngine` receives the standalone include in `createMutation` but ignores it, so the including project still plans the included project's internal Iceberg tables as its own, and its `iceberg.json` declares them like any other table of the plan.\n\nDepending on how a deployment names and manages Iceberg tables, that either\n\n- makes two deployments manage the same table, e.g. a deployment that removes the tables of its plan when it is terminated would also remove the table that the included project owns, or\n- gives the including project its own, separate table, so it never sees the included project's data.\n\n## Proposal\n\nTreat the internal Iceberg tables of a standalone include like its Kafka topics: plan them as tables the project uses but does not own, and list them separately in the Iceberg plan, so a deployment can leave creating and removing them to the included project. Until then, the docs say that `standalone` only covers internal Kafka tables.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/DataSQRL/sqrl/pull/2534",
+   "title": "feat: List the Kafka topics of `standalone` included projects under `includedTopics` in `kafka.json`",
+   "state": "closed",
+   "author": "ferenc-csaky",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/DataSQRL/sqrl/pull/2596",
+   "title": "fix: Don't write Kafka topics that a standalone include's own deployment writes",
+   "state": "closed",
+   "author": "ferenc-csaky",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:58Z"
+}

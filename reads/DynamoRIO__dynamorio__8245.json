@@ -1,0 +1,126 @@
+{
+ "url": "https://github.com/DynamoRIO/dynamorio/issues/8245",
+ "repo": "DynamoRIO/dynamorio",
+ "number": 8245,
+ "title": "Add a drmemtrace feature bit indicating presence of physical addresses",
+ "state": "open",
+ "author": "derekbruening",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-10-30",
+ "updated": "2026-10-30",
+ "labels": [
+  {
+   "name": "Type-Feature",
+   "by": "derekbruening"
+  },
+  {
+   "name": "Component-DrMemtrace",
+   "by": "derekbruening"
+  }
+ ],
+ "assignees": [],
+ "body": "https://github.com/DynamoRIO/dynamorio/pull/8241#discussion_r4425922737\n\nThis is a feature request to add a new OFFLINE_FILE_TYPE_PHYSICAL_ADDR type so consumers can tell up front whether to expect v2p markers. This would require a version bump. Today the way to tell is to look for any v2p markers; the first ones are right up front after the initial headers.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/DynamoRIO/dynamorio/pull/8241",
+   "title": "i#8239 v2p: Add virtual-to-physical invariant checks",
+   "state": "closed",
+   "author": "derekbruening",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "03e17cfb97ef67e3e2ed0135f7b858a5b98bb2d5",
+   "repo": "DynamoRIO/dynamorio",
+   "by": "derekbruening",
+   "date": "2026-10-30"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "seo-rii/dynamorio",
+   "pushed": "2026-11-28",
+   "commits": 71,
+   "mentions": [],
+   "files": [
+    "clients/drcachesim/CMakeLists.txt",
+    "clients/drcachesim/reader/ipc_reader.cpp",
+    "clients/drcachesim/tests/ipc_reader_unit_tests.cpp",
+    "core/arch/arch.c",
+    "core/arch/arch.h",
+    "core/arch/arch_exports.h",
+    "core/arch/asm_aux.c",
+    "core/arch/clean_call_opt_shared.c",
+    "core/arch/emit_utils_shared.c",
+    "core/arch/interp.c",
+    "core/arch/x86/clean_call_opt.c",
+    "core/arch/x86/emit_utils.c",
+    "core/dynamo.c",
+    "core/emit.c",
+    "core/fragment.c",
+    "core/fragment.h",
+    "core/globals.h",
+    "core/ir/instrlist.c",
+    "core/lib/instrument.c",
+    "core/synch.c",
+    "core/unix/os.c",
+    "core/unix/os_exports.h",
+    "core/unix/os_private.h",
+    "core/unix/signal.c",
+    "core/unix/signal_linux.c",
+    "core/unix/signal_linux_x86.c",
+    "core/vmareas.c",
+    "core/vmareas.h",
+    "core/win32/ntdll.c",
+    "suite/tests/CMakeLists.txt",
+    "suite/tests/api/ir_x86.c",
+    "suite/tests/client-interface/cleancall-eflags-ac.c",
+    "suite/tests/client-interface/cleancall-eflags-ac.dll.c",
+    "suite/tests/client-interface/cleancall-eflags-ac.expect",
+    "suite/tests/client-interface/cleancall-signal.c",
+    "suite/tests/client-interface/cleancall-signal.dll.c",
+    "suite/tests/client-interface/cleancall-signal.expect",
+    "suite/tests/client-interface/selfmod-fault-trace.c",
+    "suite/tests/client-interface/selfmod-fault-trace.dll.c",
+    "suite/tests/client-interface/selfmod-fault-trace.expect",
+    "suite/tests/linux/clone-fail.c",
+    "suite/tests/linux/clone-fail.expect",
+    "suite/tests/linux/clone3-clear-sighand.c",
+    "suite/tests/linux/clone3-clear-sighand.expect",
+    "suite/tests/linux/close_range.c",
+    "suite/tests/linux/close_range.expect",
+    "suite/tests/linux/ibl-delete-race.c",
+    "suite/tests/linux/ibl-delete-race.expect",
+    "suite/tests/linux/mmap-fixed-code.c",
+    "suite/tests/linux/mmap-fixed-code.expect",
+    "suite/tests/linux/mprotect-code-race.c",
+    "suite/tests/linux/mprotect-code-race.expect",
+    "suite/tests/linux/selfmod-fault.c",
+    "suite/tests/linux/selfmod-fault.expect",
+    "suite/tests/linux/selfmod-patch-race.c",
+    "suite/tests/linux/selfmod-patch-race.expect",
+    "suite/tests/linux/signal-flush-race.c",
+    "suite/tests/linux/signal-flush-race.expect",
+    "suite/tests/linux/signal-x87-status.c",
+    "suite/tests/linux/signal-x87-status.expect",
+    "suite/tests/linux/vfork-concurrent.c",
+    "suite/tests/linux/vfork-concurrent.expect"
+   ]
+  },
+  {
+   "fork": "hurryman2212/dynamorio",
+   "pushed": "2026-11-01",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:59Z"
+}

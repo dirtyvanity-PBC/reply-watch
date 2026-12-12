@@ -1,0 +1,106 @@
+{
+ "url": "https://github.com/Drakkar-Software/OctoBot/issues/3772",
+ "repo": "Drakkar-Software/OctoBot",
+ "number": 3772,
+ "title": "[dev] automation_stop user action completes but the index automation stays RUNNING",
+ "state": "open",
+ "author": "GuillaumeDSM",
+ "assoc": "MEMBER",
+ "created": "2026-11-01",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "GuillaumeDSM"
+  },
+  {
+   "name": "cloud",
+   "by": "GuillaumeDSM"
+  }
+ ],
+ "assignees": [],
+ "body": "Found by OctoBot Bug Hunter (automated, simulated trading only, agent-seed demo data).\n\n**Branch / SHA:** dev @ `1c0727bea521c6eed4264f0494c39ab348312168`\n**Environment:** Linux, `OCTOBOT_CLOUD_PROFILE=ui-node-web` install, agent seed (`bash .cursor/seed-agent.sh --clear` then `--full`), Kraken simulated exchange config `agent-seed-kraken-sim-exchange-config`, Node UI http://127.0.0.1:8000\n**Journey:** Second bot while first is live — manage both (stop index only)\n**Knobs:**\n```\nscenario=grid+index (seed bootstrap)\nstop_target=index (UI Stop dialog)\nwait_minutes=20\nhash=4053542d\n```\n\n### Steps to reproduce\n1. `source .cursor/env.sh && source .cursor/agent-seed.env && bash .cursor/seed-agent.sh --clear && bash .cursor/seed-agent.sh --full`\n2. `bash .cursor/seed-agent.sh bootstrap --scenario index`\n3. Log in at http://127.0.0.1:8000/app/login (demo passphrase from `tools/agent_seed/README.md`)\n4. Confirm via `GET /api/v1/debug/` that grid `a0000000-0000-4000-8000-000000000001` (Seed kraken A) and index `a0000000-0000-4000-8000-000000000002` (Seed kraken B) are both RUNNING\n5. Wait ~20 minutes with both bots running\n6. In `/app/octobots`, open the Stop dialog on the index bot (`…0002`) and confirm\n7. Poll `GET /api/v1/debug/` and reload `/app/octobots`\n\n### Expected\nAfter the `automation_stop` user action completes, index `…0002` leaves RUNNING (completed/stopped) and the UI shows Active 1 / Completed 1. Grid `…0001` keeps running.\n\n### Actual\n- UI shows a success toast.\n- `GET /api/v1/debug/` shows a user_action `automation_stop` for `…0002` with `status: completed` and `error_message: null`.\n- But `automations[]` still lists `…0002` with status `running`.\n- UI stays at **Active 2**, **Completed** empty.\n- Grid `…0001` on account A is unaffected (still running, 6 open orders).\n\n### Evidence\n<details><summary>GET /api/v1/debug/ excerpt (after stop)</summary>\n\n- user_action: type `automation_stop`, automation `a0000000-0000-4000-8000-000000000002`, status `completed`, error_message `null`\n- automations[]: `…0001` running (6 orders), `…0002` running\n</details>\n\n**Reproducibility:** 2/2 from a fresh seed on this SHA (each after a 20 min wait with both bots running). Last known good: unknown. Simulated accounts only.\n**Notes:** Note: on 2026-10-31 (same SHA), a debug-API `automation_stop` (cancel_orders=false) on `…0002` right after `bootstrap --scenario index --scenario completed` (5 min wait) did move it to completed, so the trigger may depend on the longer runtime and/or the UI stop path. Not investigated in code.\n**Hunter agent:** https://cursor.com/agents/bc-ff63b5b3-2257-5e9b-9bd5-738aab729ac8",
+ "comments": [
+  {
+   "author": "GuillaumeDSM",
+   "assoc": "MEMBER",
+   "date": "2026-11-10",
+   "body": "Re-test on `dev` `6c9670d1` (2026-11-10): **still reproduces, 2/2 from a fresh seed.**\n\nSetup each time: `seed-agent.sh --stop`, `--clear`, `--full`, then `bootstrap --scenario index`. Grid `a0000000-…0001` and index `…0002` were both running for 20 min.\n\nAction: UI Stop on the index bot only (Stop dialog defaults), which shows a success toast. After ~30 s:\n- the `automation_stop` user action is `completed` with `error_message` null\n- `…0002` is still `running` (0 orders) in the debug API\n- `…0001` is `running` with 6 orders\n- the UI shows Active 2, Completed 0\n\nOctoBot logs folders (`OctoBot.log`, `OctoBot.log.1`, …) for both attempts are zipped and attached on the Notion run row: https://app.notion.com/p/4147b0538a95812f8db4edc6cd7b9a10 (files `octobot-logs-2026-11-10-S1-3772-A.zip` and `-B.zip`)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "enkhbat194/bybe-trader",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/bybe-windows.yml"
+   ]
+  },
+  {
+   "fork": "neuralmimicry/OctoBot-refiner-Octobot-Establish-a-test-baseline-for-octobot",
+   "pushed": "2026-12-05",
+   "commits": 7,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Flowdefi/OctoBot",
+   "pushed": "2026-11-22",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "extra_requirements.txt",
+    "packages/services/octobot_services/constants.py",
+    "packages/services/tests/test_marketing_assets_constant.py",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/__init__.py",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/cli.py",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/marketing_assets.py",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/metadata.json",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/renderer.py",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/resources/marketing_assets.md",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/tests/__init__.py",
+    "packages/tentacles/Services/Services_bases/marketing_assets_service/tests/test_renderer.py",
+    "packages/tentacles/Trading/Exchange/bitunix/__init__.py",
+    "packages/tentacles/Trading/Exchange/bitunix/bitunix_ccxt.py",
+    "packages/tentacles/Trading/Exchange/bitunix/bitunix_exchange.py",
+    "packages/tentacles/Trading/Exchange/bitunix/metadata.json",
+    "packages/tentacles/Trading/Exchange/bitunix/resources/bitunix.md",
+    "packages/tentacles/Trading/Exchange/bitunix/tests/__init__.py",
+    "packages/tentacles/Trading/Exchange/blofin/__init__.py",
+    "packages/tentacles/Trading/Exchange/blofin/blofin_exchange.py",
+    "packages/tentacles/Trading/Exchange/blofin/metadata.json",
+    "packages/tentacles/Trading/Exchange/blofin/resources/blofin.md",
+    "packages/tentacles/Trading/Exchange/blofin/tests/__init__.py",
+    "packages/tentacles/Trading/Exchange/blofin_websocket_feed/__init__.py",
+    "packages/tentacles/Trading/Exchange/blofin_websocket_feed/blofin_websocket.py",
+    "packages/tentacles/Trading/Exchange/blofin_websocket_feed/metadata.json",
+    "packages/tentacles/Trading/Exchange/bydfi/__init__.py",
+    "packages/tentacles/Trading/Exchange/bydfi/bydfi_exchange.py",
+    "packages/tentacles/Trading/Exchange/bydfi/metadata.json",
+    "packages/tentacles/Trading/Exchange/bydfi/resources/bydfi.md",
+    "packages/tentacles/Trading/Exchange/bydfi/tests/__init__.py",
+    "packages/tentacles/Trading/Exchange/bydfi_websocket_feed/__init__.py",
+    "packages/tentacles/Trading/Exchange/bydfi_websocket_feed/bydfi_websocket.py",
+    "packages/tentacles/Trading/Exchange/bydfi_websocket_feed/metadata.json",
+    "packages/tentacles/profiles/featured_cex/profile.json",
+    "packages/tentacles/profiles/featured_cex/specific_config/DailyTradingMode.json",
+    "packages/tentacles/profiles/featured_cex/specific_config/SimpleStrategyEvaluator.json",
+    "packages/tentacles/profiles/featured_cex/tentacles_config.json",
+    "packages/tentacles/profiles/featured_cex/tests/test_bitunix_ccxt.py",
+    "packages/tentacles/profiles/featured_cex/tests/test_featured_cex_profile.py",
+    "packages/trading/octobot_trading/constants.py",
+    "scripts/cloud-agent-install.sh"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:59Z"
+}

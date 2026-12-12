@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/DioxusLabs/dioxus/issues/6045",
+ "repo": "DioxusLabs/dioxus",
+ "number": 6045,
+ "title": "Global `fetch` interceptor",
+ "state": "open",
+ "author": "bespegit",
+ "assoc": "NONE",
+ "created": "2026-10-31",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "bespegit"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi, thx for awesome project! I implementing simple web-app with SSR, all server-functions protected by extractor with requires authorization and returns `401 UNAUTHORIZED` if no user session exists. How I can setup something like [global intercepotor](https://http.nuxtjs.org/getting-started/advanced/)  to properly handle when user should signin to continue (for example by showing alert dialog or redirecting to `/auth/signin`)?",
+ "comments": [
+  {
+   "author": "Exotik850",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "In my app that's using diesel for communicating with a DB to handle user auth, I have an axum extractor called `Session` that checks the user's cookie jar for a signed cookie with a session token in it, this can be placed on individual routes like so:\n\n```rs\n#[post(\"/invoices\", db: DbHandle, _session: Session)]\npub async fn list_invoices() -> Result<Vec<Invoice>, ServerFnError> {\n    let mut conn = db.get().map_err(ServerFnError::Response)?;\n    Invoice::all(&mut conn)\n        .map_err(|error| ServerFnError::Response(format!(\"Could not load invoices: {error}\")))\n}\n```\n\nHere, `Session` makes sure there's an active and valid session in the user's cookies, while `DbHandle` extracts the db connection from `FullstackContext`\n\nIf you wanted to put this on all routes or a set of routes, you'd need to add it to the router returned from `dioxus::server::router` as a layer\n\n#5394 mentions this as a workaround for putting state on a router by having a type implement `FromRef<FullstackContext>` to allow for a `FromRequestParts<S>` to have an additional bound of `T: FromRef<S>` to get arbitrary types from a fullstack context without being directly able to add a state value to the router"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Gateway3B/dioxus",
+   "pushed": "2026-12-12",
+   "commits": 37,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:59Z"
+}
