@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/awakekt/awake/issues/1375",
+ "repo": "awakekt/awake",
+ "number": 1375,
+ "title": "Render: opt-in x-ray silhouette for entities hidden behind other geometry",
+ "state": "open",
+ "author": "ronjunevaldoz",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-06",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "type: feature",
+   "by": "ronjunevaldoz"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nA third-person game often needs to show a character that's hidden behind solid geometry: the player behind a building that shouldn't fade, party members, or the current target. The camera collision and occluder dither fade going into v0.40.0 handle props, trees and buildings by fading them. Some occluders should stay solid, and some entities should stay visible whatever blocks them.\n\n## Proposal\n\nAn opt-in **x-ray silhouette** pass:\n\n- **Marking:** a component on an entity (for example `Silhouette(color, mode = Fill | Outline)`) marks it for the pass.\n- **The pass:** after the opaque scene, marked entities are drawn again with the depth test reversed (`Greater`), so only the pixels *behind* other geometry draw. They draw in a flat colour, or as an outline from an edge or screen-space step. Visible parts of the entity are untouched.\n- **Mesh types:** skinned meshes must work, with the same joint palette as the main pass, and so must static meshes.\n- **Backends:** WebGPU and Vulkan, with the shaders from the shared shader pack.\n- **Default off:** with no marked entities, nothing changes and no extra pass runs.\n- **Tests:** headless pixel tests show a marked entity behind a wall drawing its silhouette colour where it's hidden and its normal shading where it's visible, plus an unmarked control.\n\nBefore starting, read `docs/reference/render-hardware-interface.md` and the `awake-render-pipeline` guidance.\n\n## Done when\n\n- [ ] The silhouette component and pass exist on both backends, opt-in.\n- [ ] Headless pixel tests cover fill, outline, skinned and static meshes.\n- [ ] A changelog fragment is added under `added`.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:52Z"
+}

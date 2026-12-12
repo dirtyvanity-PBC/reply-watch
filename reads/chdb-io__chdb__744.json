@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/chdb-io/chdb/issues/744",
+ "repo": "chdb-io/chdb",
+ "number": 744,
+ "title": "Working-directory Filesystem database: remaining gaps after #677",
+ "state": "open",
+ "author": "auxten",
+ "assoc": "MEMBER",
+ "created": "2026-11-11",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "auxten"
+  }
+ ],
+ "assignees": [],
+ "body": "Follow-ups to #677 (chDB in a process whose working directory was removed), on the working-directory `Filesystem` database:\n\n1. **`Filesystem('.')` and `Filesystem` without a path differ.** After #677 the database without a path resolves relative table names against the working directory at the time a table is read, like `file()`. `Filesystem('.')` still resolves `.` when the database is created, so after a `chdir` the two read different files with the same name. In a removed working directory, `CREATE DATABASE ... ENGINE = Filesystem('.')` fails with a bare `STD_EXCEPTION`.\n2. **A relative table name reports only \"unknown table\"** when the working directory is gone, while `file('x.csv')` says the working directory is not accessible.\n3. **One lookup reads the working directory several times.** `getTablePath` resolves it for the cache key, the existence check and the table it creates; a `chdir` in another thread between them could pair a cache entry with another file. Resolving once per lookup would close that.\n\ncc @ShawnChen-Sirius\n",
+ "comments": [
+  {
+   "author": "auxten",
+   "assoc": "MEMBER",
+   "date": "2026-11-14",
+   "body": "chdb-io/chdb-core#333 was closed in favor of chdb-io/chdb-core#326, which fixes #677. The gaps listed here apply to it the same way."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/chdb-io/chdb-core/pull/333",
+   "title": "Keep chDB working in a process whose working directory was removed",
+   "state": "closed",
+   "author": "auxten",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/chdb-io/chdb-core/pull/326",
+   "title": "Start the engine when the working directory has been removed",
+   "state": "closed",
+   "author": "wudidapaopao",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:54Z"
+}

@@ -1,0 +1,60 @@
+{
+ "url": "https://github.com/ash-project/ash_json_api/issues/473",
+ "repo": "ash-project/ash_json_api",
+ "number": 473,
+ "title": "Unified schema source for validation and feeding OpenAPI generators",
+ "state": "open",
+ "author": "halostatue",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "halostatue"
+  }
+ ],
+ "assignees": [],
+ "body": "### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct\n\n### AI Policy\n\n- [x] I agree to follow this project's AI Policy, or I agree that AI was not used while creating this issue.\n\n### Is your feature request related to a problem? Please describe.\n\nAt my company, we want to use `ash_oaskit` to produce OpenAPI 3.1 documents, which uses `oaskit` instead of `open_api_spex`. This is _mostly_ feasible, but the underlying JSON schema validation uses `json_xema`; this does not support JSON schema draft 2020-12, which is required for full compatibility with OpenAPI 3.1.\n\nWith the current implementation, `ash_oaskit` can write an OpenAPI 3.1 schema document, but the validator cannot _enforce that document_. So generators outside of `ash_json_api` copy its rules and the copies drift (there are multiple variations being reported as an issue to `ash_oaskit`, not yet filed). #470 and #472 show that the two different _internal_ generators are coupled yet drift.\n\n### Describe the solution you'd like\n\n1. Create a single schema builder that creates a JSON schema definition for body, parameters (query and path), and shared resource schemas. The rules are a combination of what's in `JsonSchema` and `OpenApi`, resolving sensibly where they differ.[^1]\n\n2. Replace `json_xema` (supporting drafts 4, 6, and 7) with `jsv` (supporting drafts 7 and 2020-12) for validation and have it validate against the builder output. Without explicit work, the way that the error responses are created will differ on `code` and `source.pointer`.\n \n3. Build an explicit API schema rendering behaviour and provide a default variant which converts the schema builder output to OpenAPI 3.0 using OpenApiSpex. This would allow `ash_oaskit` to implement against the rendering behaviour to produce an OpenAPI 3.1 document.[^2]\n\n[^1]: Clod suggests that the output is limited to only those features which have lossless conversion to OpenAPI 3.0—I don't agree, because that would result in fractional usage of OpenAPI 3.1 features for capable generators. There is room for discussion on this.\n\n[^2]: Clod suggests that it wouldn't be hard to implement an OpenAPI 3.1 generator in tree, but I think it would in fact be better to extract the OpenAPI 3.0 rendering module to an `ash_open_api_spex` package so that the two renderers are wholly independent. That, of course, is a bigger change but I think worthwhile.\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "halostatue",
+   "assoc": "NONE",
+   "date": "2026-11-02",
+   "body": "The project used to put together the details is found at https://github.com/halostatue/ash-json-api-unified-473; I've also attached a Clod-generated but human reviewed and revised [PROPOSAL.md](https://github.com/user-attachments/files/34286089/PROPOSAL.md) that goes into more detail."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Melissard02/ash_json_api",
+   "pushed": "2026-12-08",
+   "commits": 6,
+   "mentions": [],
+   "files": [
+    "test/acceptance/get_test.exs"
+   ]
+  },
+  {
+   "fork": "jmac03/ash_json_api",
+   "pushed": "2026-12-08",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "HaimKortovich/ash_json_api",
+   "pushed": "2026-11-12",
+   "commits": 12,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:51Z"
+}

@@ -1,0 +1,100 @@
+{
+ "url": "https://github.com/citizenfx/fivem/issues/4355",
+ "repo": "citizenfx/fivem",
+ "number": 4355,
+ "title": "Client crash during game init on builds since 4 Nov: jump to valid game address + 0x40000000, no crash signature",
+ "state": "open",
+ "author": "reversedior",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "triage",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "crash",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\nFiveM crashes with an access violation during game initialization, often before the client reaches a server. It started for us with client builds from 4 Nov 2026. Multiple players on a community server report it. I analysed 5 dumps from 2 PCs.\n\nThe dialog has no module name and an empty crash signature:\n\n```\nFiveM has stopped working\nStack trace:\n  0x7ff747e27c1c\n  0x1\n  0x10\n```\n\nThe faulting address is outside every loaded module. In all 5 dumps it equals a valid address inside `FiveM_b3889_GTAProcess.exe` plus exactly `0x40000000`, so a computed return or jump target appears to be off by 1 GiB.\n\n### Expected result\nThe client initializes the game and joins servers normally.\n\n### Reproduction steps\n1. On an affected PC (both known ones: Windows 10 22H2, Steam copy of GTA V), start FiveM.\n2. Wait at the main menu, or connect to a server.\n3. The client crashes during game init.\n\nIt is intermittent. Per player reports, `FiveM.exe -b3095 -pure_2` once reached the menu and joined a server, then crashed on the next launch after exiting the game. It also crashed with no arguments, with `-b3258`, with `-b3889`, and on the relaunch after connecting (`-bXXXX -pure_2 -switchcl`). One dump shows no server connection in its log, so a server does not seem to be required.\n\n### Importancy\nCrash\n\n### Area(s)\nFiveM\n\n### Specific version(s)\nFiveM 38317/38343, 38324, 38329 (FiveM_b3889_GTAProcess.exe). Server 38317 on one of the affected connections.\n\n### Additional information\n**Dumps** (5 Nov 2026, UTC)\n\n| Time | PC | exe / adhesive | Launch args | Last init step in log | RIP - 0x40000000 |\n|---|---|---|---|---|---|\n| 12:00 | A | 38329 / 38329 | `-b2699 -pure_2 -switchcl` | CTheScripts INIT_CORE 37/56 | `+0xa584f8` |\n| 12:35 | B | 38317 / 38343 | `-b2699 -pure_2 -switchcl` | fwClipSetManager INIT_BEFORE_MAP_LOADED 16/31 | `+0x16e6a66` |\n| 12:37 | A | 38329 / 38329 | none | CTheScripts INIT_CORE 37/56 | `+0xa584f8` |\n| 12:57 | B | 38324 / 38324 | none | audNorthAudioEngine INIT_CORE 10/56 | `+0x3638d2` |\n| 13:34 | B | 38329 / 38329 | `-b3095 -pure_2 -switchcl` | CScriptHud INIT_CORE 40/56 | `+0xa57c1c` |\n\nOffsets are relative to `FiveM_b3889_GTAProcess.exe`.\n- PC A: Windows 10 19045, RX 6600, Malwarebytes.\n- PC B: Windows 10 19045, GTX 1660 SUPER, Defender.\n\n**Common to all 5**\n- `0xC0000005` on the main thread, parameters `[0x8, RIP]` (execute fault).\n- The QWORD at `[RSP-8]` equals RIP and `RCX == RSP-8`.\n- A stack scan finds a nearby pointer in the same area, e.g. `+0xa584ec`, `+0x16e6a5c`, `+0x3638c0`, plus `gta-core-five.dll+0x8a664` and `+0x89ef7`.\n- `crashometry_exception_override = true`.\n- No Steam or overlay DLLs and no injected third-party DLLs other than the antivirus. Non-DLL mods were not checked.\n\n**Why this does not look like bad RAM**\n- PC A hit the same offset in two runs, and the value carries across bits when bit 30 is already set, so it looks like an addition rather than a bit flip.\n\n**Comparison, not conclusive**\n- A Windows 11 26300 PC (RTX 3070) on 38324 Beta had 20 sessions without this crash, but it always launches with `-pure_2`.\n- A dump from the same PC on 38229 (3 Nov) is a different crash (`GTA5_b3889.exe+187F987`) with no override flag.\n- Earliest build seen with this crash is 38317. `feat(steam): OAuth` (4e6ffe2) landed around the same time and removes the `steam_api64.dll` preload from the launcher. I have no evidence that it is the cause.\n\nCode at the fault site is not in these minidumps. Crash zips can be shared privately with maintainers, as they contain account identifiers.\n",
+ "comments": [
+  {
+   "author": "reversedior",
+   "assoc": "NONE",
+   "date": "2026-11-05",
+   "body": "Additional dump from PC B, 5 Nov 2026, 14:04 UTC:\n\n| Time | PC | exe / adhesive | Launch args | Last init step in log | RIP - 0x40000000 |\n|---|---|---|---|---|---|\n| 14:04 | B | 38317 / 38343 | `-b3095 -pure_2 -switchcl` | fwClipSetManager INIT_AFTER_MAP_LOADED 23/29 | `+0x16e6a66` |\n\nThis run passed INIT_CORE and the server queue, reached the loading screen, and then crashed with the same signature: `0xC0000005` execute fault, `[RSP-8] == RIP`, `RCX == RSP-8`, `crashometry_exception_override = true`.\n\nIt has the same exe/adhesive pair as the 12:35 dump, with the same offset and the same nearby stack values (`+0x16e6a5c`, `+0xdbc059`, `+0x3be6793`, `+0x3ba0336`). fwClipSetManager is the last logged step in both. In this run, the INIT_CORE and INIT_BEFORE_MAP_LOADED phases completed first, so the crash can move to a later init phase while the offset stays the same.\n"
+  },
+  {
+   "author": "risktaker2001",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "1take2 made this crasher "
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "BetterLife-GG/fivem",
+   "pushed": "2026-12-07",
+   "commits": 13,
+   "mentions": [],
+   "files": [
+    ".agents/rules/core_policy.md",
+    "code/client/shared/EventCore.h",
+    "code/client/shared/StdInc.h",
+    "code/components/citizen-server-impl/include/MakeClientFunction.h",
+    "code/components/citizen-server-impl/include/state/ServerGameState.h",
+    "code/components/citizen-server-impl/include/state/StateBagPolicyManager.h",
+    "code/components/citizen-server-impl/include/state/SyncTrees_Five.h",
+    "code/components/citizen-server-impl/include/state/SyncTrees_Header.h",
+    "code/components/citizen-server-impl/include/state/SynchronizedSceneManager.h",
+    "code/components/citizen-server-impl/src/state/ServerGameState.cpp",
+    "code/components/citizen-server-impl/src/state/ServerGameState_Scripting.cpp",
+    "code/components/citizen-server-impl/src/state/ServerSetters.cpp",
+    "code/components/citizen-server-impl/src/state/SynchronizedSceneManager.cpp",
+    "code/premake5.lua",
+    "code/tools/fxd/build.ps1",
+    "data/shared/citizen/scripting/lua/natives_loader.lua",
+    "ext/native-decls/GetPlayersInScope.md",
+    "ext/native-decls/IsPlayerHiddenFromOthers.md",
+    "ext/native-decls/SetPlayerHiddenFromOthers.md",
+    "ext/native-decls/server/CreateVehicleServerSetter.md",
+    "ext/native-decls/server/IsPlayerHiddenFromOthers.md",
+    "ext/native-decls/server/SetPlayerHiddenFromOthers.md",
+    "ext/natives/rpc_spec_natives.lua",
+    "ext/system-resources/manifest.json",
+    "run.sh"
+   ]
+  },
+  {
+   "fork": "killA93i/fivem",
+   "pushed": "2026-11-29",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/legacyworld_build_windows.yml"
+   ]
+  },
+  {
+   "fork": "GitScorz/fivem",
+   "pushed": "2026-11-29",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "code/components/extra-natives-five/src/RadioExtraNatives.cpp",
+    "ext/native-decls/GetRadioStationsSyncState.md",
+    "ext/native-decls/SetRadioStationsSyncState.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:55Z"
+}

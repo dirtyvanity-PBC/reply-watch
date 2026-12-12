@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/avahi/avahi/issues/1010",
+ "repo": "avahi/avahi",
+ "number": 1010,
+ "title": "Limit mDNS packet size independently of interface MTU (RFC 6762 §17)",
+ "state": "open",
+ "author": "irctrakz",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "irctrakz"
+  }
+ ],
+ "assignees": [],
+ "body": "[RFC 6762 §17](https://www.rfc-editor.org/rfc/rfc6762#section-17) recommends keeping mDNS packets below 1,500 bytes whenever possible, even on networks supporting jumbo frames, to improve interoperability.\n\nAvahi currently appears to size outgoing mDNS responses based on the interface MTU. On interfaces configured for jumbo frames (e.g., MTU 9000), this can result in multicast responses significantly larger than the RFC's recommendation.\n\nObserved Behavior\n\nOn a Linux host with MTU 9000, Avahi generated multicast responses containing 62 DNS records in a single packet:\n\n```\n10.0.10.204.5353 > 224.0.0.251.5353\nIP length 3035, DF set\n62 DNS records\n```\n\nThese responses correlated with service discovery failures on wireless clients. Reducing the multicast response sizes resolved the issue without changing the underlying interface MTU.\n\nProposal\n\nConsider introducing a configurable maximum outgoing mDNS packet size, independent of the interface MTU, or adopting a conservative default consistent with RFC 6762 §17.\n\nSomething like:\n\n```\n[server]\nmax-multicast-packet-size=1200\n```\n\nThis would improve interoperability across heterogeneous networks while preserving jumbo-frame support for other traffic.\n\nThe intent is to align with the RFC's recommendation without unnecessarily constraining network configuration or prescribing a particular implementation.\n\nI'm happy to submit a PR, but I'm not aware of any historical reason why a feature like this doesn't exist (maybe nobody asked for it before!), and would appreciate some thoughts from those familiar with the project before investing time / effort.\n\nDisclosure; generally my ability to put words and punctuation in the correct order is a significant weakness, so this issue text is LLM assisted. Trust me when I say that's preferred over the rambling stream of consciousness you'd have to deal with otherwise.",
+ "comments": [
+  {
+   "author": "evverx",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-07",
+   "body": "That makes sense but I wouldn't make it configurable. Here's the logic mDNSResponder follows for example\nhttps://github.com/apple-oss-distributions/mDNSResponder/blob/d4658af3f5f291311c6aee4210aa6d39bda82bbe/mDNSCore/DNSCommon.h#L396-L399\n```\n// If we have a single large record to put in the packet, then we allow the packet to be up to 9K bytes,\n// but in the normal case we try to keep the packets below 1500 to avoid IP fragmentation on standard Ethernet\n```\n\n> before investing time / effort\n\navahi is in some sort of maintenance mode where obvious crashes and thing like that get fixed. The time/effort would probably be better spent elsewhere because the PR is unlikely to be reviewed and merged in the foreseeable future."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:52Z"
+}

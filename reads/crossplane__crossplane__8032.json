@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/crossplane/crossplane/issues/8032",
+ "repo": "crossplane/crossplane",
+ "number": 8032,
+ "title": "Introduce the /scale subresource for horizontal autoscaling of Function pods",
+ "state": "open",
+ "author": "ampie",
+ "assoc": "NONE",
+ "created": "2026-11-11",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ampie"
+  }
+ ],
+ "assignees": [],
+ "body": "<!--\nThank you for helping to improve Crossplane!\n\nPlease be sure to search for open issues before raising a new one. We use issues\nfor bug reports and feature requests. Please find us at https://slack.crossplane.io/\nfor questions, support, and discussion.\n-->\n\n### What problem are you facing?\n<!--\nPlease tell us a little about your use case - it's okay if it's hypothetical!\nLeading with this context helps frame the feature request so we can ensure we\nimplement it sensibly.\n--->\nAt Absa, my employer, we have invested heavily in the Crossplane KCL function. The performance issues with this function are well documented. In spite of recent improvements (memory recycler, etc), it is still very problematic. We have a control plane implementation involving dozens of XRDs/Compositions and resulting in thousands of XRs. We have found that the KCL pod's containers work best with lavish memory and CPU settings, but that the load on them changes tremendously over time. Under thundering herd conditions, we need up to 44 pods to meet demands. Under normal conditions 3 pods work well. Obviously, it would not be cost effective to have 44 pods active all the time if it is only required under very specific circumstances. \n\nWe already use Karpenter to scale out nodes on demand but require a mechanism for the function pods themselves to also scale out as and when required. Since the name of the actual Deployment serving a Function is derived from the Function revision number, we cannot create an HPA on it at deployment time. It is also controlled by the Crossplane controllers so attempts by the HPA to write to `spec.replicas` of this deployment risks racing conditions and/or SSA conflicts.\n\n### How could Crossplane help solve your problem?\n<!--\nLet us know how you think Crossplane could help with your use case. \n-->\nWe need the /scale subresource to be implemented somewhere that we can point the HPA (or Keda) to. The DeploymentRuntimeConfig was designed to be sharable across multiple Functions (and even Providers) which means it doesn't define or control the scope (labelSelector) of the HPA. This is not a great candidate for the /scale subresource.\n\nThe Function itself is a possible alternative, but it would be valid to question the suitability of deployment related settings on the Function resource. A third alternative would be to introduce a third resource which generates a DeploymentRuntimeConfig that is scoped to a single Function, but do we really need more CRDs. A fourth alternative would be to just make the name of the Function revision's Deployment predictable, and to allow its `spec.replicas` field to be controlled by an HPA. We honestly wouldn't mind where the /scale subresource is implemented, as long as it is implemented in such a way that it allows autoscaling on the pods that serve a single Function at a time.\n\nFor context, we have already implemented something like this as a POC, using the option of introducing a 3rd CRD, and it seems to cope with our load even in production. However, its response to load increases is limited by the issue described in [7585](https://github.com/crossplane/crossplane/issues/7585), so it is likely that this would have to be addressed to support seamless autoscaling. Not suggesting that using a 3rd CRD is required - we just needed that for our own purposes as we didn't want to fork Crossplane just for the POC. We are also willing the share the code if it could help.",
+ "comments": [
+  {
+   "author": "princecherry9905",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Hello maintainers,\n\nI would like to work on this issue. I have experience with Go and Kubernetes controller/CRD development, and I’m interested in adding `/scale` subresource support for Functions to enable horizontal autoscaling.\n\nIf this enhancement is still available to pick up, could you please assign it to me? I will investigate the Function CRD/controller structure and autoscaling integration, implement the changes with tests, and submit a PR following Crossplane's contribution guidelines.\n\nThank you!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "princecherry9905"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mimacom/crossplane",
+   "pushed": "2026-12-12",
+   "commits": 14,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:56Z"
+}

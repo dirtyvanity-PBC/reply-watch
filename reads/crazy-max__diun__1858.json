@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/crazy-max/diun/issues/1858",
+ "repo": "crazy-max/diun",
+ "number": 1858,
+ "title": "Add template support for notification icon in ntfy endpoint",
+ "state": "open",
+ "author": "pitt4",
+ "assoc": "NONE",
+ "created": "2026-11-04",
+ "updated": "2026-11-04",
+ "labels": [
+  {
+   "name": "kind/enhancement",
+   "by": "pitt4"
+  },
+  {
+   "name": "status/triage",
+   "by": "pitt4"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nFirst of all, thanks for creating and maintaining Diun! The configurability is especially neat.\n\nTo my understanding, the `icon` config value in Diun's ntfy endpoint currently does not support notification templates. For example, setting `icon: \"{{ .Entry.Metadata.icon }}\"`. results in the following error:\n```\nERR Ntfy notification failed error=\"0 invalid request: icon URL is invalid: \" image=docker.io/library/alpine:3.24.3\n```\n\nAdding template support would allow users to specify individual notification icons for each Docker image through `.Entry.Metadata`, rather than being limited to a single icon configured for the entire notification endpoint.\n\nThe following configuration illustrates the idea:\n### diun.yml\n```\nnotif:\n  ntfy:\n    endpoint: https://ntfy.sh\n    topic: diun-acce65a0-b777-46f9-9a11-58c67d1579c4\n    priority: 3\n    icon: \"{{ .Entry.Metadata.icon }}\"\n    timeout: 5s\n\nproviders:\n  file:\n    filename: config.yml\n```\n\n### config.yml\n```\n- name: crazymax/swarm-cronjob\n  watch_repo: true\n  metadata:\n    icon: https://raw.githubusercontent.com/crazy-max/swarm-cronjob/refs/heads/master/docs/assets/meta/favicon-196x196.png\n\n- name: docker.io/portainer/portainer\n  watch_repo: true\n  metadata:\n    icon: https://raw.githubusercontent.com/portainer/portainer/refs/heads/develop/app/assets/ico/android-chrome-256x256.png\n```",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:56Z"
+}

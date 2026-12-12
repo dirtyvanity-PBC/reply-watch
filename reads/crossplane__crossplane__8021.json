@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/crossplane/crossplane/issues/8021",
+ "repo": "crossplane/crossplane",
+ "number": 8021,
+ "title": "render: make the in-memory client merge patches into stored objects",
+ "state": "open",
+ "author": "lsviben",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-06",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "lsviben"
+  }
+ ],
+ "assignees": [],
+ "body": "### What problem are you facing?\n\n`crossplane internal render` runs the real XR reconciler against an in-memory fake API server (`internal/render/client.go`). Its `Patch` stores the patch as the whole object instead of merging it into the stored one. After the reconciler applies an XR's `spec.crossplane.resourceRefs`, the stored XR loses everything the patch didn't include: its UID, spec, finalizers and deletion timestamp.\n\nAny reconciler logic that reads one of those fields afterwards sees it missing. #8012 hit this with the UID and works around it in the status writer (`withUID`). Each new reconciler change that reads another field after the apply would need another workaround like that.\n\n### How could Crossplane help solve your problem?\n\nHave `Patch` merge into the stored object, as a real API server would, so the reconciler always sees the full object.\n\nRender's output shouldn't change:\n- The output XR is still only what Crossplane wrote: the applied `resourceRefs` plus the status.\n- Composed resources in the output are still the applied patches.\n- Today the status writer builds the XR it records from the stored XR. It would need to build it from what Crossplane last wrote instead, falling back to the stored XR when nothing was written yet.\n\nWith that in place, `withUID` can go.\n",
+ "comments": [
+  {
+   "author": "codewarnab",
+   "assoc": "NONE",
+   "date": "2026-11-14",
+   "body": "Hi @lsviben, I'm new to Crossplane and would like to work on this.\n\nI read `internal/render/client.go`. My plan:\n- Make `InMemoryClient.Patch` merge into the stored object instead of replacing it\n- Change the status writer to build the XR from what Crossplane last wrote, falling back to the stored XR\n- Remove `withUID`\n- Add tests to show render output stays the same\n\nDoes that sound right?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/crossplane/crossplane/pull/8012",
+   "title": "feat(render): render deletion of composite resources",
+   "state": "closed",
+   "author": "lsviben",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/crossplane/crossplane/pull/8080",
+   "title": "fix(composite): stop stale XR condition replay",
+   "state": "open",
+   "author": "c5426746",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mimacom/crossplane",
+   "pushed": "2026-12-12",
+   "commits": 17,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:56Z"
+}

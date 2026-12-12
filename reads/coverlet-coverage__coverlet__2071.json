@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/coverlet-coverage/coverlet/issues/2071",
+ "repo": "coverlet-coverage/coverlet",
+ "number": 2071,
+ "title": "[BUG] coverlet.MTP: dynamic exclude filters from deps.json exclude the SUT and cannot be overridden by --coverlet-include; filters use package ID instead of assembly name",
+ "state": "open",
+ "author": "Ergamon",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Bertk"
+  },
+  {
+   "name": "driver-MTP",
+   "by": "Bertk"
+  },
+  {
+   "name": "coverlet-core",
+   "by": "Bertk"
+  },
+  {
+   "name": "next-major-version",
+   "by": "Bertk"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nThe dynamic exclude filters introduced in coverlet.MTP 10.x (derived from the test project's `deps.json`) cause two problems:\n\n1. **The system under test is excluded** when a referenced NuGet package shares the first two name segments with it. `ToExcludeFilter` truncates package names with three or more segments to `[<seg1>.<seg2>.*]*`, so a package `Contoso.Platform.Testing` produces `[Contoso.Platform.*]*`, which also matches the SUT `Contoso.Platform.Orders`. An explicit `--coverlet-include \"[Contoso.*]*\"` does not help, because excludes take precedence over includes, so the report is empty. There is no command-line option to disable the dynamic filters; only a config file (authoritative mode) works around it.\n\n2. **Filters are built from the package ID, not the assembly file name.** For example, the package `AspNetCore.HealthChecks.Rabbitmq` ships `HealthChecks.Rabbitmq.dll`. The generated filter `[AspNetCore.HealthChecks.*]*` does not match it, so this third-party assembly still appears in the report.\n\nThis is related to #2037, which was closed by #2069. However, #2069 only made filters for *loaded* assemblies exact; filters from `deps.json` are still wildcarded, so the scenario below still fails on `master`.\n\n**To Reproduce**\n\n- SUT project: `Contoso.Platform.Orders` (project reference)\n- Test project: `Contoso.Platform.Orders.UnitTests`, referencing NuGet packages `Contoso.Platform.Testing` and `AspNetCore.HealthChecks.Rabbitmq` (directly or transitively)\n- xunit.v3 4.0.2 (MTP v2), Microsoft.Testing.Platform 2.5.1, coverlet.MTP 10.1.0, .NET SDK 10.0.401, `global.json` with `\"test\": { \"runner\": \"Microsoft.Testing.Platform\" }`\n\n```\ndotnet test -c Release --coverlet --coverlet-output-format cobertura --coverlet-include \"[Contoso.*]*\"\n```\n\nTrace log (`--diagnostic --diagnostic-verbosity trace`):\n\n```\nCoverlet TRACE Excluded module filter '[Contoso.Platform.*]*'\nCoverlet TRACE Excluded module filter '[AspNetCore.HealthChecks.*]*'\n```\n\n**Expected behavior**\n\n- The SUT is instrumented and appears in the report.\n- Dynamic filters match the actual runtime assembly names, e.g. `[HealthChecks.Rabbitmq]*`.\n\n**Actual behavior**\n\n- With `--coverlet-include \"[Contoso.*]*\"`: the report is empty (`<packages />`).\n- Without include: the report contains only `HealthChecks.Rabbitmq`, `HealthChecks.UI.Client` and `HealthChecks.UI.Core`, but not the SUT.\n\n**Workaround**\n\nPassing a config file via `--config-file` switches to authoritative mode and disables the dynamic filters:\n\n```json\n{ \"platformOptions\": { \"Coverlet\": { \"excludeAssembliesWithoutSources\": \"MissingAll\" } } }\n```\n\n**Suggested fix**\n\n- Derive dynamic filters from the runtime asset file names in `deps.json` (`targets.<tfm>.<package>.runtime`) instead of the package ID, and use exact filters as already done for loaded assemblies in #2069.\n- Let an explicit `--coverlet-include` take precedence over *dynamic* (not user-specified) excludes, or provide a command-line switch to disable dynamic exclude filters.",
+ "comments": [
+  {
+   "author": "Bertk",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-17",
+   "body": "Thank you for the detailed report and reproduction.\n\nPlease first try the latest release, **`coverlet.MTP` 10.1.1**, which includes [[PR #2069](https://github.com/coverlet-coverage/coverlet/pull/2069)](https://github.com/coverlet-coverage/coverlet/pull/2069) and narrows the dynamically generated filters for loaded assemblies.\n\nAs a workaround, you can also use a configuration file in [Authoritative Mode](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/Coverlet.MTP.Integration.md#default-exclusions-behavior). In this mode, Coverlet uses the configuration you provide instead of applying the default dynamic exclusion filters. For example:\n\n```json\n{\n  \"platformOptions\": {\n    \"Coverlet\": {\n      \"excludeAssembliesWithoutSources\": \"MissingAll\"\n    }\n  }\n}\n```\n\nPlease let us know whether version 10.1.1 changes the behavior in your scenario."
+  },
+  {
+   "author": "Bertk",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-25",
+   "body": "see [issue 2092 comment](https://github.com/coverlet-coverage/coverlet/issues/2091#issuecomment-7137647219)"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "codebeltnet/coverlet",
+   "pushed": "2026-11-16",
+   "commits": 6,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:55Z"
+}

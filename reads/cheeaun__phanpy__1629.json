@@ -1,0 +1,170 @@
+{
+ "url": "https://github.com/cheeaun/phanpy/issues/1629",
+ "repo": "cheeaun/phanpy",
+ "number": 1629,
+ "title": "ActivityPub C2S support",
+ "state": "open",
+ "author": "reesericci",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "reesericci"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem I have\n\nCurrently, in order to connect the fediverse server I'm working on to a Phanpy client, I must implement the bespoke Mastodon client API rather than implementing the more generic ActivityPub client-to-server API from the specification. This continues the long line of the chicken-and-egg problem where server maintainers never implement the ActivityPub C2S API because no client supports it, and because no servers support it, no clients are built. I'd like to see that come to an end by robustly supporting the ActivityPub C2S API in Phanpy, to encourage development (including my own) on the server front.\n\n### Solution I'd like\n\nFull implementation of the ActivityPub client-to-server specification, following applicable FEPs. This could be done by making an API client class, similar to masto.js' `mastodon.rest.Client`, that has two strategies depending on the server, Mastodon or ActivityPub C2S. This also has the added side effect of decoupling transport from the UI, a long-term maintenance win.\n\n### Alternatives considered\n\n_No response_\n\n### Other\n\nI'm happy to work on implementing this, and maintaining it into the foreseeable future.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "synth-download/phanpy",
+   "pushed": "2026-12-08",
+   "commits": 28,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ZeroReiNull/phanpy",
+   "pushed": "2026-12-08",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "matfantinel/iphanpy",
+   "pushed": "2026-12-08",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "notclickable-jordan/phanpy",
+   "pushed": "2026-12-07",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "findyourmechaniclk/phanpy",
+   "pushed": "2026-12-05",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/autofix.yml",
+    ".github/workflows/bundle-size.yml",
+    ".github/workflows/custom-build.yml",
+    ".github/workflows/i18n-automerge.yml",
+    ".github/workflows/i18n-update-readme.yml",
+    ".github/workflows/main2prod.yml",
+    ".github/workflows/playwright.yml",
+    ".github/workflows/prodtag.yml",
+    ".github/workflows/rollbar-deploy.yml",
+    ".github/workflows/update-catalogs.yml"
+   ]
+  },
+  {
+   "fork": "pawelorzech/phanpy",
+   "pushed": "2026-12-05",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "donfeduardo/phanpy",
+   "pushed": "2026-12-04",
+   "commits": 12,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "haind-cyber/mxh",
+   "pushed": "2026-11-30",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    ".env",
+    "README.md",
+    "design/logo-text.svg",
+    "env.schema.json",
+    "index.html",
+    "public/og-image-2.jpg",
+    "public/og-image.png",
+    "src/assets/logo-text-2.svg",
+    "src/assets/logo-text.svg",
+    "src/assets/screenshots/home-mobile-light@2x.png",
+    "src/assets/screenshots/home-tablet-light@2x.png",
+    "src/data/instances.json",
+    "src/data/mock-posts.json",
+    "src/locales/ar-SA.po",
+    "src/locales/ca-ES.po",
+    "src/locales/cs-CZ.po",
+    "src/locales/de-DE.po",
+    "src/locales/en.po",
+    "src/locales/eo-UY.po",
+    "src/locales/es-ES.po",
+    "src/locales/eu-ES.po",
+    "src/locales/fa-IR.po",
+    "src/locales/fi-FI.po",
+    "src/locales/fr-FR.po",
+    "src/locales/gl-ES.po",
+    "src/locales/he-IL.po",
+    "src/locales/hu-HU.po",
+    "src/locales/it-IT.po",
+    "src/locales/ja-JP.po",
+    "src/locales/kab.po",
+    "src/locales/ko-KR.po",
+    "src/locales/lt-LT.po",
+    "src/locales/nb-NO.po",
+    "src/locales/nl-NL.po",
+    "src/locales/oc-FR.po",
+    "src/locales/pl-PL.po",
+    "src/locales/pseudo-LOCALE.po",
+    "src/locales/pt-BR.po",
+    "src/locales/pt-PT.po",
+    "src/locales/ru-RU.po",
+    "src/locales/th-TH.po",
+    "src/locales/tok.po",
+    "src/locales/tr-TR.po",
+    "src/locales/uk-UA.po",
+    "src/locales/zh-CN.po",
+    "src/locales/zh-TW.po",
+    "src/pages/login.jsx",
+    "src/pages/settings.jsx",
+    "src/pages/welcome.jsx",
+    "src/utils/api.js",
+    "vite.config.js"
+   ]
+  },
+  {
+   "fork": "tieguy/fleeting-social",
+   "pushed": "2026-11-21",
+   "commits": 8,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "orbitalmartian8/phanpy",
+   "pushed": "2026-11-16",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "cjerrington/phanpy",
+   "pushed": "2026-11-07",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:54Z"
+}

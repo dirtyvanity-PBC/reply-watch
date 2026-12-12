@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/chdb-io/chdb/issues/758",
+ "repo": "chdb-io/chdb",
+ "number": 758,
+ "title": "merge() on large CSV files returns rows in a different order from pandas, varying between runs",
+ "state": "open",
+ "author": "auxten",
+ "assoc": "MEMBER",
+ "created": "2026-11-11",
+ "updated": "2026-11-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "auxten"
+  }
+ ],
+ "assignees": [],
+ "body": "## What happened\n\nWith a 1,000,000-row left CSV file and a 50,000-row right CSV file, `merge()` returns the right rows but not in pandas order (pandas keeps the left row order for `inner` and `left` joins). The order changes from run to run. Parquet sources matched pandas in this run, but one earlier run on the stack top also gave a different order for a Parquet `inner` merge.\n\n## How to reproduce\n\n```python\nimport os, tempfile\nimport numpy as np\nimport pandas as pd\nfrom datastore import DataStore\n\nd = tempfile.mkdtemp()\nrng = np.random.default_rng(0)\nn = 1_000_000\nl = pd.DataFrame({\"k\": rng.integers(0, 50_000, n), \"a\": np.arange(n)})\nr = pd.DataFrame({\"k\": rng.permutation(50_000), \"b\": np.arange(50_000)})\nfor ext in [\"parquet\", \"csv\"]:\n    lp, rp = os.path.join(d, \"l.\" + ext), os.path.join(d, \"r.\" + ext)\n    if ext == \"parquet\":\n        l.to_parquet(lp); r.to_parquet(rp)\n    else:\n        l.to_csv(lp, index=False); r.to_csv(rp, index=False)\n    for how in [\"inner\", \"left\"]:\n        e = l.merge(r, on=\"k\", how=how)\n        for run in range(3):\n            x = DataStore.from_file(lp).merge(DataStore.from_file(rp), on=\"k\", how=how).to_pandas()\n            same_rows = x.sort_values(\"a\").reset_index(drop=True)[[\"k\", \"a\"]].equals(e.sort_values(\"a\").reset_index(drop=True)[[\"k\", \"a\"]])\n            same_order = (x[\"a\"].to_numpy() == e[\"a\"].to_numpy()).all()\n            print(f\"{ext} how={how} run {run}: same rows={same_rows}, same order as pandas={same_order}, first a values {x['a'].head(5).tolist()} (pandas {e['a'].head(5).tolist()})\")\n```\n\nActual output on `main`:\n\n```\nparquet how=inner run 0: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=inner run 1: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=inner run 2: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=left run 0: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=left run 1: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=left run 2: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=inner run 0: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=inner run 1: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=inner run 2: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=left run 0: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=left run 1: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=left run 2: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\n```\n\nActual output on the stack top (`pr-labels`):\n\n```\nparquet how=inner run 0: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=inner run 1: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=inner run 2: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=left run 0: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=left run 1: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\nparquet how=left run 2: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=inner run 0: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=inner run 1: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=inner run 2: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=left run 0: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=left run 1: same rows=True, same order as pandas=False, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\ncsv how=left run 2: same rows=True, same order as pandas=True, first a values [0, 1, 2, 3, 4] (pandas [0, 1, 2, 3, 4])\n```\n\n## Expected behavior\n\nThe rows come back in the same order as `pandas.merge()` (left row order), every run.\n\n## Environment\n\n- chDB: `main` at bc736f8 and the stack top `pr-labels` at abe8a8e (contains #749 and #751), editable installs; `chdb.__version__` 3.7.0\n- chdb-core version: 26.9.0\n- pandas version: 3.1.1\n- Python version: 3.12.16\n- OS / architecture: Ubuntu 26.04.1 LTS x86_64\n\n## Additional context\n\nReproduces intermittently on `main` and on the stack top (the outputs below come from one run on each). Small inputs (300,000 rows, Parquet) matched pandas.\n\n\n`assert_datastore_equals_pandas` documents merge/join order as implementation-dependent, but pandas defines it, and DataStore already matches it on DataFrame sources.\n\n\nFound while fixing DataStore bugs on the #749 / #751 stack.\n",
+ "comments": [
+  {
+   "author": "auxten",
+   "assoc": "MEMBER",
+   "date": "2026-11-12",
+   "body": "Related, found while fixing join types in #751: SQL RIGHT and FULL (outer) joins on file sources also return rows in an order that is not pandas merge order, and it varies between runs. The existing join tests compare those joins without row order. In #751's new `datastore/tests/test_join_how.py`, the 32 affected cases keep the strict comparison and are marked as expected failures pointing here. A fix needs row positions from both join sides carried through the SQL builder (pandas orders right joins by the right side and outer joins by the sorted keys)."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:54Z"
+}

@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/aws/aws-cli/issues/10872",
+ "repo": "aws/aws-cli",
+ "number": 10872,
+ "title": "Feature request: Support macOS Keychain as secure storage backend for AWS IAM Identity Center SSO tokens",
+ "state": "open",
+ "author": "marcpalm",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "marcpalm"
+  },
+  {
+   "name": "sso",
+   "by": "ashovlin"
+  },
+  {
+   "name": "p1",
+   "by": "ashovlin"
+  },
+  {
+   "name": "login",
+   "by": "ashovlin"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nAWS CLI v2 currently stores IAM Identity Center (SSO) authentication tokens in plaintext JSON files under `~/.aws/sso/cache/`.\n\nI would like AWS CLI to support native macOS Keychain integration for securely storing SSO access tokens and refresh tokens, instead of persisting these sensitive credentials as plaintext files.\n\nThis should be an opt-in configuration, similar to Azure CLI's encrypted token cache support.\n\nThe existing authentication workflow should remain unchanged:\n\n```bash\naws sso login --profile my-profile\naws sts get-caller-identity --profile my-profile\n```\n\nAWS CLI should transparently retrieve and refresh credentials using the configured secure storage backend, without requiring third-party credential managers or alternative authentication commands.\n\n### Use Case\n\nI use AWS CLI v2 on macOS alongside AI coding agents and AWS MCP servers.\n\nThese tools may have access to the local filesystem or execute shell commands. Currently, an agent with filesystem access can potentially read and exfiltrate SSO tokens from `~/.aws/sso/cache/`.\n\nThis is particularly concerning for refresh tokens, which may allow an attacker to obtain additional temporary AWS credentials while the SSO session remains valid.\n\nmacOS already provides a native credential storage mechanism through Keychain, but AWS CLI does not offer an option to use it for SSO authentication.\n\nI want to:\n\n- Continue using the standard `aws sso login` command.\n- Avoid storing reusable authentication tokens in plaintext files.\n- Protect tokens using macOS Keychain access controls.\n- Maintain compatibility with existing AWS CLI profiles, AWS SDKs, and MCP servers.\n- Avoid third-party wrappers such as `aws-vault` or Granted.\n\nKeychain integration would not eliminate every risk from agents with arbitrary code execution privileges, but it would provide meaningful defense in depth against direct filesystem-based credential theft.\n\n### Proposed Solution\n\nIntroduce a configurable credential storage backend for AWS CLI SSO authentication.\n\nFor example:\n\n```bash\naws configure set sso_token_cache_backend keychain\n```\n\nOr:\n\n```ini\n[default]\nsso_token_cache_backend = keychain\n```\n\nThe configuration names above are illustrative, not existing AWS CLI options.\n\n**Expected behavior:**\n\n1. `aws sso login` authenticates using the existing browser-based flow.\n2. SSO access and refresh tokens are stored in macOS Keychain instead of plaintext JSON files.\n3. AWS CLI transparently retrieves and refreshes tokens when needed.\n4. `aws sso logout` removes the associated Keychain entries.\n5. Existing AWS CLI profiles and SDK integrations continue working without modification.\n6. The default file-based cache remains available for backward compatibility and other platforms.\n\nIdeally, Keychain items should use restrictive access controls and avoid exposing token values to unrelated applications without authorization.\n\nThe implementation should also consider temporary AWS role credentials cached by the CLI, so protecting SSO tokens does not simply shift sensitive plaintext credentials into another cache directory.\n\nA storage-backend abstraction could allow future integrations with Windows Credential Manager and Linux Secret Service.\n\n**Reference:** Azure CLI supports an encrypted token cache configuration through `core.encrypt_token_cache`.\n\n### Other Information\n\n- aws-vault: Introduces an additional credential-management workflow and does not transparently replace the native AWS CLI SSO token cache.\n- Granted: Provides credential-management features but requires an additional tool and workflow.\n- Agent sandboxing: Important for security, but not a replacement for secure credential storage.\n\n### Acknowledgements\n\n- [ ] I may be able to implement this feature request\n- [ ] This feature might incur a breaking change\n\n### CLI version used\n\naws-cli/2.38.1 Python/3.14.6 Darwin/24.6.0 exe/arm64\n\n### Environment details (OS name and version, etc.)\n\nMacOS",
+ "comments": [
+  {
+   "author": "kevinhwang",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "+1 This would be useful not only for short-lived SSO vended credentials, but also for those users stuck on using static long-lived access / secret keys — storing all sensitive creds in secure storage rather than as a file on disk where it can be hoovered up by infostealer malware is just a best practice for client design of user-facing apps these days."
+  },
+  {
+   "author": "ashovlin",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "We recently announced support for secure storage via integrating with https://github.com/aws/credential-daemon. It's in separate preview branch and installers currently, we're still working on additional credential types and Windows support before merging into `v2`. We'll keep #10969 updated as we release new previews. Let us know if you have any feedback.\n* Tracking issue, with installers: https://github.com/aws/aws-cli/issues/10969\n* CLI docs: https://docs.aws.amazon.com/cli/latest/userguide/cli-authentication-credsd.html\n* Announcement: https://aws.amazon.com/blogs/security/introducing-aws-credential-daemon/\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:53Z"
+}

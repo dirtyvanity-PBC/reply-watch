@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/aws/aws-sdk-net/issues/4579",
+ "repo": "aws/aws-sdk-net",
+ "number": 4579,
+ "title": "Publish renovate compatible changelogs",
+ "state": "open",
+ "author": "sommmen",
+ "assoc": "NONE",
+ "created": "2026-11-03",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "feature-request",
+   "by": "sommmen"
+  },
+  {
+   "name": "third-party",
+   "by": "dscpinheiro"
+  },
+  {
+   "name": "p3",
+   "by": "dscpinheiro"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\nsee:\nhttps://docs.renovatebot.com/key-concepts/changelogs/#how-renovate-detects-changelogs\n\nHave some kind of automated changelog generation so that prs like these below will have better visibility of what changed.\n\n<img width=\"886\" height=\"867\" alt=\"Image\" src=\"https://github.com/user-attachments/assets/706fd8c7-a39b-45a0-a94b-f0788dadcbc9\" />\n\n### Use Case\n\nautomated dependency pr's\n\n### Proposed Solution\n\n_No response_\n\n### Other Information\n\n_No response_\n\n### Acknowledgements\n\n- [ ] I may be able to implement this feature request\n- [ ] This feature might incur a breaking change\n\n### AWS .NET SDK and/or Package version used\n\nn/a\n\n### Targeted .NET Platform\n\nn/a\n\n### Operating System and version\n\nn/a",
+ "comments": [
+  {
+   "author": "dscpinheiro",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "I wasn't familiar with Renovate but it looks like it won't be as simple for us to integrate with it (for example, the SDK releases are tagged with a product version such as `4.0.362.0` while each NuGet package has its own version, and we intentionally split our `CHANGELOG` files by year otherwise the GitHub UI wouldn't render them). \n\nI added a low priority label, so we can revisit it if there's more customer demand for it."
+  },
+  {
+   "author": "sommmen",
+   "assoc": "NONE",
+   "date": "2026-11-04",
+   "body": "> 3\\. I wasn't familiar with Renovate but it looks like it won't be as simple for us to integrate with it (for example, the SDK releases are tagged with a product version such as `4.0.362.0` while each NuGet package has its own version, and we intentionally split our `CHANGELOG` files by year otherwise the GitHub UI wouldn't render them).\n>         I added a low priority label, so we can revisit it if there's more customer demand for it.\n\nSounds good. would it then be possible to get a link to the current changelog instead? that way i (or an agent ofcourse) can just click through from the pr to see the changes (the goal is for changes to become more visible after all).\n\nI'm assuming;\nhttps://github.com/aws/aws-sdk-net/blob/main/changelogs/SDK.CHANGELOG.2026.md"
+  },
+  {
+   "author": "dscpinheiro",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "We were discussing making some improvements to our release notes after the next minor version of the SDK is released (https://aws.amazon.com/blogs/developer/annual-net-target-updates-for-the-aws-sdk-for-net/), so I'll look into adding a link to the current changelog as well."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "normj/aws-sdk-net",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/perf-ci.yml"
+   ]
+  },
+  {
+   "fork": "bhoradc/aws-sdk-net",
+   "pushed": "2026-11-06",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:53Z"
+}

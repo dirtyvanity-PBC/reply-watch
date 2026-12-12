@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/chdb-io/chdb/issues/745",
+ "repo": "chdb-io/chdb",
+ "number": 745,
+ "title": "DataStore and pandas disagree on Decimal columns; DB-API Decimal scale; Int128/Int256 as float64",
+ "state": "open",
+ "author": "auxten",
+ "assoc": "MEMBER",
+ "created": "2026-11-11",
+ "updated": "2026-11-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "auxten"
+  }
+ ],
+ "assignees": [],
+ "body": "With #673, DataFrame output returns Decimal columns as `decimal.Decimal` objects, as pyarrow's `to_pandas()` does. On the same data, DataStore and pandas now disagree in a few places, all checked by mirroring the operation on DataStore and on pandas:\n\n| Operation on a Decimal column | DataStore | pandas |\n|---|---|---|\n| `corr()` | drops the column (`numeric_only=True` by default, `pandas_compat.py`) | converts to float and includes it |\n| `round(2)` | computes it in SQL | raises `TypeError` |\n| `groupby(...).mean()` | float64 | object (`Decimal`) |\n| `fillna(0)` | `Decimal('0.00')` | the integer `0` |\n\nAlso seen:\n\n- `describe()` of an empty `Int64` column through the SQL path gives `min`/`max` of 0; pandas gives NaN.\n- `chdb.dbapi` cursors return Decimal values with their scale dropped (`1.10` reads as `Decimal('1.1')`), and nested Decimals as strings (`\"['1.1']\"`).\n- `Int128`, `UInt128`, `Int256` and `UInt256` still come back as float64 in DataFrames (`NumpyArray.cpp`), the same precision loss #673 fixed for Decimal.\n\ncc @wudidapaopao\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/chdb-io/chdb-core/pull/329",
+   "title": "Return Decimal results as exact decimal.Decimal values in DataFrames",
+   "state": "closed",
+   "author": "auxten",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:54Z"
+}
