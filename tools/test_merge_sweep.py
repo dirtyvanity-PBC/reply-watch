@@ -134,7 +134,9 @@ class Collect(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d) / "sweep.json"
             self.assertTrue(ms.write_if_changed(s, out))
-            self.assertFalse(ms.write_if_changed(dict(s, generated="2026-12-11T13:00:00Z"), out))
+            self.assertFalse(ms.write_if_changed(dict(s, generated="2026-12-11T12:05:00Z"), out))  # 5 min later
+            # forge 242: 26 minutes on, nothing new, the stamp still moves (the page's "Checked" time)
+            self.assertTrue(ms.write_if_changed(dict(s, generated="2026-12-11T12:26:00Z"), out))
             self.assertTrue(ms.write_if_changed(dict(s, generated="2026-12-12T13:00:00Z"), out))
 
 
