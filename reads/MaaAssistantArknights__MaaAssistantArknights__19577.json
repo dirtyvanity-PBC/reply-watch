@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/19577",
+ "repo": "MaaAssistantArknights/MaaAssistantArknights",
+ "number": 19577,
+ "title": "功能改进：“作战日报”中，增加日均理智消耗的显示。",
+ "state": "open",
+ "author": "Maxfool78",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Maxfool78"
+  },
+  {
+   "name": "module: fight",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "rapid-submission",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<details><summary>Checkboxes</summary>\n\n### 请确认自己完成了下列必选项之后再进行勾选，若未完成必选项或勾选了\"我未仔细阅读\"选项将视为自愿接受被直接关闭 Issue\n\n- [x] 我基本确定这是一个新功能/建议，而不是遇到了 Bug（不确定的话请附上日志）\n- [ ] 我未仔细阅读这些内容，只是一键已读[所有内容](/MaaAssistantArknights/MaaAssistantArknights/issues)，并相信这不会影响问题的处理\n- [x] 我填写了简短且清晰明确的标题，以便开发者在翻阅 Issue 列表时能快速确定大致问题。而不是“一个建议”、“卡住了”等\n- [x] 我使用的是当前更新版本的最新版, 并已查看版本发布至今的 [更新内容](https://github.com/MaaAssistantArknights/MaaAssistantArknights/commits/dev-v2/), [Pull Requests](https://github.com/MaaAssistantArknights/MaaAssistantArknights/pulls) 中尚未发布的更新内容，确认我的建议未被提及\n- [x] 我已检查了 [常见问题](https://docs.maa.plus/zh-cn/manual/faq.html), [公告](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/7732), [活跃议题](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues), [已关闭议题](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues?q=is%3Aissue%20state%3Aclosed) 确认我的建议未被提及\n- [x] 我知晓并明白建议中包含具有明显 AI 生成特征的文本可能导致建议被忽略或直接关闭\n\n\n\n</details>\n\n### 说说你遇到的问题？\n\n“作战日报”现有显示数值中，没有日均理智的显示，只有总理智消耗。\n\n### 有什么好的想法？\n\n希望可以看到每月或每周的日均理智消耗。\n或许可以在柱状图中以一条横线显示，如图所示。\n<img width=\"760\" height=\"560\" alt=\"_2026-12-10_8\" src=\"https://github.com/user-attachments/assets/019181ab-592a-424c-97e2-713b503c7b1e\" />\n\n\n### 其他内容\n\n_No response_",
+ "comments": [
+  {
+   "author": "MaaArknightsBot",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "# GitHub Issue #19577 分析\n\n> 分析模式说明：本 issue 为纯功能建议（enhancement），无日志、无报告包、无失败现场截图，用户也未声称遇到 bug。按 `maa-issue-log-analysis` skill 规定，不套完整 bug 分析模板，仅运行 「诉求评估」 三道筛（合理性 / 必要性 / 优先级），并完成其前置事实核查。\n\n## Issue 概要\n\n- issue：[#19577](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/19577)，open，标签 `enhancement` / `module: fight` / `rapid-submission`，2026-12-09 提交\n- 功能定位：「作战日报」（`TaskQueue.DailyReport.Title` / `TaskQueue.DailyReport.OpenButton`，均为 「作战日报」），2026-11-07 随 #18918 合入，合入至今约 5 周\n- 用户现象 / 诉求：「作战日报」 汇总统计块只展示时段内的 「理智消耗」（`TaskQueue.DailyReport.Stat.Sanity`，总数值），没有 「日均理智消耗」。希望按周 / 月看到日均理智，附图示意在日粒度柱状图上叠加一条水平平均线（截图为 「月」 维度 2026-12 视图，统计块中圈出 「理智消耗 1,995」，柱状图上画了一条横跨全月的红色水平线）\n- 评论：仅 MaaBot 自动分析提示，无人工结论；无同类诉求被拒绝的先例\n\n## 事实核查（三道筛前置义务）\n\n1. **代码考古**：不适用。统计块是 `RefreshAll()` 现场构造的派生值，没有任何被注释 / 禁用的 「日均」 代码等待恢复；不存在 「恢复被禁代码即修复」 的陷阱。代码现状：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/src/MaaWpfGui/ViewModels/UI/DailyReportDialogViewModel.cs#L829-L835>（五个统计项：场次 / 理智消耗 / 药剂 / 源石 / 掉落种类，均为时段求和，无日均项）\n2. **时间线定位**：「作战日报」 合入仅 5 周（#18918，2026-11-07）。本诉求不是 「新功能适配不好」 的 bug 类阵痛，而是功能扩展，时间线只影响优先级判断：功能仍在早期迭代期，展示层派生统计后续自然可能补上。\n3. **已有机制排查**：\n   - 周 / 月维度柱状图本身按天分桶，每根柱子就是当日理智（`DailyReportChartBarViewModel` 每柱带数值），用户 「目测日均」 已有替代路径；\n   - 现有 「平均 {0}/场」（`TaskQueue.DailyReport.Meta.DurationFormat`）是单场时长均值，不是日均，无复用；\n   - 柱状图叠加线机制 `DailyReportOverlayLine` 只支持 「桶中点连线 + 右轴（药剂 / 源石）」 一种几何，水平平均线需要新几何（画在左轴），且图例 / 悬浮提示（`TaskQueue.DailyReport.Chart.OverlayTipFormat` 句式）要一并扩展：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/src/MaaWpfGui/ViewModels/Items/DailyReportOverlayLine.cs#L26-L62>\n   - 关键设计约束：柱状图桶粒度随维度变化——「日」 维度按小时分桶、「年」 维度按月分桶，只有 「周 / 月」 维度才是按天。日均水平线只在周 / 月维度有语义，「日 / 年 / 全部」 维度要么不显示、要么需要另做适配。\n4. **同类 issue 核对**：\n   - 全仓库搜索 「日均理智」 「日均」，除本 issue 外无任何同类诉求，无被维护者拒绝或搁置的先例；\n   - 维护者对 「作战日报」 扩展请求的一贯态度：#19215「作战日报支持手动账号归属与筛选」 已实现（closed）——有用的日报扩展会被接住；\n   - 同一提交人（Maxfool78）另有 #19576（open，尚未处理）：新增 「基建收益」 与 「领取奖励收益」 的统计记录（类似作战日报）；其 #19575 因提交时误勾选 「我未仔细阅读」 触发自动关闭规则，重新提交后即 #19576。#19576 需要新增数据采集，远重于 #19577。\n\n## 诉求评估（三道筛）\n\n- **用户表面诉求**：在 「作战日报」 里加 「日均理智消耗」 显示，最好以柱状图上一条横线呈现\n- **根本需求**：掌握自己 「典型的一天花多少理智」，用于规划每日作战量 / 理智使用节奏（而非精确记账——总量已在统计块）\n- **合理性**：合理。派生统计完全落在 「作战日报」 的设计目标（多维度查看 / 统计作战记录）之内，不与任何文档说明、已知约束或 MAA 定位冲突\n- **必要性**：不必要（偏个人展示偏好，非正确性缺陷）。周 / 月柱状图已逐日给出数据，日均 = 统计块总量 ÷ 天数，用户 1 秒可心算；不实现不影响任何功能正确性\n- **优先级**：低（可延后）。影响面限于使用 「作战日报」 且关心日均值的用户；实现成本低（纯 GUI 展示层派生值，无 Core / 资源改动）；功能刚合入 5 周，后续迭代随时可带\n- **结论**：部分采纳。核心诉求（在统计块加一个 「日均理智」 派生统计项）合理、低成本，可采纳；但 「必须画成柱状图上的水平线」 是用户对呈现形式的具体提案而非需求本身，且受维度桶粒度约束（仅周 / 月维度有语义），呈现形式应由维护者权衡（可选做法：统计块加 「日均理智」 一项 + 周 / 月维度可选水平参考线），不必把 issue 里的横线截图当成硬需求\n\n## 修复方案（仅针对通过三筛的部分，供维护者参考）\n\n1. **统计块**：`DailyReportDialogViewModel.RefreshAll()` 的统计数组中加一项 「日均理智」：时段理智总和 ÷ 期间自然日天数。语义需定稿两点：\n   - 未过完的时段（本周 / 本月 / 本年，时段锚点 ≤ 今日）按已过天数除，避免 「本月才过 9 天却除以 30 天」 把日均稀释到误导用户；\n   - 分母口径二选一：期间日历天数（推荐，贴合 「日均」 口语语义）或期间内有记录天数（对只偶尔刷日的用户更 「实」）\n   - 新增本地化 key `TaskQueue.DailyReport.Stat.SanityPerDay`（zh-cn 文案如 「日均理智」），同步五语言 `Res/Localizations/*.xaml` 并运行 `python tools/SortLocalizationKeys.py`\n2. **水平参考线（可选，非必须）**：在周 / 月维度、显示理智消耗且未选中物品时，于左轴绘制一条水平线，线值与统计块 「日均理智」 一致。现有 `DailyReportOverlayLine` 只有 「桶中点连线 + 右轴」 一种几何，需扩展水平线支持；图例与悬浮提示（`TaskQueue.DailyReport.Chart.OverlayTipFormat` 句式）要同步；「日」（小时桶）、「年」（月桶）、「全部」（自适应桶）维度不显示该线或按各自桶粒度另行定义\n3. **测试**：纯 GUI 派生值，无需新日志；手工验证周 / 月维度下 「日均理智 × 天数 ≈ 统计块理智消耗」，并覆盖时段未过完、期间无记录（「暂无作战记录」 空态）两个边界\n\n## 给用户的建议\n\n- 现状下可直接看周 / 月维度柱状图逐日数值，或统计块 「理智消耗」 总量 ÷ 天数得到日均，无待处理事项；\n- 不建议为此等待升级或重置配置——这不是 bug，无临时绕过需求；\n- 同一诉求若希望被排期，可等待维护者在 「作战日报」 后续迭代中采纳；其同作者的另一诉求（#19576 基建 / 奖励收益统计）仍 open，两者可合并关注\n\n## 置信度\n\n- 高。代码现状、本地化文案、维度桶粒度、同类 issue 与维护者态度均已对照 HEAD（`754140b`）与 GitHub 检索核实。\n- 唯一未决：维护者对 「日均统计 / 水平参考线」 的后续排期意向，无公开声明（这属流程信息，不影响事实判断）。\n\n## English translation\n\n<details><summary>Click here to expand</summary>\n\nIssue #19577 is a pure enhancement request with no logs or bug report: the user wants the \"Combat Daily Report\" dialog to show a daily-average sanity (SP) consumption figure (e.g. per week / per month), ideally as a horizontal reference line on the per-day bar chart.\n\nFacts verified against current HEAD: the report's stats block (`DailyReportDialogViewModel.RefreshAll`, L829-L835) only shows period totals (sessions / sanity / medicines / originium / drop kinds); there is no commented-out average code (no archaeology trap). The feature itself is ~5 weeks old (merged 2026-11-07 via #18918). The week / month charts already render per-day bars, so the average is trivially derivable; the existing overlay-line class only supports right-axis per-bucket lines, a horizontal average line would need new geometry, and is only meaningful in week / month dimensions (day = hourly buckets, year = monthly buckets). No similar request exists in the issue tracker; the maintainers implemented a previous daily-report extension (#19215).\n\nAssessment (three filters): reasonable (fits the report's design goals), low necessity (display convenience, not a correctness defect; per-day bars already cover the need), low priority (small derived-stat addition on a recently added, still-evolving feature; deferrable). Verdict: partially adopt — a derived \"daily average sanity\" stat in the stats block is cheap and acceptable; the specific \"horizontal line\" presentation is a suggestion, not a requirement, and should be left to maintainers with the caveat that it only makes sense for week / month dimensions.\n\n</details>\n\n---\n\n🔗 [GitHub Action 运行记录](https://github.com/MaaAssistantArknights/MaaAssistantArknights/actions/runs/48367856629)\n\n<!-- Skip all labels -->\n\n"
+  },
+  {
+   "author": "Maxfool78",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "虽然确实没啥必要性，但是入类真的可以一秒心算吗...ai还是太不拟人了。\n<img width=\"1327\" height=\"449\" alt=\"image\" src=\"https://github.com/user-attachments/assets/64042df3-ae82-4d38-9080-6df354dce3d8\" />"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DanielZhangyc/MaaAssistantArknights",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kevin07429/MAA-Native",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "wliu6v/MaaAssistantArknights",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:17Z"
+}

@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/19580",
+ "repo": "MaaAssistantArknights/MaaAssistantArknights",
+ "number": 19580,
+ "title": "希望添加 modavd模拟器 的启动方式",
+ "state": "open",
+ "author": "luo-luo-o",
+ "assoc": "NONE",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "luo-luo-o"
+  },
+  {
+   "name": "ambiguous",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<details><summary>Checkboxes</summary>\n\n### 请确认自己完成了下列必选项之后再进行勾选，若未完成必选项或勾选了\"我未仔细阅读\"选项将视为自愿接受被直接关闭 Issue\n\n- [x] 我基本确定这是一个新功能/建议，而不是遇到了 Bug（不确定的话请附上日志）\n- [ ] 我未仔细阅读这些内容，只是一键已读[所有内容](/MaaAssistantArknights/MaaAssistantArknights/issues)，并相信这不会影响问题的处理\n- [x] 我填写了简短且清晰明确的标题，以便开发者在翻阅 Issue 列表时能快速确定大致问题。而不是“一个建议”、“卡住了”等\n- [x] 我使用的是当前更新版本的最新版, 并已查看版本发布至今的 [更新内容](https://github.com/MaaAssistantArknights/MaaAssistantArknights/commits/dev-v2/), [Pull Requests](https://github.com/MaaAssistantArknights/MaaAssistantArknights/pulls) 中尚未发布的更新内容，确认我的建议未被提及\n- [x] 我已检查了 [常见问题](https://docs.maa.plus/zh-cn/manual/faq.html), [公告](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/7732), [活跃议题](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues), [已关闭议题](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues?q=is%3Aissue%20state%3Aclosed) 确认我的建议未被提及\n- [x] 我知晓并明白建议中包含具有明显 AI 生成特征的文本可能导致建议被忽略或直接关闭\n\n\n\n</details>\n\n### 说说你遇到的问题？\n\nmodavd模拟器 现在在设置好adb和路径后可以正常在 手动启动模拟器 后使用maa。但是 启动模拟器 功能还不支持 modavd模拟器 。希望可以添加支持~\n\n### 有什么好的想法？\n\n_No response_\n\n### 其他内容\n\n_No response_",
+ "comments": [
+  {
+   "author": "MaaArknightsBot",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "# GitHub Issue #19580 分析结论：希望添加 ModAVD 模拟器的启动方式\n\n## Issue 概要\n\n- issue：`#19580`（标题：希望添加 modavd模拟器 的启动方式，标签 `enhancement` + `ambiguous`，2026-12-10 创建，状态 open）\n- 类型：纯文字 feature request。无日志、无报告包、无截图、无报错文本，按 skill 的 Scope 不进入日志分析流程，直接套用「 诉求评估 」三道筛（合理性 / 必要性 / 优先级）。\n- 用户现象（原话）：ModAVD 模拟器设好 ADB 和路径后，手动启动模拟器即可正常使用 MAA；但「 启动模拟器 」功能不支持 ModAVD，希望添加支持。\n\n## 事实核查（三道筛的前置义务）\n\n<details><summary>点击此处展开</summary>\n\n1. **已有机制排查**：「 启动模拟器 」是通用机制，并非按模拟器品牌分支的功能。\n   - 启动执行统一走 `StartSettingsUserControlModel.TryToStartEmulator` → `TryToStartConnectionTarget`：按 `Start.EmulatorPath` + `Start.EmulatorAddCommand` 启动任意可执行文件，等待 `Start.EmulatorWaitSeconds` 秒（默认 60 秒），失败时回退 shell 启动：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/ViewModels/UserControl/Settings/StartSettingsUserControlModel.cs#L437-L495>\n   - 路径选择过滤器为 `*.exe;*.bat;*.lnk`（`SelectEmulatorExec`），即任意可执行文件、批处理、快捷方式都可以作为「 模拟器路径 」，代码位于 <https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/ViewModels/UserControl/Settings/StartSettingsUserControlModel.cs#L621-L631>\n   - 配置字段集中在 `StartUpSettings`（`StartEmulator` / `RestartEmulatorWhenAdbFailed` / `EmulatorPath` / `EmulatorAddCommand` / `EmulatorWaitSeconds`）：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/Configuration/Single/Settings/StartUpSettings.cs#L33-L41>\n   - 触发入口有三个：「 启动 MAA 后自动开启模拟器 」（`Settings.Startup.OpenEmulatorAfterLaunch`）、「 ADB 连接失败时尝试启动模拟器 」（`Connection.RetryOnDisconnected`，连接失败后由 `TaskQueueViewModel` 调用 `TryToStartEmulator`：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/ViewModels/UI/TaskQueueViewModel.cs#L2359-L2364> ）、启动设置页的「 测试 」按钮。\n   - **结论：MAA 不存在按品牌的「 启动模拟器 」功能列表，ModAVD 不是唯一「 不支持 」的对象——MuMu、雷电、蓝叠等所有品牌走的都是同一组通用字段。该 issue 的前提「 启动模拟器 功能不支持 ModAVD 」不成立，ModAVD 通过通用机制已经可以接入。**\n\n2. **代码考古**：各品牌的 per-emulator 专属配置（MuMu12 / LDPlayer 的 `EmulatorPath`、`InstanceIndex` 等）都是截图增强 / bridge 的 Core extras 参数，与启动无关：\n   - `MuMu12Extra.EmulatorPath` 校验 `external_renderer_ipc.dll`（MuMu 截图增强），`Config` 输出给 MaaCore：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/Models/EmulatorConnectionExtra/MuMu12Extra.cs#L144-L172>\n   - `LDPlayerExtra` 用 `ldconsole.exe list2` 查 PID：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/Models/EmulatorConnectionExtra/LDPlayerExtra.cs#L183-L210>\n   - ModAVD 侧只有 `ModAvdExtra.RootPath`（截图增强用根目录，`extras\\modavd_extras.dll` 校验）：<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/43027d5e83b7621f1631eabb9d24d564f30aa7d2/src/MaaWpfGui/Models/EmulatorConnectionExtra/ModAvdExtra.cs#L24-L42>\n   - 先例：#18026（已关闭，feat：在 PC 配置下自动启动客户端）为 **PC 客户端** 增加了专属的 `PcClientPath` / `PcClientAddCommand` / `PcClientWaitSeconds` 启动路径——因为 PC 客户端与模拟器是不同种类的连接目标；模拟器各品牌则始终共用通用 `Start.EmulatorPath`，从未有品牌专属启动字段。\n\n3. **时间线定位**：ModAVD 支持（连接配置 + 自动检测 + ModAvdExtras 截图 / 触控）由 PR #19178 于 2026-11-08 合入，本 issue 创建于 2026-12-10，合入后约 5 周。`docs/zh-cn/manual/connection.md` 的 ModAVD 章节（L214-L226）只写了连接与截图增强，**没有写「 启动模拟器 」如何接入**——这是文档缺口，不是功能缺口。\n\n4. **ModAVD 侧的启动能力**（外部证据，ModAVD 项目文档）：ModAVD 安装包自带命令行工具 `<根目录>\\tools\\modavd.exe`，支持 `start <实例编号> [--window | --headless] [--launch <包名>[/<Activity>]]`，根目录可由 exe 自身位置自动推断（也可 `--root` 显式指定）。`--launch com.hypergryph.arknights` 可在开机后直接把明日方舟拉到前台。这条能力与 MAA 通用启动字段可以无损拼接。\n\n</details>\n\n## 诉求评估\n\n- 用户表面诉求（一句话）：MAA 的「 启动模拟器 」功能添加 ModAVD 支持。\n- 根本需求（用户真正想达成什么）：免去每次手动打开 ModAVD 启动实例的步骤，MAA 跑任务时自动拉起 ModAVD 实例（最好直接进游戏）并完成 ADB 连接。\n- 合理性：**合理**。MAA 的设计目标包含「 启动模拟器 → 连接 → 跑任务 」的自动化链路，ModAVD 已是一等公民连接配置（连接、检测、截图增强、触控均支持），诉求与定位不冲突。\n- 必要性：**不必要（根本需求层面）**。根本需求已被现有通用机制完整覆盖：「 模拟器路径 」（`tools\\modavd.exe` 或包一层 .bat/.lnk）+「 附加命令 」（`start <编号> ...`）即可达成。缺失的只是可发现性（文档没写）与一个可选的便捷化 UI（从「 ModAVD 根目录 」自动填好启动参数），均非正确性缺陷，也没有任何现有流程因缺它而跑不通。\n- 优先级：**文档补齐为高（成本极低），专属 UI 为低 / 可延后**。ModAVD 是第三方 0.x 内测期模拟器，用户基数小；替代方案稳定可用；按品牌加启动分支会增加配置面与维护成本，与「 所有模拟器共用一组通用字段 」的既有设计相悖。\n- 结论：**部分采纳**。\n  - 采纳：在 `docs/zh-cn/manual/connection.md` 的 ModAVD 章节补一段「 启动模拟器 」接入说明（五语言同步），成本极低、直接消除本 issue 的困惑来源。\n  - 不采纳（现状下）：新增 ModAVD 专属启动字段 / 按品牌分支的启动逻辑——通用机制已满足根本需求；若后续 ModAVD 用户群扩大且「 自动填参数 」呼声明确，再以 GUI 层便捷项立项（从「 ModAVD 根目录 」推导 `tools\\modavd.exe`、实例编号由连接地址 `20001+10i` 推出），启动执行仍复用 `TryToStartConnectionTarget`，不做新的启动框架。\n\n## 给用户的建议（现有绕过方案）\n\n1. `设置` - `启动设置` - `模拟器路径`：选 `<ModAVD 根目录>\\tools\\modavd.exe`（或写一个 .bat / .lnk 包住该命令，再选 .bat/.lnk，此时「 附加命令 」置空）。\n2. `附加命令`：`start <实例编号> --launch com.hypergryph.arknights`（实例编号 0-9 中除 5；需要可见窗口就加 `--window`，纯后台挂机省略；不想开机直接进游戏就去掉 `--launch`）。\n3. 按需勾选：\n   - `启动 MAA 后自动开启模拟器`：每次 MAA 启动时自动拉起一次；\n   - `连接设置` 里的 `ADB 连接失败时尝试启动模拟器`：定时任务 / 断线场景下自动拉起并重连（配合上一条可覆盖全部场景）。\n4. 可用「 测试 」按钮验证；ModAVD 冷启动较慢（`start` 会阻塞到开机完成），`等待时间`（默认 60 秒）不够就调大，连接环节本身还有 ADB 重试兜底。\n\n## 修复 / 改进方案（开发侧）\n\n1. **文档（高，低成本）**：`docs/zh-cn/manual/connection.md` ModAVD 章节（zh-cn L214-L226）补「 启动模拟器 接入 」小节，示例：`模拟器路径 = <根目录>\\tools\\modavd.exe`，`附加命令 = start 0 --window --launch com.hypergryph.arknights`；按 AGENTS.md 要求同步 zh-cn / zh-tw / en-us / ja-jp / ko-kr 五语言。\n2. **GUI 便捷项（低，可延后）**：ModAVD 连接设置中当「 ModAVD 根目录 」有效且存在 `tools\\modavd.exe` 时，提供「 填充到启动设置 」，自动写 `Start.EmulatorPath` + `Start.EmulatorAddCommand`（实例编号可由连接地址默认端口规律推出或手动指定）。惯例归属 GUI 层，执行仍走既有 `TryToStartConnectionTarget`，不新建启动框架。\n3. **测试**：文档项无测试；若做 GUI 便捷项，覆盖「 根目录无效 / `tools\\modavd.exe` 缺失 / 非默认端口推不出实例编号 」等边界。\n\n## 置信度\n\n- 高：「 启动模拟器 是通用机制、ModAVD 可经现有字段接入 」——已逐行核对当前 HEAD（`43027d5e`）代码，无歧义。\n- 中：ModAVD CLI 语法（`start <i>`、`--launch`、根目录推断）引自 ModAVD 项目文档，未经本地实机验证，且 MAA 文档中的示例需在落地时以 ModAVD 当前版本的 CLI 行为为准。\n- 还缺什么证据：用户的具体环境（实例编号、是否非默认端口、ModAVD 版本）——不影响结论，但影响文档示例的具体措辞。\n\n## English translation\n\n<details><summary>Click here to expand</summary>\n\nIssue #19580 asks MAA to \"add a launch method for the ModAVD emulator\", claiming the \"start emulator\" feature does not support ModAVD.\n\nFacts: MAA's \"start emulator\" feature is a **generic** mechanism, not a per-emulator-brand feature. It launches whatever executable / batch file / shortcut the user puts in \"Emulator Path\" (`Start.EmulatorPath`), appends \"Additional Command\" (`Start.EmulatorAddCommand`), then waits `Start.EmulatorWaitSeconds` seconds (default 60). This is triggered by \"automatically start the emulator when MAA launches\", \"try to start the emulator when the ADB connection fails\", and the \"Test\" button on the start settings page. All emulator brands (MuMu, LDPlayer, BlueStacks, ModAVD, …) share these same fields; no brand has a dedicated launch feature. The per-emulator extras (MuMu12 / LDPlayer paths, instance index) only serve screenshot enhancement / bridge config for MaaCore, not launching.\n\nWorkaround that already satisfies the user's underlying need (automatically boot a ModAVD instance before tasks): set Emulator Path to `<ModAVD root>\\tools\\modavd.exe` and Additional Command to `start <instance> [--window] [--launch com.hypergryph.arknights]` (ModAVD ships a CLI at `tools\\modavd.exe`; the root is auto-inferred from the exe location). Optionally wrap it in a .bat/.lnk instead.\n\nRequest assessment: the underlying need is reasonable but already covered by existing settings, so the feature is not necessary as a new mechanism. Recommended actions: (1) add a short \"starting the emulator\" subsection to the ModAVD section of `docs/zh-cn/manual/connection.md` (all five languages) — high value, near-zero cost; (2) a ModAVD-specific convenience (auto-fill launch settings from the configured ModAVD root) is low priority and can be deferred. Conclusion: partially accept.\n\n</details>\n\n---\n\n🔗 [GitHub Action 运行记录](https://github.com/MaaAssistantArknights/MaaAssistantArknights/actions/runs/48549043420)\n\n<!-- Skip all labels -->\n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DanielZhangyc/MaaAssistantArknights",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kevin07429/MAA-Native",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:17Z"
+}

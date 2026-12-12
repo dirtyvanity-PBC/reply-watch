@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/NuGet/NuGetGallery/issues/11117",
+ "repo": "NuGet/NuGetGallery",
+ "number": 11117,
+ "title": "Repair: Db2CatalogJob.GetDeletedPackages must not advance LastDeleted past in-flight bulk-delete audit records",
+ "state": "open",
+ "author": "chabiss",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Priority - 3",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "Type:Bug",
+   "by": "chabiss"
+  },
+  {
+   "name": "Triaged",
+   "by": "pranathibora14"
+  }
+ ],
+ "assignees": [
+  "chabiss"
+ ],
+ "body": "### Impact\nBulk soft deletes can leave some packages without V3 catalog deletion events because their audit records are permanently skipped.\n\n### Describe the bug\n`Db2CatalogJob.GetDeletedPackages` must not advance `LastDeleted` past audit records that are still being written during a bulk soft delete.\n\n### Source investigation / likely cause\nSource reviewed at commit `398327faf4c70c63331ef6eaf3dcddabc6c8ecda`; the race below is inferred from the code, not reproduced against production.\n\n- [PackageDeleteService.cs, lines 364–405](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/NuGetGallery/Services/PackageDeleteService.cs#L364-L405): soft deletion writes one audit record per package, awaiting each write, before committing the database transaction. The audit container does not publish the batch atomically.\n- [AuditingService.cs, lines 47–50](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/NuGetGallery.Core/Auditing/AuditingService.cs#L47-L50) and [CloudAuditingService.cs, lines 34–85](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/NuGetGallery.Core/Auditing/CloudAuditingService.cs#L34-L85): `Actor.TimestampUtc` is assigned before the blob write finishes. Blob names are package paths plus GUIDs, not timestamp-ordered keys.\n- [AzureStorage.cs, lines 189–200](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/Catalog/Persistence/AzureStorage.cs#L189-L200) and [DeletionAuditEntry.cs, lines 185–229](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/Catalog/Helpers/DeletionAuditEntry.cs#L185-L229): the reader enumerates the live container and loads the listed records; it has no completed-write/batch watermark. The helper's time filters use blob `LastModifiedUtc`, whereas the catalog cursor uses JSON `Actor.TimestampUtc`.\n- [Db2CatalogJob.cs, lines 309–334](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/Ng/Jobs/Db2CatalogJob.cs#L309-L334): the query has a lower lookback (`since - 15 minutes`) but no settled upper bound, and includes only records with `TimestampUtc > since`.\n- [Db2CatalogJob.cs, lines 394–409](https://github.com/NuGet/NuGetGallery/blob/398327faf4c70c63331ef6eaf3dcddabc6c8ecda/src/Ng/Jobs/Db2CatalogJob.cs#L394-L409): `Deletes2Catalog` persists the greatest processed timestamp as `LastDeleted`.\n\nConsequently, a listing can omit audit A while its upload is in flight (or while its package prefix has already been traversed), yet include a newer audit B. Committing B moves the cursor beyond A. When A appears later, the strict timestamp predicate rejects it. The existing 15-minute lower lookback does not repair this: even a re-listed A is rejected by `TimestampUtc > since`. Sequential bulk writes alone do not imply equal timestamps; missed listings, overlapping operations, write latency, or server clock skew provide the out-of-order visibility needed for the race.\n\n### Repro Steps\nUse a deterministic storage stub in `tests/NgTests/Db2CatalogTests.cs`:\n1. Start with `LastDeleted = T0`. Arrange two deletion audits A and B with `T0 < TA <= TB`.\n2. Return only B from the first listing, keeping A unavailable until after the catalog commit.\n3. Make A visible on the next run. Current behavior leaves it unprocessed because `TA <= LastDeleted`.\n\n### Expected Behavior\nEvery eligible deletion audit is eventually emitted to the catalog. `LastDeleted` advances only through a range known to be complete, never beyond an in-flight record that can subsequently become visible with an older or equal timestamp.\n\n### Proposed fix\nIntroduce a fixed, settled upper cutoff **before** starting audit enumeration. Process only audit timestamps in `(LastDeleted, cutoff]`, retaining the existing lower lookback for clock differences. A practical initial design is `cutoff = UtcNow - settlingDelay` (15 minutes is a candidate consistent with the existing skew allowance, not a verified safety bound).\n\nApply the upper bound to JSON `Actor.TimestampUtc` in `GetDeletedPackages`; passing only `maxTime` to `DeletionAuditEntry.GetAsync` is insufficient because that helper filters blob modification timestamps. If a blob-modification upper filter is also used, account for the timestamp difference so eligible records cannot be excluded while the cursor advances past them. Capture the cutoff once per scan, and leave `LastDeleted` unchanged when no safe records are returned. Continue advancing it only after successful catalog commits; preserve existing deletion segmentation and repeat-delete behavior.\n\n**Correctness constraint:** a settling delay is safe only with a supported bound on timestamp-to-upload visibility latency and server clock skew. Do not assume 15 minutes guarantees completeness, or require an entire arbitrarily long bulk operation to finish within that window. If writes can arrive outside the supported bound, use a durable completed-write watermark / committed batch publication, or durable identity-based overlap replay, rather than relying solely on a time delay. Merely increasing the lower lookback or changing `>` to `>=` does not fix the race.\n\n### Acceptance criteria / regression coverage\n- A recent/in-flight range is deferred without advancing the cursor; after it settles, all audits are processed across subsequent runs, including runs that reload persisted catalog properties.\n- Reproduce the missing-A/newer-B sequence above and verify neither deletion is lost with the chosen completeness mechanism.\n- Cover equal timestamps and exact cutoff boundaries, actor/blob timestamp differences, and the supported clock-skew/write-latency bounds.\n- Verify empty safe batches do not move `LastDeleted`, failed commits do not persist progress, and existing multiple-deletion/same-package segmentation behavior remains intact.\n- Document the settling guarantee and surface out-of-bound arrivals if using the delay-based design.\n\n### Additional Context and logs\nRepair sub-issue of #6351, attached to that parent as explicitly confirmed. No production logs or incident-specific timestamps were supplied. Existing deletion coverage is in `tests/NgTests/Db2CatalogTests.cs`; audit parsing/filter coverage is in `tests/NgTests/AuditRecordHelpersTests.cs`.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:19Z"
+}

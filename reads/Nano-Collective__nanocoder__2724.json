@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/Nano-Collective/nanocoder/issues/2724",
+ "repo": "Nano-Collective/nanocoder",
+ "number": 2724,
+ "title": "[Feature] Issue-driven workflow: read GitHub issues and go from issue to worktree to PR",
+ "state": "open",
+ "author": "addyCooks",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "help wanted",
+   "by": "addyCooks"
+  },
+  {
+   "name": "area:tools",
+   "by": "addyCooks"
+  },
+  {
+   "name": "area:cli",
+   "by": "addyCooks"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nAdd first-class GitHub issue support: read issues from the agent, start a worktree session from an issue, and open a PR that closes it.\n\n## Use Case\n\nNanocoder handles pull requests end to end (`git_pr` create, view, list, diff, comment, review, checks, logs; `nanocoder worktree <PR>`; `/review <PR>`), but has no notion of a GitHub issue. There is no `gh issue` call in source, `git_pr` cannot view or comment on issues, and `worktree` only accepts a PR number. The common loop \"take issue #N, branch in a worktree, implement, open a PR that closes it\" needs manual copy and paste or generic `execute_bash`.\n\n## Proposed Solution\n\n- Add `issue` actions (view, list, comment) to `git_pr`, or a sibling `git_issue` tool, via `gh`. Read-only by default, with write actions approval-gated like the PR actions.\n- Extend `nanocoder worktree` with `--issue N`: create `nanocoder/issue-N` and seed the first prompt with the issue title and body, marked as untrusted external content.\n- Add `nanocoder run --issue N` for CI: fetch the issue, run, optionally `--open-pr` using `git_pr create` with `Closes #N`.\n- Reuse the untrusted-content handling from `docs/features/external-content.md` so issue text cannot escalate approvals.\n\nDone when:\n- The agent can read an issue by number or URL without `execute_bash`.\n- `nanocoder worktree --issue 12` creates a worktree and branch and starts the session with the issue as context.\n- The issue body is wrapped as untrusted external content.\n- Creating a PR from the worktree pre-fills \"Closes #12\".\n\n## Alternatives Considered\n\n- Let the agent call `gh issue view` through `execute_bash`. Works, but needs an approval each time and bypasses the untrusted-content handling.\n- Only extend `worktree`. Covers the interactive case but not CI.\n\n## Additional Context\n\n- [ ] I have searched existing issues to ensure this is not a duplicate\n- [ ] This feature aligns with the project's goals (local-first AI assistance)\n\nRelated: #1486 (partly), #2629. Prior art: claude-code-action works from issues to PRs (https://github.com/anthropics/claude-code-action), and OpenCode's GitHub integration fixes issues on a new branch (https://opencode.ai/docs/github/).\n\n## Implementation Notes (optional)\n\n- Files: `source/tools/git/git-pr.tsx`, `source/commands/gh-pr-worktree.ts`.\n- Issue text is attacker-controlled on public repos (prompt injection). The feature needs `gh` auth and the existing trust model.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "iamcipherdev/nanocoder",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:19Z"
+}

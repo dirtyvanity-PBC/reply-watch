@@ -1,0 +1,193 @@
+{
+ "url": "https://github.com/MaaEnd/MaaEnd/issues/7781",
+ "repo": "MaaEnd/MaaEnd",
+ "number": 7781,
+ "title": "基质筛选锁定的预刻写方案推荐，建议新增筛选时间",
+ "state": "open",
+ "author": "cnzhq",
+ "assoc": "NONE",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "cnzhq"
+  },
+  {
+   "name": "task: 基质筛选锁定",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "client: MXU",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### 客户端类型\n\nMXU（Windows / macOS / Linux）\n\n### 功能描述\n\n我希望在《预刻写方案推荐》中的 _debug/record/EssencePlan.html_ ，能够加上筛选时的时间。\n理由：这样方便查看该方案是何时生成的，直接在HTML就能看见，方便在浏览器收藏后直接查看\n\n### 日志文件\n\n[MaaEnd-logs-v3.4.0-20261208-144122-part01.zip](https://github.com/user-attachments/files/36021927/MaaEnd-logs-v3.4.0-20261208-144122-part01.zip)\n\n### MaaEnd 版本\n\n3.4.0\n\n### 其他信息\n\n版本信息\n\nMaaEnd 版本: v3.4.0\n\nmaafw 版本: v6.0.0-beta.4\n\nmxu 版本: 2.12.2\n\n运行环境: Tauri 桌面端\n\n系统信息\n\n操作系统: Windows 10.0.26300\n\n系统架构: x86_64\n\nTauri 版本: 2.9.5",
+ "comments": [
+  {
+   "author": "maaendbotapp[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "# MaaEnd Issue #7781 分析结论\n\n## Issue 概要\n\n- issue：`#7781`（功能请求 / enhancement，非 bug）\n- 版本 / 控制器：MaaEnd v3.4.0（maafw v6.0.0-beta.4，MXU 2.12.2），Windows 10 Tauri 桌面端，Win32-Front 控制器（2560x1440 游戏窗口）\n- 任务 / 相关选项：`基质筛选（EssenceFilter / EssenceFilterMain）`，相关选项为 `推荐预刻写方案（ExportCalculatorScript）`，文案见 `assets/locales/interface/zh_cn.json`：\n  - label：\"推荐预刻写方案\"\n  - description：\"筛选结束后，枚举所有预刻写方案，按能满足的未毕业武器数量降序，直接在日志中输出推荐方案，并且保存到 debug/record 下的 EssencePlan.html。\"\n- 用户现象：用户在《推荐预刻写方案》生成的 `debug/record/EssencePlan.html`（用户写作 `_debug/record/EssencePlan.html`，实际位于用户数据目录的 `debug/record/` 下）中看不到\"筛选时间\"。诉求：在 HTML 里加上本次筛选/生成的时间戳，这样把 HTML 加到浏览器书签后打开时，能直接知道这份方案是什么时候生成的（文件每次运行都会被覆写，旧内容无时间标记就无从追溯）。\n\n## 关键证据\n\n<details><summary>点击此处展开</summary>\n\n### 日志包完整性\n\n- 附件仅 1 个：`MaaEnd-logs-v3.4.0-20261208-144122-part01.zip`（约 20.7MB，已全量下载解压）。\n- 文件名含 `-part01`，但 issue 正文与全部评论中均未出现同前缀的 `part02`/`part03` 等后续分包链接，正文附件列表也只有这一个文件；判定该日志组只有 1 个可见 part，非\"分包被截断\"情形。\n- 包内无 `.dmp` 崩溃转储，无需 DMP 分析。\n- 本 issue 是功能请求而非 bug，日志包作为行为佐证使用，不存在\"无日志包即停止\"的约束。\n\n### 时间线（均为 UTC+8，来自日志包）\n\n1. `mxu-tauri.log`（L4815-L4846）：2026-12-08 14:13:16，实例 `a66w5m7`（用户命名\"基质珠子\"）提交 `entry=EssenceFilterMain`，`post_task returned task_id: 200000411`。\n2. `maafw.log`（L126320）：该任务的 `pipeline_override` 中明确包含 `{\"EssenceFilterInit\":{\"attach\":{\"export_calculator_script\":true}}}`，与用户口述的\"开启推荐预刻写方案\"一致。\n3. `go-service.log`（L673-L6326）：14:13:27 `init start` → 武器过滤（82 件）→ 逐件 OCR（CheckItem）→ 14:28:51 `finish`（`actions.go:339`）、`locked items: matched_total=259`（`actions.go:351`）。本次运行无任何 Error/Warn 级别日志，`EssencePlan.html` 写入步骤也没有出现 `failed to write EssencePlan.html`（`ui.go:352` 的 Warn 未触发）。\n4. `maafw.log`（L643857）：14:28:51 `Tasker.Task.Succeeded`（entry=EssenceFilterMain, task_id=200000411, reason=completed）。\n5. `mxu-tauri.log`（L4857）：14:28:51 用户停止 agent，两个 agent 子进程退出。\n\n### 配置与现场\n\n- `config/mxu-MaaEnd.json`：实例 `a66w5m7` 中 `EssenceFilter` 已启用（Win32-Front），`optionValues` 含 `ExportCalculatorScript=true`、`FlawlessEssence=true`、`DiscardUnmatched=true` 等，与日志行为一致。\n- `on_error/` 内 5 张 `IconRecognitionDiagnosticScreencap.png`（13:45-13:47）属于当天更早的 `AutoStockpileMain` 运行（13:43-13:47），与 EssenceFilter / 本 issue 诉求无关。\n- 日志包的 `record/` 目录只有 `SellProductCache.json` / `ElasticGoodsPrices.json` / `OutpostTradingCache.json`；`EssencePlan.html` 实际写入 `debug/record/`，不在日志导出范围内，包内未见该文件属正常。\n\n### 代码依据（当前主线 HEAD `5c07ed7bc78ea494026ce0aeabcd4761cf53f38d`；用户 v3.4.0 的日志 caller 行号与主线一致，可视为同一实现）\n\n- HTML 包装函数（只加标题 + 提示语，**没有任何时间戳**）：\n  <https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/agent/go-service/essencefilter/plan_export.go#L16-L30>\n- 写盘调用点（`logCalculatorResult` 尾部：渲染 fragment → `LogMXUHTML` → `writePlanRecommendHTMLFile` 到 `debug/record/EssencePlan.html`）：\n  <https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/agent/go-service/essencefilter/ui.go#L340-L363>\n- 触发链路：`EssenceFilterFinishAction` → `reportFinishArtifacts`（`ExportCalculatorScript` 开启时调用 `logCalculatorResult`）：\n  <https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/agent/go-service/essencefilter/actions.go#L338-L355>\n  <https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/agent/go-service/essencefilter/integration.go#L217-L224>\n- 现有 i18n key（`html_title`=\"预刻写方案\"，`html_notice`=\"与上方日志内容相同，每次运行会覆写本文件。\"），新增时间戳文案需同步 5 个语言文件：\n  <https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/assets/locales/go-service/zh_cn.json#L112-L115>\n</details>\n\n## 根因判断\n\n- 直接结论：**这不是缺陷，而是一个尚未实现的功能请求**。当前 `EssencePlan.html` 由 `wrapPlanRecommendHTML` 生成，包装层只有 `<title>`（\"预刻写方案\"）+ 一行提示语（`html_notice`）+ 与 MXU 日志相同的方案正文 fragment，**文件内没有任何生成/筛选时间信息**；且该文件每次运行覆写、无版本历史，用户把 HTML 加入书签后无法判断内容是哪一次筛选产生的——与 issue 描述完全吻合。日志证实用户本次（task_id 200000411）EssenceFilter 运行成功、选项 `export_calculator_script=true` 生效，\"证据已复现\"指\"HTML 无时间戳\"这一现状本身，运行流程无故障。\n- 证据链：\n  1. `plan_export.go` L16-L30：包装逻辑中不存在任何时间字段（代码级依据）。\n  2. `go-service.log` 本次运行无 `failed to write EssencePlan.html`、无 `skip recommend output` 告警，说明文件正常产出，用户看到的就是\"内容对、但没有时间戳\"的文件。\n  3. `html_notice` 文案（\"每次运行会覆写本文件\"）说明覆写行为是设计使然，时间戳只能写进文件自身（或改为历史保留），当前二者都没有。\n  4. 用户版本 v3.4.0 与当前主线该模块实现一致（日志 caller 行号吻合），主线尚未实现该功能，不存在\"旧版本缺陷已在新版修复\"的情况。\n\n## 给用户的建议\n\n- 用户现在可以直接尝试的动作：\n  - 临时替代方案：文件本身没有\"生成时间\"字段，但操作系统文件修改时间就是最近一次覆写（=最近一次筛选）的时间。Windows 资源管理器右键属性 / `dir /t` 即可看到；这能覆盖\"我这次看到的方案是哪天生成的\"的大部分场景，但精度到秒且依赖未被手动拷贝过。\n  - 或者对照 `go-service.log`：`EssenceFilter` 的 `finish` / `locked items` 行自带精确时间戳（如本例 14:28:51），日志包里的时间即筛选结束时间。\n- 是否建议升级 / 重下完整包 / 同步资源 / 重置配置：**否**。这是功能缺失而非故障，升级/重下无济于事；用户环境（Win32-Front、2560x1440、HDR 检查通过）一切正常。\n- 是否需要等待开发者修复：需要等待主线实现该功能（或在社区提交 PR 提前实现）。\n- 是否有临时绕过方案：见上方\"文件修改时间\"与\"go-service.log 时间戳\"两种土法。\n\n## 修复方案\n\n1. 代码 / Pipeline / 配置层修复（Go 侧改动，涉及 3 类文件）：\n   - `agent/go-service/essencefilter/plan_export.go`：`wrapPlanRecommendHTML` 增加时间戳入参（或在 `writePlanRecommendHTMLFile` 内取 `time.Now().Format(\"2006-01-02 15:04:05\")`，建议本地时区——用户在本地浏览器查看，本地时间最直观），在 notice 行后追加一行\"生成时间：YYYY-MM-DD HH:MM:SS\"。\n   - `agent/go-service/essencefilter/ui.go`：`logCalculatorResult` 写盘处传入时间戳（在写文件这一瞬间取值，即筛选结束时刻）。\n   - 新增 i18n key（如 `essencefilter.focus.plan.html_generated_at`：\"生成时间：%s\" / \"Generated at: %s\"），同步 5 个 `assets/locales/go-service/*.json`（zh_cn / zh_tw / en_us / ja_jp / ko_kr），并按 `i18n.T(key, args...)` 的 Sprintf 语义传入格式化参数。\n   - 注意保持 fragment 本体不变（MXU 日志输出与 HTML 正文一致性不受影响，`html_notice` 的\"与上方日志内容相同\"仍指正文区域，不破坏现有语义）。\n   - 可选（非必须）：`agent/go-service/essencefilter/README.md` 中 `plan_export.go` 一行说明补一句\"HTML 头部包含生成时间\"。\n2. 需要补充的测试或日志：\n   - 非识别节点改动，无需测试截图；可给 `wrapPlanRecommendHTML` 补一个纯函数单测（断言时间戳行存在、HTML 转义正确、fragment 未被改动）。\n   - 无新增 Go 结构化日志需求；若后续要做\"历史方案保留\"（按时间戳命名如 `EssencePlan-20261208-142851.html` 或追加 JSONL 记录），那是更大的设计变更，可另开 issue。\n3. 如问题本身属于不支持场景，给出应如何限制入口或改进提示：不适用（场景受支持，纯增量功能）。\n\n## 给修复 AI 的建议（可复制）\n\n<details><summary>点击此处展开</summary>\n\n```text\n现象：\n推荐预刻写方案生成的 debug/record/EssencePlan.html 内没有筛选/生成时间，\n文件每次运行覆写且被用户加入书签后，无法判断内容是哪次筛选产生的（issue #7781）。\n\n关键证据：\n- 包装层无时间字段：plan_export.go wrapPlanRecommendHTML（HEAD 5c07ed7）\n  https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/agent/go-service/essencefilter/plan_export.go#L16-L30\n- 写盘点：ui.go logCalculatorResult 末尾\n  https://github.com/MaaEnd/MaaEnd/blob/5c07ed7bc78ea494026ce0aeabcd4761cf53f38d/agent/go-service/essencefilter/ui.go#L340-L363\n- 现有文案 key：assets/locales/go-service/zh_cn.json L112-L115\n  （html_title=\"预刻写方案\"，html_notice=\"与上方日志内容相同，每次运行会覆写本文件。\"）\n- i18n.T 支持 Sprintf 参数：agent/go-service/pkg/i18n/i18n.go L171\n\n可能相关线索（待验证）：\n1. wrapPlanRecommendHTML 增加 generatedAt 参数，在 notice 旁追加\n   i18n.T(\"essencefilter.focus.plan.html_generated_at\", generatedAt) 一行；\n   ui.go 在 writePlanRecommendHTMLFile 前用 time.Now().Format(\"2006-01-02 15:04:05\") 取值。\n2. 新 key 需同步 zh_cn/zh_tw/en_us/ja_jp/ko_kr 五个 go-service locale 文件。\n3. fragment（essencefilter.plan_recommend 模板）保持不变，避免影响 MXU 日志一致性。\n4. 时间用本地时区；如需无歧义可附时区偏移（time.Now().Format 不支持 offset 时可用 .Format(\"-07:00\") 拼接）。\n```\n</details>\n\n## 置信度\n\n- 高。\n  - \"HTML 无时间戳\"这一现状由代码直接证实（包装函数无时间字段）；\n  - \"运行流程本身健康、选项生效\"由日志证实（task_id 200000411 成功、override 中 `export_calculator_script=true`、无写入失败日志）；\n  - 功能请求的归因与修复位置清晰。\n- 还缺什么证据：日志包未包含 `debug/record/EssencePlan.html` 本身（导出范围不含 `debug/` 目录），无法逐字节核对用户实际看到的文件内容；不过用户描述与代码行为一致，缺该文件不影响结论。\n\n## English translation\n\n<details><summary>Click here to expand</summary>\n\n## Issue Summary\n\n- Issue: `#7781` (feature request / enhancement, not a bug)\n- Version / controller: MaaEnd v3.4.0 (maafw v6.0.0-beta.4, MXU 2.12.2), Windows 10 Tauri desktop, Win32-Front controller (2560x1440 game window)\n- Task / related option: `EssenceFilter (EssenceFilterMain)`, with the option \"Recommend Pre-inscription Plans\" (`ExportCalculatorScript`):\n  - label: \"Recommend Pre-inscription Plans\"\n  - description: \"After filtering, lists pre-inscription plans by ungraduated needs, logs recommendations, and saves EssencePlan.html under debug/record.\" (from `assets/locales/interface/en_us.json`)\n- User request: The generated `debug/record/EssencePlan.html` (the user wrote `_debug/record/EssencePlan.html`; the actual location is `debug/record/` under the user data directory) shows no filtering/generation timestamp. The user wants the plan generation time embedded in the HTML, so that after bookmarking the file in a browser they can tell when a given plan was generated (the file is overwritten on every run, so without an embedded timestamp old content is untraceable).\n\n## Key Evidence (summary)\n\n- Log package: a single visible part, `MaaEnd-logs-v3.4.0-20261208-144122-part01.zip` (fully downloaded and extracted; no `part02+` links exist in the issue body or comments; no `.dmp` files; since this is a feature request, the log package serves as behavioral corroboration).\n- Timeline (UTC+8): at 14:13:16 instance `a66w5m7` (\"基质珠子\") posted `EssenceFilterMain` → task_id 200000411 (mxu-tauri.log L4815-L4846). The pipeline override includes `export_calculator_script: true` (maafw.log L126320). go-service.log shows init at 14:13:27, item-by-item OCR, `finish` at 14:28:51 with 259 locked items, and no errors and no \"failed to write EssencePlan.html\" warning. maafw.log L643857: `Tasker.Task.Succeeded` at 14:28:51.\n- The 5 `on_error/` diagnostic screenshots (13:45-13:47) belong to an earlier `AutoStockpileMain` run the same day and are unrelated to this request.\n- Code basis (current mainline HEAD `5c07ed7`; the v3.4.0 log caller line numbers match, i.e. same implementation): `wrapPlanRecommendHTML` (plan_export.go L16-L30) adds only a title, a notice line, and the plan fragment — no timestamp anywhere; the write site is `logCalculatorResult` (ui.go L340-L363); trigger chain `EssenceFilterFinishAction` → `reportFinishArtifacts` (actions.go L338-L355, integration.go L217-L224). Existing i18n keys `html_title` / `html_notice` at go-service zh_cn.json L112-L115.\n\n## Root Cause\n\n- Not a defect: an unimplemented feature. The HTML wrapper contains no generation timestamp and the file is overwritten every run, exactly matching the user's complaint. Logs confirm the run itself was healthy and the option was in effect.\n- There is no \"fixed in a newer version\" aspect: the feature does not exist in the current mainline either.\n\n## Suggestions for the User\n\n- Workarounds: (1) check the OS file modification time of `EssencePlan.html` (it equals the most recent overwrite, i.e. the most recent filter run); (2) read the `finish` / `locked items` timestamps in `go-service.log` (e.g. 14:28:51 in this case).\n- No upgrade / re-download / resource sync / config reset is needed — this is a missing feature, not a fault.\n- Waiting for maintainers to implement it (or a community PR) is required.\n\n## Fix Plan\n\n1. Code changes (Go side):\n   - `plan_export.go`: add a `generatedAt` parameter to `wrapPlanRecommendHTML` (or capture `time.Now().Format(\"2006-01-02 15:04:05\")` inside `writePlanRecommendHTMLFile`; local timezone is recommended) and append a \"Generated at: YYYY-MM-DD HH:MM:SS\" line next to the notice.\n   - `ui.go`: pass the timestamp in `logCalculatorResult` (captured at write time, i.e. when filtering finished).\n   - Add a new i18n key (e.g. `essencefilter.focus.plan.html_generated_at`: \"生成时间：%s\" / \"Generated at: %s\") to all five `assets/locales/go-service/*.json` files (zh_cn / zh_tw / en_us / ja_jp / ko_kr), formatted via the Sprintf semantics of `i18n.T(key, args...)`.\n   - Keep the fragment body unchanged so the MXU log stays consistent with the HTML body and the `html_notice` wording remains accurate.\n   - Optional: note the timestamp in the `plan_export.go` line of the essencefilter README.\n2. Tests / logging: no recognition-node changes, so no test screenshots needed; a small pure-function unit test for `wrapPlanRecommendHTML` (asserting the timestamp line is present, HTML-escaped, and the fragment is untouched) is sufficient. A \"keep historical plans\" design (e.g. timestamped filenames or appended JSONL) would be a bigger change and belongs in a separate issue.\n3. Unsupported-scenario gating: not applicable (the scenario is supported; purely additive feature).\n\n## Confidence\n\n- High. The \"HTML has no timestamp\" current state is proven directly by code; the healthy run with the option enabled is proven by logs; the fix location is clear.\n- Missing evidence: the log export does not include `debug/record/EssencePlan.html` itself (the `debug/` tree is outside the export scope), so the user's exact on-disk file content could not be byte-compared; this does not affect the conclusion.\n\n</details>\n\n---\n\n🔗 [GitHub Action 运行记录](https://github.com/MaaEnd/MaaEnd/actions/runs/48004646330)\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/MaaEnd/MaaEnd/pull/7856",
+   "title": "feat(EssenceFilter): 在预刻写方案 HTML 中显示生成时间",
+   "state": "open",
+   "author": "freesialuo",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "603b5145e8ca94688ba8636a290ead8c75fa74d1",
+   "repo": "freesialuo/MaaEnd",
+   "by": "freesialuo",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "xjbeta/MaaEnd",
+   "pushed": "2026-12-12",
+   "commits": 11,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "DanielZhangyc/MaaEnd",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".git-blame-ignore-revs",
+    ".github/.last-blame-ignore-commit",
+    ".github/workflows/android.yml",
+    ".github/workflows/blame-ignore.yml",
+    ".github/workflows/check-submodule.yml",
+    ".github/workflows/check.yml",
+    ".github/workflows/cherry-pick-to-v2.yml",
+    ".github/workflows/cleanup-cache.yml",
+    ".github/workflows/create-release-branch.yml",
+    ".github/workflows/discord-release-notification.yml",
+    ".github/workflows/finewine-release.yml",
+    ".github/workflows/finewine-sync-upstream.yml",
+    ".github/workflows/format.yml",
+    ".github/workflows/generate-macos-keymap.yml",
+    ".github/workflows/go-check.yml",
+    ".github/workflows/install.yml",
+    ".github/workflows/issue-ai-analysis.yml",
+    ".github/workflows/issue-auto-label.yml",
+    ".github/workflows/issue-upload-check.yml",
+    ".github/workflows/lint.yml",
+    ".github/workflows/mirrorchyan_release.yml",
+    ".github/workflows/mirrorchyan_release_note.yml",
+    ".github/workflows/optimize-img.yml",
+    ".github/workflows/pr-title.yml",
+    ".github/workflows/stale.yml",
+    ".github/workflows/sync-qq-groups.yml",
+    ".github/workflows/sync-zmdmap.yml",
+    ".github/workflows/sync_maautils.yml",
+    ".github/workflows/sync_schema_files.yml",
+    ".github/workflows/test.yml",
+    "agent/cpp-algo/source/MapNavigator/navi_domain_types.h",
+    "agent/cpp-algo/source/Navmesh/NavmeshTypes.h",
+    "agent/cpp-algo/source/Navmesh/OccluderPack.cpp",
+    "agent/cpp-algo/source/Navmesh/OccluderPack.h",
+    "agent/cpp-algo/source/Navmesh/RecastNavFieldsIO.h",
+    "agent/cpp-algo/source/Navmesh/RecastNavRoute.cpp",
+    "agent/go-service/common/windowocclusion/recognition.go",
+    "assets/interface.json",
+    "assets/locales/interface/en_us.json",
+    "assets/locales/interface/ja_jp.json",
+    "assets/locales/interface/ko_kr.json",
+    "assets/locales/interface/zh_cn.json",
+    "assets/locales/interface/zh_tw.json",
+    "assets/resource/pipeline/CreditShopping/Flow/BuyAction.json",
+    "assets/resource/pipeline/YuanyuanManor/Innkeeping/ThemeSelect.json",
+    "assets/tasks/AdbAutoFightTest.json",
+    "assets/tasks/AeroSalvage.json",
+    "assets/tasks/ArenaOfGames.json",
+    "assets/tasks/AutoCollect.json",
+    "assets/tasks/AutoEcoFarm.json",
+    "assets/tasks/AutoSell.json",
+    "assets/tasks/AutoStockStaple.json",
+    "assets/tasks/AutoStockpile.json",
+    "assets/tasks/BakerEntry.json",
+    "assets/tasks/BatchAddFriends.json",
+    "assets/tasks/BatchUseDetector.json",
+    "assets/tasks/ClaimSimulationRewards.json",
+    "assets/tasks/Crafting.json",
+    "assets/tasks/CreditShopping.json",
+    "assets/tasks/DailyRewards.json",
+    "assets/tasks/DecomposeWeaponEssence.json",
+    "assets/tasks/DeliveryJobs.json",
+    "assets/tasks/DijiangRewards.json",
+    "assets/tasks/EnvironmentMonitoring.json",
+    "assets/tasks/EssenceFilter.json",
+    "assets/tasks/GearAssembly.json",
+    "assets/tasks/GiftOperator.json",
+    "assets/tasks/ImportBluePrints.json",
+    "assets/tasks/IntelArchive.json",
+    "assets/tasks/ItemTransfer.json",
+    "assets/tasks/LevelUpOperator.json",
+    "assets/tasks/OperatorGrowth.json",
+    "assets/tasks/OutpostTrading.json",
+    "assets/tasks/ProtocolSpace.json",
+    "assets/tasks/PullCountCalculator.json",
+    "assets/tasks/PuzzleSolver.json",
+    "assets/tasks/ReadAllWiki.json",
+    "assets/tasks/RealTimeTask.json",
+    "assets/tasks/ReceiveProdManual.json",
+    "assets/tasks/ResourceRecycleStation.json",
+    "assets/tasks/SanityExtractor.json",
+    "assets/tasks/SeizeDeliveryJobs.json",
+    "assets/tasks/SharedZiplineDelete.json",
+    "assets/tasks/StashBackpack.json",
+    "assets/tasks/SwitchTeam.json",
+    "assets/tasks/TrialOfSwordmancy.json",
+    "assets/tasks/UmbralMonument.json",
+    "assets/tasks/VisitFriends.json",
+    "assets/tasks/WarEcho.json",
+    "assets/tasks/Weapon.json",
+    "assets/tasks/YuanyuanManor.json",
+    "assets/tasks/ZiplineImport.json",
+    "assets/tasks/setting/Keymap.json",
+    "docs/en_us/developers/tasks/credit-shopping-maintain.md",
+    "docs/zh_cn/developers/tasks/credit-shopping-maintain.md",
+    "tools/inject_finewine_controller.py",
+    "tools/schema/pipeline.schema.json"
+   ]
+  },
+  {
+   "fork": "Horizon101011/MaaEnd",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Air111/MaaEnd",
+   "pushed": "2026-12-11",
+   "commits": 24,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "nyaaso/MaaEnd",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:18Z"
+}

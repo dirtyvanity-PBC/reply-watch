@@ -1,0 +1,70 @@
+{
+ "url": "https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/19576",
+ "repo": "MaaAssistantArknights/MaaAssistantArknights",
+ "number": 19576,
+ "title": "建议新增功能：“基建收益”和“领取奖励收益”的统计记录，类似作战日报。",
+ "state": "open",
+ "author": "Maxfool78",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Maxfool78"
+  },
+  {
+   "name": "module: infrast",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "module: fight",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "rapid-submission",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "<details><summary>Checkboxes</summary>\n\n### 请确认自己完成了下列必选项之后再进行勾选，若未完成必选项或勾选了\"我未仔细阅读\"选项将视为自愿接受被直接关闭 Issue\n\n- [x] 我基本确定这是一个新功能/建议，而不是遇到了 Bug（不确定的话请附上日志）\n- [ ] 我未仔细阅读这些内容，只是一键已读[所有内容](/MaaAssistantArknights/MaaAssistantArknights/issues)，并相信这不会影响问题的处理\n- [x] 我填写了简短且清晰明确的标题，以便开发者在翻阅 Issue 列表时能快速确定大致问题。而不是“一个建议”、“卡住了”等\n- [x] 我使用的是当前更新版本的最新版, 并已查看版本发布至今的 [更新内容](https://github.com/MaaAssistantArknights/MaaAssistantArknights/commits/dev-v2/), [Pull Requests](https://github.com/MaaAssistantArknights/MaaAssistantArknights/pulls) 中尚未发布的更新内容，确认我的建议未被提及\n- [x] 我已检查了 [常见问题](https://docs.maa.plus/zh-cn/manual/faq.html), [公告](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues/7732), [活跃议题](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues), [已关闭议题](https://github.com/MaaAssistantArknights/MaaAssistantArknights/issues?q=is%3Aissue%20state%3Aclosed) 确认我的建议未被提及\n- [x] 我知晓并明白建议中包含具有明显 AI 生成特征的文本可能导致建议被忽略或直接关闭\n\n\n\n</details>\n\n### 说说你遇到的问题？\n\n关于maa具体产生了哪些收益，目前记录只有理智作战。\n希望可以对基建收益和领取奖励收益进行记录保存。\n\n### 有什么好的想法？\n\n希望可以对基建收益和领取奖励收益进行记录保存。\n\n具体：\n1.基建收益：\n游戏内有“基建助手”中的“副手简报”，提供每日基建产量汇总，但只有三天的保存时间，可以进行识别记录保存。\n或通过每次收获时右上角产物识别，分别识别记录保存。\n\n<img width=\"1920\" height=\"1080\" alt=\"_2026-12-10_4\" src=\"https://github.com/user-attachments/assets/06d5bf0c-81fc-4a9f-a05f-78a13589ce3b\" />\n<img width=\"1920\" height=\"1080\" alt=\"_2026-12-10_5\" src=\"https://github.com/user-attachments/assets/6dd61991-a5fc-402d-bd76-01dde05fddea\" />\n\n2.领取奖励收益：\n对由maa“领取奖励”功能产生的收益，进行识别记录保存。\n\n3.排版\n或许可以与现有“作战日报”合并成一个按钮：“收益日报”，点开后展开三个分区：“作战日报”“基建日报”“奖励日报”\n也或许可以做出统合全部收益，记录汇总。\n\n### 其他内容\n\n_No response_",
+ "comments": [
+  {
+   "author": "MaaArknightsBot",
+   "assoc": "MEMBER",
+   "date": "2026-12-09",
+   "body": "# Issue #19576 分析结论\n\n> 分析依据：`.agents/skills/maa-issue-log-analysis/SKILL.md`（诉求评估方法论）+ `KNOWLEDGE.md`；代码版本 HEAD `754140b`。\n> 本 issue 为纯文字 feature request（无日志 / 报告包 / 报错文本），按 skill 规定不进入日志取证流程，\n> 改用内置 「诉求评估」 三道筛（合理性 / 必要性 / 优先级）独立判断；三道筛前置的事实核查（已有机制排查、时间线定位、同类 issue 核对）已全部完成。\n\n## Issue 概要\n\n- issue：`#19576` 建议新增功能：「基建收益」 和 「领取奖励收益」 的统计记录，类似作战日报。\n- 状态：OPEN（2026-12-09 创建，作者 Maxfool78）；标签 `enhancement` / `module: infrast` / `module: fight` / `rapid-submission`；评论区仅 MaaBot 「正在分析」 提示，无维护者人工回复。\n- 背景：同日原作者提交的 `#19575` 被机器人以 「未阅读模板提示并正确提交」 自动关闭（用户称模板中文自动补全出了问题），随后以相同内容重发为 `#19576`（即当前 `rapid-submission` 标签来源）。关闭是流程产物，不是对诉求的实质否决。\n- 用户现象 / 诉求：MAA 目前只有 「理智作战」 有持久化记录（「作战日报」，`TaskQueue.DailyReport.OpenButton`），希望：\n  1. 基建收益：识别记录保存。用户给了两个数据源——游戏内 「基建助手」 的 「副手简报」（每日基建产量汇总，仅保存 3 天，已附截图）或每次基建收获时弹窗产物识别（已附截图）。\n  2. 领取奖励收益：对 MAA 「领取奖励」（`TaskQueue.Task.Mission`）功能产生的收益做识别记录保存。\n  3. 排版：与现有 「作战日报」 合并为一个 「收益日报」 按钮（「作战日报」 「基建日报」 「奖励日报」 三分区），或统合全部收益做记录汇总。\n- 分析路径：无运行证据 → 「诉求评估」 三道筛。\n\n## 事实核查\n\n### 已有机制排查\n\n1. 「作战日报」（DailyReport，GUI 层统计功能）：PR #18918 于 2026-11-07 合入，随 `v6.23.0` 发布（本诉求 2026-12-09 提出时约 1 个月）。\n   - 按游戏日存 `data/DailyReport/<yyyy-MM-dd>.json`，保留档位 `DailyReportRetention`（不限制 / 近 1 日 / 近 1 周 / 近 1 月 / 近 1 年），日文件为唯一事实源，周 / 月 / 年视图由展示层现场聚合；\n   - 采集范围严格只限 「理智作战」（Fight）链：收集器按任务类型过滤，源码注释 「只采集 Fight 链；仓库识别等其余链不产生作战记录」（<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/src/MaaWpfGui/Helper/DailyReportCollector.cs#L87-L88>）；\n   - 记录内容：关卡、场次、理智消耗、药剂 / 源石使用、掉落统计（按材料 / 按关卡视图 + 图表 + 日历）；\n   - 入口：任务队列的 「作战日报」 按钮（`TaskQueue.DailyReport.OpenButton`，<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/src/MaaWpfGui/Res/Localizations/zh-cn.xaml#L2055>）。\n2. 基建收获产物识别**已存在**（这是本诉求中最容易被忽略的事实）：\n   - 「基建换班」（`TaskQueue.Task.Base`，`TaskQueue.Task.Infrast`）任务的一键收获流程在 `InfrastReward`（点击 「材料产出」）后挂 `InfrastRewardRecycleProduct` 步骤，该步骤挂了插件 `InfrastRewardRecycleProductTaskPlugin`（<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/resource/tasks/tasks.json#L2949-L2961>）：\n     - 「获得物资」 弹窗出现时，霍夫圆检测物品图标 + 材料图标模板匹配 + 数量 OCR（<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/src/MaaCore/Task/Infrast/InfrastRewardRecycleProductTaskPlugin.cpp#L94-L97>）；\n     - 经 `SubTaskExtraInfo`（`what=InfrastRecycleProduct`，`details.drops=[{itemId,itemName,quantity}]`）回传 GUI；\n     - GUI 侧（<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/src/MaaWpfGui/Main/AsstProxy.cs#L2449-L2470>）目前**只写日志**（`Asst.Infrast.RecycleProduct` + 材料数量 tooltip），不做任何持久化。\n   - 覆盖边界：只记录 「材料产出」 一键收获弹窗里展示的回收站产物；贸易站的龙门币 / 合成玉等直接入库存的产出、干员信赖不在其中。「副手简报」 界面（用户截图所示的 3 日汇总表格）在仓库内**没有任何识别任务**（`InfrastAssistantChangeTask` 是 「副手换人」 任务，与产量简报无关）。\n3. 「领取奖励」（`TaskQueue.Task.Mission`，`TaskQueue.Task.Award`）任务：`Award` 链（`ReceiveAward` / `DailyTask` / `WeeklyTask`，<https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/754140bc54a8cb1db740ec61bfff45dd6721b4a4/resource/tasks/tasks.json#L2148-L2161>）是纯点击流程，全链路没有任何奖励识别回调；要记录 「领取奖励收益」 需要新建识别面。\n4. 其他相邻机制：\n   - 「仓库识别」（`Toolbox-Depot`）维护的是当前库存快照，并由作战掉落增量更新（`UpdateDepotFromDrops`）——是 「当前持有」 而非 「收益流水」，且只由 Fight 掉落驱动；\n   - 成就系统（`AchievementTrackerHelper`）只记录成就目标进度（如累计理智消耗），不做收益统计。\n\n### 时间线定位\n\n- 「作战日报」 是 2026-11-07 合入的新功能（`v6.23.0`），本诉求实质是 「要求把统计范围从 Fight 链扩展到 Infrast / Mission 链」，属于新功能上线后的后续迭代诉求，不是适配期缺陷。\n- 诉求中 「目前记录只有理智作战」 的描述与代码现状一致（收集器只认 Fight 链），用户没有误判。\n\n### 同类 issue 与维护者态度核对\n\n- `#19362`「希望可以增添类似于作战日报这样的 maa 运行日报」（open，2026-11-21）：诉求是记录**任务错误**以便排查基建换班乱轴——主题不同（运行错误 vs 收益记录），不能用来论证本诉求，但说明用户群已在 「作战日报」 之上衍生 「日报」 类诉求。\n- `#17700`「生息演算添加日志输出第几轮和该次任务的总收益」（open，2026-08-13）：肉鸽收益日志，同属 「收益记录」 诉求族但不同功能（生息演算 vs 基建 / 领取奖励）；维护者评论未实质回应。\n- `#18941`「希望在『干员培养』功能里加入培养失败后汇总缺少材料数量的功能」（open，2026-10-30）：MaaBot 结论为 「采纳（限定范围）」——团队对沿 `SubTaskExtraInfo` 通道做 「汇报 + 汇总」 类可观测性增强持接受态度，对 「自动控制 / 嵌套任务」 路线明确拒绝（`#18759`、`#18593` 先例）。\n- 未发现 「收益记录 / 日报统计」 类诉求被维护者明确关闭拒绝的先例；「作战日报」 本身（PR #18918）是团队主动立项合入的，说明此类统计功能不在团队排斥范围内。\n\n## 诉求评估\n\n- 用户表面诉求（一句话）：把 「作战日报」 的统计范围扩展到 「基建收益」 与 「领取奖励收益」，合并为一个 「收益日报」。\n- 根本需求（用户真正想达成什么）：在游戏内 「副手简报」 只有 3 天保留期、MAA 日志不持久化的前提下，得到一份**长期、跨收益来源**（基建 + 奖励 + 作战）的 「账号每天到底赚了 / MAA 贡献了多少」 的记录，用于做账或衡量 MAA 价值。\n- 合理性：**合理**。不违背 MAA 单账号定位与游戏机制约束；且团队已主动立项 「作战日报」（PR #18918），「统计记录」 属于产品已确立的子方向，扩展到其他任务链不算越界。\n- 必要性：**偏低**（真实偏好需求，非正确性缺陷）。已有部分替代：① GUI 日志实时显示基建一键收获产物（`InfrastRecycleProduct`，不保存）；② 游戏内 「副手简报」 提供 3 天基建产量汇总；③ 「仓库识别」 提供当前库存。但 「长期收益流水」 确无等价替代；不实现也不影响任何核心流程正确性。\n- 优先级：**低 / 可延后**。影响面为想要长期记账的少数用户；实现成本分化明显：\n  - 「基建收获产物持久化」：**低成本**——识别、数量 OCR、`SubTaskExtraInfo` 回传均已存在于 Core，缺的只是 GUI 侧写日文件与展示；\n  - 「领取奖励收益」：**高成本**——奖励弹窗识别面完全不存在，且奖励组合随日期 / 活动 / 签到 / 月卡 / 信赖高度变化，多服 OCR 维护成本高、脆弱；\n  - 「副手简报」OCR：多列表格 + 动态干员名，且数据只保留 3 天，与 「长期记录」 需求本身匹配度差；\n  - 「收益日报」 三分区 UI 统合：纯展示层工作，价值依附于上述数据源。\n- 结论：**部分采纳（可延后）**。若团队排期，建议按成本切分实施：「基建收获产物持久化」 部分值得做（在既有 `SubTaskExtraInfo` + `DailyReport` 日文件机制上扩展，符合仓库 「识别上报在 Core、展示配置在 GUI」 的惯例）；「领取奖励收益」 识别面、「副手简报」OCR、「收益日报」UI 统合均不建议与前者同批立项，作为低优先级延后。整体不应作为高优先级新功能对待。\n\n## 给用户的建议\n\n- 用户现在可以直接尝试的动作：\n  - 只要 「近 3 天基建产量」：游戏内 「基建助手 - 副手简报」 直接看；\n  - 想看到 MAA 每次基建一键收获的产品：GUI 日志已实时输出（「回收站产出」 日志条目，带材料数量悬浮提示，`Asst.Infrast.RecycleProduct`）——只是不保存；\n  - 长期记账：暂无 MAA 内置替代，可先手动截屏 / 导出 「副手简报」 自行存档。\n- 是否建议升级 / 重下完整包 / 同步资源 / 重置配置：均不需要（本诉求不是 bug，用户已是最新版 `v6.23.3`）。\n- 是否需要等待开发者修复：不是缺陷，无需等待修复；若关心落地，关注 「基建收获产物持久化」 这一低成本方向的后续排期即可。\n- 是否有临时绕过方案：无等价绕过（长期收益流水目前只能手动记录）。\n\n## 修复方案（供团队参考，非必做）\n\n1. GUI 层（唯一低成本可实施的部分）：\n   - 扩展 `data/DailyReport/<yyyy-MM-dd>.json` 数据结构（`Version` 字段升版），新增基建收获记录（时间 + `drops[{itemId,itemName,quantity}]`）；\n   - `DailyReportCollector` 订阅 AsstProxy 既有的 `InfrastRecycleProduct` 回调并写当日文件（回调已由 GUI 线程投递，无需加锁，与现有 Fight 采集同构）；\n   - 「作战日报」 弹窗新增 「基建」 分区 / 页签；本地化 key 沿用 `TaskQueue.DailyReport.*` 域，五语言同步后跑 `python tools/SortLocalizationKeys.py`；\n   - 语义须写明：仅记录经 MAA 执行的一次性基建收获，贸易站直接入库存的产出（龙门币 / 合成玉 / 票据）不覆盖。\n2. Core 层：无需改动——识别与回传（`InfrastRewardRecycleProductTaskPlugin` + `SubTaskExtraInfo: InfrastRecycleProduct`）已存在。\n3. 「领取奖励收益」 与 「副手简报」OCR：需新建识别面（多服资源 + OCR 模型），成本高，建议单独立项评估，不与第 1 项捆绑；「收益日报」 按钮统合为纯展示层工作，随数据源就绪再做。\n4. 测试：GUI 侧新分区写入 / 读取 / 按保留档位（`DailyReportRetention`）裁剪路径；零收获日不落空记录；现有 「作战日报」 回归不受影响。\n\n## 给未来实现者的可复制提示\n\n~~~text\n现象：\n用户希望 「作战日报」（DailyReport，v6.23.0 起仅统计理智作战）扩展到基建收益与领取奖励收益（issue #19576）。\n\n事实核对结论：\n- 基建一键收获的产物识别与回传已存在：resource/tasks/tasks.json 的 InfrastRewardRecycleProduct 挂\n  InfrastRewardRecycleProductTaskPlugin，经 SubTaskExtraInfo(what=InfrastRecycleProduct,\n  details.drops=[{itemId,itemName,quantity}]) 回传；GUI 侧 AsstProxy.cs 的 case \"InfrastRecycleProduct\"\n  目前只写日志（Asst.Infrast.RecycleProduct），未持久化。\n- 低成本实施面：DailyReportCollector（Helper/DailyReportCollector.cs，当前只认 Fight 链）订阅该回调，\n  写入 data/DailyReport/<yyyy-MM-dd>.json（DailyReportDayData，需升 version），DailyReportDialog 增加基建分区。\n- 高成本面（不建议同批）：「领取奖励」（Award 链，纯点击、无识别）与 「副手简报」（仓库内无识别任务，\n  且游戏侧仅存 3 天数据）均需新建多服识别面。\n~~~\n\n## 置信度\n\n- 高：现有代码状态（收集器范围、基建产物识别链路、领取奖励无识别、日报存储 / 保留机制）、任务定义、同类 issue 与维护者先例（#18941 限定采纳、#18759/#18593 拒绝自动控制）均可直接核验。\n- 还缺什么：维护者对 「收益记录」 类诉求的明确态度（#19576 / #19362 / #17700 均无维护者人工回复）；本地检出为单提交镜像，代码考古以 GitHub 上 PR #18918 / #18941 与 MaaBot 分析为准。\n\n## English translation\n\n<details><summary>Click here to expand</summary>\n\n**Issue summary.** #19576 (OPEN, labels `enhancement` / `module: infrast` / `module: fight`) asks MAA to record and save \"infrast revenue\" and \"reward-claim revenue\" the way the existing \"Battle Daily Report\" records fight data, optionally merged into a single \"revenue daily report\" with three sections. It is a resubmission of #19575, which the bot auto-closed for a template glitch (not a substantive rejection). No logs or report package were provided, so per the skill this was evaluated with the requirement-assessment framework (reasonability / necessity / priority) after completing the required fact-checking.\n\n**Fact check.** (1) The \"Battle Daily Report\" (DailyReport, GUI-layer feature) was added in PR #18918, merged 2026-11-07 and shipped in v6.23.0; it stores per-game-day files `data/DailyReport/<yyyy-MM-dd>.json` with a configurable retention tier, and strictly collects only Fight (sanity-farm) chains — the collector's filter is documented in `DailyReportCollector.cs` (\"only Fight chains are collected\"). (2) Recognition of infrast harvest products **already exists**: the one-key-harvest step `InfrastRewardRecycleProduct` in the Infrast chain runs `InfrastRewardRecycleProductTaskPlugin` (Hough-circle icon detection + item template matching + quantity OCR), which reports `SubTaskExtraInfo` with `what=InfrastRecycleProduct` and a `drops` array; the GUI currently only logs it (`AsstProxy.cs`, case \"InfrastRecycleProduct\"), with no persistence. Coverage is limited to recycle-bin products shown in the \"material output\" harvest popup — trade-station LMD/jade and trust are not covered, and the in-game \"assistant briefing\" (3-day summary the user screenshotted) has no recognition task in the repo. (3) The \"Claim Rewards\" (Mission/Award) chain is pure click-through with no recognition callback anywhere; recording claimed rewards would require a brand-new recognition surface. (4) Adjacent mechanisms: the Depot (warehouse) tool tracks current inventory only, and the achievement tracker records goal progress, neither of which is a revenue ledger.\n\n**Assessment.** The underlying need is a long-term, cross-source ledger of what the account earns (in-game briefing keeps only 3 days; MAA logs are ephemeral). Reasonable: it extends an observability subdomain the team itself created (DailyReport) and conflicts with no MAA design constraint. Necessity: low — partial substitutes exist (live GUI log of infrast harvests, in-game 3-day briefing, depot inventory), and nothing about correctness depends on it. Priority: low / deferrable — the infrast-harvest persistence is cheap (recognition and callback already in core; only GUI-side persistence + display missing), whereas \"claim-reward revenue\" and \"briefing OCR\" are expensive new recognition surfaces with high multi-server maintenance cost.\n\n**Verdict: partially adopt, deferrable.** If scheduled, do the infrast-harvest product persistence first (extend the DailyReport day-file schema, subscribe the collector to the existing `InfrastRecycleProduct` callback, add an \"infrast\" section to the dialog, localizations under the `TaskQueue.DailyReport.*` domain), clearly scoped to MAA-executed one-key harvests. Defer the claim-reward recognition surface, the briefing OCR, and the \"revenue daily report\" UI unification. No user-side workaround provides a long-term ledger; nothing to upgrade or reset.\n\n**Confidence: high** on the code facts (all directly verifiable at HEAD 754140b); the only gap is the maintainers' stated posture on this request family, which has no human reply yet on #19576 / #19362 / #17700.\n\n</details>\n\n---\n\n🔗 [GitHub Action 运行记录](https://github.com/MaaAssistantArknights/MaaAssistantArknights/actions/runs/48366461012)\n\n<!-- Skip all labels -->\n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "DanielZhangyc/MaaAssistantArknights",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "kevin07429/MAA-Native",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "wliu6v/MaaAssistantArknights",
+   "pushed": "2026-12-09",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:17Z"
+}

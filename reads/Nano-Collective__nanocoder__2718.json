@@ -1,0 +1,57 @@
+{
+ "url": "https://github.com/Nano-Collective/nanocoder/issues/2718",
+ "repo": "Nano-Collective/nanocoder",
+ "number": 2718,
+ "title": "[Feature] Probe local servers for model capabilities and auto-select tool mode",
+ "state": "open",
+ "author": "addyCooks",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "help wanted",
+   "by": "addyCooks"
+  },
+  {
+   "name": "architecture",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area:providers",
+   "by": "addyCooks"
+  },
+  {
+   "name": "area:tools",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "area:cli",
+   "by": "github-actions[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nAsk the local inference server what a model supports (tools, vision, thinking, context length) and use the answer to pick tool mode, gate image attachments and show capabilities in `/status` and `/doctor`.\n\n## Use Case\n\nCapabilities come from models.dev (the `tool_call` flag) and model-id heuristics. Custom GGUFs, fine-tunes and new open weights have no catalogue entry, and the only runtime signal is an HTTP 400 that turns native tools off until restart (#2202). Ollama `/api/show` lists capabilities (tools, vision, thinking) and LM Studio `/api/v0/models` exposes type, loaded context and capabilities, but neither is used. Local users have to set tool mode and similar options by hand.\n\n## Proposed Solution\n\n- Add a per-server `probeCapabilities()` adapter: Ollama (`/api/show`), LM Studio (`/api/v0/models`), llama.cpp (`/props`), vLLM (`/v1/models` `max_model_len`). Cache per baseUrl and model with a TTL.\n- Feed the results into tool-mode resolution (native vs xml), image attachment gating and tool-profile auto-resolution. Show them in `/status` and `/doctor`.\n- Fall back to current behaviour when a probe fails.\n- Share the adapter with the context-window work in #2166.\n\nDone when:\n- A model with no tools capability in Ollama starts in XML mode without a failed request.\n- Vision capability gates image attachments.\n- Probe failures are silent and fall back to heuristics.\n- Results are visible in `/status`.\n\n## Alternatives Considered\n\n- Keep relying on models.dev plus the 400-error fallback. Zero new code, but wrong for every uncatalogued model.\n- Ask users to set `toolMode` per model in config. Works, but is the manual step this removes.\n\n## Additional Context\n\n- [ ] I have searched existing issues to ensure this is not a duplicate\n- [ ] This feature aligns with the project's goals (local-first AI assistance)\n\nRelated: #2166, #1579, #2202 (all partly). Prior art: OpenCode auto-discovers Ollama, LM Studio and vLLM models (https://opencode.ai/docs/providers/).\n\n## Implementation Notes (optional)\n\n- Files: `source/models/models-dev-client.ts`, `source/tools/tool-profiles.ts`, `source/ai-sdk-client/ai-sdk-client.ts`.\n- Each server's API drifts, so keep probes optional and time-boxed. Coordinate with #2166 to avoid two probing layers.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "iamcipherdev/nanocoder",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:19Z"
+}

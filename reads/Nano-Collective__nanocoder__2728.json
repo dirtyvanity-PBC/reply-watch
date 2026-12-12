@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/Nano-Collective/nanocoder/issues/2728",
+ "repo": "Nano-Collective/nanocoder",
+ "number": 2728,
+ "title": "[Feature] Capture file changes made through execute_bash in /rewind and architect revert",
+ "state": "open",
+ "author": "addyCooks",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "github-actions[bot]"
+  },
+  {
+   "name": "architecture",
+   "by": "addyCooks"
+  },
+  {
+   "name": "area:tools",
+   "by": "addyCooks"
+  },
+  {
+   "name": "area:agent",
+   "by": "addyCooks"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nRecord which workspace files an `execute_bash` command changed, so `/rewind` and architect revert can restore them like edits made by the file tools.\n\n## Use Case\n\n`/rewind` and architect revert only restore files named by `FILE_MUTATING_TOOLS` (write_file, string_replace, diff_edit, edit_notebook, lsp_format_document, file_op). `rewind.ts` says explicitly that bash side effects are not undoable. Agents routinely change files through bash (`sed -i`, formatters, codegen, `git checkout`, package installs), and those edits survive a rewind, leaving the workspace out of step with the restored conversation. Architect mode avoids this by still prompting for bash, which is why it cannot be hands-off.\n\n## Proposed Solution\n\nTake a cheap before and after snapshot around each `execute_bash` call inside the workspace:\n\n- In a git repo: record `git status --porcelain -z` plus content hashes of dirty and untracked files before, diff the set after, and keep before-images only for files that changed.\n- Outside git: a bounded mtime and size scan of the project root, honouring `.gitignore`.\n- Store the result as a timeline entry like the per-tool checkpoints, so `restoreFiles` needs no new path.\n- Cap the work (file count, bytes) and skip on timeout, with a visible \"bash changes not tracked\" note.\n- Follow-up, separate: let architect mode drop the bash prompt for commands that only touched tracked workspace files.\n\nDone when:\n- After `execute_bash sed -i ...` on a tracked file, `/rewind` to a prior prompt restores the file.\n- A file created by a bash command is listed in `createdFiles` and deleted on rewind.\n- Snapshot cost is bounded and skipped with a notice on huge repos.\n- Changes outside the project root are still reported as not undoable.\n\n## Alternatives Considered\n\n- Keep prompting for every bash command in architect mode. Safe, but it is the friction that makes the mode less useful.\n- Snapshot the whole tree before each command. Simple, but too slow on large repos.\n\n## Additional Context\n\n- [ ] I have searched existing issues to ensure this is not a duplicate\n- [ ] This feature aligns with the project's goals (local-first AI assistance)\n\nRelated: #2409, #2509, #2548 (partly).\n\n## Implementation Notes (optional)\n\n- Files: `source/services/rewind.ts`, `source/tools/file-ops/file-mutating-tools.ts`, `source/services/timeline-manager.ts`, `source/services/file-snapshot.ts`.\n- Risks: performance on large repos, and restoring user edits made while bash ran. Mirror the existing rule that rewind only touches files the agent changed.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "iamcipherdev/nanocoder",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:19Z"
+}
