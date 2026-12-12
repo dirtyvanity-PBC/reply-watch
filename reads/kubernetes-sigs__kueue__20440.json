@@ -1,0 +1,116 @@
+{
+ "url": "https://github.com/kubernetes-sigs/kueue/issues/20440",
+ "repo": "kubernetes-sigs/kueue",
+ "number": 20440,
+ "title": "✨ Kubeflow SparkConnect integration",
+ "state": "open",
+ "author": "sohankunkerkar",
+ "assoc": "MEMBER",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "sohankunkerkar"
+  }
+ ],
+ "assignees": [],
+ "body": "<!-- Please only use this template for submitting enhancement requests -->\n\n**What would you like to be added**:\n\nAn integration for the Kubeflow Spark operator's `SparkConnect`, so Kueue applies quota to a Spark Connect server and its executors as one Workload.\n\n**Why is this needed**:\n\nKueue supports `SparkApplication` (#9775) but not `SparkConnect`. The Pod integration can't cover it. Executors are owned by the server Pod, so when the server is managed by Kueue the executors skip the quota check.\n\nOne open question. `SparkConnect` is `v1alpha1` and has no `suspend` field yet. Is an Alpha integration acceptable once suspend lands in the operator?\n\n**Do you plan to implement it?**:\n\nNo\n\n**Completion requirements**:\n\nThis enhancement requires the following artifacts:\n\n- [ ] Design doc\n- [ ] API change\n- [ ] Docs update\n\nThe artifacts should be linked in subsequent comments.v\n",
+ "comments": [
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "I'm ok about that as we already onboarded Spark.\n\nWe should however rethink our policy here. I'm wondering we should incubate new integrations more under cmd/experimental and over time more them to a dedicated repo like kueue-addons. "
+  },
+  {
+   "author": "kannon92",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "> We should however rethink our policy here. I'm wondering we should incubate new integrations more under cmd/experimental and over time more them to a dedicated repo like kueue-addons.\n\nI prefer that the communities own their own addons. We can link in our docs examples.\n\nFor kueue-tekton and KServe this seems to be the preferred approach. Someone has to releases the images in kueue-addons and I worry that would be a lot of churn to have to release the addons whenever a community wants an update."
+  },
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "I generally agree, especially with the releasing concern.  However, I think this is highly nuanced, so let me add some extension:\n\nI think historically Kueue benefited working hand in hand with some communities like LWS/JobSet/KubeRay pioneering some of the scheduling aspects (elasticity, serving support, MultiKueue).  In particular, onboarding some projects help the Kueue maintainers to grow expertise into how to make some of the features work. Designing elasticity would be much harder without working closely with the KubeRay community.\n\nThe centralized repository idea has precedents, like:\n- [kube-scheduler plugins](https://github.com/kubernetes-sigs/scheduler-plugins)\n- [CluserAutoscaler plugins](https://github.com/kubernetes/autoscaler/tree/master/cluster-autoscaler/cloudprovider) \n- [headlamp plugins](https://github.com/headlamp-k8s/plugins)\n\nIndeed, the external integrations for Kueue already exist [tekton](https://github.com/tektoncd/tekton-kueue/blob/main/internal/controller/pipelinerun_controller.go), or [llm-kube](https://github.com/defilantech/llmkube-kueue/blob/main/internal/controller/inferenceservice_job.go). I couldn't find the integration for kserve.  These integrations are very simple, quota-only. I can imagine that doing an integration which involves elasticity, MultiKueue, or TAS would be very challenging.\n\nI think we need some policy  for integrations, because we cannot maintain too many of them. My initial take (requiring more discussion, hopefully we could align on details for the v1 release of Kueue) would be something like:\n1. external repository is the default for new projects\n2. already onboarded projects can stay unless they are deprecated (like Kubeflow Trainer v1: https://github.com/kubernetes-sigs/kueue/issues/12620)\n3. maintainers have freedom to onboard a new project when they assess this would be beneficial to Kueue. Factors favoring projects (just examples, we would need to align on precise factors): pioneering new aspects of scheduling, under cncf already, more stars than Kueue itself. Onboarding will require KEP and positive support from at least two maintainers.\n\ncc @tenzen-y @sohankunkerkar @mwysokin @MichalZylinski @kshalot @mwielgus "
+  },
+  {
+   "author": "kannon92",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "The counterpoint is that tekton helped us design MK for external frameworks. We do use Kueue-tekton for Mk."
+  },
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "Actually, I don't remember feedback from Tekton, but maybe there was some that missed me. I know that MK for external integrations has many gaps currently.\n\nI support the idea of both external and built in integrations, not sure why this is counterpoint.\n\n Also, if we do integrations under cmd/experimental they are then also separate binary, and so they help us to design the external integrations framework.\n\nJust to make it clear: I said I'm ok with SparkConnect In cmd/experimental, but I'm also ok in a separate repo. "
+  },
+  {
+   "author": "kannon92",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "I just meant that even if a project is externally that doesn't block them from working with us on features. That was my point on external frameworks for MK."
+  },
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-05",
+   "body": "I see, technically yes, but it practice (from my observations) the flow of expertise (both ways) seems much more vital and dynamic for onboarded projects."
+  },
+  {
+   "author": "tenzen-y",
+   "assoc": "MEMBER",
+   "date": "2026-12-06",
+   "body": "I don't have a strong opinion on whether external project integrations should be part of this repository or not.\nBut, we can consider to have a criteria if it is elighble for the in-tree integrations in the following:\n\n1. APIs are stable or not like not broken in the last year\n2. Dependencies are periodically (e.g., full upgrading pef month) upgraded or not\n3. The projects are under LFX family projects (e.g., AAIF, CNCF, LF, ...) or not.\n4. The projects are community driven one instead of personal project or not.\n\nThen if the project satisfies those criteria, we consider in-tree integrations, but there is no guarantee, as this is case-by-case.\nEven if the project initially doesn't satisfy our in-tree integration criteria, they can start as external frameworks in their repository; then we can re-evaluate the project once they satisfy our criteria.\n\nThe above criteria are just example, we can discuss that."
+  },
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Yeah, I think some \"integration job policy\" would be good, ideally we could combine it with the \"deprecation policy\" when going for Kueue v1. \n\nHowever, the proposed criteria, they are super strict (imo) - applying them retrospectively only Job, Pod and Deployment would qualify.  One angle to look at that is to align on the set of integrations we would like to have if we could revert some of the decisions, and try to optimize the policy for the set of integrations.  I'm curious if there is some that we consider mistake and should deprecate.\n\nI'm personally happy with all the decisions so far. So, I think the policy should make suggestions, but fundamentally this is maintainer's judgment so I would rather stick to majority vote / support. \n\nIndeed I think we could use more of the external integration framework, inside Kueue repo. \n\n"
+  },
+  {
+   "author": "tenzen-y",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "I intentionally proposed too strict a policy so that we can find the place where we should relax. Again, my proposal is just an example for the next discussions.\n"
+  },
+  {
+   "author": "mwysokin",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-08",
+   "body": "Just caught up on this conversation. In the age of the agentic revolution, I think we should first and foremost protect maintainers and reviewers, since their time is currently much more valuable than code generation itself. As creating integrations gets easier and easier, I'd propose to shift our focus toward building more flexible extension points and making it easy for folks to inject their own integrations into bespoke versions of Kueue that they generate and own themselves.\n\nThere will still be cases where an established community wants to collaborate on something more substantial or where an integration requires new Kueue-specific features. In those cases, I think it should be up to the maintainers to decide how to proceed. All ideas mentioned so far sounds good to me with a little bit of polishing and adding more details.\n\nIf we do consider spinning up a separate repo specifically for add-ons and integrations, a good model would be to grant each community ownership over their respective integration, although someone from our side would still need to own the core glue layer and the machinery to build and test everything."
+  },
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "> If we do consider spinning up a separate repo specifically for add-ons and integrations, a good model would be to grant each community ownership over their respective integration, although someone from our side would still need to own the core glue layer and the machinery to build and test everything.\n\nYes, I think the repo is the pragmatic choice between in-Kueue (loads maintainers), and totally independent per community, where the collaboration with Kueue maintainers is less dynamic.\n\nWe still have some questions to align on, I'm thinking about:\n\n1. Are community project-owners also top-level approvers?\n\nI assume no, the top-level access policy, release process, ci/cd should still have centralized model of approvals.\n\n2. is the release process & cadence centralized or per project? \n\nI think centralized will be much easier, because it would otherwise require giving many people access writes to the image storage etc.\n\n3. who are the top-level maintainers? \n\nI think we can select from Kueue maintainers, and Kueue release team\n\n4. Who is responsible for maintaining dependencies and bumping them when project-owners are no longer interested?\n\nThis seems like the biggest challenge I think. Normally, dependabot can take this work, but when it doesn't then manual update is needed and this proves to be time consuming and challenging. \n\nOverall, I'm very supportive to try, but it would be great to ensure we have people who have time to maintain the repo. I hope we could select people from the Kueue release team, to also automate releases there."
+  },
+  {
+   "author": "mbobrovskyi",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "+1 to trying the separate repo. I'm happy to help maintain `kueue-addons`, including periodic releases.\nI agree that the release process and cadence should be centralized, and I can help automate the releases there."
+  },
+  {
+   "author": "mimowo",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "Thank you @mbobrovskyi , seems like we can proceed with the idea. I forked the discussion into dedicated issue: https://github.com/kubernetes-sigs/kueue/issues/20440"
+  }
+ ],
+ "comment_count": 14,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

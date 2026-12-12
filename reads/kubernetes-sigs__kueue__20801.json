@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/kubernetes-sigs/kueue/issues/20801",
+ "repo": "kubernetes-sigs/kueue",
+ "number": 20801,
+ "title": "🐛 LeaderWorkerSet & DisaggregatedSet: afterDeactivatedByKueue keeps the owner after its last blocking Workload is removed",
+ "state": "open",
+ "author": "henry3260",
+ "assoc": "MEMBER",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "kind/bug",
+   "by": "kubernetes-prow[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "**What happened**:\n\n#20449 makes Kueue delete an object with several Workloads (LeaderWorkerSet, DisaggregatedSet) once all of its Workloads were deactivated by Kueue and are past the `objectRetentionPolicies.workloads.afterDeactivatedByKueue` period. The check runs in the reconcile of the pod group whose retention period expires.\n\nWhen that pod group is blocked by another Workload of the same owner, and the blocking Workload later goes away, nothing requeues the blocked pod group. The owner stays until the next resync.\n\n**What you expected to happen**:\n\nThe owner is deleted soon after its last blocking Workload is removed.\n\n**How to reproduce it (as minimally and precisely as possible)**:\n\n1. Set `objectRetentionPolicies.workloads.afterDeactivatedByKueue`.\n2. Create a LeaderWorkerSet with 2 replicas. Let Kueue deactivate the Workload of group 0 and wait for the retention period. Group 1 stays admitted, so the LeaderWorkerSet is kept.\n3. Scale the LeaderWorkerSet to 1 replica. Kueue deletes the Workload of group 1.\n4. The LeaderWorkerSet is not deleted. The Workload delete event requeues the LeaderWorkerSet, not the pod group of group 0, and the gated Pods of group 0 produce no events.\n\n**Anything else we need to know?**:\n\nRaised in https://github.com/kubernetes-sigs/kueue/pull/20449#issuecomment-7511884239. The steps follow from the code and that discussion; I have not run them on a cluster.\n\nRequeuing the other pod groups of the owner on a Workload delete event is not enough on its own. The event also fires while the owner recreates a Workload, for example a DisaggregatedSet recovering a slice that finished `OutOfSync`, or a Workload deleted by a user. The pod group cannot see the Workload that is about to be recreated, so it would delete the owner.\n\nThe pod group does not know how many Workloads the owner should have. One option is to move the decision to the reconcilers of the owners (StatefulSet, LeaderWorkerSet, DisaggregatedSet), which know the expected Workloads and already watch them.\n\nAI disclosure: this issue was written with the help of an AI assistant (Claude).\n\n**Do you plan to contribute a fix?**:\n\nYes\n\n**Environment**:\n- Kubernetes version (use `kubectl version`):\n- Kueue version (use `git describe --tags --dirty --always`): main, after #20449\n- Cloud provider or hardware configuration:\n- OS (e.g: `cat /etc/os-release`):\n- Kernel (e.g. `uname -a`):\n- Install tools:\n- Others:\n\n/kind bug\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/kubernetes-sigs/kueue/pull/20449",
+   "title": "StatefulSet & LeaderWorkerSet: Delete the Workload owner when the deactivation retention period expires",
+   "state": "open",
+   "author": "henry3260",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

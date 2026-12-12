@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/kubernetes-sigs/external-dns/issues/7029",
+ "repo": "kubernetes-sigs/external-dns",
+ "number": 7029,
+ "title": "e2e: test record updates, deletion and TXT ownership",
+ "state": "open",
+ "author": "Kitio-Tek",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-02",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "kubernetes-prow[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "/kind feature\n\n**What would you like to be added**:\n\nMore end-to-end cases, written as [Chainsaw](https://github.com/kyverno/chainsaw) tests on the kind, etcd and CoreDNS setup that `scripts/e2e-test.sh` already builds:\n\n- a Service with the hostname annotation gets an A record (the current case);\n- changing the annotation moves the record and removes the old name;\n- deleting the Service removes the record with `--policy=sync` and leaves it with `--policy=upsert-only`;\n- the TXT registry records carry the `--txt-owner-id`, and records owned by another ID are left alone.\n\nEach case checks the DNS answer and prints the external-dns logs when it fails. The script keeps building the image and the cluster.\n\n**Why is this needed**:\n\nThe script checks one thing: that `dns-server-test-job` resolves `externaldns-e2e.external.dns` (L177-245). The waits before it end in `|| true` (L148, L222), so a broken external-dns Deployment surfaces as a failed dig Job a few minutes later. Updates and deletions, where the registry and ownership logic lives, aren't covered.\n\n[Chainsaw](https://github.com/kyverno/chainsaw) is the end-to-end test tool from the Kyverno project. A test is a YAML file of steps that apply resources and assert on their state, retrying until a timeout, with `catch` blocks that print logs and events when a step fails, so each case above stays one short file. It's battle-tested: [kro](https://github.com/kubernetes-sigs/kro/tree/main/test/e2e/chainsaw) runs its e2e tests on it here in kubernetes-sigs, [Crossplane's uptest](https://github.com/crossplane/uptest) runs on it, and [Kyverno](https://github.com/kyverno/kyverno/tree/main/test/conformance/chainsaw), [Crunchy PGO](https://github.com/CrunchyData/postgres-operator/tree/main/testing/chainsaw/e2e), [CloudNativePG's charts](https://github.com/cloudnative-pg/charts/tree/main/charts/cluster/test) and [opentelemetry-operator](https://github.com/open-telemetry/opentelemetry-operator/tree/main/tests/e2e) use it too (more in the [adopters list](https://github.com/kyverno/chainsaw/blob/main/ADOPTERS.md)).\n\n@mloiseleur @ivankatliarchuk would you take this? If so, I'd like to work on it.\n",
+ "comments": [
+  {
+   "author": "mloiseleur",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-05",
+   "body": "@Kitio-Tek Why not? Feel free to open a PR and we'll see how it looks."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}

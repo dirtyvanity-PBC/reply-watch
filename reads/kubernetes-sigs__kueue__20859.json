@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/kubernetes-sigs/kueue/issues/20859",
+ "repo": "kubernetes-sigs/kueue",
+ "number": 20859,
+ "title": "Elastic Workload Slices with TAS and ProvisioningRequests: keep the predecessor until the replacement is Admitted",
+ "state": "open",
+ "author": "neilb-dotcom",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "kubernetes-prow[bot]"
+  },
+  {
+   "name": "area/tas",
+   "by": "kubernetes-prow[bot]"
+  },
+  {
+   "name": "area/was",
+   "by": "kubernetes-prow[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "Under TAS + a ProvisioningRequest admission check, an elastic scale-up whose replacement slice is rejected before admission (e.g. `BookingExpired`) deactivates the replacement while the predecessor has already been finished at quota reservation. The job is suspended and its running pods are deleted. Reproduced on GKE with Kueue v0.20.3 for an elastic Job and a RayCluster.\nTracking issue for a KEP that moves the replacement boundary to `Admitted`, keeps the predecessor when a replacement is rejected, and nets TAS slice chains at the quota layer.\nRelated: #13743, #14615, #18397\n/kind feature\n/area was\n/area tas",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:34Z"
+}
