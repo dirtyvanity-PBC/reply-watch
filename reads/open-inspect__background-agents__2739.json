@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/open-inspect/background-agents/issues/2739",
+ "repo": "open-inspect/background-agents",
+ "number": 2739,
+ "title": "Proposal: Jira Cloud integration (parity with Linear)",
+ "state": "open",
+ "author": "lexabu",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "jehiah"
+  }
+ ],
+ "assignees": [],
+ "body": "## Context\n\nLinear users can hand an issue to Open-Inspect by mentioning or assigning the agent, follow progress on the issue, and get the PR back there. Jira has no equivalent today. Teams on Jira Cloud, us included, have to start sessions from Slack, GitHub or the web app and copy the ticket in by hand.\n\nWe'd like to add a Jira integration that matches the Linear one as closely as Jira allows. We're glad to build it as a series of small PRs, but wanted to agree on the shape first.\n\n## Goal\n\nFrom a Jira Cloud issue, someone can:\n\n- mention the bot account in a comment, or assign the issue to it, to start a session;\n- see a comment with the session link, and later the PR link;\n- send follow-ups by mentioning the bot again on the same issue, which go to the active session;\n- stop the session (for example by unassigning the bot, or with a `stop` command).\n\nOperators configure it the way they configure Linear: project → repository or environment mappings, model choice, the enabled-repos allowlist, and team channel bindings by Jira project key.\n\n## How it maps to Linear\n\n| Linear | Jira |\n|---|---|\n| `AgentSessionEvent` webhook | Jira webhooks: `comment_created` (bot mentioned) and `jira:issue_updated` (assignee set to the bot) |\n| Agent activities (Thought, Response) | Issue comments, written in Atlassian Document Format |\n| Project/team → target mapping | Project key → target mapping, with optional label or component filtering |\n| `issueRepositorySuggestions` | No equivalent; skipped |\n| Explicit `owner/repo` and classifier | Same, reusing the existing resolution and classifier |\n| Optional move to the \"started\" state | Optional transition to a configured status, best-effort as in Linear |\n| Actor enrollment | Atlassian account id → Open-Inspect actor, using the same admission path |\n\n## What doesn't map\n\nJira has no native agent-session UI, so progress is shown as comments rather than activities. The integration has to keep its comments few: one when it starts, one at the end, and errors.\n\n## Proposed PRs\n\n1. Shared types, integration settings schema and docs. No runtime change.\n2. A `jira-bot` worker: webhook verification, parsing mentions and assignments, admission. Tests only, so nothing launches yet.\n3. Launching sessions and resolving the repo. Where it helps, pull the repo-resolution and classifier code that `linear-bot` would share into `shared` instead of copying it.\n4. Completion callbacks, comments, follow-ups and stop.\n5. A web settings page, deploy wiring (`scripts/cloudflare-deploy`, Terraform for the KV and queue) and user docs.\n\n## Open questions for maintainers\n\n1. **Auth and webhooks:** an Atlassian OAuth 2.0 (3LO) app, which registers dynamic webhooks through the REST API and refreshes them every 30 days, or a service account with a scoped API token and an admin webhook signed with a shared secret? The second is simpler to operate; the first matches how Linear is installed.\n2. **Mapping users:** Jira often hides user emails. Is mapping the Atlassian account id through actor enrollment the right way to tie a Jira user to an Open-Inspect actor?\n3. **Shared code:** would you rather we extract an \"issue tracker\" core shared by `linear-bot` and `jira-bot` up front, or start with a standalone `jira-bot` and extract afterwards?\n4. **Data Center:** Jira Cloud only to start, with Server and Data Center out of scope?\n\nHappy to adjust any of this before writing code.\n",
+ "comments": [
+  {
+   "author": "jehiah",
+   "assoc": "MEMBER",
+   "date": "2026-11-30",
+   "body": "@lexabu I love the idea of a built in jira integration (and would use it myself).  I'm not familiar with building a jira app so i don't have any feedback to provide yet, but I do think a standalone `jira-bot` integration is the way to go. If there are obvious shared components they can be extracted into shared logic as they are discovered - but also ok to extract when the commonalities are clear.\n\nIf you have capability to go build and run something to a point where it's completely working and want to come back with a fully working version thats fine - but the code base can move quick sometimes so incremental changes are useful to avoid a painful merge at the end."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/mydumper/mydumper/issues/2411",
+ "repo": "mydumper/mydumper",
+ "number": 2411,
+ "title": "[BUG] random libglib-2.0 kernel trap error with mydumper",
+ "state": "open",
+ "author": "6uellerBpanda",
+ "assoc": "NONE",
+ "created": "2026-11-26",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "Help Wanted",
+   "by": "davidducos"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\nWe're getting random libglib errors on a percona xtradb cluster 8.4.8 which cancels the mydumper backup at the beginning. There's no log entry at mysql `error.log` or any other hints in log files.\n\n**To Reproduce**\nThe backup is done daily and works without any problems except for the glib error which occurs now and then randomly. \nHere is the command:\n* `mydumper --defaults-file=/etc/mysql/debian.cnf -o /mnt/backup/mysql/db --clear -L /var/log/mydumper.log --debug --trx-tables --sync-thread-lock-mode SAFE_NO_LOCK --regex '^(?!(mysql\\.|sys\\.|information_schema\\.|performance_schema\\.))' -c -t 8`\n\n\n**Log**\n```txt\n# kern.log\n2026-11-24T22:05:03.736206+01:00 db02 kernel: traps: mydumper[1730596] trap int3 ip:7f34e430dbb7 sp:7ffd94525780 error:0 in libglib-2.0.so.0.8400.4[66bb7,7f34e42c6000+a1000]\n```\n```txt\n# mydumper\n2026-11-24 22:05:02 [INFO] - MyDumper backup version: 1.0.3-1\n2026-11-24 22:05:03 [INFO] - Using 8 dumper threads\n2026-11-24 22:05:03 [WARNING] - Using --trx-tables options, binlog coordinates will not be accurate if you are writing to non transactional tables.\n2026-11-24 22:05:03 [INFO] - searching group group mydumper_percona\n2026-11-24 22:05:03 [INFO] - Connected to Percona 8.4.8\n2026-11-24 22:05:03 [INFO] - Started dump at: 2026-11-24 22:05:03\n2026-11-24 22:05:03 [INFO] - Executing in SAFE_NO_LOCK mode. This backup will fail if all threads are not in the same point in time, which ensures consistency\n2026-11-24 22:05:03 [INFO] - @@tokudb_version not found - ERROR 1193: Unknown system variable 'tokudb_version'\n2026-11-24 22:05:03 [DEBUG] - [MNT] Initilizing the configuration\n2026-11-24 22:05:03 [DEBUG] - [MNT] Begin Job Creation\n2026-11-24 22:05:03 [DEBUG] - [MNT] Create tablespace jobs\n2026-11-24 22:05:03 [DEBUG] - [MNT] All databases\n2026-11-24 22:05:03 [DEBUG] - [MNT] End Job Creation\n2026-11-24 22:05:03 [DEBUG] - [MNT] Getting binary log position\n2026-11-24 22:05:03 [INFO] - Creating workers\n2026-11-24 22:05:03 [INFO] - Starting to enqueue non-transactional tables\n2026-11-24 22:05:03 [INFO] - Thread 1: connected using MySQL connection ID 3846821\n2026-11-24 22:05:03 [INFO] - Thread 2: connected using MySQL connection ID 3846822\n2026-11-24 22:05:03 [INFO] - Thread 4: connected using MySQL connection ID 3846823\n2026-11-24 22:05:03 [INFO] - Thread 3: connected using MySQL connection ID 3846824\n2026-11-24 22:05:03 [INFO] - Thread 5: connected using MySQL connection ID 3846825\n2026-11-24 22:05:03 [INFO] - Thread 6: connected using MySQL connection ID 3846826\n2026-11-24 22:05:03 [INFO] - Thread 8: connected using MySQL connection ID 3846828\n2026-11-24 22:05:03 [INFO] - Thread 7: connected using MySQL connection ID 3846827\n2026-11-24 22:05:03 [INFO] - Thread 3: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Written master status\n2026-11-24 22:05:03 [INFO] - Thread 4: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Thread 1: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Thread 2: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Thread 5: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Thread 6: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Thread 8: Creating Jobs\n2026-11-24 22:05:03 [INFO] - Thread 7: Creating Jobs\n2026-11-24 22:05:03 [DEBUG] - [MNT] Getting binary log position\n2026-11-24 22:05:03 [DEBUG] - [MNT] Backup will be inconsistent mysql-bin.247242 mysql-bin.247242 0 || 29032594 29032041 5 || 4f478968-cc82-11ed-8aa8-468ea91d0065:1-2611521555,77ec320f-4b0e-11ec-b1e9-d2245141236f:1-888466691,8813cdf0-b4f1-ee13-4e16-2ddbaebedc90:1-12752128,88a2310d-db44-11e5-a355-d89d671479e6:1-4760979126 4f478968-cc82-11ed-8aa8-468ea91d0065:1-2611521554,77ec320f-4b0e-11ec-b1e9-d2245141236f:1-888466691,8813cdf0-b4f1-ee13-4e16-2ddbaebedc90:1-12752128,88a2310d-db44-11e5-a355-d89d671479e6:1-4760979126 1\n```\n\n**Environment (please complete the following information):**\n - OS version: Debian Trixie, Linux db02 6.12.113+deb13-amd64 SMP PREEMPT_DYNAMIC Debian 6.12.113-1 (2026-10-15) x86_64 GNU/Linux, Package: libglib2.0-0, Version: 2.74.6-2+deb12u9\n - MyDumper version: mydumper v1.0.3-1, built against MySQL 8.4.9 with SSL support\n",
+ "comments": [
+  {
+   "author": "davidducos",
+   "assoc": "MEMBER",
+   "date": "2026-11-27",
+   "body": "This kernel log entry means the `mydumper` crashed by aborting itself, the`trap int3` is a breakpoint instruction (`0xCC`, `SIGTRAP`). It could be a `g_error()` / assertion failure handlers trigger `int3` when they hit an unrecoverable internal error, failed assertion, or fatal condition and intentionally stop execution rather than continuing with corrupted data/state.\nIn other to troubleshoot it, we need more info:\nWhat is in the data dir? Has mydumper written any file?\nWhat about the memory usage?  Can you review `journalctl -k` or `dmesg` around that time?\n\n"
+  },
+  {
+   "author": "6uellerBpanda",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "Hi\n\nthanks for the quick reply.\n\nunfortunately `journalctl -k`and `dmesg` only have:\n```\n[Nov14 22:04] traps: mydumper[3606091] trap int3 ip:7f5c7f70dbb7 sp:7fff734e59e0 error:0 in libglib-2.0.so.0.8400.4[66bb7,7f5c7f6c6000+a1000]\n```\n\nnothing before and nothing after.\n\nmemory usage is stable. \n\nI've to wait till next error to see if mydumper has written any files. so this might take some days.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

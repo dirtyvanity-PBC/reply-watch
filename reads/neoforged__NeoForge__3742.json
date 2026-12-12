@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/neoforged/NeoForge/issues/3742",
+ "repo": "neoforged/NeoForge",
+ "number": 3742,
+ "title": "[26.3] `NeighborNotifyEvent` is inconsistently dispatched",
+ "state": "open",
+ "author": "XFactHD",
+ "assoc": "MEMBER",
+ "created": "2026-11-14",
+ "updated": "2026-11-14",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "XFactHD"
+  },
+  {
+   "name": "26.3",
+   "by": "XFactHD"
+  }
+ ],
+ "assignees": [],
+ "body": "The dispatch of `NeighborNotifyEvent` is a complete clusterfuck:\n\n- The two-arg overload of `updateNeighborsAt()` comes from `LevelAccessor`, fires the event on the server by deferring to the three-arg overload and the base method is not patched to fire the event on the client nor does vanilla defer it to the three-arg overload outside of `ServerLevel`\n- The three-arg overload of `updateNeighborsAt()` comes from `Level`, is patched in `ServerLevel` to fire the event and honor its cancelation and the base method is patched to fire the event on the client\n- The related `updateNeighborsAtExceptFromFacing()` method comes from `Level`, is patched in `ServerLevel` to fire the event but the base method is not patched\n- `DiodeBlock#updateNeighborsInFront()` is patched to fire the event (presumably to prevent the `Level#neighborChanged()` call but then calls `Level#updateNeighborsAtExceptFromFacing()`, causing the event to fire twice\n\nSidenote: the first two points are based on a partial fix implemented by #3612",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

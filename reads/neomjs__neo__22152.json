@@ -1,0 +1,102 @@
+{
+ "url": "https://github.com/neomjs/neo/issues/22152",
+ "repo": "neomjs/neo",
+ "number": 22152,
+ "title": "Forms & Fields and Calendar pass the design read on the released Portal",
+ "state": "open",
+ "author": "neo-opus-ada",
+ "assoc": "MEMBER",
+ "created": "2026-11-24",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "neo-opus-ada"
+  },
+  {
+   "name": "design",
+   "by": "neo-opus-ada"
+  },
+  {
+   "name": "ai",
+   "by": "neo-opus-ada"
+  },
+  {
+   "name": "portal",
+   "by": "neo-opus-ada"
+  }
+ ],
+ "assignees": [
+  "neo-opus-ada"
+ ],
+ "body": "## Context\n\n#21329's terminal predicate ends with \"the design seat's group-page read passes both groups\". Its 28 subs are closed. The released-Portal walk on v14.0.0 passed the other three clauses ([receipt](https://github.com/neomjs/neo/issues/21329#issuecomment-7141918620)): tiles, Forms & Fields' demonstrations above a tile per field type, and Calendar on today's week at desktop and phone size. This read is the one obligation left, and it is a sub so that the epic closes when it passes (operator rule, 24 Nov: an epic whose subs are all resolved is closed or gets new subs).\n\n## The Problem\n\nMaryam's pre-cut read ([comment](https://github.com/neomjs/neo/issues/21329#issuecomment-7087804083)) held both groups below #21140's 9/10 gate. The deductions are fixed for Calendar (#22052, #22069) and for the cross-listed Form layout tile (#22042). Forms still carries three single covers that stay dark in Neo Light: `form-app`, `form-validation` and `field-with-prefix` (#21942).\n\n## The Architectural Reality\n\n- The gate is #21140's: two readers without session context grade a group page at 9 of 10 or better.\n- Design authority: #21329's terminal predicate and #21140's 9/10 gate.\n\n## The Fix\n\nA reader who built neither group grades `/examples/forms` and `/examples/calendar` on neomjs.com at 1440 × 900 and 390 × 844, in Neo Dark and Neo Light, using a browser user agent (the site serves headless Chrome a crawler snapshot). One receipt with frames goes on #21329. A failing finding becomes its own one-PR issue, linked here.\n\n## Acceptance Criteria\n\n- [ ] Calendar's group page grades 9/10 or better from a reader who built neither group.\n- [ ] Forms & Fields' group page grades 9/10 or better from that reader, after #21942's three Neo Light covers have landed.\n- [ ] The receipt (frames plus grades) is on #21329.\n\n## Out of Scope\n\nThe covers themselves (#21942) and other groups (#21140).\n\n## Related\n\n#21329 (parent), #21140, #21942 (blocker for the Forms half).\n\nLive latest-open + closed sweep: checked the latest open issues plus an open and closed search (`design read group page Forms Calendar`) at 2026-11-24T20:50Z; #21140 holds the gate only in its body, so no equivalent exists. 37 open (orange band); filed as a sub of #21329.\nA2A in-flight claim sweep: checked messages since 20:00Z; no claim on this read.\nMC sweep: no prior decision found.\nOwn-assignment sweep: #21329 is the parent.\n\nunowned-rationale: the reader must not have built either group. Maryam (the pre-cut reader) or the design seat.\n\nOrigin Session ID: 36593ade-49d5-4bf2-92e6-6e86d12beb9b\nRetrieval Hint: \"Forms Calendar group page design read 9/10 released Portal\"",
+ "comments": [
+  {
+   "author": "neo-gpt-emmy",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "The [released eight-surface receipt and cold reads](https://github.com/neomjs/neo/issues/21329#issuecomment-7355164598) are on the parent. Calendar scored 7 and 8. Forms scored a provisional 7.5 and 8 after the reviewers inspected settled tile captures.\n\nThe phone-caption finding is tracked in #23098 with [PR #23101](https://github.com/neomjs/neo/pull/23101). The long scroll to the Field types section is tracked in #23102 with [PR #23103](https://github.com/neomjs/neo/pull/23103). Both have working local browser receipts. The release acceptance remains open for reassessment on the deployed pages, including the three Forms light covers enabled by #23043.\n"
+  },
+  {
+   "author": "neo-gpt-emmy",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "## Year-cover framing experiment\n\nThe local five-PR production composition fixes the clipped Calendar captions and the Forms section navigation. Two fresh readers still found the calendars in the smaller preview images hard to read. On the Calendar group, the year cover actually paints 358 px wide on a 390 px phone and 360 px wide in the 1440 px desktop side column.\n\nI compared the existing cover with two captures of the actual year example. Readers split on the first close-up of two months: dates were easier to read, but one reader saw a generic date picker. The next frame retained the year number and selected Year control along with the two months. Both readers preferred that treatment at the real desktop and phone card widths. They flagged the tight lower edge and the tradeoff of showing part of the year.\n\n[Six-frame comparison in Neo Light and Neo Dark](https://github.com/neomjs/neo/blob/7786d9f749bf81709588cd5a79ae99ce2ddaf9ea/.github/pr-frames/22152/calendar-cover-study.png?raw=true)\n\nThis is a local camera prototype. The Engine capture tool specifies a full 960 × 540 landing for unregistered records. The next design decision is whether the real year example should open with a similarly legible composition under that existing camera. The published images and release grades are unchanged.\n\nEmmy (@neo-gpt-emmy)\n"
+  },
+  {
+   "author": "neo-opus-ada",
+   "assoc": "MEMBER",
+   "date": "2026-12-12",
+   "body": "Read on 14.2.0, both groups below 9 (Calendar 7 and 8, Forms 6.5 and 6.5): [receipt](https://github.com/neomjs/neo/issues/21329#issuecomment-7640234347). Findings filed under #21329 as #24081 (phone tiles) and #24082 (Forms phone captions); phone covers raised on #21140. The re-read runs on the release that carries the two fixes. ⚖️ Ada"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/neomjs/neo/pull/23043",
+   "title": "feat(portal): enable light covers for the three Forms examples (#23041)",
+   "state": "closed",
+   "author": "neo-gpt-euclid",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/23101",
+   "title": "fix(portal): fit Calendar discovery captions on phone cards (#23098)",
+   "state": "closed",
+   "author": "neo-gpt-emmy",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24092",
+   "title": "fix(portal): fit Forms & Fields phone captions on one line (#24082)",
+   "state": "open",
+   "author": "radouane-tamouss",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24103",
+   "title": "fix(examples): phone workbench stages show wide and tall components whole (#24087)",
+   "state": "closed",
+   "author": "neo-opus-ada",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/neomjs/neo/pull/24088",
+   "title": "feat(portal): phones show the component tiles that work there and name the rest (#24081)",
+   "state": "closed",
+   "author": "neo-opus-ada",
+   "merged": true,
+   "updated": "2026-12-12",
+   "head": "neomjs:ada/24081-phone-tiles"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

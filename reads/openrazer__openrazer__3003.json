@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/openrazer/openrazer/issues/3003",
+ "repo": "openrazer/openrazer",
+ "number": 3003,
+ "title": "Nommo Chroma: equalizer preset and bass level commands",
+ "state": "open",
+ "author": "viper9503",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "z3ntu"
+  },
+  {
+   "name": "help wanted",
+   "by": "z3ntu"
+  }
+ ],
+ "assignees": [],
+ "body": "The Nommo Chroma (1532:0517) has two settings besides lighting that the driver does not expose yet. Both were written and read back on real hardware (firmware 1.3) from user space over hidraw, with the same 90-byte report the driver already uses:\n\n| What | Class / id (read id) | Data size and arguments |\n|---|---|---|\n| Equalizer preset | `08` / `02` (`82`) | size `02`: `01 PP`, where PP is 0 Default, 1 Game, 2 Music, 3 Movie |\n| Bass level | `08` / `07` (`87`) | size `02`: `01 LL`, 0 to 100 (higher values are clamped) |\n\nThe bass level is the value the bass knob on the right speaker changes, so a read also tells you where the knob stands. Synapse has the equalizer presets on its Sound tab; it has no control for the bass level.\n\nPossibly useful for the daemon as well: reading the effect back (`0f` / `82` with data size `0c`) returns the current effect with its colors and wave direction, in the same layout it was written. `08` / `85` and `08` / `86` answer \"not supported\" on this model.\n\nI have not written the driver side. I am posting the details in case someone wants to pick this up. A working user-space implementation and the full notes:\n\n- https://github.com/viper9503/Dendrite\n- https://github.com/viper9503/Dendrite/blob/main/docs/protocol.md\n\nFor transparency: the reverse engineering and the tests were done with the help of an AI coding assistant. Both commands were sent to real speakers and read back.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/oceanbase/seekdb/issues/2704",
+ "repo": "oceanbase/seekdb",
+ "number": 2704,
+ "title": "[Feature]: Support SELECT DISTINCT on ARRAY and MAP columns",
+ "state": "open",
+ "author": "hnwyllmm",
+ "assoc": "MEMBER",
+ "created": "2026-11-18",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "type: feature",
+   "by": "hnwyllmm"
+  }
+ ],
+ "assignees": [],
+ "body": "**Use Case**\n\nUsers should be able to query unique ARRAY or MAP values across rows with `SELECT DISTINCT`. On the current master, collection keys are rejected by both `HASH DISTINCT` and `MERGE DISTINCT` with error 5083 (`Invalid data type for the operation`). [HASH DISTINCT type check](https://github.com/oceanbase/seekdb/blob/eaf62ef0f94e0f52b66e2f833beb60e2d2831640/src/sql/code_generator/ob_static_engine_cg.cpp#L928), [MERGE DISTINCT type check](https://github.com/oceanbase/seekdb/blob/eaf62ef0f94e0f52b66e2f833beb60e2d2831640/src/sql/code_generator/ob_static_engine_cg.cpp#L862).\n\n**Describe the solution you'd like**\n\nSupport `SELECT DISTINCT` on ARRAY and MAP columns, including when they are selected alongside scalar columns. Use the same collection equality as `HASH UNION`.\n\n```sql\nCREATE TABLE t_collection_distinct (\n  id INT PRIMARY KEY,\n  a ARRAY(INT),\n  m MAP(INT, ARRAY(TINYINT))\n);\n\nINSERT INTO t_collection_distinct VALUES\n  (1, [1,2], map(1,[1,2])),\n  (2, [1,2], map(1,[1,2])),\n  (3, [3], map(2,[3])),\n  (4, NULL, NULL),\n  (5, NULL, NULL);\n\nSELECT DISTINCT a FROM t_collection_distinct;\nSELECT DISTINCT m FROM t_collection_distinct;\n```\n\nEach query should return three rows. The two different collection values should each appear once, and the two SQL `NULL`s should produce one `NULL` row.\n\n**Empty-branch pruning**\n\nWhen the optimizer prunes an empty branch and a single branch remains, it can add ordinary `DISTINCT` to preserve the set operation's deduplication. ARRAY and MAP keys then hit error 5083.\n\n```sql\nSELECT a FROM t_collection_distinct WHERE 0\nUNION\nSELECT a FROM t_collection_distinct;\n```\n\nThe query should return `[1,2]`, `[3]`, and one SQL `NULL`. Also check `EXCEPT` with an empty right branch. [Regression fixtures](https://github.com/oceanbase/seekdb/blob/be049cd94aa5eb01681539cead51b3874cd0cbdd/tests/mysqltest/t/collection_set_pruning.test#L10-L35).\n\n**UNION with LIMIT**\n\nA `UNION` with `LIMIT` can also fail with 5083. When `ObTransformSimplifySet::add_limit_order_distinct_for_union()` applies this rewrite, it adds `DISTINCT` and a local `LIMIT` to each eligible branch. The ordinary branch `DISTINCT` then rejects ARRAY or MAP keys. [LIMIT pushdown rule](https://github.com/oceanbase/seekdb/blob/88eaf8105c94a9b0d69d04c5e125c52bd95d3707/src/sql/rewrite/ob_transform_simplify_set.cpp#L204-L240).\n\n```sql\nSELECT a FROM t_collection_distinct WHERE id <= 3\nUNION\nSELECT a FROM t_collection_distinct WHERE id >= 2\nLIMIT 2;\n```\n\nA local `LIMIT 2` is valid after each branch deduplicates its output. The top-level `UNION` removes duplicates across branches before the final `LIMIT 2`.\n\n**Parallel partial DISTINCT**\n\nA parallel set plan can insert a local `HASH DISTINCT` before `EXCHANGE` to reduce the rows each worker sends. The scoped `DISTINCT_PUSHDOWN(@\"SET$1\")` hint requests this optimization for the set operation. The local operator uses ordinary DISTINCT and can fail with 5083 during plan generation when a key is ARRAY or MAP. The final hash set operator already supports comparing these collection keys and performs deduplication across workers and branches. [Parallel ARRAY reproduction](https://github.com/oceanbase/seekdb/blob/be049cd94aa5eb01681539cead51b3874cd0cbdd/tests/mysqltest/t/collection_set_pushdown.test#L8-L13).\n\n**MERGE set plans with collection keys**\n\n`MERGE` set operators need inputs ordered by the set keys. A `NO_USE_HASH_SET(@\"SET$1\")` hint requests a MERGE candidate and can expose the same ordering constraint as cost-based MERGE selection. When the optimizer adds `SORT` on an ARRAY or MAP key, sort code generation raises 5083. Planning should use a hash set operator for these collection keys. [MAP INTERSECT reproduction](https://github.com/oceanbase/seekdb/blob/be049cd94aa5eb01681539cead51b3874cd0cbdd/tests/mysqltest/t/collection_set_merge_capability.test#L7-L12), [Sort key check](https://github.com/oceanbase/seekdb/blob/be049cd94aa5eb01681539cead51b3874cd0cbdd/src/sql/code_generator/ob_static_engine_cg.cpp#L1324-L1337).\n\n**Test follow-up**\n\n- [ ] Once this feature is implemented, restore ARRAY/MAP deduplication coverage in the `seekdb_test` repository. Include direct `SELECT DISTINCT` on collection columns, `UNION` with an empty branch, and `UNION ... LIMIT` with duplicates within and across branches.\n\n- [ ] After collection DISTINCT is supported, restore parallel ARRAY/MAP set-operation cases in `seekdb_test` with `DISTINCT_PUSHDOWN`. Check deduplication within each worker and across workers.\n\n- [ ] Restore the MERGE-request case in `seekdb_test` once the planner can handle the hint safely. Verify HASH fallback for non-orderable collection keys, including the ARRAY/MAP and VECTOR cases.\n\n**Additional context**\n\nThe three set-planner guards and their mysqltests were deferred from [#2700](https://github.com/oceanbase/seekdb/pull/2700). Recheck empty-branch pruning, `UNION ... LIMIT`, and parallel partial DISTINCT once ordinary ARRAY/MAP `DISTINCT` is implemented. MERGE plan selection also needs a separate check that each key supports ordering.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/oceanbase/seekdb/pull/2700",
+   "title": "fix: correct array results and runtime error classification",
+   "state": "closed",
+   "author": "hnwyllmm",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "be049cd94aa5eb01681539cead51b3874cd0cbdd",
+   "repo": "hnwyllmm/seekdb",
+   "by": "hnwyllmm",
+   "date": "2026-11-18"
+  },
+  {
+   "sha": "cc00a5f786c366a9455613a9ba7b62b9534b17ac",
+   "repo": "oceanbase/seekdb",
+   "by": "footka",
+   "date": "2026-11-19"
+  }
+ ],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

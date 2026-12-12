@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/oras-project/oras/issues/2387",
+ "repo": "oras-project/oras",
+ "number": 2387,
+ "title": "refactor: make ClientBuilder clients the default and remove the CLI transport",
+ "state": "open",
+ "author": "TerryHowe",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "TerryHowe"
+  }
+ ],
+ "assignees": [],
+ "body": "Last remaining part of #2379, which is closed. The design decisions (`--debug` is not a compatibility contract, credentials scoped per host, staged rollout, CLI flags apply only to the primary registry while mirrors keep their registries.conf clients) are recorded there.\n\nOnce the feature-flagged builder path has gone through a release without problems, make it the default and remove the old client.\n\n**Soak status:** the flag, `ORAS_EXPERIMENTAL_CLIENT_BUILDER`, merged in #2477 on 2026-12-03, after v1.4.0. The soak starts with the first CLI release after that date. Don't merge this before that release has shipped without builder-path regressions.\n\n- Remove the feature flag gate for the builder client (`ClientBuilderEnv` / `clientBuilderEnabled` in `cmd/oras/internal/option/containers_config.go`). No opt-out or legacy fallback is kept. The containers-config gate, `ORAS_EXPERIMENTAL_CONTAINERS_CONFIG`, is out of scope here; it will be removed separately in the next release or the one after.\n- Switch `NewRegistry` and `NewRepository` in `cmd/oras/internal/option/remote.go` to the builder unconditionally.\n- Delete the CLI transport code in `cmd/oras/internal/option/remote.go`:\n  - `authClient` and `authClientWithProperties`\n  - `registryCredentialTransport`\n  - `sameRegistryOrigin`, `sameHost`, `splitAuthority`, `removeHeaders`\n  - the client-certificate `DialTLSContext` and fallback transport in `authClientWithProperties`\n  - `tlsConfig`, if the flag-over-certs.d precedence (flag CAs appended, flag client certificate replaces the certs.d one) is fully expressed as `properties.Transport` changes before `Build`\n  - `internal/trace`, if #2389 didn't already remove it. Note that `cmd/oras/internal/command/logger.go` uses `trace.NewLogger` for the CLI logger, not just `trace.NewTransport`, so both must be replaced before the package can go.\n- ~~Bump oras-go to a release that includes oras-project/oras-go#1797~~ (done: #2461 bumped to v3.1.0, which has oras-project/oras-go#1811) and check that blob uploads use HTTP/1.1 by default. This is expected to be in the oras-go release used by the next CLI release; it can be a separate follow-up PR if that release lags.\n- Release note covering the switch: `--debug` format, credentials scoped per host (if not already shipped), HTTP/1.1 blob uploads with `upload-http-version` in registries.conf, and repeated `--header` names keeping only the last value (`--header X:a --header X:b` sends only `b`, because `properties.Transport.HeaderFlags` is a map; pinned by `TestCharacterization_repeatedHeaderKeepsOneValue`).\n\n### Depends on\n\n- #2384 credentials scoped per host\n- #2389 `--debug` via the `ClientBuilder` logger\n- #2385 builder clients on the containers-config path\n- #2386 builder clients on the default path behind a feature flag (#2477), shipped in at least one release (**pending**)\n- ~~oras-project/oras-go#1797, released and picked up by the CLI (only for the HTTP/1.1 part)~~ done in #2461\n\n### Tests\n\nUnit tests currently type-assert `*registryCredentialTransport` or call `tlsConfig` directly (`cmd/oras/internal/option/remote_test.go`, `cmd/oras/internal/option/containers_config_test.go`).\n\n- Rewrite them as behavioral tests against the built client: client certificate and `--header` values not sent cross-origin, IPv6 spellings and default ports handled, flag-over-certs.d precedence.\n- Delete only the ones that test removed helpers and are already covered by oras-go.\n- Keep the characterization tests from #2390 and #2490 running against the builder path. They are the remaining guard for these security-sensitive paths once the CLI's own scoping is gone.\n- Add a check that blob `PUT`/`PATCH` requests use HTTP/1.1 by default.\n\n### Evaluation\n\n- **Effort:** Small–Medium, if the dependencies land as planned. It is mostly deletion plus test rework. It becomes Medium–Large if #2386 leaves parity gaps.\n- **Risk:** no public API impact, since everything changed is `internal/`. User-visible changes (`--debug` format, per-host credentials, possibly retry order in debug output) were decided in #2379 and need the release note. No rollback option is kept once the flag is removed, which is why the release-cycle soak matters. After this, client-certificate and header scoping relies entirely on oras-go's `ClientBuilder`.\n\n### Done when\n\n- `oras push` uploads blobs over HTTP/1.1 by default once oras-project/oras-go#1797 is in the oras-go version the CLI uses.\n- No CLI-built transport remains.\n\n### Related\n\n- oras-project/oras-go#1797: HTTP/1.1 for blob uploads by default (applies only to `ClientBuilder` clients)\n- #2371: `--http1.1` for `oras push`, superseded by this work\n- #989: slow pushes to the GitLab registry over HTTP/2\n",
+ "comments": [
+  {
+   "author": "TerryHowe",
+   "assoc": "MEMBER",
+   "date": "2026-12-07",
+   "body": "Blockers found while closing #2316:\n\n- oras-project/oras-go#1862: on the `ClientBuilder` path, the registry client certificate is also sent to an HTTPS proxy. The current CLI client avoids this (`TestRemote_authClientDoesNotSendClientCertificateToHTTPSProxy`). Needs a fix in oras-go and then an oras-go release.\n- #2512: a repeated `--header` name keeps only one value on the builder path. oras-project/oras-go#1850 fixed this upstream with `Transport.Header`, but it is not in v3.1.0. Needs an oras-go release, then the CLI change.\n- #2511: e2e gaps. CI runs against in-cluster service names, not localhost, but only over plain HTTP, never with the `https://index.docker.io/v1/` credential key, and never with `ORAS_EXPERIMENTAL_CLIENT_BUILDER=true`.\n\nThe release prerequisite also still applies. `ORAS_EXPERIMENTAL_CLIENT_BUILDER` came in #2477 after v1.4.0, so it has not been in a release yet."
+  },
+  {
+   "author": "Guurdeep",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-07",
+   "body": "Hi @TerryHowe, thank you for the detailed write-up. I would be glad to take this issue once it is ready to start, if that works for you.\n\nI understand it should not merge until a release containing `ORAS_EXPERIMENTAL_CLIENT_BUILDER` has shipped (the latest release is still v1.4.0) and the oras-go blockers have landed. In the meantime I opened two PRs that cover parts of the blockers you listed:\n\n- #2513 adds the e2e coverage from #2511 (client builder matrix, stored credentials for mapped hosts and the `https://index.docker.io/v1/` key).\n- #2514 sends repeated `--header` values on the ClientBuilder path (#2512). It currently depends on an oras-go pseudo-version, so it should wait for the oras-go release.\n\nHow would you prefer to proceed? I can prepare a draft PR for this issue now, marked as not ready to merge, so that review can start early. Or I can wait until the release and the oras-go fixes are in. Either is fine with me.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}

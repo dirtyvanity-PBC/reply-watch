@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/open-cluster-management-io/ocm/issues/1844",
+ "repo": "open-cluster-management-io/ocm",
+ "number": 1844,
+ "title": "Stale clusterConfigs on ManagedCluster if bootstrap ordering failed",
+ "state": "open",
+ "author": "annelaucg",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-24",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mikeshng"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nThe registration agent writes `spec.managedClusterClientConfigs` on the hub ManagedCluster only during bootstrap. After that it never corrects them. A changed CA bundle for a URL that's already listed is also never written, even during bootstrap.\n\nThere are three causes:\n\n1. **The controller only runs during bootstrap.** `NewManagedClusterCreatingController` is created only inside `if !ok { ... }` in `pkg/registration/spoke/spokeagent.go`. It uses `bootstrapClients.ClusterClient` and stops with `stopBootstrap()` once the hub kubeconfig is valid. If the agent restarts with a valid hub kubeconfig, the controller never runs. If bootstrap finishes before it syncs, or its write fails, nothing retries.\n2. **Only the number of entries is compared.** In `pkg/registration/spoke/registration/creating_controller.go`:\n   ```go\n   if len(existingCluster.Spec.ManagedClusterClientConfigs) == len(managedCluster.Spec.ManagedClusterClientConfigs) {\n       return nil\n   }\n   ```\n   A changed CA bundle, or a different URL with the same number of entries, counts as \"no change\".\n3. **`ClientConfigDecorator` never updates existing entries.** It ranges by value and only checks whether the URL is present. So it can append URLs that are missing, but it never refreshes `CABundle` on an entry that's already there.\n\n**To Reproduce**\n\n1. Register a klusterlet with `--spoke-external-server-urls=https://a.example` and accept it.\n2. On the hub, set `spec.managedClusterClientConfigs[0].caBundle` to a wrong value.\n3. Restart the registration agent pod. Bootstrap is skipped because the hub kubeconfig is valid.\n4. The ManagedCluster keeps the wrong CA.\n\n**Expected behavior**\n\nThe agent brings the client configs for its own URLs back to its external server URLs and spoke CA. It also does this after bootstrap.\n\n**Which setups are affected**\n\nIf the agent bootstraps with a shared bootstrap kubeconfig (a bootstrap service account token or shared certs) and creates the ManagedCluster itself, this mostly doesn't matter. The agent creates the cluster during bootstrap with the correct client configs.\n\nIt does matter when the ManagedCluster already exists before the agent registers. For example:\n- the ManagedCluster is created up front, by a Helm chart or other automation;\n- an admin creates the ManagedCluster before deploying the klusterlet.\n\nIn those cases the agent hits the \"cluster already exists\" path. If the existing entry has the same URL but a missing or wrong CA, the length check skips the update. Once bootstrap is done, nothing corrects it.\n\n**Impact**\n\nHub-side consumers that build a client to the managed cluster's API server from the URL and CA can be stuck with a stale or missing CA bundle indefinitely. The only workarounds are deleting the hub-kubeconfig secret to force bootstrap again, or editing the ManagedCluster by hand.\n\n**Environment ie: OCM version, Kubernetes version and provider:**\n\n`main` at 3ee15b896.\n\n**Additional context: possible fix and questions**\n\nA possible fix:\n- Run a second instance of the controller after bootstrap with `hubClient.ClusterClient`, for the agent's lifetime. It would use the same decorators, sync once at start, then every `CreatingControllerSyncInterval` (60m, with jitter). This instance would **not** create the ManagedCluster when it's missing, so an accepted agent doesn't recreate a cluster that was deleted on the hub.\n- Replace the length check with `equality.Semantic.DeepEqual`.\n- In `ClientConfigDecorator`, loop by index and set `CABundle` when the URL matches. Entries for URLs the agent doesn't own stay untouched.\n\nAccepted agents already have `get/list/update/watch` on their own ManagedCluster (`managedcluster-clusterrole.yaml`), so no RBAC change is needed.\n\nThe fix should not increase sync time:\n- The post-bootstrap controller runs in its own goroutine. It adds no latency to bootstrap or registration.\n- It keeps the existing `CreatingControllerSyncInterval` (60m, with jitter). The resync isn't made more frequent.\n- Steady state is one GET per agent every 60–120 minutes. A PUT happens only when there's a diff, normally once after upgrading.\n\nBefore sending a PR, I'd like maintainers' input on these points:\n1. **Who owns the CA bundle?** With this fix, the agent overwrites the CA for its own URLs with the spoke kubeconfig's CA. That's wrong when an admin has set a different CA on the hub on purpose, for example for a load balancer or proxy in front of the API server. Should the agent fill in the CA only when it's empty?\n2. Does it make sense to have the klusterlet sync each time? My reasoning is yes, because once a bad bootstrap passes, the clusterconfig values don't get resynced and will forever stay in bad state",
+ "comments": [
+  {
+   "author": "annelaucg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-24",
+   "body": "I have the fix ready if we think this is a valid issue "
+  },
+  {
+   "author": "mikeshng",
+   "assoc": "MEMBER",
+   "date": "2026-11-24",
+   "body": "> With this fix, the agent overwrites the CA for its own URLs with the spoke kubeconfig's CA. \n\nIs this your suggested fix? In that case, we can't do that. The hub should win.\n\n> Should the agent fill in the CA only when it's empty?\n\nNo. The current behavior already handles empty so the agent should not fill it.\n\n> Does it make sense to have the klusterlet sync each time? \n\nNo, because you said it yourself in 1) what if the CA from spoke kubeconfig is wrong and the hub admin corrects it and now it will auto override everytime with the wrong one.\n\n@annelaucg I don't want to change the default behavior especially since we are trying to hyper focus on sec recently. I also agree that it's important to address your helm or gitops use case. So is it possible to introduce the behavior that you want but behind a feature gate? WDYT?"
+  },
+  {
+   "author": "annelaucg",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-24",
+   "body": "Why should the hub win in terms of defining the ManagedCluster's clusterConfigs? Currently from what I understand, the clusterConfigs are defined by the klusterlet when the bootstrap runs, so it is being set by default by the klusterlet right? \n\nIs it because the klusterlet should only define it initially but then the hub owns it after? \n\nContext is that we create a placeholder ManagedCluster that defaults with \"accepted\", it will work if the fleet-manager always gets created first, but then if the klusterlet gets created first, it is possible that `isBootstrap` will be marked true before the managedcluster gets the values\n\n"
+  },
+  {
+   "author": "mikeshng",
+   "assoc": "MEMBER",
+   "date": "2026-11-25",
+   "body": "> Is it because the klusterlet should only define it initially but then the hub owns it after?\n\nYes, because the field may be used for hub to reach out to the actual managed cluster afterwards, that's the main use case. The spoke doesn't know everything that's going on the hub after bootstrap. It knows the direction from spoke => hub but this field is mainly for hub => spoke, so hub should win. Also like you said in your issue:\n\n> set a different CA on the hub on purpose, for example for a load balancer or proxy in front of the API server.\n\nI think what you are proposing is a different model. The spoke owns this field and is the ultimate source of truth hence why I ask for the feature flag."
+  },
+  {
+   "author": "sumitnagal",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "I and @annelaucg syned on this, and we are working on this proposal \n\nUpdate: how we're addressing this (two small changes)\n\nFollowing the guidance in this thread (the hub's CA must not be overwritten, and no sync-on-every-start), we're splitting the fix into two independent changes. Both are in review on our fork, and we plan to propose them upstream.\n\n- Hardening of ManagedClusterCreatingController's update path (no behavior change when it works)\n\n  - Skip MethodNotSupported errors from the hub client's Update. Some drivers, such as gRPC/CloudEvents, can't update a ManagedCluster, and retrying never succeeds.\n  - Treat Unauthorized/Forbidden on update as \"skip\" and return nil instead of requeuing. A bootstrap client can only update client configs until its secret expires, and an accepted hub client can only update once the cluster is accepted.\n  - Log skipped paths at V(2), so these cases are visible instead of silently dropped.\n  - Compare client configs by content (equality.Semantic.DeepEqual) rather than by length.\n\n- Post-bootstrap client config sync, behind a feature gate (ManagedClusterClientConfigSync, Alpha, off by default)\n\n  - It runs a second controller with the hub client after bootstrap, so a pre-existing ManagedCluster (for example, one created by Helm or GitOps) is no longer stuck with an empty caBundle when the agent restarts with a valid hub kubeconfig.\n  - It only touches the agent's own external server URLs:\n  - It appends a missing URL.\n  - It fills an empty caBundle.\n  - It never overwrites a non-empty CA bundle, so the hub stays the source of truth.\n  - It never creates a ManagedCluster.\n  - It emits a ManagedClusterClientConfigsUpdated event when it changes anything, listing the URLs but not the CA content.\n  - With the gate off, behavior is unchanged.\n\nStatus: We are working on this change locally and will create an upstream change after the proposed solution is accepted. Meanwhile, we are testing this work locally and rolling it out in our company. "
+  }
+ ],
+ "comment_count": 5,
+ "prs": [],
+ "claims": [
+  "sumitnagal"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:39Z"
+}
