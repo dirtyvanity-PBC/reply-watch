@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/open-cluster-management-io/ocm/issues/1804",
+ "repo": "open-cluster-management-io/ocm",
+ "number": 1804,
+ "title": "Support client-certificate bootstrap for klusterlet registration through an SSL-terminating proxy",
+ "state": "open",
+ "author": "amancse",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-11-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "amancse"
+  }
+ ],
+ "assignees": [],
+ "body": "# Summary\nKlusterlet bootstrap currently authenticates to the hub API server with a bearer token in bootstrap-hub-kubeconfig. An SSL-terminating proxy that requires a client certificate rejects that connection during the TLS handshake, before the token is ever sent. Registration does not start.\n\nThis enhancement requests an opt-in path where the hub issues a short-lived client certificate for bootstrap and places that certificate in the import kubeconfig instead of a bearer token. The existing direct, token-based registration path stays the default.\n\n## Motivation\nSome deployments place an SSL-terminating proxy between a managed cluster and the hub API server and require mutual TLS. The proxy validates a client certificate during the handshake. A bearer token cannot satisfy that check.\n\nClient certificates are also a better fit for machine-to-machine authentication: the identity is bound to the TLS session, and the hub already issues and rotates klusterlet client certificates after bootstrap.\n\n## Proposal\nWhen a managed cluster opts in, the hub import flow should:\n\n- Generate a hub-signed bootstrap client certificate for that cluster.\n- Embed the certificate and key in bootstrap-hub-kubeconfig, with no bearer token.\n- Let the klusterlet present that certificate on its first connection to the hub API server, including when that connection goes through a TLS-terminating proxy.\n- Allow the agent to submit and complete its normal operational certificate-signing request (CSR) using that bootstrap identity.\n- Keep certificate rotation on the existing CSR flow.\nOpt-in should be explicit. Clusters that do not opt in continue to use bearer-token bootstrap.\n\nProxy endpoint URL, proxy CA, and proxy policy remain administrator configuration. This enhancement does not configure the proxy.\n\n## Goals\n- Register a managed cluster through an SSL-terminating proxy that requires a client certificate.\n- Keep the current token bootstrap behavior unchanged when the feature is not enabled.\n- Reuse the hub's existing Kubernetes client-certificate signer and CSR approval flow.\n- Give the bootstrap certificate identity only the permissions required to finish registration.\n\n## Non-goals\n- Replacing token bootstrap for clusters that connect directly to the hub.\n- Supporting proxies that do not terminate TLS.\n- Adding a new certificate authority.\n- Changing add-on authentication.\n- Configuring customer proxies or multi-hop proxy chains.\n- Pre-issuing the long-lived operational agent certificate. Its identity is not known until the klusterlet exists on the managed cluster.\n\n## Acceptance criteria\n- With the opt-in set, the import secret contains a client certificate and key, and no bootstrap token.\n- The klusterlet can complete registration when the hub API server is reached through a proxy that requires a client certificate.\n- The first operational CSR created with the bootstrap certificate identity can be approved by the hub.\n- After the operational certificate is issued, later hub calls use that certificate.\n- Without the opt-in, registration behavior is unchanged.\n",
+ "comments": [
+  {
+   "author": "mikeshng",
+   "assoc": "MEMBER",
+   "date": "2026-11-03",
+   "body": "Thank you for opening this issue.\n\nI do have some reservation due to security.\n\nSo having this issue is great to have an open floor for discussion ."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "stolostron/ocm",
+   "pushed": "2026-12-12",
+   "commits": 5,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:20Z"
+}

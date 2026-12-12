@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/prometheus-operator/prometheus-operator/issues/8956",
+ "repo": "prometheus-operator/prometheus-operator",
+ "number": 8956,
+ "title": "Support late metric relabelings, applied after namespace label",
+ "state": "open",
+ "author": "sathieu",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-07",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "sathieu"
+  }
+ ],
+ "assignees": [],
+ "body": "### Component(s)\n\nOther (please comment)\n\nServiceMonitor, PodMonitor, ScrapeConfig and Probe\n\n### What is missing? Please describe.\n\nWe define a tenant as a list of namespaces (or namespace regexps). We want to create a tenant label for each metric computed from the namespace label.\n\nI need something like:\n\n```yaml\nkind: Prometheus\nspec:\n  enforcedNamespaceLabel: namespace  # not required\n  enforceMetricRelabelings:\n    - sourceLabels: [namespace]\n      regex: tenant1-.*\n      targetLabel: tenant\n      replacement: tenant1\n    - sourceLabels: [namespace]\n      regex: foo|bar\n      targetLabel: tenant\n      replacement: foo-bar\n```\n\nThis metrics relabeling should be enforced **after** scrape target metrics relabeling, for security reasons.\n\n### Describe alternatives you've considered.\n\nI've proposed to do this in scrape classes (from https://github.com/prometheus-operator/prometheus-operator/issues/5947#issuecomment-1845611166), but this is an explicit non-goal of scrape classes (see https://github.com/prometheus-operator/prometheus-operator/issues/5947#issuecomment-1846103976):\n\n> @sathieu this is an interesting use case but I'm not sure that scrape classes (as they are currently envisioned https://github.com/prometheus-operator/prometheus-operator/pull/6113) are the right option. The design proposal calls out the following non-goal:\n>\n> > Provide a way for Prometheus administrators to enforce/override settings on scrape configurations.\n### Environment Information.\n\n_No response_",
+ "comments": [
+  {
+   "author": "sathieu",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-07",
+   "body": "And here is the PR: https://github.com/prometheus-operator/prometheus-operator/pull/8957"
+  },
+  {
+   "author": "simonpasquier",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "The use case makes sense. I'm curious about how it will actually work:\n* Does it imply `enforcedNamespaceLabel: namespace` (I suppose yes)?\n* Would you need to have something for PrometheusRule too (e.g. users could tamper the `tenant` label)?"
+  },
+  {
+   "author": "sathieu",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "Hello @simonpasquier,\n\n> The use case makes sense. I'm curious about how it will actually work:     \n\nI've implemented it in https://github.com/prometheus-operator/prometheus-operator/pull/8957.\n\n>  * Does it imply `enforcedNamespaceLabel: namespace` (I suppose yes)?\n\nUsing this with `enforcedNamespaceLabel: namespace` is my initial use-case, but it may be used for hard-coded values, like: \n\n```yaml\nkind: Prometheus\nspec:\n  enforceMetricRelabelings:\n    - targetLabel: cluster\n      replacement: my-cluster\n```\n(maybe not a so good example)\n\n\nOr to ensure some labels are removed from all metrics (to reduce cardinality or improve security):\n\n```yaml\nkind: Prometheus\nspec:\n  enforceMetricRelabelings:\n    - action: labeldrop\n      regex: pod_name\n```\nOr to rename a deprecated label to it's newer form (like using opentelemetry spec):\n\n```yaml\n\nkind: Prometheus\nspec:\n  enforceMetricRelabelings:\n    - sourceLabels: [node_name]\n      targetLabel: k8s.node.name\n    - action: labeldrop\n      regex: node_name\n````\n\n>  * Would you need to have something for PrometheusRule too (e.g. users could tamper the `tenant` label)?\n\nThe alert routes are still enforced by namespace. i.e. the alerts will go to the correct receiver.\n\nStill, there is a risk to tamper the tenant label with something like:\n\n```yaml\napiVersion: monitoring.coreos.com/v1\nkind: PrometheusRule\nmetadata:\n  name: foobar\nspec:\n  groups:\n  - name: foobar\n    rules:\n    - alert: MyAlert\n      expr: up == 0\n      labels:\n        tenant: \"some-other-tenant\"\n```\n\nBut what happen if we do:\n```yaml\n# ...\n      labels:\n        namespace: \"some-other-ns\"\n```"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [
+  {
+   "url": "https://github.com/prometheus-operator/prometheus-operator/pull/8957",
+   "title": "feat: add spec.enforceMetricRelabelings",
+   "state": "open",
+   "author": "sathieu",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "066ce761630c1b4ed0f29e9dadbf781e5828bb7c",
+   "repo": "sathieu/prometheus-operator",
+   "by": "sathieu",
+   "date": "2026-11-07"
+  },
+  {
+   "sha": "23bbcb980c087b269625d6b82878975f67931164",
+   "repo": "sathieu/prometheus-operator",
+   "by": "sathieu",
+   "date": "2026-11-07"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:23Z"
+}

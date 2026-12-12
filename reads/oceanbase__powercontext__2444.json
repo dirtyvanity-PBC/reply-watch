@@ -1,0 +1,125 @@
+{
+ "url": "https://github.com/oceanbase/powercontext/issues/2444",
+ "repo": "oceanbase/powercontext",
+ "number": 2444,
+ "title": "feat: add rag processing visibility, recovery controls, and three-backend validation",
+ "state": "open",
+ "author": "Zxf-xufeng",
+ "assoc": "MEMBER",
+ "created": "2026-11-03",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Zxf-xufeng"
+  },
+  {
+   "name": "module:knowledge-base",
+   "by": "hidb4ai"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature description\n\nMake the create-`rag`, import, document-processing, and index-publication lifecycle observable and recoverable, and validate the complete workflow on SQLite, SeekDB, and OceanBase.\n\n## Implementation scope\n\n- Expose `rag` identity, batch/item progress, current stage, failure reason, attempt, latest content revision, and searchable revision.\n- Distinguish an empty ready `rag`, an accepted import, completed parsing/OCR, and searchable content. Import acceptance is not processing success.\n- Provide supported retry and recovery operations that preserve the correct target and configuration without direct database edits.\n- Provide configurable concurrency, batch sizes, timeouts, execution budgets, index freshness, and processing/retrieval diagnostics without sensitive content in logs by default.\n- Use Markdown from a pinned `oceanbase/oceanbase` commit. Use separate OCR image fixtures with checked text and region capabilities.\n- Validate K1/K2 in the same Scope and K3 in another Scope, covering targeted scheduling, retrieval filters, independent lifecycles, and shared-snapshot references.\n- Document configuration, the selected OCR adapter/formats, supported backends, authorization granularity, and capability limitations.\n\n## Acceptance criteria\n\n- [ ] Users can distinguish empty-ready, accepted, processing, searchable, and failed states.\n- [ ] A first processing failure is inspectable and retryable even when no document Artifact exists yet.\n- [ ] Importing an existing Source into another `rag` schedules and completes the correct target's work.\n- [ ] Retries, restarts, configuration rebuilds, and late-worker handling preserve target and publication correctness.\n- [ ] Removing or rebuilding K1 does not affect K2, remove their Scope, or prematurely clean shared snapshots.\n- [ ] Markdown image references do not trigger automatic fetching or OCR.\n- [ ] Real OCR and the complete functional workflow are validated on all three backends.\n- [ ] Publish reproducible setup instructions, fixture references, results, and known limitations.\n\n## Dependencies and boundaries\n\nParent tracking issue: #2440. Depends on #2441, #2442, and #2443.\n\nDesign: [Scheme B RFC](https://yuque.antfin.com/obopensrc/knowledge_sharing/mfk6pfrgsrs0h394).\n\nA complete management UI and tens-of-thousands-of-documents scale evaluation are not required in this phase.\n\nFeature-specific authorization, reliability, and tests ship with their implementing PRs. This issue provides the operational view and cross-component validation.\n",
+ "comments": [
+  {
+   "author": "AlexStocks",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-03",
+   "body": "按当前 `master`（`729dc4c5`）与仓库既有门禁核对后的分析，供实现阶段确认。\n\n**1. 可观测性字段不能另起一套**\n`AGENTS.md` 的 Observability Changes 要求：新增结构化字段先登记对应 allowlist，并在中英文档同步其含义与单位；日志必须走 `log_safely`，失败不得改变业务结果。issue 里的「处理与检索延迟、计数、错误、模型用量」应复用 Server 现有 metrics 投影边界（readiness 白名单与 snapshot 异常是两条独立路径），而不是在 KB 模块内自建计数器或字段名。\n\n**2. 「能区分四类失败」需要一个可断言的返回契约**\n验收要求区分「解析缺口 / 索引不完整 / 过滤未命中 / 检索未命中」，但当前只描述了能力，没有可断言的形状。建议给出稳定的分类枚举或 reason code（并说明每一类在哪一层判定），否则这条验收只能靠人工读日志，测试无法保护。可参考现有 `processing_diagnostics.py` 的分层方式。\n\n**3. 评估集要绑定代码身份**\n仓库已有 `evaluation/` 下的评估实践，报告需绑定 `code_sha`；若评估期间改动了运行时，必须在报告内标注或重算，否则报告不能作为该提交的证据。另外，本轮 #2388 给 SWE-bench Pro harness 引入了默认开启的 egress 允许列表（依赖安装期仅 `pypi.org`/`files.pythonhosted.org`/`releases.astral.sh`，agent 期仅模型端点），KB 的端到端/规模评估若复用该 harness，需要先确认所需主机在允许列表内或用 `--allow-host` 显式加入。\n\n**4. e2e 预算是硬约束**\n每个新增迁移 revision 都会乘进每个 e2e 用例的 bootstrap 预算；`code-seekdb` 分片还有 30 分钟步预算，超时表现为 `cancelled` 而不是失败。issue 里的「端到端覆盖 ingestion / 更新 / 删除 / 重建 / 重启恢复 / 组件替换」需要写清分片方式与预算，否则会以超时形式落到基线噪声里，无法归因。\n\n**5. 「initial scale evaluation」需要阈值**\n与 #2440 的规模问题同源：没有文档量级、chunk 量级、并发与延迟目标，「规模评估通过」不可判定。建议在 issue 内给出量级、阈值和可重复的执行命令。\n"
+  },
+  {
+   "author": "hireview001",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-02",
+   "body": "<!-- propr-module-triage:v1 -->\nThis issue belongs to the **Knowledge base module**. @Zxf-xufeng, please lead follow-up, with support from @Alanxtl. Please provide a substantive response within 72 hours of issue creation, outlining the proposed disposition, any additional information needed, or the next investigation steps. After sufficient discussion and agreement on the scope and acceptance criteria, a contributor who volunteers to take it on can undertake implementation."
+  },
+  {
+   "author": "hireview001",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "<!-- propr-module-owner-reminder:v1 -->\n@Zxf-xufeng @Alanxtl This Knowledge base issue has been open for at least 72 hours without a response from a module owner. Please provide an update, a proposed disposition, or the next investigation steps."
+  },
+  {
+   "author": "bluedinosaur233",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "@Zxf-xufeng @Alanxtl I’d like to pick up #2444. Is anyone already working on it?\n\nWith RFC #2570 and PR #2658, each knowledge base has its own Scope. For the K1/K2/K3 acceptance tests, should I treat K1 and K2 as separate knowledge bases in the same Space, with K3 in a different Space?\n\nI’d like to start with first-failure recovery. If an initial import is accepted but processing fails before a document Artifact exists, can the user see which stage failed, on which attempt, and why? Can they retry against the same knowledge base with the original configuration? I’ll check what master already covers and use the first PR to address a specific gap I find.\n\nFor the broader acceptance work, I’ll compare the existing tests and their recorded results with the SQLite, SeekDB, and OceanBase criteria, including real OCR, to identify what still needs to be run. Does that scope and starting point work for you?"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [
+  {
+   "url": "https://github.com/oceanbase/powercontext/pull/2570",
+   "title": "docs(rfc): propose scope-based knowledge bases",
+   "state": "closed",
+   "author": "Zxf-xufeng",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/oceanbase/powercontext/pull/2658",
+   "title": "feat: implement knowledge-base plugin with revisioned chunks and Dashboard",
+   "state": "closed",
+   "author": "Zxf-xufeng",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "bluedinosaur233"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "longdafeng/powercontext",
+   "pushed": "2026-12-10",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/ci-paths.toml",
+    "docker/README.md",
+    "docs/en/docs/get-started/install-and-run.md",
+    "docs/en/docs/operate/database-migrations.md",
+    "docs/en/docs/operate/deploy-server.md",
+    "docs/en/docs/workflows/repository-code.md",
+    "docs/zh/docs/get-started/install-and-run.md",
+    "docs/zh/docs/operate/database-migrations.md",
+    "docs/zh/docs/operate/deploy-server.md",
+    "docs/zh/docs/workflows/repository-code.md",
+    "e2e/bub/uv.lock",
+    "evaluation/uv.lock",
+    "pyproject.toml",
+    "release/upgrade-support.json",
+    "scripts/capture_seekdb_recovery_fixture.py",
+    "scripts/probe_seekdb_migration_lock.py",
+    "src/powercontext/builtin/persistence/atomic_memory_index.py",
+    "src/powercontext/builtin/persistence/experience_index.py",
+    "src/powercontext/builtin/persistence/oceanbase/atomic_memory_index.py",
+    "src/powercontext/builtin/persistence/oceanbase/fulltext_index.py",
+    "src/powercontext/builtin/persistence/oceanbase/topic_memory_index.py",
+    "tests/builtin/persistence/test_database_backup_providers.py",
+    "tests/builtin/persistence/test_database_migration_connections.py",
+    "tests/builtin/persistence/test_experience_index.py",
+    "tests/builtin/persistence/test_mysql_ddl_portability.py",
+    "tests/builtin/persistence/test_mysql_migration_runner.py",
+    "tests/builtin/persistence/test_oceanbase_atomic_memory_fts.py",
+    "tests/builtin/persistence/test_oceanbase_profile.py",
+    "tests/builtin/persistence/test_seekdb_profile.py",
+    "tests/builtin/persistence/test_topic_memory_oceanbase.py",
+    "tests/e2e/conftest.py",
+    "tests/e2e/test_atomic_memory_fts_coverage.py",
+    "tests/e2e/test_lexical_admission.py",
+    "tests/e2e/test_seekdb_restart_recovery.py",
+    "tests/release_upgrades/README.md",
+    "tests/seekdb_support.py",
+    "tests/test_ci_changes.py",
+    "tests/test_seekdb_dependency_floor.py",
+    "tests/test_seekdb_migration_probe.py",
+    "tests/test_seekdb_recovery_fixture_capture.py",
+    "uv.lock"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:20Z"
+}

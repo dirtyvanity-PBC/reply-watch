@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/oracle/opengrok/issues/5094",
+ "repo": "oracle/opengrok",
+ "number": 5094,
+ "title": "writeSymbolTable() should not generate Javascript code",
+ "state": "open",
+ "author": "vladak",
+ "assoc": "MEMBER",
+ "created": "2026-11-10",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "vladak"
+  },
+  {
+   "name": "webapp",
+   "by": "vladak"
+  }
+ ],
+ "assignees": [],
+ "body": "Avoid Javascript code generation in `JFlexXrefUtils#writeSymbolTable()`. Instead, store the symbols in HTML and make Javascript code read the elements. This way the TODO in the code will be addressed https://github.com/oracle/opengrok/blob/3acc678ea60082740522edc519a2dff32a86cd6c/opengrok-indexer/src/main/java/org/opengrok/indexer/analysis/JFlexXrefUtils.java#L356-L359\n\nThis way the Javascript escaping used in the method can be replaced with HTML escaping. Related to PR #5086.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:21Z"
+}

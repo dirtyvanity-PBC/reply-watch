@@ -1,0 +1,72 @@
+{
+ "url": "https://github.com/munki/munki/issues/1410",
+ "repo": "munki/munki",
+ "number": 1410,
+ "title": "Feature request: notify the user about new optional installs",
+ "state": "open",
+ "author": "akiralight",
+ "assoc": "NONE",
+ "created": "2026-11-06",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "Feature Request",
+   "by": "akiralight"
+  }
+ ],
+ "assignees": [],
+ "body": "Currently, users receive a notification only if a new managed installation or update is available to them. \nWhen we add a new _optional_ installation, users have no way of knowing about it unless they launch MSC and see that a new application has appeared there. We need to send them an email or expect them to accidentally find out that they have the opportunity to install new software. \nMy suggestion: add an option for optional installations to enable a one-time notification in the notification center, informing that a new optional installation is available in MSC.",
+ "comments": [
+  {
+   "author": "gregneagle",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "I don't see myself working on such a feature -- in my environment it would come off rather \"spammy\" as a fair number of things added to optional installs are not of interest to everyone (or even a large number of people).\n\nIf someone else wanted to take a stab at this, that would be fine. I think the primary problem would be determining what is \"new\" as far as optional installs, and tracking whether or not you've notified about those new things (so it can be a \"one-time notification\").\n\nAnd yes, this must be admin opt-in."
+  },
+  {
+   "author": "Michael-Civitillo",
+   "assoc": "NONE",
+   "date": "2026-11-07",
+   "body": "This is interesting, I'm down to take a stab at this. Managing MDM teams, I've seen both sides, places where nobody reads email but everyone sees a notification, and places where nothing should ever pop up. So I agree for sure on opt-in being required. \n\n\nRough idea:\n* A preference, off by default, as the master switch (easy to scope by profile, especially helpful for classrooms, labs, kiosks, etc)\n\n* A pkginfo key to flag just the specific apps worth announcing, so nothing gets spammy\n\n* A small \"already notified\" list in the Managed Installs dir to track what's been announced\n\n* No notifications on a Mac's first run, so new or newly enabled Macs stay quiet\n\n* Not sure yet whether it should be one notification per new app or a single summary if several land at once. Thoughts?\n\nWhat do you guys think? "
+  },
+  {
+   "author": "Michael-Civitillo",
+   "assoc": "NONE",
+   "date": "2026-11-07",
+   "body": "I'm leaning toward one notification per new app and let macOS group them. Each one is opted in by the admin, it can name the app and open straight to it in MSC, and notification style can already be managed via MDM. "
+  },
+  {
+   "author": "arubdesu",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-07",
+   "body": "I am not sure this is a great fit for Munki to integrate: [swiftDialog](https://swiftdialog.app) would almost certainly be the most flexible way to alert users, specifically with its [notifications](https://swiftdialog.app/advanced/notifications/) ability, which can be pointed at the MSC icon and have its button wired to munki:// URLs for the action you're trying to advertise."
+  },
+  {
+   "author": "Michael-Civitillo",
+   "assoc": "NONE",
+   "date": "2026-11-07",
+   "body": "Fair point, and swiftDialog is great. The notification is the easy part though. The hard part like Greg mentioned is figuring out what's new and remembering what's already been announced, and swiftDialog doesn't handle that. So every shop would end up writing its own script to diff InstallInfo.plist and track state, plus deploying and maintaining another tool across the fleet."
+  },
+  {
+   "author": "Michael-Civitillo",
+   "assoc": "NONE",
+   "date": "2026-11-22",
+   "body": "I might have some down time this week with the holiday to take a stab at this if there's still interest. Before I do, wanted to check it's a direction you'd actually take @gregneagle . Rough plan: pref off by default, a pkginfo key to opt specific items in, a small \"already notified\" list in Managed Installs, nothing on a Mac's first run, one notification per app. If you'd rather this live outside Munki like @arubdesu suggested, no worries, I'll skip it"
+  },
+  {
+   "author": "gregneagle",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-04",
+   "body": "It's unlikely I'd use this feature if it existed, so I have no strong opinions other than it must be opt-in -- disabled/inactive by default -- but that sounds like that's your plan."
+  }
+ ],
+ "comment_count": 7,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:19Z"
+}

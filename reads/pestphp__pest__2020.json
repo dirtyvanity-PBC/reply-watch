@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/pestphp/pest/issues/2020",
+ "repo": "pestphp/pest",
+ "number": 2020,
+ "title": "[pest-plugin-browser] Give page navigation its own timeout, separate from the assertion timeout",
+ "state": "open",
+ "author": "spreus",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "nunomaduro"
+  }
+ ],
+ "assignees": [],
+ "body": "Filing here because `pestphp/pest-plugin-browser` has issues disabled.\n\n### Problem\n\n`pest()->browser()->timeout()` sets one timeout for both assertions and page navigation. `visit()` is lazy: the first call chained on it opens a new context and page and calls `goto` with `waitUntil: 'load'`, all within that timeout (`PendingAwaitablePage::buildAwaitablePage()`). `navigate()`, `refresh()`, `back()` and `forward()` use it as well.\n\nSo when a page's load event is slow, its first assertion fails with a bare timeout, even though the assertion never ran and the text it looks for was in the HTML at once:\n\n```php\nuse Illuminate\\Support\\Facades\\Route;\n\nit('sees the text', function (): void {\n    Route::get('/repro/slow.js', function () {\n        usleep(6_000_000);\n\n        return response('', 200, ['Content-Type' => 'text/javascript']);\n    });\n    Route::get('/repro/page', fn () => '<html><body><p>Hello</p><script src=\"/repro/slow.js\"></script></body></html>');\n\n    visit('/repro/page')->assertSee('Hello');\n});\n```\n\nWith the default timeout of 5000 ms, this fails on the `->assertSee('Hello')` line with nothing but:\n\n```\nTimeout 5000ms exceeded.\n```\n\nThere is no screenshot either, because the timeout is hit before the page is handed to the test.\n\nIn a real app the load event is slow more often than you would expect. It waits for every script, stylesheet, font and image, and each test starts with an empty browser cache, while every parallel worker loads its first page at the same moment. Our app loads about 60 files from public CDNs. With 16 parallel workers, the first call after `visit()` regularly took more than 5 seconds, and one run failed 11 of 69 tests with `Timeout 5000ms exceeded.` on that call.\n\nRaising `timeout()` avoids that, but makes every genuinely failing assertion take that much longer to report.\n\n### Workaround\n\n`visit()` and `navigate()` pass their options on to `goto`, so this works:\n\n```php\nvisit('/repro/page', ['timeout' => 30_000])->assertSee('Hello');\n```\n\nBut it has to be repeated in every call, and `refresh()`, `back()` and `forward()` take no options.\n\n### Proposal\n\nA separate navigation timeout, like Playwright's `setDefaultNavigationTimeout()` next to `setDefaultTimeout()`:\n\n```php\npest()->browser()\n    ->timeout(5_000)              // assertions and other actions\n    ->navigationTimeout(30_000);  // visit(), navigate(), refresh(), back(), forward()\n```\n\nIt would apply to `goto` in `PendingAwaitablePage::buildAwaitablePage()` and to the navigation methods in `InteractsWithToolbar`. Defaulting it to `timeout()` keeps the current behaviour for everyone who does not set it.\n\nRelated, and smaller: name the step that timed out, e.g. `Timeout 5000ms exceeded while loading [http://127.0.0.1:61284/repro/page].`, so the failure does not read as a failed assertion.\n\nThe browser launch already has its own timeout: it happens during `initialize`, which uses `LAUNCH_TIMEOUT` since pestphp/pest-plugin-browser#275.\n\nHappy to open a PR if this direction works for you.\n\n**Versions:** pest-plugin-browser 5.2.0 (the code is the same on `5.x` today), Playwright 1.64.1, PHP 8.5, macOS and Ubuntu (GitHub Actions).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:23Z"
+}

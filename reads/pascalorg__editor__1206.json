@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/pascalorg/editor/issues/1206",
+ "repo": "pascalorg/editor",
+ "number": 1206,
+ "title": "feat(wall): Dimension input overlay and continuous chain drafting in 3D and 2D floorplan",
+ "state": "open",
+ "author": "saadmooh",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-03",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Aymericr"
+  }
+ ],
+ "assignees": [],
+ "body": "### Problem or motivation\n\nWhen drafting walls in Pascal Editor (in both the 3D canvas and the 2D floorplan view):\n1. **Lack of numerical precision during drafting:** There is no floating dimension input overlay to enter exact wall lengths or angles via keyboard input while drafting.\n2. **Discontinuous workflow:** Drafting walls currently stops after each segment instead of allowing continuous multi-point chain wall drafting.\n3. **2D floorplan feedback:** During 2D wall drafting, real-time dimension input overlays and ghost wall previews are not rendered.\n\n### Proposed solution\n\nImplement an interactive numerical dimension input overlay and continuous multi-point chain drafting across both 3D and 2D floorplan modes:\n\n1. **Dimension Input Overlay (packages/editor/src/components/tools/shared/dimension-input.tsx):**\n   - Floating dimension input box that tracks cursor position during wall drafting.\n   - Allows typing exact wall lengths (supports unit conversion via packages/core/src/lib/units.ts).\n   - Managed via a dedicated dimension-draft-store.ts Zustand store for clean decoupled reactivity.\n\n2. **Continuous Multi-Point Chain Drafting (packages/nodes/src/wall/tool.tsx & \floorplan-panel.tsx):**\n   - Clicking places the current wall node and automatically starts the next wall segment from the previous endpoint.\n   - Enter/Escape/double-click finalizes or cancels the drafting chain cleanly.\n\n3. **2D Floorplan Drafting Preview (packages/editor/src/components/editor/floorplan-panel.tsx):**\n   - Directly renders the dimension input overlay and ghost wall preview lines while drawing walls in the 2D floorplan view.\n\n### Implementation\n\nImplemented and tested on fork: https://github.com/saadmooh/parser-editor",
+ "comments": [
+  {
+   "author": "Aymericr",
+   "assoc": "MEMBER",
+   "date": "2026-11-22",
+   "body": "Update on this: typed wall length and angle while drafting landed in #1249, which also ported the work from #1207. Continuous chain drafting is being worked on in #1289, and I've asked for it to be split out there. I'll keep this open as the tracking issue for chaining."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/pascalorg/editor/pull/1207",
+   "title": "feat(wall): interactive dimension input and continuous chain drafting in 3D and 2D",
+   "state": "closed",
+   "author": "saadmooh",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/pascalorg/editor/pull/1289",
+   "title": "wall chaining, collinear transit, and lazy editor startup",
+   "state": "open",
+   "author": "saadmooh",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hykelauncher/pascalorgeditor",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:22Z"
+}

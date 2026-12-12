@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/nats-io/nats.rs/issues/1671",
+ "repo": "nats-io/nats.rs",
+ "number": 1671,
+ "title": "get_stream_no_info is needlessly async",
+ "state": "open",
+ "author": "circuitsacul",
+ "assoc": "NONE",
+ "created": "2026-11-02",
+ "updated": "2026-11-02",
+ "labels": [
+  {
+   "name": "defect",
+   "by": "circuitsacul"
+  }
+ ],
+ "assignees": [],
+ "body": "### Observed behavior\n\nhttps://github.com/nats-io/nats.rs/blob/e22f6571da1e77eca20b301677d085da98e51bf6/async-nats/src/jetstream/context.rs#L701-L738\n\nThis function does not need to be async; additionally, the doc comment is self-contradictory:\n1. `Checks for [Stream] existence on the server and returns handle to it.`\n2. `This variant does not fetch [Stream] info from the server.`\n3. `It means it does not check if the stream actually exists.`\n\n\n### Expected behavior\n\nFunction is sync, or at least has a correct doc comment.\n\n### Server and client version\n\nmaster\n\n### Host environment\n\n_No response_\n\n### Steps to reproduce\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "neogenie/nats.rs",
+   "pushed": "2026-12-04",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "async-nats/Cargo.toml"
+   ]
+  },
+  {
+   "fork": "flamingo-stack/nats.rs",
+   "pushed": "2026-12-04",
+   "commits": 22,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "eliosai/nats.rs",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:19Z"
+}

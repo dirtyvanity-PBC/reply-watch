@@ -1,0 +1,88 @@
+{
+ "url": "https://github.com/openmc-dev/openmc/issues/4222",
+ "repo": "openmc-dev/openmc",
+ "number": 4222,
+ "title": "Photoelectron direction sampled in the lab frame (fixed +x axis) instead of relative to the incident photon — creates a spurious +x bremsstrahlung beam with TTB",
+ "state": "open",
+ "author": "christrcbike-wq",
+ "assoc": "NONE",
+ "created": "2026-11-08",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "Bugs",
+   "by": "christrcbike-wq"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Description\n\nIn `sample_photon_reaction` (`src/physics.cpp`, photoelectric branch), the photoelectron emission cosine `mu` is sampled from the Sauter distribution, which is defined relative to the **incident photon direction**. The resulting direction is however built directly in the lab frame:\n\n```cpp\ndouble phi = uniform_distribution(0., 2.0 * PI, p.current_seed());\nDirection u;\nu.x = mu;\nu.y = std::sqrt(1.0 - mu * mu) * std::cos(phi);\nu.z = std::sqrt(1.0 - mu * mu) * std::sin(phi);\n\nprocess_charged_secondary(p, u, E_electron, ParticleType::electron());\n```\n\nso every photoelectron is emitted around the fixed **+x axis**, whatever the photon direction. The Compton and pair-production branches correctly use `rotate_angle(p.u(), ...)`.\n\nWith `electron_treatment = \"led\"` the electron direction is never used, so there is no visible effect. With `\"ttb\"` (the default), `thick_target_bremsstrahlung` emits the bremsstrahlung photons along the electron direction `u`, so the photoelectric bremsstrahlung becomes a beam along +x. At high photon energies the Sauter distribution is strongly forward-peaked (`mu → 1`), so the beam is narrow and energetic. In high-Z shields (Pb, W) at MeV energies this is clearly visible at detectors located on the +x side of the source, while other directions are slightly under-estimated.\n\nPresent in v0.16.0 and in `develop`.\n\n### Proposed fix\n\n```diff\n         double phi = uniform_distribution(0., 2.0 * PI, p.current_seed());\n-        Direction u;\n-        u.x = mu;\n-        u.y = std::sqrt(1.0 - mu * mu) * std::cos(phi);\n-        u.z = std::sqrt(1.0 - mu * mu) * std::sin(phi);\n+        Direction u = rotate_angle(p.u(), mu, &phi, p.current_seed());\n```\n\nHappy to open a PR if that helps.\n\n\n## Steps to Reproduce\n\nSpherically symmetric problem: isotropic 2614 keV point source at the centre of a lead shell (r = 1 to 6 cm), vacuum elsewhere. Six identical void spheres (r = 3 cm) at 90 cm on ±x, ±y, ±z, plus a thin spherical shell at 65 cm (4π average, scaled by 1/r²). By symmetry all six spheres must agree with each other and with the shell.\n\n\n<details><summary>openmc_repro_photoelectron.py</summary>\n\n```python\n\"\"\"Minimal reproducer: photoelectron direction sampled in the lab frame (OpenMC issue draft).\n\nIsotropic 2614 keV point source at the centre of a lead sphere (r = 1 to 6 cm), vacuum outside.\nThe problem is spherically symmetric, so six identical void spheres (r = 3 cm) at 65 cm on\n±x, ±y and ±z must all see the same photon flux, and the same as a thin spherical shell at\n65 cm. With electron_treatment = \"ttb\", the +x sphere reads high.\n\n    python openmc_repro_photoelectron.py [ttb|led] [batches]\n\"\"\"\nimport math\nimport sys\nimport tempfile\n\nimport numpy as np\nimport openmc\n\ntreatment = sys.argv[1] if len(sys.argv) > 1 else \"ttb\"\nbatches = int(sys.argv[2]) if len(sys.argv) > 2 else 400\n\npb = openmc.Material()\npb.add_element(\"Pb\", 1.0)\npb.set_density(\"g/cm3\", 11.35)\n\ninner, outer = openmc.Sphere(r=1.0), openmc.Sphere(r=6.0)\ns0, s1 = openmc.Sphere(r=64.5), openmc.Sphere(r=65.5)\nworld = openmc.Sphere(r=120.0, boundary_type=\"vacuum\")\ndirs = [(65, 0, 0), (-65, 0, 0), (0, 65, 0), (0, -65, 0), (0, 0, 65), (0, 0, -65)]\n# the balls sit outside the thin shell (centres at 65 cm are inside it), so put them at 90 cm\ndirs = [tuple(90 * c / 65 for c in d) for d in dirs]\nballs = [openmc.Sphere(x0=x, y0=y, z0=z, r=3.0) for x, y, z in dirs]\n\nball_cells = [openmc.Cell(region=-b) for b in balls]\ngap = +s1 & -world\nfor b in balls:\n    gap &= +b\nshell_cell = openmc.Cell(region=+s0 & -s1)\ncells = [openmc.Cell(region=-inner), openmc.Cell(fill=pb, region=+inner & -outer),\n         openmc.Cell(region=+outer & -s0), shell_cell, *ball_cells, openmc.Cell(region=gap)]\n\nsettings = openmc.Settings()\nsettings.run_mode = \"fixed source\"\nsettings.particles = 200_000\nsettings.batches = batches\nsettings.photon_transport = True\nsettings.electron_treatment = treatment\nsettings.seed = 1\nsettings.source = openmc.IndependentSource(space=openmc.stats.Point(), angle=openmc.stats.Isotropic(),\n                                           energy=openmc.stats.Discrete([2.6145e6], [1.0]), particle=\"photon\")\n\ntallies = openmc.Tallies()\nfor name, cs in ((\"balls\", ball_cells), (\"shell\", [shell_cell])):\n    t = openmc.Tally(name=name)\n    t.filters = [openmc.CellFilter(cs), openmc.ParticleFilter([\"photon\"])]\n    t.scores = [\"flux\"]\n    tallies.append(t)\n\nmodel = openmc.Model(openmc.Geometry(cells), openmc.Materials([pb]), settings, tallies)\nwith tempfile.TemporaryDirectory() as d:\n    sp_path = model.run(cwd=d, output=False)\n    with openmc.StatePoint(sp_path) as sp:\n        b, s = sp.get_tally(name=\"balls\"), sp.get_tally(name=\"shell\")\n        vb = 4 / 3 * math.pi * 3.0 ** 3\n        vs = 4 / 3 * math.pi * (65.5 ** 3 - 64.5 ** 3)\n        ref = s.mean.ravel()[0] / vs * (65 / 90) ** 2  # shell flux scaled to 90 cm\n        print(f\"OpenMC {openmc.__version__}, electron_treatment = {treatment}, {batches} x 200000 photons\")\n        print(f\"thin shell (4π average), scaled to 90 cm: {ref:.4e} ± {100 * s.std_dev.ravel()[0] / s.mean.ravel()[0]:.2f} %\")\n        for (x, y, z), m, e in zip(dirs, b.mean.ravel(), b.std_dev.ravel()):\n            lab = \"+x\" if x > 0 else \"-x\" if x < 0 else \"+y\" if y > 0 else \"-y\" if y < 0 else \"+z\" if z > 0 else \"-z\"\n            print(f\"sphere {lab}: {m / vb:.4e} ± {100 * e / m:.1f} %   ratio to shell {m / vb / ref:.3f}\")\n```\n\n</details>\n\n\n#### Results — v0.16.0 (conda-forge), ENDF/B-VIII.0 photon data\n\n```\nOpenMC 0.16.0, electron_treatment = ttb, 400 x 200000 photons\nthin shell (4π average), scaled to 90 cm: 2.0935e-06 ± 0.02 %\nsphere +x: 2.3528e-06 ± 1.4 %   ratio to shell 1.124\nsphere -x: 2.0863e-06 ± 1.6 %   ratio to shell 0.997\nsphere +y: 2.0684e-06 ± 1.6 %   ratio to shell 0.988\nsphere -y: 2.0685e-06 ± 1.5 %   ratio to shell 0.988\nsphere +z: 2.1247e-06 ± 1.6 %   ratio to shell 1.015\nsphere -z: 2.0889e-06 ± 1.6 %   ratio to shell 0.998\n```\n\n#### Results — same, with the patch below\n\n```\nOpenMC 0.16.0 + patch, electron_treatment = ttb, 400 x 200000 photons\nthin shell (4π average), scaled to 90 cm: 2.1135e-06 ± 0.02 %\nsphere +x: 2.0862e-06 ± 1.5 %   ratio to shell 0.987\nsphere -x: 2.1266e-06 ± 1.6 %   ratio to shell 1.006\nsphere +y: 2.1005e-06 ± 1.6 %   ratio to shell 0.994\nsphere -y: 2.1022e-06 ± 1.5 %   ratio to shell 0.995\nsphere +z: 2.1549e-06 ± 1.5 %   ratio to shell 1.020\nsphere -z: 2.1219e-06 ± 1.6 %   ratio to shell 1.004\n```\n\nWe first noticed it in a real shielding problem (Pb-212 / Tl-208 2614 keV behind 5 cm of lead): a point-like detector on +x read ~10 % above the 4π-averaged value, and the excess disappeared with `electron_treatment = \"led\"` or with a 662 keV source.\n\nThe +x sphere is 12 % (~8σ) above the 4π average before the patch and consistent with it after. Note that the 4π-averaged value itself also changes (+1.0 %): with the bremsstrahlung emitted along the physical photoelectron direction (mostly outward), more of it escapes the shield. So integral results are affected too, not only point-like tallies near the +x axis.\n\n\n## Environment\n\n- OpenMC 0.16.0 (conda-forge build `dagmc_nompi_py314`), Linux (WSL2 Ubuntu 24.04)\n- Cross sections: ENDF/B-VIII.0 HDF5 (official OpenMC library)\n- The same code is still present in `develop` (`src/physics.cpp`, photoelectric branch of `sample_photon_reaction`, checked 2026-11-08).\n\n[openmc-photoelectron-direction.patch](https://github.com/user-attachments/files/34545860/openmc-photoelectron-direction.patch)",
+ "comments": [
+  {
+   "author": "GuySten",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-08",
+   "body": "Thanks for the clear report and reproducer! I've confirmed this on the current develop. The Sauter cosine is relative to the incident photon, but the direction is built in the lab frame, so under TTB the bremsstrahlung from photoelectrons ends up along +x. Your fix with `rotate_angle(p.u(), mu, ...)` looks right.\n\nA PR would be very welcome. A few notes:\n- Since `phi` isn't used anywhere else, you can pass `nullptr` and drop the explicit sample.\n- This will probably change the reference results of some photon regression tests, so please update those in the same PR.\n- If you can, add a small test that checks photoelectron/TTB emission isn't tied to the +x axis. A cut-down version of your symmetric-sphere reproducer would work well.\n\nThanks again!"
+  },
+  {
+   "author": "steps-re",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "@christrcbike-wq are you still planning to open the PR for this? if not, i have the fix (the nullptr version GuySten suggested) plus a symmetry test and updated reference results ready, and can open it crediting your report and reproducer. happy either way.\n"
+  },
+  {
+   "author": "steps-re",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "no reply here in a month, so i'm going to open the PR with the fix (the nullptr version GuySten suggested), the symmetry test and the updated regression references. @christrcbike-wq your report and reproducer get credited in the description. if you've already got something in progress, say so and i'll hold off.\n\n(AI-assisted.)\n"
+  },
+  {
+   "author": "christrcbike-wq",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "Thanks a lot @steps-re, and sorry for the silence — I couldn't get to it. Please go ahead with the PR; nothing in progress on my side. Thanks @GuySten for the quick confirmation and the review notes. Happy to rerun my symmetric-sphere reproducer on the PR branch if that's useful."
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "TheDoctorRAB/openmc",
+   "pushed": "2026-12-08",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "TaurinGoing/openmc",
+   "pushed": "2026-12-04",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "project_profiling/run_bench.sh",
+    "project_profiling/watt_bench.cpp",
+    "src/random_dist.cpp"
+   ]
+  },
+  {
+   "fork": "RokShox/openmc-tpms",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "Villadslj/openmc",
+   "pushed": "2026-11-30",
+   "commits": 4,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:21Z"
+}

@@ -1,0 +1,83 @@
+{
+ "url": "https://github.com/premake/premake-core/issues/2823",
+ "repo": "premake/premake-core",
+ "number": 2823,
+ "title": "Should fatalwarnings include Linker warnings?",
+ "state": "open",
+ "author": "HamzaAB0",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-06",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "HamzaAB0"
+  }
+ ],
+ "assignees": [],
+ "body": "Is [fatalwarnings](https://premake.github.io/docs/fatalwarnings/) the correct API to add linker fatal warnings to? \n\nE.g.: \n\n```\nld_werror = -Wl,--fatal-warnings (linux)\nor\nld_werror = -Wl,-fatal_warnings (macos)\nor\nld_werror = /WX (msvc-link)\n```\n",
+ "comments": [
+  {
+   "author": "Jarod42",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "I would separate linker and compiler warnings."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "BendyLand/CMake-bns",
+   "pushed": "2026-12-06",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/ISSUE_TEMPLATE/get-help.md",
+    ".github/ISSUE_TEMPLATE/report-a-bug.md",
+    ".github/workflows/ci-workflow.yml",
+    ".gitignore",
+    "BUILD.txt",
+    "Bootstrap.mak",
+    "README.md",
+    "cmake-bns.lua",
+    "modules/codelite/README.md",
+    "modules/raw/README.md",
+    "modules/vstudio/tests/sln2005/test_sections.lua",
+    "packages/debian/control",
+    "packages/debian/rules",
+    "premake4.lua",
+    "scripts/RELEASE.md",
+    "scripts/changes.lua",
+    "scripts/embed.lua",
+    "scripts/package.lua",
+    "src/_manifest.lua",
+    "src/_premake_init.lua",
+    "src/_premake_main.lua",
+    "src/actions/init/_init.lua",
+    "src/actions/init/init_buildscan.lua",
+    "src/actions/init/init_edit.lua",
+    "src/actions/init/init_emit.lua",
+    "src/actions/init/init_scanner.lua",
+    "src/actions/init/init_steps.lua",
+    "src/base/_foundation.lua",
+    "src/base/globals.lua",
+    "src/base/help.lua",
+    "src/base/toml.lua",
+    "src/host/resource.rc",
+    "tests/_tests.lua",
+    "tests/base/test_init_wizard.lua",
+    "tests/base/test_toml.lua",
+    "tests/test",
+    "tests/test.bat",
+    "tests/test_stress.lua"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:23Z"
+}
