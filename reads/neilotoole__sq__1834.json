@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/neilotoole/sq/issues/1834",
+ "repo": "neilotoole/sq",
+ "number": 1834,
+ "title": "Shell completion fails when a flag comes before the subcommand",
+ "state": "open",
+ "author": "neilotoole",
+ "assoc": "OWNER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neilotoole"
+  },
+  {
+   "name": "in-progress",
+   "by": "neilotoole"
+  }
+ ],
+ "assignees": [],
+ "body": "Found while reviewing [#1807](https://github.com/neilotoole/sq/pull/1807).\n\nShell completion fails for a subcommand when a flag comes before it, as in `sq --config X inspect @<TAB>`. The same completion works when the flag comes after the subcommand:\n\n```shell\n$ sq __complete --config cfg inspect '@'\n:1\nCompletion ended with directive: ShellCompDirectiveError\n\n$ sq __complete inspect --config cfg '@'\n@shop\n@p\n:6\nCompletion ended with directive: ShellCompDirectiveNoSpace, ShellCompDirectiveNoFileComp\n```\n\n`slq` behaves the same way: `sq __complete --config cfg slq '@'` ends with `ShellCompDirectiveError`.\n\n## Cause\n\n[`cli/cli.go`](https://github.com/neilotoole/sq/blob/3b716234/cli/cli.go#L147) decides whether `__complete` is for a subcommand by checking only `args[1]`. With a leading flag, `args[1]` is the flag (`--config`), so no child command matches, and sq inserts `slq` as the command. The real subcommand name then becomes part of the query, as in `slq inspect @`.\n\nFor `--src.schema`, which completes from the source a query reads since #1807, `sq --config X slq '@p.orders' --src.schema <TAB>` falls back to the active source's schemas.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/neilotoole/sq/pull/1839",
+   "title": "Find the subcommand for completion when flags come before it",
+   "state": "open",
+   "author": "neilotoole",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "5a56e437c73bfbc2d96d7ea1336e8163ed494e0a",
+   "repo": "neilotoole/sq",
+   "by": "neilotoole",
+   "date": "2026-12-12"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}

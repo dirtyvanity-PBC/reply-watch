@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/apache/dolphinscheduler/issues/18894",
+ "repo": "apache/dolphinscheduler",
+ "number": 18894,
+ "title": "[Bug] [Master] Switch takes the default branch when a double-quoted string contains an apostrophe",
+ "state": "open",
+ "author": "Rose-MYS",
+ "assoc": "NONE",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Rose-MYS"
+  },
+  {
+   "name": "Waiting for reply",
+   "by": "Rose-MYS"
+  }
+ ],
+ "assignees": [],
+ "body": "### Search before asking\n\n- [x] I had searched in the [issues](https://github.com/apache/dolphinscheduler/issues?q=is%3Aissue) and found no similar issues.\n\n\n### What happened\n\nA Switch with one condition, `${publisher} == \"O'Reilly\"`, ran the default branch even though the workflow global parameter `publisher` was the string `O'Reilly`. The workflow still finished with `SUCCESS`. Both downstream tasks simply ran `echo success`, so the task names revealed the wrong route.\n\n### What you expected to happen\n\nThe apostrophe is part of the publisher's name. After substitution, `\"O'Reilly\" == \"O'Reilly\"` should evaluate to true and only the matching branch should run.\n\n### How to reproduce\n\nOn `dev` at `46d3716f09850139544a80c5a809d28d825c5570` (Windows 11, Temurin 8u514), add this method to `SwitchTaskUtilsTest` in `dolphinscheduler-master`. The class already has the imports.\n\n```java\n    @Test\n    public void testApostropheInDoubleQuotedLiteral() throws ScriptException {\n        String expected = \"\\\"O'Reilly\\\" == \\\"O'Reilly\\\"\";\n        Assertions.assertTrue(SwitchTaskUtils.evaluate(expected));\n\n        Map<String, Property> globalParams = new HashMap<>();\n        globalParams.put(\"publisher\", new Property(\"publisher\", Direct.IN, DataType.VARCHAR, \"O'Reilly\"));\n        String actual = SwitchTaskUtils.generateContentWithTaskParams(\n                \"${publisher} == \\\"O'Reilly\\\"\", globalParams, new HashMap<>());\n        Assertions.assertEquals(expected, actual);\n    }\n```\n\nThe direct evaluation passes. The final assertion fails with:\n\n```text\nexpected: <\"O'Reilly\" == \"O'Reilly\"> but was: <\"O'Reilly\" == \"O\"Reilly\">\n```\n\n<details>\n<summary>Workflow reproduction and command used for both tests</summary>\n\nIn `dolphinscheduler-master/src/test/resources/it/start/`, copy `workflow_with_one_success_switch_two_fake_task.yaml` to `workflow_with_switch_apostrophe.yaml`. Change the workflow name to `workflow_with_switch_apostrophe` and replace its `description` with:\n\n```yaml\n    globalParams: >-\n      [{\"prop\":\"publisher\",\"value\":\"O'Reilly\",\"direct\":\"IN\",\"type\":\"VARCHAR\"}]\n```\n\nReplace only the Switch task's `taskParams` with:\n\n```yaml\n    taskParams: >-\n      {\"localParams\":[],\"rawScript\":\"\",\"resourceList\":[],\"switchResult\":{\"dependTaskList\":[{\"condition\":\"${publisher} == \\\"O'Reilly\\\"\",\"nextNode\":2}],\"nextNode\":3}}\n```\n\nAdd this method to `WorkflowStartSwitchTestCase`:\n\n```java\n    @Test\n    @DisplayName(\"Switch matches a global parameter when the string literal contains an apostrophe\")\n    public void testSwitchWithApostropheInStringLiteral() {\n        final WorkflowTestCaseContext context = workflowTestCaseContextFactory\n                .initializeContextFromYaml(\"/it/start/workflow_with_switch_apostrophe.yaml\");\n        final Integer workflowInstanceId = workflowOperator.manualTriggerWorkflow(WorkflowOperator.WorkflowTriggerDTO\n                .builder()\n                .workflowDefinition(context.getOneWorkflow())\n                .runWorkflowCommandParam(new RunWorkflowCommandParam())\n                .build());\n\n        await().atMost(Duration.ofMinutes(1))\n                .untilAsserted(() -> assertThat(repository.queryWorkflowInstance(workflowInstanceId).getState())\n                        .isEqualTo(WorkflowExecutionStatus.SUCCESS));\n        masterContainer.assertAllResourceReleased();\n\n        Assertions.assertThat(repository.queryTaskInstance(workflowInstanceId))\n                .allSatisfy(task -> assertThat(task.getState()).isEqualTo(TaskExecutionStatus.SUCCESS))\n                .extracting(TaskInstance::getName)\n                .containsExactlyInAnyOrder(\"switch_task\", \"success_branch\");\n    }\n```\n\nWith the project dependencies already installed locally, I ran this from the repository root in PowerShell:\n\n```powershell\n.\\mvnw.cmd -pl dolphinscheduler-master clean test '-Dtest=WorkflowStartSwitchTestCase,SwitchTaskUtilsTest#testApostropheInDoubleQuotedLiteral' '-Dsurefire.failIfNoSpecifiedTests=false'\n```\n\nThe three existing Switch workflow tests passed. Both new tests failed. The workflow test reached the final task-name assertion:\n\n```text\nExpecting actual:\n  [\"switch_task\", \"default_branch\"]\nto contain exactly in any order:\n  [\"switch_task\", \"success_branch\"]\n```\n\n</details>\n\n### Anything else\n\nThe workflow took the default branch in both runs. On the second run I enabled INFO logging for the Switch task. These are the relevant messages with log prefixes omitted:\n\n```text\nFormat condition sentence::\"O'Reilly\" == \"O\"Reilly\" successfully\njavax.script.ScriptException: <eval>:2:8 Missing close quote\nThe condition is not satisfied, move to the default branch: default_branch\n```\n\n[SwitchTaskUtils.java, line 84](https://github.com/apache/dolphinscheduler/blob/46d3716f09850139544a80c5a809d28d825c5570/dolphinscheduler-master/src/main/java/org/apache/dolphinscheduler/server/master/utils/SwitchTaskUtils.java#L84) replaces every apostrophe in the original condition with a double quote before inserting the parameter value. This changes the right-hand literal and leaves the substituted value intact. [SwitchLogicTask.java, lines 102–119](https://github.com/apache/dolphinscheduler/blob/46d3716f09850139544a80c5a809d28d825c5570/dolphinscheduler-master/src/main/java/org/apache/dolphinscheduler/server/master/engine/executor/plugin/switchtask/SwitchLogicTask.java#L102-L119) catches the evaluation error and falls back to the default branch when no other condition matches.\n\nIn a separate local copy, I tried changing line 84 to `String content = condition;` so Nashorn could interpret the original quotes. With the same input, the condition evaluated to `true` and only `success_branch` ran downstream. I also checked that a single-quoted comparison like `${publisher} == 'Apple'` still works.\n\nWould you be open to a PR with this one-line change and a regression test? If so, I'd be happy to work on it.\n\n### Version\n\ndev\n\n### Are you willing to submit PR?\n\n- [x] Yes I am willing to submit a PR!\n\n### Code of Conduct\n\n- [x] I agree to follow this project's [Code of Conduct](https://www.apache.org/foundation/policies/conduct)\n",
+ "comments": [
+  {
+   "author": "github-actions[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Thank you for your feedback, we have received your issue, Please wait patiently for a reply.\n* In order for us to understand your request as soon as possible, please provide detailed information, version or pictures.\n* If you haven't received a reply for a long time, you can [join our slack](https://s.apache.org/dolphinscheduler-slack) and send your question to channel `#troubleshooting`\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}

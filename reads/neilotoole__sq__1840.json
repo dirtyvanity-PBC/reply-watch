@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/neilotoole/sq/issues/1840",
+ "repo": "neilotoole/sq",
+ "number": 1840,
+ "title": "SLQ table selectors render CATALOG.table under --src.schema=CATALOG., which the database reads as schema.table",
+ "state": "open",
+ "author": "neilotoole",
+ "assoc": "OWNER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neilotoole"
+  },
+  {
+   "name": "query",
+   "by": "neilotoole"
+  }
+ ],
+ "assignees": [],
+ "body": "With `--src.schema=CATALOG.` (a catalog and no schema), an SLQ table selector is rendered qualified by the catalog alone, as a two-part name. SQL databases read a two-part name as `schema.table`, so the query looks for a schema named after the catalog, and fails, or reads the wrong table if such a schema exists. The [source override docs](https://sq.io/docs/source#source-override) say the `CATALOG.` form targets the default schema in that catalog.\n\nOn Postgres, against the Sakila database (default schema `public`):\n\n```shell\n$ sq --src @pg --src.schema=sakila. --render-sql '.actor | .[0:1]'\nSELECT * FROM \"sakila\".\"actor\" LIMIT 1 OFFSET 0\n\n$ sq --src @pg --src.schema=sakila. '.actor | .[0:1]'\nsq: SQL query against @pg failed: SELECT * FROM \"sakila\".\"actor\" LIMIT 1 OFFSET 0: ERROR: relation \"sakila.actor\" does not exist (SQLSTATE 42P01)\n```\n\nThe cause is [`specifyTableFully`](https://github.com/neilotoole/sq/blob/master/libsq/query_model.go) in `libsq/query_model.go`, which sets the table's catalog from `src.Catalog` and leaves its schema empty. `tablefq.Render` renders that as `\"catalog\".\"table\"`, and its godoc says callers shouldn't build that catalog-only state.\n\n`sq sql` isn't affected: the driver connects to the catalog, and unqualified names resolve in its default schema. Postgres and SQL Server switch databases for `CATALOG.`; the Databricks driver in #1747 switches catalogs the same way, and shows the same SLQ failure.\n\nPossible fix: when the override has a catalog and no schema, and the driver has already connected to that catalog, don't qualify the table with the catalog. Or qualify it with the catalog's default schema, if the driver can report it. Either way, add an SLQ test for the `CATALOG.` form; the current override test in `cli/cmd_slq_test.go` uses `CATALOG.SCHEMA`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}

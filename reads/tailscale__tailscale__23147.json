@@ -1,0 +1,41 @@
+{
+ "url": "https://github.com/tailscale/tailscale/issues/23147",
+ "repo": "tailscale/tailscale",
+ "number": 23147,
+ "title": "Exit node killswitch blocks IPv6 Router Advertisements on Windows",
+ "state": "open",
+ "author": "nickkhyl",
+ "assoc": "MEMBER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "OS-windows",
+   "by": "nickkhyl"
+  },
+  {
+   "name": "bug",
+   "by": "nickkhyl"
+  }
+ ],
+ "assignees": [],
+ "body": "With an exit node in use on Windows, inbound Router Advertisements (and Redirects) from the LAN router are dropped, so IPv6 default routes and SLAAC addresses stop being refreshed.\n\n`permitNDP` in `wf/firewall.go` ignores the remote address it is passed and always matches `ff02::2`. For RAs and Redirects that should be a source in `fe80::/10`, so those two rules never match. It has been like this since 7027fa06c3 (#1751).\n\nIt only shows when no link-local prefix is among the permitted local routes; with \"allow LAN access\" and a `fe80::/64` route, the local-route permits hide it.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/tailscale/tailscale/pull/23148",
+   "title": "wf: permit inbound router advertisements and redirects from link-local addresses",
+   "state": "open",
+   "author": "nickkhyl",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

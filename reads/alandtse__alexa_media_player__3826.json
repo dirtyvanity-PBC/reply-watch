@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/alandtse/alexa_media_player/issues/3826",
+ "repo": "alandtse/alexa_media_player",
+ "number": 3826,
+ "title": "Stop HTTP/2 reconnect retries after entry unload",
+ "state": "open",
+ "author": "coderabbitai[bot]",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "Help Wanted",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "alexa_media",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nIn `custom_components/alexa_media/__init__.py`, `http2_close_handler` checks `close_requested` before its retry loop but not after its sleeps or connection awaits. A retry can continue against a closed login and detached runtime.\n\n## Required change\n\nTrack and cancel the reconnect task on unload, or check the owning login and runtime after each wait and before reconnecting or writing state.\n\n## Acceptance criteria\n\nCover unload while a reconnect retry is waiting. Verify that no later reconnect or runtime update occurs, and retain retries while the entry remains active.\n\nNo eligible non-requester originating contributor was identified; help wanted.\n\nRequested by @alandtse.\n\nPull request: https://github.com/alandtse/alexa_media_player/pull/3815\nReview comment: https://github.com/alandtse/alexa_media_player/pull/3815#discussion_r4839317999\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:21Z"
+}

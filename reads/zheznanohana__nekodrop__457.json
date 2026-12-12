@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/zheznanohana/nekodrop/issues/457",
+ "repo": "zheznanohana/nekodrop",
+ "number": 457,
+ "title": "iCloud联系人下载问题",
+ "state": "open",
+ "author": "Kaidi5",
+ "assoc": "NONE",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Kaidi5"
+  }
+ ],
+ "assignees": [],
+ "body": "### nekodrop 版本 / Version\n\n2.9.10\n\n### 网卡 / Wi-Fi card\n\n其他 / other\n\n### 发生了什么 / What happened\n\n# 中国大陆 Apple ID 登录成功，但 iCloud 通讯录读取失败（CardDAV 服务器地址无法解析）\n\n您好，我在 Windows 11 上使用 Nekodrop 时遇到了中国大陆 Apple ID 的 iCloud 通讯录读取问题，希望开发者协助排查中国区 CardDAV 服务器地址兼容性。\n\n## 一、运行环境\n\n- 操作系统：Windows 11\n- Nekodrop 版本：2.9.x Preview\n- Apple ID 国家或地区：中国大陆\n- 代理软件：Clash for Windows（已退出 Clash 后进行过测试）\n- Apple ID 高级数据保护（ADP）：登录成功时暂时关闭\n- 硬件安全密钥（FIDO）：未设置\n- iCloud for Windows：已安装\n\n## 二、问题现象\n\nApple ID 登录已经成功，双重认证验证码也已通过，AirDrop 身份证书成功获取并写入本地。\n\n但是 Nekodrop 无法读取 iCloud 通讯录，联系人数量显示为 0。\n\n最新日志中的关键记录：\n\n```text\nlogin ok\niCloud token from iosbuddy\niCloud token saved\n\napp token ok (204 chars)\n\ncreateCertificate: HTTP 200 code 0 null\nfetchCertificate: HTTP 200 code 0 null\ngetMyInfo: HTTP 200 code 0 null\n\nidentity written (2 email, 1 phone hashes)\nAirDrop identity ready\n\ncontacts not read: error sending request for url\n(https://p218-contacts.icloud.com/.../carddavhome/)\n```\n\n登录流程最终返回：\n\n```text\nsign-in exit=0 ok\n```\n\n因此，Apple ID 认证、iCloud Token 获取、AirDrop Token 获取和证书申请均已成功，问题集中在最后的 iCloud CardDAV 通讯录读取阶段。\n\n## 三、DNS 测试结果\n\n使用 Windows PowerShell 进行了多次 DNS 和网络连接测试。\n\n### 1. Nekodrop 实际请求的通讯录服务器\n\n测试域名：\n\n```text\np218-contacts.icloud.com\n```\n\nGoogle DNS（8.8.8.8）：\n\n```text\nDNS_ERROR_RCODE_NAME_ERROR\nDNS 名称不存在\n```\n\nQuad9 DNS（9.9.9.9）：\n\n```text\nDNS_ERROR_RCODE_NAME_ERROR\nDNS 名称不存在\n```\n\nCloudflare DNS（1.1.1.1）：\n\n```text\nERROR_TIMEOUT\n```\n\n本机默认 DNS 同样无法解析该域名。\n\n### 2. 普通 iCloud 通讯录入口\n\n测试命令：\n\n```powershell\nResolve-DnsName contacts.icloud.com -Server 8.8.8.8\n```\n\n返回：\n\n```text\ncontacts.icloud.com\nCNAME contacts.fe2.apple-dns.net\n```\n\n并成功解析出多个 IPv4 和 IPv6 地址。\n\n说明普通 iCloud 通讯录入口可以正常解析。\n\n### 3. 中国区通讯录入口\n\n测试命令：\n\n```powershell\nResolve-DnsName contacts.icloud.com.cn -Server 8.8.8.8\n```\n\n返回：\n\n```text\ncontacts.icloud.com.cn\nCNAME contacts.fe.apple-dns.cn\n```\n\n成功解析出多个 IPv4 地址，包括：\n\n```text\n222.73.192.240\n222.73.192.108\n222.73.192.236\n222.73.192.112\n222.73.192.244\n```\n\nTCP 443 测试：\n\n```powershell\nTest-NetConnection contacts.icloud.com.cn -Port 443\n```\n\n结果：\n\n```text\nTcpTestSucceeded : True\n```\n\nHTTPS 测试：\n\n```powershell\ncurl.exe -I --connect-timeout 10 https://contacts.icloud.com.cn/\n```\n\n返回：\n\n```text\nHTTP/1.1 401 Unauthorized\nServer: AppleHttpServer/382f421f086b\nWWW-Authenticate: X-MobileMe-AuthToken realm=\"Newcastle\"\n```\n\n响应头还包含：\n\n```text\nX-Apple-User-Partition: 216\n```\n\n说明该请求已到达 Apple 的 CardDAV 服务。401 是未提供认证信息时的响应，并未验证实际通讯录认证是否成功。\n\n### 4. 中国区分区服务器测试\n\n测试命令：\n\n```powershell\nResolve-DnsName p216-contacts.icloud.com.cn -Server 8.8.8.8\n```\n\n返回：\n\n```text\np216-contacts.icloud.com.cn\nCNAME contacts.fe.apple-dns.cn\n```\n\nDNS 解析成功。\n\n随后测试：\n\n```powershell\nTest-NetConnection p216-contacts.icloud.com.cn -Port 443\n```\n\n结果：\n\n```text\nTcpTestSucceeded : True\n```\n\n因此，该中国区分区服务器域名可以正常解析并建立 TCP 443 连接。\n\n## 四、初步分析\n\n根据以上测试，怀疑 Nekodrop 在处理中国大陆 Apple ID 的 iCloud CardDAV 服务发现结果时，使用了无法解析的普通 `.com` 分区服务器地址。\n\n当前实际请求的地址为：\n\n```text\np218-contacts.icloud.com\n```\n\n该域名在 Google DNS 和 Quad9 DNS 上均返回 NXDOMAIN。\n\n与此同时：\n\n```text\ncontacts.icloud.com.cn\n```\n\n可以正常解析并连接 Apple 中国区 CardDAV 服务，响应中还返回了：\n\n```text\nX-Apple-User-Partition: 216\n```\n\n并且：\n\n```text\np216-contacts.icloud.com.cn\n```\n\n可以正常解析及连接 TCP 443。\n\n我查阅到 DAVx⁵ 社区曾记录过类似的中国大陆 iCloud CardDAV 服务器地址兼容问题，其讨论中提到使用 `https://contacts.icloud.com.cn` 作为中国区通讯录入口。\n\n因此，希望 Nekodrop 开发者协助确认这是否属于中国大陆 Apple ID 的 CardDAV 服务发现或服务器地址兼容问题。\n\n## 五、希望开发者协助检查的内容\n\n1. 检查中国大陆 Apple ID 的 CardDAV 服务发现过程。\n2. 检查 `addressbook-home-set` 返回的通讯录服务器地址是否被正确处理。\n3. 确认中国大陆账户是否需要使用 `contacts.icloud.com.cn` 作为 CardDAV 入口。\n4. 检查 Apple 返回的分区信息与最终通讯录服务器主机名之间的对应关系。\n5. 如果确实存在中国区域兼容问题，希望增加自动识别和正确处理中国区 CardDAV 地址的功能。\n6. 修复通讯录读取问题时，希望保留已经成功获取的 Apple ID 登录状态、AirDrop 身份证书和本地身份文件，不要求用户重新登录或重新申请证书。\n\n## 六、目前已确认的情况\n\n- Apple ID 登录成功。\n- 双重认证验证码通过。\n- iCloud Token 获取并保存成功。\n- AirDrop Token 获取成功。\n- `createCertificate` 返回 HTTP 200。\n- `fetchCertificate` 返回 HTTP 200。\n- `identity written` 成功。\n- 仅 iCloud 通讯录 CardDAV 请求失败。\n- iCloud 云端实际存在联系人。\n- iPhone 上 iCloud 通讯录同步开关已开启。\n- 更换公共 DNS 后，原始 `p218-contacts.icloud.com` 仍返回 NXDOMAIN。\n- 中国区 `contacts.icloud.com.cn` 和 `p216-contacts.icloud.com.cn` 均可正常解析及连接。\n\n希望开发者能够确认并修复中国大陆 Apple ID 的通讯录服务器兼容问题。\n\n感谢 Nekodrop 开发者的维护和帮助！\n\n### 诊断报告 / Diagnostic report\n\n\n\n[nekodrop-report-20261212-1402.md](https://github.com/user-attachments/files/36253152/nekodrop-report-20261212-1402.md)",
+ "comments": [
+  {
+   "author": "Kaidi5",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "<!-- Failed to upload \"nekodrop-logs-20261212-1402.txt\" -->"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/getsentry/sentry-dotnet/issues/6155",
+ "repo": "getsentry/sentry-dotnet",
+ "number": 6155,
+ "title": "iOS/Mac Catalyst NativeAOT: an unhandled exception on a background thread is captured but never sent, because Flush() throws ThreadStateException",
+ "state": "open",
+ "author": "bitbltr",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "linear-code[bot]"
+  },
+  {
+   "name": "Waiting for: Product Owner",
+   "by": "getsantry[bot]"
+  },
+  {
+   "name": ".NET",
+   "by": "linear-code[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "### Package\n\nSentry.Maui\n\n### .NET Flavor\n\n.NET\n\n### .NET Version\n\n11.0.101 (the iOS and Mac Catalyst workloads at 27.2.11039)\n\n### OS\n\niOS, Mac Catalyst\n\n### SDK Version\n\n7.1.0. The code involved is unchanged on `main` at 99a12e7c.\n\n### Steps to Reproduce\n\n1. Create a MAUI app with `UseSentry`, a DSN, and `Debug = true`.\n2. Publish it for iOS or Mac Catalyst with `PublishAot=true`, so it runs under NativeAOT. A Release *build* runs CoreCLR, so it has to be a publish.\n3. A few seconds after start-up, throw on a new thread and don't catch it:\n\n   ```csharp\n   new Thread(() => throw new InvalidOperationException(\"background crash\")).Start();\n   ```\n\n4. Watch what reaches the ingest. We used a local HTTP stand-in that records every envelope. Then relaunch the app.\n\n### Expected Result\n\nOne event, mechanism `Runtime.MarshalManagedException`, `handled: false`, sent before the process ends, just as for an unhandled exception on the main thread.\n\n### Actual Result\n\nNothing reaches the ingest, either at the crash or after a relaunch. Measured on an iPhone 12 mini (iOS 27.2.1) and on Mac Catalyst (macOS 27.2, Apple silicon), both NativeAOT. A main-thread crash in the same build is reported, and so is a handled exception. With `Debug = true`, the log shows the capture succeed and then the flush fail:\n\n```\nDebug: Runtime Marshal Managed Exception mode Default\n Info: Capturing event.\n...\n Info: Envelope queued up: '<id>'\nError: Failed to capture the marshaled managed exception.\nSystem.Threading.ThreadStateException: Thread is dead; state cannot be accessed.\n   at System.Threading.Thread.get_IsThreadPoolThread()\n   at System.Threading.PortableThreadPool.NotifyThreadBlocked()\n   at System.Threading.Tasks.Task.SpinThenBlockingWait(Int32, CancellationToken)\n   at System.Threading.Tasks.Task.InternalWaitCore(Int32, CancellationToken)\n   at System.Threading.Tasks.Task.InternalWait(Int32, CancellationToken)\n   at Sentry.Cocoa.RuntimeMarshalManagedExceptionIntegration.Handle(Object sender, MarshalManagedExceptionEventArgs e)\n*** Terminating app due to uncaught exception '...InvalidOperationException', reason: ...\nlibc++abi: terminating due to uncaught exception of type NSException\n```\n\nThe envelope is also written to the offline cache. But the process dies while the caching worker is still writing it, and on the next launch the file is read back with no items. The log then says *\"Envelope '<id>' was discarded because all contained items are rate-limited\"*, although no rate limit was ever received.\n\n### Cause\n\n1. Under NativeAOT, a managed thread starts at `Thread.ThreadEntryPoint`, an `[UnmanagedCallersOnly]` method, so it is a reverse P/Invoke boundary. When an exception reaches that boundary uncaught, the runtime first asks the Objective-C marshal for a propagation handler ([`ExceptionHandling.cs`](https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/Runtime.Base/src/System/Runtime/ExceptionHandling.cs), the `FEATURE_OBJCMARSHAL` block). The Apple runtime supplies one (`xamarin_coreclr_unhandled_exception_handler`), so `AppDomain.UnhandledException` is never raised. Instead the exception goes to `xamarin_process_managed_exception`, which raises `Runtime.MarshalManagedException`.\n2. By the time that handler runs, NativeAOT has unwound past `StartThread`, so .NET already counts the thread as stopped.\n3. `RuntimeMarshalManagedExceptionIntegration.Handle` captures the exception, then calls `_hub?.Flush()`. That is `FlushAsync().GetAwaiter().GetResult()`, and the blocking wait calls `PortableThreadPool.NotifyThreadBlocked`, which reads `Thread.CurrentThread.IsThreadPoolThread` and throws `ThreadStateException`.\n4. The `catch` logs the error and returns. So `e.ExceptionMode` is never set to `Abort`, and `IgnoreNextSignal(SIGABRT)` is never armed. The runtime falls back to `ThrowObjectiveCException`, the NSException goes uncaught, and the process ends with the event still queued.\n\nOn the main thread the same handler works, because that thread is still alive. That is why a main-thread crash is reported and a background one is not. This may well be what #4012 ran into: a NativeAOT iOS app whose release builds reported no unhandled crashes, closed because it couldn't be reproduced.\n\n### Suggested fix\n\n- Don't block in a way that touches the current thread's managed state. For example, start `FlushAsync(timeout)` and spin on `task.IsCompleted` with `Thread.SpinWait` until it completes or the timeout passes. We measured that on both devices: the event is sent, and nothing else changes.\n- Keep a failed flush from skipping `ExceptionMode = Abort` and `IgnoreNextSignal`. The flush could get its own `try`/`catch`, separate from the capture's.\n\nWe can open a PR with both changes and a test, if that would help.\n\n### Related: CoreCLR builds on iOS and Mac Catalyst\n\nUnder CoreCLR (a Debug build, or a Release build that is not published), a background-thread crash does raise `AppDomain.UnhandledException`, terminating. It does not raise `Runtime.MarshalManagedException`. Because `SentryOptions` registers `RuntimeMarshalManagedExceptionIntegration` *instead of* `AppDomainUnhandledExceptionIntegration` under `#if IOS || MACCATALYST`, nothing reports that crash either. Measured on the iOS 27.2 Simulator. This touches #4180, which already discusses moving to the `UnhandledException` handler. On NativeAOT, though, the event is never raised for this case, so `Runtime.MarshalManagedException` is still needed there.\n",
+ "comments": [
+  {
+   "author": "linear-code[bot]",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "<!-- linear-linkback -->\n<p><a href=\"https://linear.app/getsentry/issue/NET-1010\">NET-1010</a></p>"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/getsentry/sentry-dotnet/pull/6156",
+   "title": "fix(cocoa): send a background thread's unhandled exception under NativeAOT",
+   "state": "open",
+   "author": "bitbltr",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}

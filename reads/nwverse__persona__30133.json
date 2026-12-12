@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/nwverse/persona/issues/30133",
+ "repo": "nwverse/persona",
+ "number": 30133,
+ "title": "iOS UI tests: 32 cases in the Settings-related classes fail with or without #27981's navigation (mock flags, simulator, pages)",
+ "state": "open",
+ "author": "BetterAndBetterII",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "BetterAndBetterII"
+  }
+ ],
+ "assignees": [],
+ "body": "Unclaimed: waiting to be assigned. Nobody is working on this yet.\n\n## What fails\n\nWhile moving the UI tests to the categorized Settings home (#29964, PR #30139), whole-class runs of the classes that PR touches showed cases that fail past Settings. Each fails at the same step, with the same message, without that PR:\n\n- the ten cases of that PR's own list at bc2dc317d2, the parent of #27981, where the old Settings paths still exist;\n- the other 22 at 04d7808a66 (`main` before that PR).\n\n#27981's navigation failure was hiding the first ten.\n\nAll runs: iPhone 17 Pro simulator, iOS 27.0, `test-without-building`. Each class ran against one `scripts/mock/mock_hub.py` (or the fixture its file names) for all its cases, started with the first value of each `MOCK_*` flag named in the file's comments.\n\n## By likely cause\n\nCauses marked **unverified** are read from the code and the failure, not yet confirmed by a rerun.\n\n### The run's mock or simulator, not the case's (unverified)\n\n| Case | Failure | Why it may be the run |\n|---|---|---|\n| `MessagesConnectorTests/testConversationsAndAThread`, `testTheSwitchAndDelete` | `no 会话 on the 信息 page`, `no 交给 Persona` | the mock had `MOCK_IMESSAGE=denied`, which the file names only for `testWithoutPermissionItSaysHow`'s `PERSONA_MOCK_HUB_DENIED` |\n| `ManagerGroupsUITests/testConnectorsGroupByManager`, `testExtensionsGroupByManager` | `no manager headings`, `no extensions` | the mock had `MOCK_MANAGERS=1` (one assistant); the file wants three by default, and `MOCK_MANAGERS=1` only with `TEST_RUNNER_PERSONA_MANAGERS_ONE=1` |\n| `PhoneDataTests/testSwitchIsTheGrant` | `never asked, yet on` | the file asks for a fresh simulator; the runs reused one |\n| `MeetingReminderUITests/testATapOpensMeetings`, `testStartOpensTheRoom` | `not Meetings`, `no meeting room`, `Persona isn't in the room` | the mock had `MOCK_NO_MEETING_ATTENDANCE=1`, which only `testTheRowOnEveryHub` needs |\n| `ExtensionMapUITests/testDowngradeFallbackRendersPlainRows`, `ExtensionSceneUITests/testDowngradeFallbackRendersPinRows` | `XCTAssertFalse failed` | the downgrade cases may need the mock's downgrade flag, which the run did not set |\n| `DefaultLayoutTests/testRegularWidthKeepsSidebarNavigation` | `(\"402.0\") is not greater than (\"700.0\")` | a regular-width case run on an iPhone |\n| `ReturnSendsUITests` (4 cases) | `XCTAssertTrue failed` | these may need a hardware keyboard setting (`PERSONA_HARDWARE_KEYS`) |\n\n### The mock's data (unverified)\n\n| Case | Failure |\n|---|---|\n| `LiveScreenSettingsTests` (4 cases) | `the row:`. The Live Screen row shows only while a computer reports screen sharing (`LiveScreenSettingsView.isShown`). With the class's mock (`MOCK_SCREEN_VIDEO=1`), General & Features has no row |\n| `HiddenAgentDirsUITests/testHiddenFoldersPageMenuAndPendingCard` | `the hub dropped the hidden folder's pending approval` |\n| `ExtensionSignInTests/testInstallToolsAndSignIn` | `no link to open on this phone` |\n| `ExtensionMarketTests/testArtworkCatalogOrdersByDownloads` | `XCTAssertTrue failed` (it may need `PERSONA_ARTWORK_FIXTURE`) |\n\n### Pages (unverified)\n\n| Case | Failure |\n|---|---|\n| `ExtensionManagementUITests` (10 cases, `testRemoteThemeFallbackRebuildKeepsUnsavedForm` among them) | `XCTAssertTrue failed` with the app's tree |\n| `SentAsYouTests/testAnOlderHubSaysToUpdate` | the page shows the update text the case looks for, and the assertion still fails |\n\n### Order-dependent\n\n- `TodoCalendarTests/testMonthDayOpensItsCard` failed once inside its whole class's run (`the card didn't change to 照片同步脚本支持 HEIC's day`) and passed twice alone, and at 04d7808a66.\n- After `AgentConsoleUITests/testThreeTabsAndExternalInsideAgents` (launched with `-persona.ios.console.enabled YES -demo.on YES`), later tests on the same simulator that was not erased failed: `AssistantSwipeToQuoteTests/testChangingNavigationUpdatesTheSameAssistantChat` and `SidebarLayoutPhoneTests/testTheChoiceAppliesAtOnce` found no × on Settings, and in `SentAsYouTests/testDemoModeHasNoRow` the demo opened on the Agents console without a drawer button. Each passed on a freshly erased simulator, and when it ran before that test. Which state carries over is not known yet (unverified).\n\n## Plan\n\nFor each group above, in this order:\n\n1. **Rerun with the right setup.** Run each case alone, each against its own `scripts/mock/mock_hub.py` (or fixture) started with exactly the flags its file names for that case (not the class's first values). Use a freshly erased simulator for every case, and an iPad where the case is regular-width.\n   - `MessagesConnectorTests`: no `MOCK_IMESSAGE=denied` for the two cases that read `PERSONA_MOCK_HUB`.\n   - `ManagerGroupsUITests`: `MOCK_EXTENSIONS=1` only (three assistants).\n   - `PhoneDataTests`: a fresh simulator.\n   - `MeetingReminderUITests`: no `MOCK_NO_MEETING_ATTENDANCE=1` outside `testTheRowOnEveryHub`.\n   - `ExtensionMapUITests` / `ExtensionSceneUITests`: the downgrade flags for the downgrade cases.\n   - `ReturnSendsUITests`: the hardware-keyboard setting the file names.\n   - `LiveScreenSettingsTests`: a mock whose computer reports screen sharing.\n   - `DefaultLayoutTests/testRegularWidthKeepsSidebarNavigation`: an iPad.\n2. **What passes** was the run's setup: write the setup into the test file's comments (or its per-variable flags) so later runs give it, and tick it off here.\n3. **What still fails:** compare it with bc2dc317d2 and with the commit that last changed the case's screen, then\n   - change the test when it is behind an intended UI or copy change, without dropping or loosening an assertion;\n   - or describe the app's behaviour here when the app is wrong, and do not change the test.\n4. **Order-dependent cases:** run the class in its usual order on an erased simulator, bisect which earlier case leaves the state, and make that case clean up after itself.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/nwverse/persona/pull/30139",
+   "title": "iOS UI tests: reach Settings pages through the categorized home (#27981)",
+   "state": "closed",
+   "author": "BetterAndBetterII",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "a3b57b58ad9cefc3bc35e27b923e927ecdad73ba",
+   "repo": "yaodiff/persona",
+   "by": "yaodiff",
+   "date": "2026-12-12"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

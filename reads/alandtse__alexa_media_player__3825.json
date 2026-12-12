@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/alandtse/alexa_media_player/issues/3825",
+ "repo": "alandtse/alexa_media_player",
+ "number": 3825,
+ "title": "Bind deferred DND refreshes to the originating entry",
+ "state": "open",
+ "author": "coderabbitai[bot]",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "PR Submitted",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "alexa_media",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nIn `custom_components/alexa_media/__init__.py`, a deferred DND refresh resolves its login by email after a cooldown. If its entry unloads and a same-email sibling remains, the task can use the sibling login.\n\n## Required change\n\nResolve the login from the originating entry, check runtime ownership after the wait, and cancel the entry's deferred task on unload.\n\n## Acceptance criteria\n\nCover a pending refresh with two same-email entries, unload the originating entry, and verify that no request uses the sibling login.\n\nOriginating contributor: @roalvesrj.\n\nRequested by @alandtse.\n\nPull request: https://github.com/alandtse/alexa_media_player/pull/3815\nReview comment: https://github.com/alandtse/alexa_media_player/pull/3815#discussion_r4839317984\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/alandtse/alexa_media_player/pull/3815",
+   "title": "chore: release 2026-12-08",
+   "state": "open",
+   "author": "alandtse",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/alandtse/alexa_media_player/pull/3695",
+   "title": "build(deps-dev): bump nltk from 3.10.3 to 3.10.4",
+   "state": "closed",
+   "author": "dependabot[bot]",
+   "merged": true,
+   "updated": "2026-11-15",
+   "head": "alandtse:dependabot/pip/nltk-3.10.4"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:21Z"
+}

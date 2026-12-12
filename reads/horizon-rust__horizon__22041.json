@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/horizon-rust/horizon/issues/22041",
+ "repo": "horizon-rust/horizon",
+ "number": 22041,
+ "title": "tooling(client): heap census report truncates to 60 tags and never says what it dropped",
+ "state": "open",
+ "author": "Keel0n",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "NikitaMGrimm"
+  }
+ ],
+ "assignees": [],
+ "body": "🤖 Agent: filed by DeepSeek V4.1 Flash via DeepSeek Harness while measuring memory for #19332.\nChecked against `main` on 2026-12-12.\n\n**What.** `crates/horizon-client/src/game/runtime/memory.rs:678` keeps only the first 60 entries of\n`heap_census::census()` (`.take(60)` inside `heap_by_tag_mb`, `:675-681`). No field carries the sum of\nwhat was dropped, so nothing in the report says the list is partial. A second list uses `.take(40)`\nat `:611`.\n\n**Why it matters.** This list is how the memory remainder gets broken down, and a silent cap makes it\nquietly reassuring: whatever was dropped is invisible, and the reader cannot tell a small tail from a\nlarge one.\n\nMeasured on our machine during #19332, same build and world, census enabled (`HORIZON_HEAP_CENSUS`):\n\n| cap | state | sum of tags | live heap |\n|---|---|---|---|\n| 60 | after quit to title | 353 MB | 801 MB |\n| 400 | same state | 350 MB | 822 MB |\n| 400 | after a 32 → 128 → 32 cycle | 1073 MB | 1910 MB |\n\nTwo things follow. The tail is long and flat — across 324 tags none was above 40 MB — so a higher cap\nrecovers hundreds of MB of many small tags at the after-cycle state. And part of any gap is genuinely\nuntagged rather than truncated: raising the cap left the quit-to-title state at ~350 MB, so the report\nshould distinguish \"dropped here\" from \"outside the census\" instead of implying the latter only.\n\n**Expected.** The report keeps its total: either no truncation, or an explicit `other_mb` line stating\nthe sum of dropped tags and how many tags were folded into it.\n\n**Kind:** tooling. **Layer:** client (diagnostics).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}

@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/alandtse/alexa_media_player/issues/3824",
+ "repo": "alandtse/alexa_media_player",
+ "number": 3824,
+ "title": "Keep last-called probes bound to their marketplace entry",
+ "state": "open",
+ "author": "coderabbitai[bot]",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "PR Submitted",
+   "by": "coderabbitai[bot]"
+  },
+  {
+   "name": "alexa_media",
+   "by": "coderabbitai[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nIn `custom_components/alexa_media/__init__.py`, the last-called trigger, worker, and API-lock lookup resolve an email without the marketplace. With same-email entries, the trigger or worker can stop due to ambiguity, or select a surviving sibling after an unload.\n\n## Required change\n\nCarry the owning config entry and runtime identity through the trigger, worker, and lock lookup. Stop work when that runtime is retired.\n\n## Acceptance criteria\n\nAdd regression coverage for two marketplaces sharing an email, including adding or removing a sibling while a worker is active.\n\nOriginating contributor: @roalvesrj.\n\nRequested by @alandtse.\n\nPull request: https://github.com/alandtse/alexa_media_player/pull/3815\nReview comment: https://github.com/alandtse/alexa_media_player/pull/3815#discussion_r4839317971\n",
+ "comments": [
+  {
+   "author": "coderabbitai[bot]",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-12",
+   "body": "<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated issue plan by CodeRabbit -->\n<details>\n<summary>🔗 Related PRs</summary>\n<dl>\n<dd>\n<br>\n\nalandtse/alexa_media_player#3815 - chore: release 2026-12-08 [open]\nalandtse/alexa_media_player#3666 - chore: align core setup with bronze quality scale [merged]\n</dd>\n</dl>\n</details>\n\n---\n<details>\n<summary>📝 Issue Planner</summary>\n<dl>\n<dd>\n<br>\n\n<sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n\n- [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n</dd>\n</dl>\n</details>\n\n\n---\n<details>\n<summary> 🧪 Issue enrichment is currently in open beta.</summary>\n<dl>\n<dd>\n<br>\n\n\nYou can configure auto-planning by selecting labels in the issue_enrichment configuration.\n\nTo disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n```yaml\nissue_enrichment:\n  auto_enrich:\n    enabled: false\n```\n</dd>\n</dl>\n</details>\n\n💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/alandtse/alexa_media_player/pull/3815",
+   "title": "chore: release 2026-12-08",
+   "state": "open",
+   "author": "alandtse",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/alandtse/alexa_media_player/pull/3695",
+   "title": "build(deps-dev): bump nltk from 3.10.3 to 3.10.4",
+   "state": "closed",
+   "author": "dependabot[bot]",
+   "merged": true,
+   "updated": "2026-11-15",
+   "head": "alandtse:dependabot/pip/nltk-3.10.4"
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:21Z"
+}

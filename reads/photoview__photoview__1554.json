@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/photoview/photoview/issues/1554",
+ "repo": "photoview/photoview",
+ "number": 1554,
+ "title": "Security: Photoview's favoriteMedia mutation returns any media without an album check, leaking other users' private photos and GPS",
+ "state": "open",
+ "author": "HieuPenguinnn",
+ "assoc": "NONE",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "HieuPenguinnn"
+  }
+ ],
+ "assignees": [],
+ "body": "Hi maintainers,\n\nI found a security vulnerability in photoview/photoview (v2.4.0) during a static source review. Summary below, full write-up with code references and fix guidance at the end.\n\n## Details\n\nPhotoview is a self-hosted, multi-user photo gallery (Go, gqlgen GraphQL, GORM). Each user owns albums and media (photos with EXIF and GPS), and access to a media item is normally scoped to the user's albums (or a valid share token). The favoriteMedia mutation loads and returns a media record by id without checking album access, so any authenticated user can read another user's private media and its metadata.\n\nClass: CWE-639 Authorization Bypass Through User-Controlled Key (cross-user IDOR, with an unauthorized write side effect).\n\nRoot cause: the GraphQL mutation favoriteMedia(mediaId, favorite).\n\napi/graphql/resolvers/media.go (FavoriteMedia resolver):\n\n    user := auth.UserFromContext(ctx)\n    if user == nil { return nil, auth.ErrUnauthorized }\n    return user.FavoriteMedia(r.DB(ctx), mediaID, favorite)\n\napi/graphql/models/user.go (FavoriteMedia):\n\n    userMediaData := UserMediaData{UserID: user.ID, MediaID: mediaID, Favorite: favorite}\n    db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&userMediaData)   // marks arbitrary media as the caller's favorite\n    var media Media\n    db.First(&media, mediaID)                                               // loads media by primary key, no album-access check\n    return &media, nil\n\nThe mediaID is a client-supplied integer primary key. The media is loaded and returned with no check that the caller has access to its album. The returned Media is then resolved by the mediaResolver sub-resolvers, which do not re-check access: HighRes (dataloader MediaHighres.Load(media.ID)), Thumbnail, VideoWeb, Downloads (loaded by media.ID), and Exif (media.Exif). A GraphQL selection therefore yields the victim's full-resolution image URL, thumbnail and download URLs, and EXIF data including GPS coordinates and timestamps.\n\nSibling that proves intent: in the same file, the media(id) query (and mediaList) enforce album membership. After auth.UserFromContext, media(id) runs First(&media) with Where(\"EXISTS (SELECT * FROM user_albums WHERE user_albums.album_id = media.album_id AND user_albums.user_id = ?)\", user.ID), and public/shared access is handled by a separate share-token path. The normal read path scopes to the user's albums; favoriteMedia does not.\n\nAttacker model and impact: an authenticated regular user issues mutation favoriteMedia(mediaId: <victim media id>, favorite: true) and selects fields such as highRes { url }, downloads { url }, and exif { gpsLatitude gpsLongitude dateShot }. Media ids are sequential integers, so the attacker enumerates them to retrieve other users' private photos, their image and download URLs, and their location metadata. The mutation also writes a favorite record for media the attacker does not own. This is a cross-user confidentiality breach of private photos and location data, plus an unauthorized write.\n\nFix: in FavoriteMedia (and the favoriteMedia resolver), apply the same album-access scope used by the media(id) query before loading and returning the media, for example load the media with the EXISTS (user_albums.user_id = current user) predicate and reject when the caller has no access, and refuse to create the favorite record for media the caller cannot access.\n\nDedup: the repository has 0 GitHub security advisories of its own. NVD lists only CVE-2026-96271 (shareAlbum mutation authorization bypass) and CVE-2026-96673 (album download route SQL injection). This finding is the distinct favoriteMedia path, unfixed at v2.4.0.\n\nVerification (static only): confirmed in the source at v2.4.0 commit f79d379e (FavoriteMedia does db.First(&media, mediaID) with no access check and returns it; the media sub-resolvers load by media.ID without re-checking; the media(id) sibling enforces the user_albums EXISTS predicate). No request was executed against a live deployment.\n\n## Full report\n\nhttps://hackmd.io/@hieund/photoview-favoritemedia-missing-album-access-check-cross-user-media-idor\n\nPlease let me know if you need anything else. Thank you.\nReported by hieuPenguinnn (https://github.com/hieuPenguinnn)",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

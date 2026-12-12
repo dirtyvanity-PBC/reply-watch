@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/vllm-project/vllm-ascend/issues/25779",
+ "repo": "vllm-project/vllm-ascend",
+ "number": 25779,
+ "title": "[Bug]:Qwen4-35B-A3B 部署后，无法解析图片",
+ "state": "open",
+ "author": "lomelee",
+ "assoc": "NONE",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "lomelee"
+  }
+ ],
+ "assignees": [],
+ "body": "### Your current environment\n\n<details>\n\nA2 服务器，部署镜像 quay.io/ascend/vllm-ascend:qwen4-35b-a3b\n\n权重是：Qwen4-35B-A3B-w4a8\n\n无法解析图片，能识别图中颜色，但是无法解析图片中的文字信息\n\n<summary>Qwen4-35B-A3B  部署后，无法解析图片</summary>\n\n</details>\n\n\n### 🐛 Describe the bug\n\n请求示例：\n\ncurl -X POST 'http://localhost:8006/v1/chat/completions' -H 'Content-Type: application/json' -d '{\n  \"model\": \"qwen4-35b\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"image_url\",\n          \"image_url\": {\n            \"url\": \"https://resources.modelscope.cn/race/image/fdd20236-6212-4e0d-b666-cb3a4e71c7d1.png\"\n          }\n        },\n        {\n          \"type\": \"text\",\n          \"text\": \"解析这张图片\"\n        }\n      ]\n    }\n  ],\n  \"temperature\": 1.0,\n  \"top_p\": 0.95,\n  \"top_k\": 20,\n  \"max_completion_tokens\": 4096\n}'\n\n\n返回信息：\n\n{\n  \"id\": \"chatcmpl-8091f55c2f8ff9ae\",\n  \"object\": \"chat.completion\",\n  \"created\": 1797062083,\n  \"model\": \"qwen4-35b\",\n  \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\": \"assistant\",\n        \"content\": \"这张图片是一张在纯白背景上拼接合成的图像，主要由左右两个独立元素构成，中间以较大间距分隔。\\n\\n**左侧元素：**\\n一个竖直放置的黑色长条状物体，整体呈深黑/墨色，顶端带有灰白色渐变的高光边缘，表面隐约可见几道弯曲的浅色线条纹理，形似一支竖立的墨条、石碑或某种书法/文物相关的剪影图像。\\n\\n**右侧元素：**\\n一组稀疏排版的文字，将**汉语拼音**与**汉字**混合排列，字体颜色在**蓝色**与**黑色**之间交替，字号较大、行距宽松，呈现出类似识字教材、拼音标注或词语列举的样式（拼音与对应汉字上下或前后搭配出现）。\\n\\n**整体特征：**\\n- 背景为纯白色，无多余装饰。\\n- 左右两部分风格差异明显：左侧为实物/剪影类图像，右侧为文字类内容。\\n- 图片分辨率较低，部分笔画和拼音字母边缘略有模糊。\\n\\n综合来看，这是一张将\\\"黑色竖立物体图像\\\"与\\\"带拼音的汉字文本\\\"并置拼贴而成的示意图/梗图式合成图，中间留有大量空白。如果你需要我进一步识别右侧具体的拼音或汉字内容，可以提供更清晰的版本，我再逐字辨认。\",\n        \"refusal\": null,\n        \"audio\": null,\n        \"function_call\": null,\n        \"reasoning\": \"用户要求解析这张图片。图片中有两个主要部分：左侧和右侧各有一组图像，中间有文字内容。让我观察细节。\\n\\n左侧图像：看起来是一个黑色的矩形条带，里面有一些弯曲的线条图案，类似书法笔画或某种纹理。实际上结合右侧内容，这很可能是秦始皇像或者某种历史人物？不，看形状更像是一个竖立的黑色物体，顶部有白色高光，像是石碑或某种文物。但右侧文字提到\\\"秦始皇\\\"相关内容吗？\\n\\n右侧文字内容：竖排或某种排列的汉字，加上拼音。我看到\\\"hán shǐ huáng\\\"？让我看拼音：顶部是 \\\"bā fēn bēi ér shū qī tǒng zhōng guó\\\"？不太清楚。重新看，右侧有蓝色的拼音字母和汉字。\\n\\n实际上，这张图可能是网络上的\\\"梗图\\\"或者某种拼贴。让我仔细识别右侧文字。我看到拼音如 \\\"zhōng guó\\\" 之类，还有汉字。\\n\\n不过用户只是要求\\\"解析这张图片\\\"，我应该描述图片的视觉构成。左侧是一个黑色竖直物体（像是墨条、石碑或书法相关的图像），右侧是带有拼音的汉字文本，蓝色和黑色字体混合，排版稀疏。\\n\\n让我用中文写一段完整的描述，不依赖内部思考。我会说明这是一张拼贴/合成图片，左侧为黑色长条状物体带白色顶部和高光，右侧为带拼音标注的汉字文本，字体颜色为蓝色与黑色，背景为白色，整体排版松散。\\n\\n我注意到右侧文字可能是竖排的诗句或词语配拼音。例如\\\"bā zhǔ ... \\\" 不确定。为避免编造，我描述为\\\"包含汉语拼音与汉字的混合文本\\\"。\\n\\n最终输出：直接解析描述。\"\n      },\n      \"logprobs\": null,\n      \"finish_reason\": \"stop\",\n      \"stop_reason\": null,\n      \"token_ids\": null,\n      \"routed_experts\": null,\n      \"weight_versions\": null\n    }\n  ],\n  \"service_tier\": null,\n  \"system_fingerprint\": \"vllm-0.1.dev1+g65ada0c40-tp4-ep-3d5720ce\",\n  \"usage\": {\n    \"prompt_tokens\": 1535,\n    \"total_tokens\": 2184,\n    \"completion_tokens\": 649,\n    \"completion_tokens_details\": {\n      \"reasoning_tokens\": 374\n    }\n  },\n  \"prompt_logprobs\": null,\n  \"prompt_token_ids\": null,\n  \"prompt_text\": null,\n  \"kv_transfer_params\": null,\n  \"ec_transfer_params\": null,\n  \"metrics\": null\n}",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "meiling6226/vllm-ascend",
+   "pushed": "2026-12-12",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "aaaakai/vllm-ascend",
+   "pushed": "2026-12-12",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_host/kv_quant_sparse_flash_attention_vllm_tiling.cpp",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/arch35/qsfa_a5_bsnd_kernel.h",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/arch35/qsfa_a5_bsnd_kv_cache_policy.h",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/arch35/qsfa_a5_bsnd_kv_predecode.h",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/arch35/qsfa_a5_bsnd_service_cube.h",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/arch35/qsfa_a5_bsnd_service_cube_prefill.h",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/arch35/qsfa_a5_bsnd_service_vector.h",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/kv_quant_sparse_flash_attention_vllm.cpp",
+    "csrc/attention/kv_quant_sparse_flash_attention_vllm/op_kernel/kv_quant_sparse_flash_attention_vllm_template_tiling_key.h"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/horizon-rust/horizon/issues/22040",
+ "repo": "horizon-rust/horizon",
+ "number": 22040,
+ "title": "bug(client): world.inhabited keeps one entry per chunk ever visited and is never pruned",
+ "state": "open",
+ "author": "Keel0n",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "NikitaMGrimm"
+  }
+ ],
+ "assignees": [],
+ "body": "🤖 Agent: filed by DeepSeek V4.1 Flash via DeepSeek Harness while measuring memory for #19332.\nChecked against `main` on 2026-12-12: the only `clear()` on this map sits in a `#[cfg(test)]` module,\nand there is no `remove`/`retain` by chunk key anywhere in the tree.\n\n**What.** `world.inhabited` gains an entry on every spawn tick and is restored from NBT on load, but\nnothing removes an entry when its chunk unloads:\n\n- `crates/horizon-client/src/game/mobs/natural_spawning.rs:1669` —\n  `*self.world.inhabited.entry(key).or_insert(0) += 1;`\n- `crates/horizon-client/src/game/world/persist.rs:733` — `self.world.inhabited.insert(key, *t);`\n- the only `clear()` is `natural_spawning.rs:2076`, inside the `#[cfg(test)]` module that starts at\n  `:1842`.\n\n**Why it matters.** An entry outlives the chunk it belongs to, so the map grows with the number of\nchunks ever visited in a session rather than with the number loaded. It is small — tens of bytes per\nchunk, single-digit MB over a long session — so it is not the threshold in #19332, but it is a real\nworld-lifecycle leak that keeps per-chunk data alive in one map.\n\n**Expected.** The entry goes away when its chunk unloads, with the rest of that chunk's state, or\nmoves into a per-chunk structure that lives exactly as long as the chunk does. Saving and loading\n`InhabitedTime` is unaffected: the value is restored when the chunk loads.\n\n**Kind:** bug. **Layer:** client.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}

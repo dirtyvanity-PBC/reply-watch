@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/skyhook-io/radar/issues/3233",
+ "repo": "skyhook-io/radar",
+ "number": 3233,
+ "title": "GitOps: opening an object resets the namespace picker to \"All namespaces\"",
+ "state": "open",
+ "author": "Rodce",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Rodce"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nWith one namespace picked in the header, opening a Flux object from the GitOps list switches Radar to \"All namespaces\". The empty pick is also sent to the server (`POST /api/cluster/namespace` with `{\"namespaces\":[]}`). The \"GitOps\" breadcrumb then leads back to a list of all namespaces. Browser Back restores the pick, because the previous URL still has `?namespaces=`.\n\nTwo more links that open a GitOps object do the same:\n- Applications → an app → \"View Flux HelmRelease\"\n- Helm → a release → `Managed by Flux · <namespace>/<name>`\n\nIn #2778 the team said most users stay in one namespace while they move between views, so the pick stays applied. These links drop it. This is how we run into it: pick our namespace, open GitOps, open a HelmRelease to suspend it, go back - the namespace is gone.\n\n## To reproduce\n\n1. Pick one namespace, e.g. `podinfo`. The URL is `/gitops?namespaces=podinfo`.\n2. On the GitOps list, click a HelmRelease row.\n3. The detail page opens at `/gitops/detail/helmreleases/podinfo/podinfo?apiGroup=helm.toolkit.fluxcd.io`. The picker shows \"All namespaces\".\n4. Click the \"GitOps\" breadcrumb: `/gitops`, still \"All namespaces\".\n\n## Expected behavior\n\nThe pick stays when an object is opened and when you go back. Some cross-view links already keep it, e.g. Applications → a Helm source.\n\n## Additional context\n\n<img width=\"2880\" height=\"1800\" alt=\"1-namespace-picked-list-1440\" src=\"https://github.com/user-attachments/assets/19557fd6-6745-4907-9090-30e37b8cff83\" />\n\n<img width=\"2880\" height=\"1800\" alt=\"1-namespace-reset-detail\" src=\"https://github.com/user-attachments/assets/97f77fcb-2c30-431a-abd7-d0737d3511e0\" />\n\n- Radar version: v1.23.1 (desktop app and Homebrew) and main 6acffa5\n- Kubernetes: kind v1.37.0 with Flux v2.4.0; first seen in the desktop app on a real cluster\n\nFrom the code:\n- `web/src/components/gitops/GitOpsView.tsx`: `onRowClick` builds new search params that hold only `apiGroup`.\n- `web/src/components/applications/ApplicationsView.tsx` (`openSource`, GitOps branch), `web/src/components/helm/HelmReleaseDrawer.tsx` and `ObservedHelmReleaseDrawer.tsx` navigate to a path with no search params.\n- `App.tsx` then reads the missing `?namespaces=` as an empty pick and POSTs it.\n\nThe same pattern shows up in other links. I found these in the code and did not test them one by one: the GitOps tree links, the detail page's breadcrumb (`onNavigateRoot`) and parent link (`onNavigateParent`), the Timeline app link (`/applications?app=…`), and the kind links in `WorkspaceFrame`. `withCrossViewParams` looks like the helper these links should use.\n",
+ "comments": [
+  {
+   "author": "mkhlz",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "Are you working on this one, @Rodce? If not, could it be assigned to me ? I'd start with the GitOps row click, then the Applications and Helm links, carrying `?namespaces=` through each."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "mkhlz"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

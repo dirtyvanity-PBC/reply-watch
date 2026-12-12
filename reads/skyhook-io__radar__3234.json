@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/skyhook-io/radar/issues/3234",
+ "repo": "skyhook-io/radar",
+ "number": 3234,
+ "title": "GitOps list: the row menu (⋮) is off-screen in windows up to 1440 px wide",
+ "state": "open",
+ "author": "Rodce",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Rodce"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nEach row of the GitOps list has a ⋮ menu (for Flux: Reconcile, Reconcile with source, Suspend / Resume). In windows up to 1440 px wide it is off-screen. The table is at least 1040 px wide. With the sidebar and the Filters panel open, a 1280 px window leaves 816 px for it, and a 1440 px window 976 px. The ⋮ column shows only after you scroll the table sideways. On macOS, where scrollbars stay hidden until you scroll, nothing on screen shows it is there.\n\nWe thought the list had no actions, so we opened each object's page to suspend it. That page then runs into #3233.\n\n## To reproduce\n\n1. Make the window 1440 px wide.\n2. Open GitOps in list view, with the sidebar and the Filters panel open.\n3. The rows have no ⋮. Scroll the table sideways and it appears.\n\n## Expected behavior\n\nThe row menu can be reached without scrolling sideways, e.g. as a sticky last column, or next to the name.\n\n## Additional context\n\n<img width=\"2880\" height=\"1800\" alt=\"1-namespace-picked-list-1440\" src=\"https://github.com/user-attachments/assets/c0fb9453-c6b0-4a7c-ad34-8fbdd4727021\" />\n\n<img width=\"2880\" height=\"1800\" alt=\"2-row-menu-after-side-scroll-1440\" src=\"https://github.com/user-attachments/assets/54c348b4-1f06-435e-bd26-48eb9dfa83de\" />\n\n<img width=\"3024\" height=\"1800\" alt=\"2-row-menu-visible-1512\" src=\"https://github.com/user-attachments/assets/fcb43ae0-3fc6-4505-b13f-9a5118fa0d03\" />\n\n- Radar version: v1.23.1 and main 6acffa5, same result\n- Measured in Chrome: the ⋮ is hidden at 1280 and 1440 px, and visible at 1512, 1600, 1728 and 1920 px.\n- Suspend and Resume from the ⋮ menu work.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/skyhook-io/radar/issues/3235",
+ "repo": "skyhook-io/radar",
+ "number": 3235,
+ "title": "Port forwards stay \"running\" after their Pod is gone, then fail and never reconnect",
+ "state": "open",
+ "author": "Rodce",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Rodce"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the bug\n\nColleagues keep port forwards open to MariaDB and OpenBao on one of our clusters, and they report frequent drops. That cluster is reached through the GitLab agent for Kubernetes (KAS). We have not found what drops the connection there. This issue is about what Radar does after a drop. A forward to OpenBao in my own Radar, started the day before, was in `error` with the same message as below (for port 8200).\n\nReproduced on kind by replacing the Pod behind a forward:\n- Radar keeps showing the forward as `running`, bound to the deleted Pod.\n- The next connection through it fails. Only then does the forward turn to `error`, with a message that blames the port.\n- It never reconnects, although the Service has a ready Pod again. You have to delete it and start a new one.\n\n## To reproduce\n\n1. Start a forward to Service `podinfo`, port 9898. `curl localhost:<port>/healthz` returns 200.\n2. Delete the Pod behind it. The Deployment starts a new one.\n3. 20 s after the new Pod is Ready, `GET /api/portforwards` still shows the forward as `running`, with the old Pod's name.\n4. `curl localhost:<port>/healthz` fails: `curl: (52) Empty reply from server`.\n5. Now the forward is `error`: `Lost connection to pod - port 9898 may not be available`. It stays that way.\n\n## Expected behavior\n\n- The status changes when the Pod is gone or the connection drops, not at the next request. Radar already watches Pods.\n- A forward to a Service picks a ready Pod again and reconnects, with backoff.\n- The error names the cause. \"Port 9898 may not be available\" sends you to check the port, which was fine.\n\n## Logs\n\nFields from `GET /api/portforwards`, main 6acffa5:\n\n```\n# started\n{\"podName\":\"podinfo-7d8dbcc64d-w4mg8\",\"localPort\":58540,\"status\":\"running\"}\n# 20 s after the new Pod (podinfo-7d8dbcc64d-k7lzf) is Ready\n{\"podName\":\"podinfo-7d8dbcc64d-w4mg8\",\"status\":\"running\"}\n# after the curl in step 4\n{\"status\":\"error\",\"error\":\"Lost connection to pod - port 9898 may not be available\"}\n```\n\n## Additional context\n\n- Radar version: v1.23.1 and main 6acffa5, same result\n- Kubernetes: kind v1.37.0\n\nFrom `internal/server/portforward.go`: a forward to a Service is bound to one Pod when it starts (`findPodForService`). After the forward ends with an error, nothing starts it again. The forwarder's error output goes to `io.Discard`, so the per-connection errors are lost too.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:23Z"
+}

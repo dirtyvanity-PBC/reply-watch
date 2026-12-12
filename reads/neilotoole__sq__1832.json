@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/neilotoole/sq/issues/1832",
+ "repo": "neilotoole/sq",
+ "number": 1832,
+ "title": "SQLite: an invalid date in a DATE, DATETIME or TIMESTAMP column reads as `0001-01-01`",
+ "state": "open",
+ "author": "neilotoole",
+ "assoc": "OWNER",
+ "created": "2026-12-12",
+ "updated": "2026-12-12",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "neilotoole"
+  },
+  {
+   "name": "driver/sqlite",
+   "by": "neilotoole"
+  }
+ ],
+ "assignees": [],
+ "body": "On SQLite, a column declared exactly `DATE`, `DATETIME` or `TIMESTAMP` that holds text that isn't a valid date, such as `'not-a-date'` or `'2024-13-45'`, is read as `0001-01-01`. A real `0001-01-01` reads the same, so the two can't be told apart. A column declared another way, such as `DATETIME(6)`, already keeps the original text.\n\nFrom a build of #1829 (15c407d9):\n\n```text\n$ sqlite3 bad.db \"CREATE TABLE t (id INTEGER, d DATE, dt DATETIME, d6 DATETIME(6)); INSERT INTO t VALUES (1,'not-a-date','not-a-date','not-a-date'),(2,'0001-01-01','0001-01-01 00:00:00','0001-01-01 00:00:00'),(3,NULL,NULL,NULL),(4,'2024-13-45','2024-13-45 00:00:00','2024-13-45 00:00:00');\"\n\n$ sq sql --src @bad \"SELECT * FROM t\"\nid  d           dt                    d6\n1   0001-01-01  0001-01-01T00:00:00Z  not-a-date\n2   0001-01-01  0001-01-01T00:00:00Z  0001-01-01T00:00:00Z\n3   NULL        NULL                  NULL\n4   0001-01-01  0001-01-01T00:00:00Z  2024-13-45 00:00:00\n```\n\nJSON output has printed `0001-01-01` for these values all along. Before #1829, text and YAML output printed them as `NULL`, because those writers printed any zero `time.Time` as `NULL`. That hid the problem in those two formats, but it also printed real midnight `TIME` and year-1 dates as `NULL` (#1825).\n\nThe cause is in [mattn/go-sqlite3](https://github.com/mattn/go-sqlite3). For a column whose declared type is exactly `date`, `datetime` or `timestamp`, it [parses the text itself](https://github.com/mattn/go-sqlite3/blob/v1.14.53/sqlite3.go#L3155-L3166), and when no format matches it returns the zero `time.Time` and drops the text. It has no connection option to turn this off, so `sq` never sees the original value. For other declared types, such as `DATETIME(6)`, mattn returns the text and `sq`'s [`nullTime`](https://github.com/neilotoole/sq/blob/15c407d9/drivers/sqlite3/nulltime.go) scanner parses it, keeping it as text when it isn't a date.\n\nPossible fixes, none of them local to `sq`:\n\n- An option in mattn/go-sqlite3 to turn off its time parsing, or to return the text when parsing fails. Then the `nullTime` scanner handles every time column.\n- A patched fork of mattn/go-sqlite3, used through a `replace`.\n\nRewriting queries so result columns lose their declared type isn't workable for `sq sql` input.\n\nRelated: rqlite rewrites unparseable dates to `0001-01-01` on the server (#842, items 1 and 11), and MySQL and MariaDB zero dates have the same kind of problem (#1826).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/neilotoole/sq/pull/1829",
+   "title": "Print zero time values in text and YAML output, not NULL",
+   "state": "closed",
+   "author": "neilotoole",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "c90a2f0d173f2dfb1a120c41fa3b317c7e3c29fc",
+   "repo": "neilotoole/sq",
+   "by": "neilotoole",
+   "date": "2026-12-12"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T08:22Z"
+}
