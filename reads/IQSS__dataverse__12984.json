@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/IQSS/dataverse/issues/12984",
+ "repo": "IQSS/dataverse",
+ "number": 12984,
+ "title": "Feature Request: Include member display information in explicit-group JSON",
+ "state": "open",
+ "author": "jp-tosca",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Type: Feature",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "Feature: API",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "User Role: Curator",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "SPA",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "GREI Re-arch",
+   "by": "jp-tosca"
+  }
+ ],
+ "assignees": [],
+ "body": "**Overview of the Feature Request**\n\nThe explicit-group JSON lists members only as identifiers (`containedRoleAssignees: [\"@jdoe\", \"&explicit/3-other\"]`). The group screen shows each member's name and type. A client cannot resolve the names: there is no non-admin endpoint to look up another user. We propose adding member display info to the single-group response.\n\n**What kind of user is the feature intended for?**\n\nAPI User (new frontend), Curator\n\n**What inspired the request?**\n\nModern UI Feature Completeness.\n\n*Why the new frontend needs this*\n\n- A curator viewing a group needs to see who is in it (name, user or group) to remove the right member.\n- Legacy UI: members table in `manage-groups.xhtml:142-166` (Name = `displayInfo.title`, Type, remove action). Backing bean: `ManageGroupsPage.getExplicitGroupMembers` → `ExplicitGroup.getDirectMembers()` (`ManageGroupsPage.java:199-202`, `authorization/groups/impl/explicit/ExplicitGroup.java:248-261`), and `getRoleAssigneeTypeString` (`ManageGroupsPage.java:210-218`).\n- IQSS/dataverse-frontend#1138 acceptance criterion: \"The view lists existing groups for the collection, matching legacy functionality\".\n\n*Why existing endpoints are not enough*\n\n| Existing endpoint | Why it does not cover the need |\n|---|---|\n| `GET /api/dataverses/{id}/groups/{aliasInOwner}` and `GET /api/dataverses/{id}/groups` (`api/Dataverses.java:1714-1727`, `1697-1712`) | Both use `JsonPrinter.json(ExplicitGroup)` (`util/json/JsonPrinter.java:1587-1599`): identifiers only. |\n| `GET /api/users/:me` (`api/Users.java:236`) | Only the calling user. |\n| `GET /api/admin/authenticatedUsers/{identifier}`, `GET /api/admin/list-users` | Superuser-only, under `/admin`. Also users only (members can be groups). |\n| `GET /api/dataverses/{id}/assignments` | Gives `assigneeName` only for assignees that hold a role, not for group members. |\n\n**What existing behavior do you want changed?**\n\n`util/json/JsonPrinter.java:1587-1599` (`json(ExplicitGroup)`): additive change only.\n\n**Any brand new behavior do you want to add to Dataverse?**\n\nProposed change (names and shapes are a proposal; the developer may adjust them):\n\n| Method | Path | Auth / permission | Change |\n|---|---|---|---|\n| GET | `/api/dataverses/{id}/groups/{aliasInOwner}` | unchanged (`GetExplicitGroupCommand`, `ManageDataversePermissions`) | Add `members: [{identifier, type, displayName, affiliation}]` next to `containedRoleAssignees` |\n\nExample (proposal, not observed output):\n\n```json\n{\"identifier\": \"&explicit/5-lab\", \"groupAliasInOwner\": \"lab\", \"displayName\": \"Lab\", \"containedRoleAssignees\": [\"@jdoe\", \"&explicit/5-other\"],\n \"members\": [\n   {\"identifier\": \"@jdoe\", \"type\": \"user\", \"displayName\": \"Jane Doe\", \"affiliation\": \"Example U\"},\n   {\"identifier\": \"&explicit/5-other\", \"type\": \"group\", \"displayName\": \"Other group\"}\n ]}\n```\n\nKeep the list endpoint (`GET …/groups`) unchanged, or add members there only behind a flag: groups with thousands of members already make the JSF page slow (IQSS/dataverse#7933).\n\n*Follows existing patterns*\n\n- Resolving names inside JSON: `JsonPrinter.json(RoleAssignment)` already adds `assigneeName` via `roleAssigneeService` (`util/json/JsonPrinter.java:161`).\n- Display fields: `JsonPrinter.json(RoleAssigneeDisplayInfo)` (`util/json/JsonPrinter.java:193-198`). Use the same member object as IQSS/dataverse#12979's search result, so the frontend can share one model. Email: omit by default (JSF does not show it here); the team decides.\n- Members: `ExplicitGroup.getDirectMembers()` (same as JSF, no subgroup traversal).\n- No new permission: the endpoint already runs through `findExplicitGroupOrDie` / `GetExplicitGroupCommand` (`@RequiredPermissions(ManageDataversePermissions)`).\n- Update the \"Explicit Groups\" section of `doc/sphinx-guides/source/api/native-api.rst`, add a release note in `doc/release-notes/`, and extend the REST Assured group tests (`DataversesIT`/`GroupsIT`, `UtilIT`). OpenAPI: no new endpoint; keep the existing annotations accurate.\n\n**Any open or closed issues related to this feature request?**\n\n- IQSS/dataverse-frontend#1138\n- IQSS/dataverse#2238 (closed, 2015): asked for member emails in the group-list API; not implemented.\n- IQSS/dataverse#7933 (open): group member list paging (large groups).\n- IQSS/dataverse#11452 (open): show user identifier next to the name in the group-member UI.\n- IQSS/dataverse#12979 (search to add members)\n\n**Are you thinking about creating a pull request for this feature?**\n\nTo be decided by the team.\n\n---\n_Code references are to `IQSS/dataverse` `develop` at `9d5fe40b32` (verified 2026-12-08); frontend at `def305025`._\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:12Z"
+}

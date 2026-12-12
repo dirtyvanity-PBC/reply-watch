@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/IQSS/dataverse/issues/12980",
+ "repo": "IQSS/dataverse",
+ "number": 12980,
+ "title": "Feature Request: API to list current file-level role assignments of a dataset",
+ "state": "open",
+ "author": "jp-tosca",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Type: Feature",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "Feature: API",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "User Role: Curator",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "User Role: Depositor",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "SPA",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "GREI Re-arch",
+   "by": "jp-tosca"
+  }
+ ],
+ "assignees": [],
+ "body": "**Overview of the Feature Request**\n\nThe file-permissions screen shows, for each restricted file, who currently has access (and, per user or group, which files). No endpoint returns current role assignments on files. Only the history exists (`GET /api/datasets/{id}/files/assignments/history`). We propose a dataset-level list of current file assignments.\n\n**What kind of user is the feature intended for?**\n\nAPI User (new frontend), Curator, Depositor (dataset owners)\n\n**What inspired the request?**\n\nModern UI Feature Completeness.\n\n*Why the new frontend needs this*\n\n- Before revoking access, a curator must see who has access to which restricted file.\n- Legacy UI: `permissions-manage-files.xhtml:118-174` (\"Users/Groups\" table, files per assignee) and `:176-…` (\"Restricted Files\" table, assignees per file). Backing bean `ManageFilePermissionsPage.initMaps()` calls `roleService.directRoleAssignments(file)` for every restricted file and keeps assignments whose role has `DownloadFile` (`ManageFilePermissionsPage.java:204-212`); revoke uses `RevokeRoleCommand` per assignment (`:367-379`).\n- IQSS/dataverse-frontend#1126 acceptance criteria: \"Permissions -> File opens a file-access view listing restricted files …\" and \"Granted access can be revoked\".\n\n*Why existing endpoints are not enough*\n\n| Existing endpoint | Why it does not cover the need |\n|---|---|\n| `GET /api/datasets/{id}/files/assignments/history` (`api/Datasets.java:6695-6713`) | History only, and only when the `role-assignment-history` feature flag is on (`DataverseRoleServiceBean.java:95-96`). Entries are consolidated across files (`definitionPointIds`), so current state cannot be derived reliably. |\n| `GET /api/datasets/{id}/assignments` (`api/Datasets.java:2451-2461`) | Assignments on the dataset (and its collection) only, via `ListRoleAssignments` (`engine/command/impl/ListRoleAssignments.java:30-38`); file ids are rejected (`findDatasetUserCanSeeOrDie`). |\n| `api/Files.java`, `api/Access.java` | No `assignments` path for files at all. |\n| `GET /api/admin/assignments/assignees/{raIdtf}` (`api/Admin.java:1540-1550`) | Per assignee, not per dataset; superuser area under `/admin`. |\n\n**What existing behavior do you want changed?**\n\nNone.\n\n**Any brand new behavior do you want to add to Dataverse?**\n\nProposed endpoint (names and shapes are a proposal; the developer may adjust them):\n\n| Method | Path | Auth / permission | Purpose |\n|---|---|---|---|\n| GET | `/api/datasets/{id}/files/assignments` | `@AuthRequired`; `ManageFilePermissions` on the dataset | Current direct role assignments on the dataset's files (roles that include `DownloadFile`, as in JSF) |\n\nResponse (proposal): an array of the existing role-assignment objects from `JsonPrinter.json(RoleAssignment)`, where `definitionPointId` / `definitionPointName` / `definitionPointType` already identify the file. No new JSON shape is needed.\n\nRevoking stays with existing endpoints: `DELETE /api/datasets/{id}/assignments/{assignmentId}` (works for any assignment id; `RevokeRoleCommand` checks permission on the assignment's definition point, `api/Datasets.java:2429-2448`) or `DELETE /api/access/datafile/{id}/revokeAccess/{identifier}` (`api/Access.java:2074`).\n\n*Follows existing patterns*\n\n- Path: the \"current\" sibling of the existing `…/files/assignments/history` (`api/Datasets.java:6697`), same as `…/assignments` vs `…/assignments/history` for the dataset (`:2453`, `:6677`).\n- Command: new `ListFileRoleAssignmentsCommand` modeled on `ListRoleAssignments` (`engine/command/impl/ListRoleAssignments.java`), with `@RequiredPermissions(Permission.ManageFilePermissions)` on the dataset (the check JSF does, `ManageFilePermissionsPage.java:175`). Use `DataverseRoleServiceBean.directRoleAssignments(DvObject)` (`DataverseRoleServiceBean.java:337`) or, better, one query over all file ids of the dataset.\n- JSON: `JsonPrinter.jsonRoleAssignments` / `json(RoleAssignment)` (`util/json/JsonPrinter.java:151-176`), as used by `GET /api/datasets/{id}/assignments`.\n- Performance: avoid loading per-file assignments through the dataset graph; see IQSS/dataverse#12629 (per-file role assignments cause row explosion on grant-heavy datasets).\n- Add OpenAPI annotations (unique method name), a section in `doc/sphinx-guides/source/api/native-api.rst` next to \"Get the File Role Assignment History\", a release note in `doc/release-notes/`, and REST Assured tests (`DatasetsIT`, `UtilIT` helper).\n\n**Any open or closed issues related to this feature request?**\n\n- IQSS/dataverse-frontend#1126\n- IQSS/dataverse#12629 (performance of per-file role assignments; relevant to the query)\n- PR IQSS/dataverse#11612 (merged; role assignment history incl. the files variant)\n- IQSS/dataverse#12970 (access requests across the dataset; the other half of the same screen)\n- No existing issue requesting a current file-assignments endpoint was found.\n\n**Are you thinking about creating a pull request for this feature?**\n\nTo be decided by the team.\n\n---\n_Code references are to `IQSS/dataverse` `develop` at `9d5fe40b32` (verified 2026-12-08); frontend at `def305025`._\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:12Z"
+}

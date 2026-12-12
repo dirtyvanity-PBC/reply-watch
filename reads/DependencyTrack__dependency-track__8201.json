@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/DependencyTrack/dependency-track/issues/8201",
+ "repo": "DependencyTrack/dependency-track",
+ "number": 8201,
+ "title": "Show whether a public exploit is available for a vulnerability",
+ "state": "open",
+ "author": "ben-edna",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "ben-edna"
+  }
+ ],
+ "assignees": [],
+ "body": "### Current Behavior\n\nDependency-Track shows whether a vulnerability is known to be exploited in the wild (KEV, ADR-030),\nand its EPSS score. It does not show whether exploit code or a proof of concept has been published.\n\nThis was requested in #1548, which was closed as a duplicate of #2267. But #2267 led to KEV,\nwhich answers a different question. During the KEV review, public exploit sources such as Exploit-DB\nand Metasploit were deliberately left out, because \"exploit code public\" is\n\"a very different risk from KEV, and it shares almost no properties with its model\"\n(https://github.com/DependencyTrack/dependency-track/pull/6315#discussion_r3381879168).\nSo the original request from #1548 is still open.\n\nEPSS uses exploit code as one of its inputs, but a score does not tell me whether an exploit exists,\nI cannot write a policy on it, and there is no link to the exploit.\n\n### Proposed Behavior\n\nShow for each finding whether a public exploit is known, next to the KEV flag:\n\n* A flag and icon in the findings list, resolved through the alias group like KEV,\n  so GHSA and other non-CVE findings also get it.\n* A filter for the flag.\n* The list of exploits with source, type and link in the vulnerability details.\n* A policy field, e.g. `vuln.has_public_exploit && !vuln.is_kev`, and the same field for notification filter expressions.\n\nSources: Exploit-DB (the database behind SearchSploit) and Metasploit. Both publish their full catalog as one\nfile with CVE references, free and without an account. Together they cover about 26,000 CVEs. Each source\ncan be disabled, and the URLs can be changed for air-gapped installations. Only metadata is downloaded, never exploit code.\n\nWhy: SSVC and CVSS v4.0 both separate \"public PoC\" from \"actively exploited\".\nDependency-Track can show the second but not the first. A vulnerability with published exploit code\nis a reasonable thing to fix before others, even if no attack has been reported yet.\nCommercial scanners such as Qualys, Tenable and Microsoft Defender show both signals separately.\n\nNot part of this request: changes to the risk score, metrics, and notifications for newly published exploits.\n\n### Checklist\n\n- [x] I have read and understand the [contributing guidelines](https://github.com/DependencyTrack/dependency-track/blob/main/CONTRIBUTING.md#filing-issues)\n- [x] I have checked the [existing issues](https://github.com/DependencyTrack/dependency-track/issues) for whether this enhancement was already requested",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LimMyoungHwan/dependency-track",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/_meta-build.yaml",
+    ".github/workflows/ci-build.yaml",
+    ".github/workflows/ci-codeql.yaml",
+    ".github/workflows/ci-issue-template.yml",
+    ".github/workflows/ci-lint.yaml",
+    ".github/workflows/ci-pr-template.yml",
+    ".github/workflows/ci-publish.yaml",
+    ".github/workflows/ci-release.yaml",
+    ".github/workflows/ci-test-e2e.yaml",
+    ".github/workflows/ci-test-pr-coverage.yml",
+    ".github/workflows/ci-test.yaml",
+    ".github/workflows/config-docs-update.yml",
+    ".github/workflows/mirror-container-image.yml",
+    ".github/workflows/openapi-docs-update.yml",
+    ".github/workflows/proto-docs-update.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:10Z"
+}

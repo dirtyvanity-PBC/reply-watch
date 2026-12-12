@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Delgan/loguru/issues/1563",
+ "repo": "Delgan/loguru",
+ "number": 1563,
+ "title": "Harden the Loguru API against unsafe usage by default",
+ "state": "open",
+ "author": "Delgan",
+ "assoc": "OWNER",
+ "created": "2026-12-01",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Delgan"
+  }
+ ],
+ "assignees": [],
+ "body": " > [!NOTE]  \n> This is a meta-issue: please do not open PR trying to \"fix\" it.\n\nLoguru [explicitly warns against potential pitfalls](https://loguru.readthedocs.io/en/stable/resources/recipes.html#security-considerations-when-using-loguru), such as logging unsanitized user input, which may expose applications to security vulnerabilities. This requires developers to pay attention to the messages they build before logging.\n\nHowever, in a world where code is produced in unprecedented quantities and with little human oversight, this reasoning is undermined. It is more sensible to strengthen the common foundations upon which applications are built.\n\nThis is basically a 180-turn from my argument two years ago in https://github.com/Delgan/loguru/issues/1088#issuecomment-1974888363.  I still believe this should, in principle, be addressed at a higher level, where untrusted input can be identified and notified. But, hey, \"practically beats purity\" as zen says.\n\nNote that standard `logging` does not sanitize the messages either, see https://github.com/python/cpython/issues/94503. But Loguru has the advantage of being a third-party library, so it has less of an impact. We'll also need to add a new `opt()` parameter to allow the protections to be temporarily disabled.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:10Z"
+}

@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/DependencyTrack/dependency-track/issues/8187",
+ "repo": "DependencyTrack/dependency-track",
+ "number": 8187,
+ "title": "Scheduled alerts for multiple vulnerabilities grouped by component",
+ "state": "open",
+ "author": "rburke42",
+ "assoc": "NONE",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "rburke42"
+  }
+ ],
+ "assignees": [],
+ "body": "### Current Behavior\n\nCurrently you can get alerts (e.g. Jira) from scheduling or events. For events for example new vulnerability or new vulnerable dependency added. Lets say overnight bouncy castle publishes 5 new vulnerabilities for a version, for example org.bouncycastle:bcprov-jdk18on:1.86.\nNow with the current functionality, afaik its only possible to either create a jira alert that would create 5 Issues for each vulnerability, or a single alert (scheduled summary) that creates 1 jira with multiple vulnerabilities, but not only bouncy castle but all that occurred.\n\n### Proposed Behavior\n\nIt would be useful to be able to create Jira issues based on alerts, that would be grouped for example by the component group: org.bouncycastle.\nThe reason is, that we want to update vulnerable dependencies, and its less noise to have 1 single issue for all vulnerabilities in related components. Or at least 1 issue for all vulnerabilities in 1 single component.\n\nI would propose this feature for the scheduled alerts. So you can group the vulnerabilities that occured for a certain time period.\n\n### Checklist\n\n- [x] I have read and understand the [contributing guidelines](https://github.com/DependencyTrack/dependency-track/blob/main/CONTRIBUTING.md#filing-issues)\n- [x] I have checked the [existing issues](https://github.com/DependencyTrack/dependency-track/issues) for whether this enhancement was already requested",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "LimMyoungHwan/dependency-track",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/_meta-build.yaml",
+    ".github/workflows/ci-build.yaml",
+    ".github/workflows/ci-codeql.yaml",
+    ".github/workflows/ci-issue-template.yml",
+    ".github/workflows/ci-lint.yaml",
+    ".github/workflows/ci-pr-template.yml",
+    ".github/workflows/ci-publish.yaml",
+    ".github/workflows/ci-release.yaml",
+    ".github/workflows/ci-test-e2e.yaml",
+    ".github/workflows/ci-test-pr-coverage.yml",
+    ".github/workflows/ci-test.yaml",
+    ".github/workflows/config-docs-update.yml",
+    ".github/workflows/mirror-container-image.yml",
+    ".github/workflows/openapi-docs-update.yml",
+    ".github/workflows/proto-docs-update.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:11Z"
+}

@@ -1,0 +1,102 @@
+{
+ "url": "https://github.com/GreptimeTeam/greptimedb/issues/11086",
+ "repo": "GreptimeTeam/greptimedb",
+ "number": 11086,
+ "title": "Release 1.4.0-beta.1",
+ "state": "open",
+ "author": "discord9",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "C-enhancement",
+   "by": "discord9"
+  }
+ ],
+ "assignees": [],
+ "body": "## What type of enhancement is this?\n\nOther\n\n## What does the enhancement do?\n\nTrack the release of GreptimeDB 1.4.0-beta.1 from `release/v1.4`.\n\n## Implementation challenges\n\n## Release blockers\n\nRequired for `v1.4.0-beta.1`. Check an item only after verifying its inclusion in the release candidate SHA.\n\n\n\n## Release candidates\n\nPRs suggested in the discussion, not release blockers. Check an item only after verifying that its change is included in the release candidate SHA.\n\n- [x] #10653\n- [x] #10658\n- [x] #10944\n- [x] #10935\n- [x] #11107\n- [x] #11122\n- [x] #11118\n- [x] #11133\n- [x] #11126\n- [x] #10963\n- [x] #11061\n- [x] #11047\n- [ ] #11075 (optional)\n- [ ] #11076\n- [ ] #11119 (deferred from `v1.4.0-beta.1`; target release TBD)\n\n\n## Release checklist\n\n- [x] Confirm the release scope and resolve any blockers.\n- [x] Cut `release/v1.4` from the agreed `main` commit and record the freeze SHA: [`4398648f0af2ce3cc2960014c860d06266adc942`](https://github.com/GreptimeTeam/greptimedb/commit/4398648f0af2ce3cc2960014c860d06266adc942).\n- [x] Verify the workspace version and the checked-in `Cargo.lock` version entries at the freeze SHA (#11108).\n- [x] Confirm that all required changes are included in the release candidate and record its SHA. All 12 checked candidates above are in the freeze SHA.\n- [x] Prepare and review the release notes. The curated notes are on the [GitHub Release](https://github.com/GreptimeTeam/greptimedb/releases/tag/v1.4.0-beta.1).\n- [x] Publish `v1.4.0-beta.1` as a pre-release and record the release workflow run. See [Release CI #48795006261](https://github.com/GreptimeTeam/greptimedb/actions/runs/48795006261).\n- [ ] Verify the published binaries, checksums, and container images. See verification coverage below.\n- [ ] Publish the release notes on the docs site after verification. [GreptimeTeam/docs#3103](https://github.com/GreptimeTeam/docs/pull/3103) is an open draft.\n\n## Release verification\n\n[OSS `v1.4.0-beta.1`](https://github.com/GreptimeTeam/greptimedb/releases/tag/v1.4.0-beta.1) was published on 2026-12-11 as a pre-release at `4398648f0af2ce3cc2960014c860d06266adc942`. GitHub Latest remains `v1.3.2`.\n\n- **Release CI:** The tag-push run succeeded on its first attempt. The compatibility and query regression checks, Docker Hub publish, and China-region sync passed. GitHub has eight archives and eight SHA256 files.\n- **Linux amd64:** Downloaded the published archive, verified SHA256 and the binary's version and build SHA, and ran a standalone smoke test. `/health` and SQL create-table, insert, and select passed.\n- **Windows amd64:** Downloaded the published archive and verified SHA256 against the checksum file and GitHub asset digest. The binary was not run.\n- **Other six archives:** Compared the published checksum files with the GitHub asset digests; did not download or run those archives.\n- **Images and mirrors:** Checked the Docker Hub manifest platforms and matched the public China-region Linux amd64 checksum to GitHub. No container runtime test or independent ACR verification was performed.\n- **Release notes:** Read back the GitHub Release body and the draft docs PR; the content is byte-identical after stripping blog front matter. Both locale builds and strict link checks passed locally, and the docs PR's release-note sync check passed. The docs PR has not been merged.\n",
+ "comments": [
+  {
+   "author": "killme2008",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "https://github.com/GreptimeTeam/greptimedb/pull/10653\nhttps://github.com/GreptimeTeam/greptimedb/pull/10658\nhttps://github.com/GreptimeTeam/greptimedb/pull/10944\nhttps://github.com/GreptimeTeam/greptimedb/pull/10935"
+  },
+  {
+   "author": "evenyag",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "- https://github.com/GreptimeTeam/greptimedb/pull/10963\n- https://github.com/GreptimeTeam/greptimedb/pull/11047\n- optional https://github.com/GreptimeTeam/greptimedb/pull/11075\n- https://github.com/GreptimeTeam/greptimedb/pull/11076"
+  },
+  {
+   "author": "evenyag",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "https://github.com/GreptimeTeam/greptimedb/pull/11091/"
+  },
+  {
+   "author": "killme2008",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "https://github.com/GreptimeTeam/greptimedb/pull/11107"
+  },
+  {
+   "author": "evenyag",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "https://github.com/GreptimeTeam/greptimedb/pull/11061"
+  },
+  {
+   "author": "killme2008",
+   "assoc": "MEMBER",
+   "date": "2026-12-11",
+   "body": "https://github.com/GreptimeTeam/greptimedb/pull/11122"
+  },
+  {
+   "author": "KentChenY",
+   "assoc": "NONE",
+   "date": "2026-12-11",
+   "body": "probe"
+  }
+ ],
+ "comment_count": 7,
+ "prs": [
+  {
+   "url": "https://github.com/GreptimeTeam/greptimedb/pull/11108",
+   "title": "chore: bump version to 1.4.0-beta.1",
+   "state": "closed",
+   "author": "discord9",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/GreptimeTeam/docs/pull/3103",
+   "title": "docs: add v1.4.0-beta.1 release notes",
+   "state": "open",
+   "author": "discord9",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "boringcache/greptimedb",
+   "pushed": "2026-12-11",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".boringcache.toml",
+    ".github/greptimedb-cache-pilot/Dockerfile",
+    ".github/greptimedb-cache-pilot/README.md",
+    ".github/greptimedb-cache-pilot/docker-release.sh",
+    ".github/greptimedb-cache-pilot/upstream-release.sh",
+    ".github/workflows/cache-pilot-clippy.yml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:12Z"
+}

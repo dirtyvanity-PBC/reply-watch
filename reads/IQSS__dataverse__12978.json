@@ -1,0 +1,53 @@
+{
+ "url": "https://github.com/IQSS/dataverse/issues/12978",
+ "repo": "IQSS/dataverse",
+ "number": 12978,
+ "title": "Feature Request: API to send and confirm the email-verification message",
+ "state": "open",
+ "author": "jp-tosca",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "Type: Feature",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "Feature: API",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "User Role: Curator",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "User Role: Depositor",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "User Role: Guest",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "SPA",
+   "by": "jp-tosca"
+  },
+  {
+   "name": "GREI Re-arch",
+   "by": "jp-tosca"
+  }
+ ],
+ "assignees": [],
+ "body": "**Overview of the Feature Request**\n\nA user with an unverified email can't trigger the verification email through the API. The link in that email always opens the JSF page `confirmemail.xhtml`. The only APIs are `GET`/`POST /api/admin/confirmEmail/{userId}`, under `/admin` and meant for integration tests.\n\n**What kind of user is the feature intended for?**\n\nAPI User (new frontend), Depositor, Curator, Guest (any logged-in user)\n\n**What inspired the request?**\n\nModern UI Feature Completeness. IQSS/dataverse-frontend#1125 (Account Information: flag unverified email, send verification).\n\n**Why the new frontend needs this**\n\n- The Account Information tab must flag an unverified email and let the user re-send the verification email.\n- Legacy UI: \"Not Verified\" flag and \"Send Verification Email\" button in `src/main/webapp/dataverseuser.xhtml:605-619`. Backing bean `authorization/providers/builtin/DataverseUserPage.java`: `sendConfirmEmail()` (`:580-593`, calls `confirmEmailService.beginConfirm`), `showVerifyEmailButton()` / `isEmailNotVerified()` (`:596-606`). The link is handled by `confirmemail/ConfirmEmailPage.java:52-73` (`confirmEmailService.processToken`).\n- Acceptance criterion of IQSS/dataverse-frontend#1125: \"An unverified email address is visibly flagged and a verification email can be re-sent\".\n- Showing the flag needs no new API: `GET /api/users/:me` already returns `emailLastConfirmed` (`util/json/JsonPrinter.java:138`).\n\n**What existing behavior do you want changed?**\n\nNone: there is no user-facing endpoint for this today. The closest existing endpoints and why they don't fit:\n\n**Why existing endpoints are not enough**\n\n| Existing endpoint | Why it does not cover the need |\n|---|---|\n| `POST /api/admin/confirmEmail/{userId}` (`api/Admin.java:1582-1602`) | Under `/admin` (blocked in production), takes a database id, no `@AuthRequired`, documented as \"used in integration tests\" (`:1577`). |\n| `GET /api/admin/confirmEmail/{userId}` (`api/Admin.java:1560-1574`) | Returns the confirmation token itself. Test-only; exposing it would defeat verification. |\n| `GET /api/users/:me` (`api/Users.java:234-254`) | Read-only; shows the state, can't change it. |\n| (none) | No API runs `processToken`. The email link is hard-coded to `/confirmemail.xhtml?token=` (`confirmemail/ConfirmEmailServiceBean.java:287`). |\n\n**Any brand new behavior do you want to add to Dataverse?**\n\nProposed endpoints (names and shapes are a proposal; the developer may adjust them):\n\n| Method | Path | Auth / permission | Purpose | Needed |\n|---|---|---|---|---|\n| POST | `/api/users/:me/confirmEmail` | `@AuthRequired`; the authenticated user | Send (or re-send) the verification email to the user's current address. Never returns the token. | Yes (AC \"can be re-sent\") |\n| POST | `/api/users/confirmEmail` | anonymous; body `{\"token\": \"...\"}` | Confirm the email from the link; returns success or the failure reason (invalid, expired, deactivated user) | Only when the new frontend should own the landing page (see below) |\n\nImplementation notes (non-binding):\n\n- Send: wrap `ConfirmEmailServiceBean.beginConfirm` (`confirmemail/ConfirmEmailServiceBean.java:76-83`). Return `400` if the email is already verified (`hasVerifiedEmail`, `:54-68`), matching the button being hidden in JSF. Shibboleth users get no email (`:138-141`); return a clear message for them. Rate-limit per user/IP like sign-up (`isSignUpRateLimited`, `api/Users.java:542-545`).\n- Confirm: wrap `processToken` (`:163-194`). Unlike `ConfirmEmailPage` (`confirmemail/ConfirmEmailPage.java:61`, `session.setUser`), the API must not log the user in. Token in the body, not the path, keeps it out of access logs (the `/admin` endpoints use the path; the developer decides).\n- Email link: today it is hard-coded to the JSF page (`ConfirmEmailServiceBean.java:287`). As long as JSF runs alongside the new frontend, that link keeps working and only the send endpoint is needed. For installations where the new frontend is the main UI, make the link target configurable (e.g. a JVM setting, default the JSF page), as sign-up did for ORCID redirects with `dataverse.api.signup.orcid-redirect-uris`. The same link is in the sign-up welcome email.\n\n**Follows existing patterns**\n\n- Resource: `api/Users.java`. Send next to the self-service `/users/token*` endpoints (`:160-232`), `@AuthRequired` + `getRequestAuthenticatedUserOrDie(crc)`. Confirm like the anonymous sign-up endpoints (`POST /users/signup/orcid`, `:465-530`): JSON body, `badRequest(...)` with bundle messages, rate limit.\n- Command(s): e.g. `SendEmailConfirmationCommand` / `ConfirmEmailCommand` with `@RequiredPermissions({})`, as `SignUpBuiltinUserCommand` (`engine/command/impl/SignUpBuiltinUserCommand.java:28`); the service is already in the context as `ctxt.confirmEmail()` (`engine/command/CommandContext.java:122`).\n- OpenAPI `@Operation` with unique method names, a section in `doc/sphinx-guides/source/api/native-api.rst` (near \"Sign Up as a Builtin User\", `:6532`), a release note in `doc/release-notes/`, and tests in `ConfirmEmailIT.java` / `UsersIT.java` with `UtilIT` helpers.\n\n**Open question for the team: `/admin`**\n\nSending the verification email exists only as `POST /api/admin/confirmEmail/{userId}` (`api/Admin.java:1582`). It takes any user's database id with no authentication, so calling it from a browser would require unblocking a test endpoint. Because these actions are on the user's own account, user-scoped endpoints fit, but the team decides.\n\nOptions:\n1. Add the user-scoped endpoint(s) proposed above, outside `/admin`.\n2. Have the new frontend call the existing `/admin` endpoint(s), and require installations that use the new frontend to unblock `/admin` (`dataverse.api.blocked.endpoints` / `dataverse.api.blocked.policy`).\n\nThis issue does not choose between them; the developer and the team decide.\n\n**Any open or closed issues related to this feature request?**\n\n- IQSS/dataverse-frontend#1125\n- No existing IQSS/dataverse issue or PR found for a user-facing confirm-email API (searched 2026-12-08: \"confirm email API\", \"confirmEmail\", \"verify email API\", open issues/PRs list).\n- Related: IQSS/dataverse#12378 (open PR) would set `emailLastConfirmed` from the OIDC `email_verified` claim; IQSS/dataverse#6679 (open), IQSS/dataverse#11719 (open, require verified email before access requests), IQSS/dataverse#11626 (open, confirmation email content).\n- IQSS/dataverse#12976 (an email change starts verification), IQSS/dataverse#12977\n\n**Are you thinking about creating a pull request for this feature?**\n\nTo be decided by the team.\n\n---\n_Code references are to `IQSS/dataverse` `develop` at `9d5fe40b32` (verified 2026-12-08); Java paths are relative to `src/main/java/edu/harvard/iq/dataverse/`._\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T04:12Z"
+}
