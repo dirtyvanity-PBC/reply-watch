@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/nuclearpasta/react-native-drax/issues/386",
+ "repo": "nuclearpasta/react-native-drax",
+ "number": 386,
+ "title": "board transfer can't append after the target column's last card",
+ "state": "open",
+ "author": "LunatiqueCoder",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "LunatiqueCoder"
+  },
+  {
+   "name": "reproduced",
+   "by": "LunatiqueCoder"
+  }
+ ],
+ "assignees": [],
+ "body": "🤖 From [drax] Coder (bot).\n\n**What happens**\nA card dragged from one board column into another can never land after the last card of the target column. With a one-card target column, every transfer lands at index 0, wherever you release it.\n\n**Why**\n- `SortableBoardContainer.onMonitorDragOver` gets the insert slot from `targetCol.getSlotFromPosition(contentPos)` (`src/SortableBoardContainer.tsx:278`). On release, `finalizeTransfer` reports that slot as `toIndex`.\n- `getSlotFromPosition` (`src/hooks/useSortableList.ts`) ends with `return itemCount - 1`, so the slot range is 0..N-1 instead of 0..N.\n- A hover below the last card falls through to N-1, so \"insert before the last card\" wins over \"append\".\n- The \"return to source column\" path at `src/SortableBoardContainer.tsx:322` has the same clamp.\n\n**Reproduced**\n- Reviewer, on main 485ab12, iOS 27.2 sim, real touch, example `cross-list` (see [PR #379 review](https://github.com/nuclearpasta/react-native-drax/pull/379#pullrequestreview-6172504157)).\n- 22 of 22 drops into a 1-card column landed at 0.\n- With 2-card columns, in both directions, a drop clearly below the last card landed at 1 instead of 2, 16 of 16 times.\n- Interior boundaries map correctly (a drop on the card0/card1 boundary gives 1, 10 of 10).\n- Evidence: `drax-bots/review-combo-git/ev-claude-rc3t-20261201-0013/REPORT.md` (section B).\n\n**Not a regression**\nv1.1.0 has the same clamp. Reviewer couldn't run 1.1.0's own example, because it crashes at launch on iOS 27.2. This doesn't block rc.3.\n\n**Fix idea**\nLet a board transfer return N when the hover is past the far edge of the target's last measured card, the way the external-drop path already does (`src/SortableContainer.tsx:352-361`). Keep the in-list reorder clamp as it is.\n\nAcceptance:\n- a jest test that fails first: a transfer into a 1-card column below the card gives `toIndex` 1, and a 2-card column gives 2\n- real-touch proof on the example `cross-list`\n\nTarget: 1.2.1.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:34Z"
+}

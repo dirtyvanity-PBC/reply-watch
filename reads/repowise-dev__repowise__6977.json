@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/repowise-dev/repowise/issues/6977",
+ "repo": "repowise-dev/repowise",
+ "number": 6977,
+ "title": "[Bug] A function ranked for its waits reads \"self 0% of the run, 0 samples\" in its measured row",
+ "state": "open",
+ "author": "RaghavChamadiya",
+ "assoc": "MEMBER",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "RaghavChamadiya"
+  },
+  {
+   "name": "help wanted",
+   "by": "RaghavChamadiya"
+  }
+ ],
+ "assignees": [],
+ "body": "**Summary**\n\nA function ranked for its waits (it blocks in a subprocess, lock or sleep) gets a measured row whose facts line reads \"self 0% of the run ... 0 samples\". The number it was ranked for is never shown.\n\n`packages/core/src/repowise/core/evidence/action_row.py:552`\n\n```python\nparts.append(f\"self {_pct(row['share'])} of the run{interval}\")\n```\n\n**Mechanism**\n\n- Waits are no function's self time, so `_rank_wait_owners` (`evidence/hotness.py:541`) places such a function after the self-ranked rows by its own waits (`_owned_waits`, `:573`).\n- That waits figure is computed and dropped. `_workload_row` (`hotness.py:439-455`) stores only `self_share`, `total_share` and `samples`, and `workload_hotness` (`persistence/models.py`, `WorkloadHotness`) has no column for it.\n- `_facts` then prints the stored self share (0) and self samples (0).\n\n**Repro**\n\n`derive_hotness` on a run that is 90% waits, with one function blocked 99% of its 66% in `subprocess.run`, then `action_row(...).as_dict()` and `row_text`:\n\n```\n{'symbol_id': 'src/m.py::_run_git', 'rank': 1, 'tier': 'ranked', 'self_share': 0.0, 'total_share': 0.66, 'samples': 0}\nwaits: 99% of its time is in subprocess.run\nself 0% of the run · with callees 66% · 0 samples · tests not mapped\n```\n\n**Impact**\n\nThe row reads as a function that cost nothing, next to a verdict saying it holds most of the run.\n\n**Done looks like**\n\n- `_workload_row` stores the owner's waits as a share of the run (a nullable `wait_share` column on `workload_hotness`, with an Alembic migration).\n- `_facts` reads \"waits 65% of the run\" in place of \"self 0% ... 0 samples\" on such a row.\n- Must not change: rows ranked by self time, rank order, tiers.\n- Help wanted, not a first issue: it adds a column and a migration, and touches the hotness writer and the row text.\n\n**Tests**\n\n`tests/unit/evidence/test_hotness.py` (`test_the_function_owning_the_runs_waits_ranks_when_no_self_time_does` stores the share), `tests/unit/evidence/test_action_row.py` (the facts line).\n\n**Start here** `docs/layers/RUNTIME_EVIDENCE.md`, then `_rank_wait_owners` and its tests.\n",
+ "comments": [
+  {
+   "author": "suirindo",
+   "assoc": "NONE",
+   "date": "2026-12-06",
+   "body": "I’d like to take this. I verified that the ranking uses the blocking leaf’s share, but the rendered row only sees self metrics. I’ll preserve that existing wait-share calculation through the workload record and add regressions for mixed wait/active descendants, unchanged self-ranked rows, and migration of existing rows. AI assisted with the local verification.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:37Z"
+}

@@ -1,0 +1,69 @@
+{
+ "url": "https://github.com/pingcap/tidb/issues/74502",
+ "repo": "pingcap/tidb",
+ "number": 74502,
+ "title": "planner: correlated NULL IN (SELECT NULL ...) returns FALSE for a nonempty subquery",
+ "state": "open",
+ "author": "winoros",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "winoros"
+  },
+  {
+   "name": "sig/planner",
+   "by": "winoros"
+  },
+  {
+   "name": "component/expression",
+   "by": "winoros"
+  },
+  {
+   "name": "severity/major",
+   "by": "winoros"
+  },
+  {
+   "name": "may-affects-7.5",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "may-affects-8.1",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "impact/wrong-result",
+   "by": "winoros"
+  },
+  {
+   "name": "affects-8.5",
+   "by": "winoros"
+  },
+  {
+   "name": "may-affects-26.3",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "may-affects-25.10",
+   "by": "ti-chi-bot[bot]"
+  },
+  {
+   "name": "may-affects-26.9",
+   "by": "ti-chi-bot[bot]"
+  }
+ ],
+ "assignees": [],
+ "body": "## Bug Report\n\nA correlated `NULL IN (SELECT NULL ...)` returns `0` even when the subquery has rows. The expected result is `NULL`; `0` is only correct when the correlated subquery is empty.\n\n### 1. Minimal reproduce step (Required)\n\nThe following is the fixture and query used in the failing local regression test:\n\n```sql\nUSE test;\nCREATE TABLE membership_l(id INT PRIMARY KEY, a INT, b INT, k INT, INDEX(k));\nCREATE TABLE membership_r(a INT, b INT, k INT, INDEX(k));\nINSERT INTO membership_l VALUES\n  (1,NULL,1,1),(2,1,2,1),(3,2,2,2),(4,NULL,NULL,3),(5,3,4,NULL);\nINSERT INTO membership_r VALUES\n  (NULL,1,1),(1,2,1),(2,NULL,2),(9,9,NULL);\n\nSET tidb_hash_join_version='legacy';\nSET tidb_enable_null_aware_anti_join=OFF;\nSET tidb_enable_vectorized_expression=OFF;\n\nSELECT id, NULL IN (\n  SELECT NULL FROM membership_r r WHERE r.k=l.k\n) FROM membership_l l ORDER BY id;\n```\n\nThe same failure was observed for all eight combinations of:\n\n- `tidb_hash_join_version`: `legacy` / `optimized`\n- `tidb_enable_null_aware_anti_join`: OFF / ON\n- `tidb_enable_vectorized_expression`: OFF / ON\n\n### 2. What did you expect to see? (Required)\n\n```text\n1 NULL\n2 NULL\n3 NULL\n4 0\n5 0\n```\n\nFor IDs 1–3 the correlated subquery is nonempty and every projected value is NULL, so the membership comparison is UNKNOWN. For IDs 4–5 the correlated subquery is empty, so IN is FALSE.\n\n### 3. What did you see instead (Required)\n\n```text\n1 0\n2 0\n3 0\n4 0\n5 0\n```\n\nThe local test assertion reports exactly the expected/actual rows above. This report is limited to the constant-NULL membership case; it does not claim that all NULL operands in IN subqueries fail.\n\nRelated reports checked during duplicate search:\n\n- #3773 and #12065 are closed historical NULL/subquery reports with different reproducers.\n- #74096 reports a cast-dependent Apply path; the reproducer here needs neither a cast nor `NO_DECORRELATE()` / LIMIT.\n- #57644 reports a nested CASE/IN expression; it does not document this constant-NULL correlated-subquery reproducer. Whether they share an underlying cause has not been established.\n\n### 4. What is your TiDB version? (Required)\n\nReproduced on master source at both commits:\n\n- `7e6543dfffb792f74ae7c6044456499f808b29c9`\n- `f4afcbefd23db9eb076ecbf045d693bfeae5ccb6` (all eight configurations above)\n\nThese were baseline runs before applying the membership-condition implementation under development. Validation used local Go tests with `testkit.CreateMockStore`, not a deployed server. No `SELECT tidb_version()` output was captured. Released versions and real TiKV/TiFlash have not been verified.\n\n### 5. Where was this issue found? (Required)\n\n- [ ] Production environment\n- [ ] Staging / Test environment\n- [ ] PoC / Evaluation environment\n- [x] Local development / Manual testing\n- [x] CI / Automated testing (e.g., unit, integration, or E2E tests)\n- [ ] Fuzz testing (e.g., SQLancer, SQLsmith, randgen)\n- [ ] Benchmark / Stress / Chaos testing\n- [ ] Code review / Static analysis\n- [ ] Other (please specify):\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:35Z"
+}

@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/oceanbase/powercontext/issues/3118",
+ "repo": "oceanbase/powercontext",
+ "number": 3118,
+ "title": "Reap spawned artifact worker when initializer cleanup fails before handle handoff",
+ "state": "closed",
+ "author": "Zxf-xufeng",
+ "assoc": "MEMBER",
+ "created": "2026-12-07",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Zxf-xufeng"
+  },
+  {
+   "name": "module:core",
+   "by": "hireview001"
+  }
+ ],
+ "assignees": [],
+ "body": "Low-priority runtime follow-up to #2962.\n\n## Problem\n\n`SpawnArtifactProcessingWorkerLauncher.start()` can successfully spawn a child and still raise before the Supervisor receives its handle. After spawn, the launcher creates the handle, closes the parent sender, and transfers ownership of the receiver socket to the handle. If the context manager returned by `initializer.prepare()` then raises on exit, `start()` propagates the error. The Supervisor never receives the handle, so a child that continues running has no Supervisor to terminate or reap it, and the parent receiver loses its explicit cleanup path. This finding comes from source inspection.\n\n[Launcher handoff](https://github.com/oceanbase/powercontext/blob/68b0ededcf5f6d82095ba59f35eef06d88057bc6/src/powercontext/builtin/runtime/artifact_processing.py#L359-L383) · [Supervisor call site](https://github.com/oceanbase/powercontext/blob/68b0ededcf5f6d82095ba59f35eef06d88057bc6/src/powercontext/builtin/runtime/artifact_processing.py#L1580-L1592)\n\n## Expected behavior\n\nThe launcher retains ownership until it hands the handle to the caller. If initializer cleanup fails during that handoff, terminate the child if it is still running, wait until it has been reaped, and close the parent receiver before surfacing the failure. Cleanup must run to completion even if the caller is cancelled while it is in progress. The existing `_complete_cleanup()` pattern already handles repeated cancellation during spawn cleanup.\n\n## Regression coverage\n\nUse an initializer that raises on context exit after spawn succeeds and a child that would otherwise stay alive. Verify that `start()` reports the initializer error, the child has been reaped, and the parent receiver is closed. Exercise cancellation during cleanup and verify that the same resources are reclaimed.\n",
+ "comments": [
+  {
+   "author": "hireview001",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-07",
+   "body": "<!-- propr-module-triage:v1 -->\nThis issue belongs to the **Core module**. @hidb4ai, please lead follow-up, with support from @frf12, @Fengzdadi, @beatenevo. Please provide a substantive response within 72 hours of issue creation, outlining the proposed disposition, any additional information needed, or the next investigation steps. After sufficient discussion and agreement on the scope and acceptance criteria, a contributor who volunteers to take it on can undertake implementation."
+  },
+  {
+   "author": "hidb4ai",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "The worker remains alive when initializer cleanup fails after spawn; this reproduced with a real child process. #3133 should keep ownership in the launcher until the handle is returned successfully, then terminate and reap on failure. Please include repeated cancellation and receiver cleanup in the regression cases.\n\n---\n\n这个问题用真实子进程复现了：spawn 成功后，initializer 退出时抛异常，worker 仍然活着。#3133 里应由 launcher 持有进程，直到成功返回 handle；中途失败就终止并回收。回归里也请覆盖重复取消和 receiver 清理。"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/oceanbase/powercontext/pull/3133",
+   "title": "fix(runtime): reap artifact workers when initializer cleanup fails",
+   "state": "closed",
+   "author": "xixi-box",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "longdafeng/powercontext",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:35Z"
+}

@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/pschanely/CrossHair/issues/636",
+ "repo": "pschanely/CrossHair",
+ "number": 636,
+ "title": "Symbolic floor/ceil/trunc for floats; IEEE dunders return float instead of int",
+ "state": "closed",
+ "author": "pschanely",
+ "assoc": "OWNER",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "pschanely"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nTwo gaps around `floor`/`ceil`/`trunc` on symbolic floats:\n\n1. **Wrong return type.** `PreciseIeeeSymbolicFloat.__floor__`, `__ceil__` and `__trunc__` return a `PreciseIeeeSymbolicFloat`. Python's `float` returns an `int` from all three.\n\n   ```python\n   # IEEE float model, x == 2.5\n   type(x.__floor__())  # float (Python: int)\n   type(x.__ceil__())   # float (Python: int)\n   type(x.__trunc__())  # float (Python: int)\n   ```\n\n   `RealBasedSymbolicFloat` returns `SymbolicInt` from all three, which is correct.\n\n2. **`math.floor`, `math.ceil` and `math.trunc` aren't symbolic.** They're in `_FUNCTIONS_WITH_REALIZATION` in `mathlib.py`, so they make their argument concrete under both float models. The symbolic dunders only run when code calls them directly, for example in `fractions` or user-defined numeric types. As a result, `math.floor(x) == 3` locks `x` to one value.\n\n## Proposed change\n\n- Make the three IEEE dunders return a `SymbolicInt`. Check for non-finite values (as they do now), then round with RTN, RTP or RTZ and convert to an int. Use the same conversion as `__int__`/`_round_to_int`: `_ieee_to_int(space, var, rounding_mode)` from #630, or `to_int(fp_to_real(fp_round_to_integral(...)))` if that hasn't merged.\n- Replace the realization of `math.floor`, `math.ceil` and `math.trunc` with patches that call the argument's dunder. The patches should keep CPython's errors: `OverflowError` for infinity, `ValueError` for NaN, and `TypeError` for types without the method.\n- Tests (in `builtinslib_test.py` and `mathlib_ch_test.py`): check the return type under both float models; run a `compare_results` check of `math.floor`/`ceil`/`trunc` against the real functions; and confirm that a `space` test leaves `math.floor(x)` symbolic. To check that, both `math.floor(x) == k` and `math.floor(x) != k` should be possible.\n\n## Note\n\nUnder the IEEE model, the float → int conversion has a known Z3 problem. On Z3 4.15.4, `to_int(fp_to_real(...))` and `real_to_fp(to_real(...))` can return a wrong `unsat`. #630 avoids that for values below 2**63 by converting through bit-vectors. These dunders should use the same helper so they get that fix.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/pschanely/CrossHair/pull/642",
+   "title": "Keep math.floor/ceil/trunc symbolic; return int from IEEE rounding dunders",
+   "state": "closed",
+   "author": "pschanely",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "edfaf0acadfbc1c59c4dafb6681d92307150ea6f",
+   "repo": "Zac-HD/CrossHair",
+   "by": "Zac-HD",
+   "date": "2026-12-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:35Z"
+}

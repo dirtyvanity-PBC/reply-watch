@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/pymc-devs/pytensor/issues/2732",
+ "repo": "pymc-devs/pytensor",
+ "number": 2732,
+ "title": "vectorize_graph fails on a canonicalized Split: rebuilt pieces lose static length 1",
+ "state": "open",
+ "author": "jessegrabowski",
+ "assoc": "MEMBER",
+ "created": "2026-11-28",
+ "updated": "2026-11-30",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jessegrabowski"
+  },
+  {
+   "name": "shape inference",
+   "by": "jessegrabowski"
+  },
+  {
+   "name": "vectorization",
+   "by": "jessegrabowski"
+  }
+ ],
+ "assignees": [],
+ "body": "`vectorize_graph` returns a graph that raises at runtime when it rebuilds a `Split` whose sizes went through `canonicalize`. The rewrite `local_subtensor_remove_broadcastable_index` turns the size `n.shape[0]` into `Squeeze(Shape(n))`, which `get_scalar_constant_value` can't resolve. The vectorize rule for `Split` calls `make_node` again, so the rebuilt piece is typed `(None,)` instead of `(1,)`. Its broadcast against a length-3 vector is then rejected.\n\n```python\nimport numpy as np\nimport pytensor\nimport pytensor.tensor as pt\n\nfrom pytensor.graph import rewrite_graph\nfrom pytensor.graph.replace import vectorize_graph\n\nx = pt.vector(\"x\", shape=(4,))\nn = pt.vector(\"n\", shape=(1,))\nbatched_x = pt.matrix(\"batched_x\", shape=(2, 4))\n\nlast = pt.split(x, pt.stack([3, n.shape[0]]), n_splits=2)[1]  # typed (1,)\nout = rewrite_graph(last * x[:3], include=(\"canonicalize\",))\nvectorized = vectorize_graph(out, replace={x: batched_x})\n\npytensor.function([batched_x, n], vectorized)(np.ones((2, 4)), np.ones(1))\n# ValueError: Vectorized input 1 has an incompatible shape in axis 1.\n# works without the rewrite_graph call\n```\n\nThis came up in `pt.jacobian(grad, wrt, vectorize=True)`, where `grad` is the canonicalized gradient of a loss over a `pt.concatenate` of residuals. The gradient of `pt.concatenate` is a `Split` sized by the input shapes. The batched second backward pass rebuilds that `Split`.\n",
+ "comments": [
+  {
+   "author": "pinjun99",
+   "assoc": "NONE",
+   "date": "2026-11-30",
+   "body": "I'd like to take this one, using the example above as the regression test. PR shortly."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/jessegrabowski/cge_modeling/pull/92",
+   "title": "Make RK4 the default path stepper and rename the Euler API to path",
+   "state": "closed",
+   "author": "jessegrabowski",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "pinjun99"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:36Z"
+}

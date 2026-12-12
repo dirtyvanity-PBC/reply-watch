@@ -1,0 +1,39 @@
+{
+ "url": "https://github.com/nvaccess/nvda/issues/21281",
+ "repo": "nvaccess/nvda",
+ "number": 21281,
+ "title": "Braille word wrap \"At word boundaries\" does not allow reviewing word moved to start of new line",
+ "state": "open",
+ "author": "Qchristensen",
+ "assoc": "MEMBER",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "Qchristensen"
+  }
+ ],
+ "assignees": [],
+ "body": "### Brief summary\n\nIn NVDA 2025.2 and earlier, with the option not to split words whenever possible enabled, the entire word being typed is moved to the beginning of the Braille display whenever the cursor reaches the end of the available cells. This allows a user to continuously check the spelling of the word under their fingers.\n\nThis does not work in NVDA 2025.3 and later with new smarter word wrap.\n(Reported by Isabelle via email, also confirmed by @SaschaCowley )\n\n### Steps to reproduce\n\n1. Open Windows Notepad.\n2. Disable Notepad's own word wrap.\n3. Start typing the following phrase, character by character:\nun petit chemin tranquille\n(Or if you prefer English, the (close to) English translation also works:)\nlittle paths of tranquility\n\nThe letter \"n\" in the final word occupies the twentieth cell of a 20-cell Braille display.\n\n### Actual behavior\n\nAs soon as the letter \"n\" is typed, the entire Braille display becomes blank. When I type the next letter, \"q\", it appears in the first cell. Consequently, I can no longer read the beginning of the word I am currently typing without manually scrolling backwards.\n\n### Expected behavior\n\nAs soon as the letter \"n\" is typed, the display is repositioned so that \"tran\" appears at the beginning of the Braille display. I can therefore read the entire word as I continue typing it.\n\n### NVDA logs, crash dumps and other attachments\n\nAdvised by reporter:\nThe problem occurs in Windows Notepad, web applications and email editing.\nChanging Braille tethering from automatic to focus makes no difference.\nWord wrapping works correctly when reading existing text using the Braille display's scrolling commands.\nTested with:\n- HIMS BrailleSense 6 Mini, 20-cell Braille display, connected via Bluetooth.\n- Braille eMotion (40 cells) connected via USB HID\n\n### NVDA type\n\nportable copy\n\n### NVDA version\n\n2026.3.2\n\n### Have you tried any other versions of NVDA? If so, please report their behaviors.\n\nAlpha 2027.2.0.58615 installed, 2025.3.2 launcher (Same results)\nNVDA 2024.2 installed, NVDA 2025.2 launcher (as expected, does not reproduce, as this issue is from a change introduced in NVDA 2025.3)\n\n### Windows version\n\nWindows 11 (Unknown build)\nWindows 11 Business Insider Preview 10.0.26300 Build 26300x64 (Sascha)\n\n\n### Name and version of other software in use when reproducing the issue\n\n_No response_\n\n### Other information about your system\n\n_No response_\n\n### Does the issue still occur after restarting your computer?\n\nI have restarted my computer and the issue still occurs\n\n### If NVDA add-ons are disabled, is your problem still occurring?\n\nI have restarted NVDA with add-ons disabled and the issue still occurs\n\n### Does the issue still occur after you run the System Accessibility Repair Tool (COM Registration Fixing Tool in older versions) in NVDA's tools menu?\n\nI have not run the System Accessibility Repair Tool",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "AhmedSamyOfficial/NVDA-by-Ahmed-Samy",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README-by-Ahmed-Samy.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:34Z"
+}

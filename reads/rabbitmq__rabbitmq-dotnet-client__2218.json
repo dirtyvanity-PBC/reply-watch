@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/2218",
+ "repo": "rabbitmq/rabbitmq-dotnet-client",
+ "number": 2218,
+ "title": "Throwing ActivityListener callbacks still fail publishes, connections and error recording",
+ "state": "open",
+ "author": "lukebakken",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "lukebakken"
+  },
+  {
+   "name": "A-opentelemetry",
+   "by": "lukebakken"
+  }
+ ],
+ "assignees": [],
+ "body": "#2216 guards `ActivityListener` callbacks on the deliver and fetch paths and on span starts. Three listener callbacks are still unguarded, and each can fail an operation that already succeeded:\n\n- **Publish span stop.** `sendActivity?.Dispose()` in `Channel.BasicPublish.cs` runs `ActivityStopped` after the message was sent and, with confirms, acked. A throw makes `BasicPublishAsync` fail, so a retry publishes a duplicate.\n- **Connection and recovery span stops.** `connection attempt` (`ConnectionFactory.cs`), `tcp connection attempt` (`IEndpointResolverExtensions.cs`) and the recovery `connection attempt` (`AutorecoveringConnection.Recovery.cs`) stop through `using` outside their `try`. A throw after the connection or socket is open leaks it, and during recovery it aborts the new connection and retries, so a listener that always throws keeps recovery cycling.\n- **`Activity.AddException`.** `SetActivityError` calls it on every failure path, and it runs `ActivityListener.ExceptionRecorder`. A throw replaces the real exception: a consumer's exception in `CallbackExceptionAsync`, `BrokerUnreachableException` from `CreateConnectionAsync`, and in the publish catch it skips the publisher-confirmation cleanup.\n\nFix: stop these spans through `RabbitMQActivitySource.SafeDispose`-style guards that restore the previous `Activity.Current`, and catch around `AddException` in `SetActivityError`. .NET does not guard these callbacks (dotnet/runtime#138780).\n\n<sub>🧞‍♂️ drafted with Claude Code</sub>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/rabbitmq/rabbitmq-dotnet-client/pull/2216",
+   "title": "Fix throwing ActivityListener callbacks dropping deliveries and fetches",
+   "state": "closed",
+   "author": "moamen-0",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "abhishuraina/rabbitmq-dotnet-client",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:36Z"
+}

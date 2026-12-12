@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/rabbitmq/rabbitmq-dotnet-client/issues/2217",
+ "repo": "rabbitmq/rabbitmq-dotnet-client",
+ "number": 2217,
+ "title": "A freed channel number is reused while the broker can still send on it",
+ "state": "open",
+ "author": "lukebakken",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "C-bug",
+   "by": "lukebakken"
+  },
+  {
+   "name": "A-channel",
+   "by": "lukebakken"
+  }
+ ],
+ "assignees": [],
+ "body": "The client frees a channel's number as soon as its session is removed (`SessionManager.HandleSessionShutdownAsync`), and `IntAllocator` hands out the lowest free number, so the next `CreateChannelAsync` usually gets it back at once. The broker can still send frames on that number afterwards:\n\n- the `channel.close-ok` answering a client close that crossed a broker close, which #2215 now drops while the number is free;\n- deliveries from quorum and stream queues, which `rabbit_channel` keeps sending to a channel in the closing state.\n\nOnce a new channel holds the number, those frames reach it. A late close-ok runs the new channel's close handling and closes it; a late header or body frame with no method frame before it fails the connection in `CommandAssembler`; a complete late delivery goes to the wrong channel.\n\nFix: keep a number reserved until the broker's close-ok for the old channel has arrived, or allocate round-robin so a freed number is not reused immediately.\n\n<sub>🧞‍♂️ drafted with Claude Code</sub>\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/rabbitmq/rabbitmq-dotnet-client/pull/2215",
+   "title": "Keep connection open when channel.close arrives after dispose",
+   "state": "closed",
+   "author": "moamen-0",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "abhishuraina/rabbitmq-dotnet-client",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:36Z"
+}

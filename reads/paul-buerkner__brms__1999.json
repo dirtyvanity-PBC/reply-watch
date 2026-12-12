@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/paul-buerkner/brms/issues/1999",
+ "repo": "paul-buerkner/brms",
+ "number": 1999,
+ "title": "`posterior_epred()` with `sample_new_levels = \"gaussian\"` fails when the same grouping factor is used with different `by` specifications",
+ "state": "open",
+ "author": "Sandhu-SS",
+ "assoc": "NONE",
+ "created": "2026-12-09",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "paul-buerkner"
+  }
+ ],
+ "assignees": [],
+ "body": "### Summary\n\n`posterior_epred(..., allow_new_levels = TRUE, sample_new_levels = \"gaussian\")`\nfails when the same grouping variable, `id`, appears in multiple random-effects\nterms with different `by` arguments.\n\nFor example, this fails for new `id` levels:\n\n```r\na ~ 1 + class + (1 | 11 | gr(id, by = class))\nb ~ 1 + class + (1 | 11 | gr(id, by = class))\nc ~ 1 + class + (1 | 11 | gr(id, by = class))\nsigma ~ 1 + class * logage + (1 + logage | 55 | gr(id, by = NULL))\n```\n\nHowever, prediction succeeds if the `sigma` term also uses:\n\n```r\n(1 + logage | 55 | gr(id, by = class))\n```\n\nor if `sigma` contains no `id` random effects.\n\nThe error requests unsuffixed parameters:\n\n```r\nsd_id__a_Intercept\nsd_id__b_Intercept\nsd_id__c_Intercept\n```\n\nwhereas the fitted object contains class-specific parameters such as:\n\n```r\nsd_id__a_Intercept:classClassI\nsd_id__b_Intercept:classClassI\nsd_id__c_Intercept:classClassI\n```\n\nThis suggests that the Gaussian new-level sampler does not correctly handle a\ngrouping factor that appears both with and without a `by` variable.\n\n`sample_new_levels = \"uncertainty\"` works in the failing case.\n\n### Expected behaviour\n\n`posterior_epred()` should draw a new `id` level consistently from all\nrandom-effects structures that involve `id`, respecting the class-specific\nstructure of `gr(id, by = class)` and the pooled structure of\n`gr(id, by = NULL)`.\n\n### Actual behaviour\n\nThe Gaussian sampler fails with:\n\n```r\nError in `frame_re()`:\n! The following variables are missing in the draws object:\n{'sd_id__a_Intercept', 'sd_id__b_Intercept', 'sd_id__c_Intercept'}\n```\n\n### Reproduction\n\nA minimal nonlinear model is sufficient. The important feature is that `id`\nappears both with `by = class` and with `by = NULL`.\n\n```r\n\nlibrary(brms)\n\nset.seed(2026)\n\n## Simulation settings\nn_study <- 6\nn_id_per_study <- 5\nn_obs_per_id <- 3\n\nstudy_id <- expand.grid(\n  rep = 1:n_obs_per_id,\n  id = 1:(n_study * n_id_per_study)\n)\n\n## Assign each ID to one study\nid_study <- data.frame(\n  id = 1:(n_study * n_id_per_study),\n  study = factor(rep(paste0(\"S\", 1:n_study), each = n_id_per_study))\n)\n\nstudy_id <- merge(study_id, id_study, by = \"id\")\n\n## Assign each ID to one class\nid_class <- data.frame(\n  id = 1:(n_study * n_id_per_study),\n  class = factor(\n    rep(c(\"ClassI\", \"ClassII\", \"ClassIII\"),\n        length.out = n_study * n_id_per_study),\n    levels = c(\"ClassI\", \"ClassII\", \"ClassIII\")\n  )\n)\n\ndat <- merge(study_id, id_class, by = \"id\")\n\ndat$age <- runif(nrow(dat), 0, 10)\ndat$logage <- log(dat$age + 1)\n\n## ID-level nonlinear parameters\nid_info <- unique(dat[, c(\"id\", \"class\", \"study\")])\nid_info$a <- rnorm(nrow(id_info), 0, 0.3)\nid_info$b <- rnorm(nrow(id_info), 0, 0.3)\nid_info$c <- rnorm(nrow(id_info), 0, 0.3)\n\ndat <- merge(dat, id_info, by = c(\"id\", \"class\", \"study\"))\n\ndat$y <- with(\n  dat,\n  5 + a * age + b * age^2 + c * sin(age) +\n    rnorm(nrow(dat), 0, 0.5)\n)\n\nfit <- brm(\n  bf(\n    y ~ a + b + c,\n    a ~ 1 + class +\n      (1 | 11 | gr(id, by = class)) +\n      (1 | 33 | gr(study)),\n    b ~ 1 + class +\n      (1 | 11 | gr(id, by = class)) +\n      (1 | 33 | gr(study)),\n    c ~ 1 + class +\n      (1 | 11 | gr(id, by = class)) +\n      (1 | 33 | gr(study)),\n    sigma ~ 1 + class * logage +\n      (1 + logage | 55 | gr(id, by = NULL)),\n    nl = TRUE\n  ),\n  data = dat,\n  family = gaussian(),\n  chains = 1,\n  iter = 1000,\n  warmup = 500,\n  seed = 2026,\n  backend = \"rstan\"\n)\n\n## Prediction data: new IDs and new studies\nnewdata <- unique(dat[, c(\"id\", \"class\", \"study\")])\nnewdata$id <- factor(paste0(newdata$id, \"_new\"))\nnewdata$study <- factor(paste0(newdata$study, \"_new\"))\nnewdata$age <- mean(dat$age)\nnewdata$logage <- log(newdata$age + 1)\n\n## Work\nposterior_epred(\n  fit,\n  newdata = newdata,\n  re_formula = NULL,\n  allow_new_levels = TRUE,\n  sample_new_levels = \"uncertainty\",\n  ndraws = 10\n)\n\n## Fails\nposterior_epred(\n  fit,\n  newdata = newdata,\n  re_formula = NULL,\n  allow_new_levels = TRUE,\n  sample_new_levels = \"gaussian\",\n  ndraws = 10\n)\n\nError: The following variables are missing in the draws object: {'sd_id__a_Intercept', 'sd_id__b_Intercept', 'sd_id__c_Intercept'}\n```\n\n### Versions\n\n- brms: 2.24.0\n- posterior: 1.8.1",
+ "comments": [
+  {
+   "author": "paul-buerkner",
+   "assoc": "OWNER",
+   "date": "2026-12-09",
+   "body": "Thank you for reporting this issue! I will fix it for the next release."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:35Z"
+}

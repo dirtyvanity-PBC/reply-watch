@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/precice/precice/issues/2633",
+ "repo": "precice/precice",
+ "number": 2633,
+ "title": "MATLAB bindings tests fail with XML-related symbol errors",
+ "state": "open",
+ "author": "MakisH",
+ "assoc": "MEMBER",
+ "created": "2026-12-03",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "MakisH"
+  }
+ ],
+ "assignees": [],
+ "body": "The [weekly MATLAB tests](https://github.com/precice/tutorials/blob/develop/.github/workflows/test-matlab.yml) failed today ([report](https://github.com/precice/tutorials/actions/runs/47000743427/job/144181503279)) with undefined symbols in the desctructor:\n\n```\nclass destructor:\nInvalid MEX-file\n'/__w/tutorials/tutorials/matlab-bindings/+precice/@Participant/private/preciceGateway.mexa64':\n/lib/x86_64-linux-gnu/libpython3.12.so.1.0: undefined symbol:\nXML_SetHashSalt16Bytes\n\nError in precice.Participant/delete (line 40)\n            preciceGateway(uint8(1));\n\nError in precice.Participant (line 25)\n            if (ProcessIndex > 0 || ProcessSize > 1)\n\nError in coil (line 4)\ninterface = precice.Participant(\"Coil\", \"../precice-config.xml\", 0, 1);]\b \n[\b> In precice/Participant (line 25)\nIn coil (line 4)]\b \n{\bInvalid MEX-file\n'/__w/tutorials/tutorials/matlab-bindings/+precice/@Participant/private/preciceGateway.mexa64':\n/lib/x86_64-linux-gnu/libpython3.12.so.1.0: undefined symbol:\nXML_SetHashSalt16Bytes\n\nError in precice.Participant (line 34)\n            preciceGateway(uint8(0),ParticipantName,configFileName,int32(ProcessIndex),int32(ProcessSize));\n\nError in coil (line 4)\ninterface = precice.Participant(\"Coil\", \"../precice-config.xml\", 0, 1);\n}\b \n[\bWarning: The following error was caught while executing 'precice.Participant'\nclass destructor:\nInvalid MEX-file\n'/__w/tutorials/tutorials/matlab-bindings/+precice/@Participant/private/preciceGateway.mexa64':\n/lib/x86_64-linux-gnu/libpython3.12.so.1.0: undefined symbol:\nXML_SetHashSalt16Bytes\n\nError in precice.Participant/delete (line 40)\n            preciceGateway(uint8(1));\n\nError in precice.Participant (line 25)\n            if (ProcessIndex > 0 || ProcessSize > 1)\n\nError in capacitor (line 4)\ninterface = precice.Participant(\"Capacitor\", \"../precice-config.xml\", 0, 1);]\b \n[\b> In precice/Participant (line 25)\nIn capacitor (line 4)]\b \n{\bInvalid MEX-file\n'/__w/tutorials/tutorials/matlab-bindings/+precice/@Participant/private/preciceGateway.mexa64':\n/lib/x86_64-linux-gnu/libpython3.12.so.1.0: undefined symbol:\nXML_SetHashSalt16Bytes\n\nError in precice.Participant (line 34)\n            preciceGateway(uint8(0),ParticipantName,configFileName,int32(ProcessIndex),int32(ProcessSize));\n\nError in capacitor (line 4)\ninterface = precice.Participant(\"Capacitor\", \"../precice-config.xml\", 0, 1);\n}\b \nexit status 1\nexit status 1\n```\n\nThis test uses the nightly Docker images of preCICE.\n\n**Describe your setup**\n\npreCICE Version: https://github.com/precice/precice/commit/f6110885b2a3347749c436087c633f7667674d97\n\nBased on the dates and context, possibly related to one of:\n\n- https://github.com/precice/precice/pull/2618\n- https://github.com/precice/precice/pull/2623\n- https://github.com/precice/precice/pull/2624\n- https://github.com/precice/precice/pull/2626\n\nI have not looked closer, but @fsimonis you probably immediately see what might be wrong.",
+ "comments": [
+  {
+   "author": "SahilKumar965",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "I compared the two nightly images (i.e. from the last passing run (25 Nov) and the failing run (3 Dec)) to see if differences in libraries could be the reason for the failure:\n\n```\nfailing run (precice/precice@sha256:4dd299cae456...):\nlibexpat1:amd64 - 2.6.1-2ubuntu0.8\nlibpython3.12t64:amd64 - 3.12.3-1ubuntu0.18\nnm -D libpython3.12.so.1.0 | grep XML_SetHashSalt16Bytes -> U XML_SetHashSalt16Bytes\n\npassing run (precice/precice@sha256:c5b6265119ad...):\nlibexpat1:amd64 - 2.6.1-2ubuntu0.6\nlibpython3.12t64:amd64 - 3.12.3-1ubuntu0.17\nnm -D libpython3.12.so.1.0 | grep XML_SetHashSalt16Bytes -> (nothing)\n```\n\nI believe that an Ubuntu update of Python 3.12 (0ubuntu0.17 -> 0ubuntu0.18) causes libpython to use the expat symbol XML_SetHashSalt16Bytes. However, libprecice itself does not use this symbol in either image. I suspect that MATLAB loads its own older version of libexpat.so.1 that does not have this symbol. I think that a possible workaround is starting MATLAB with LD_PRELOAD=/lib/x86_64-linux-gnu/libexpat.so.1.\n\nI did not test this with MATLAB, I only analyzed the libraries in the images."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:35Z"
+}
