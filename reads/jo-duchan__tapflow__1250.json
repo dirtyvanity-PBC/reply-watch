@@ -1,0 +1,43 @@
+{
+ "url": "https://github.com/jo-duchan/tapflow/issues/1250",
+ "repo": "jo-duchan/tapflow",
+ "number": 1250,
+ "title": "mcp-server: screenshot, UI tree and reach classify the same session state differently",
+ "state": "open",
+ "author": "jo-duchan",
+ "assoc": "OWNER",
+ "created": "2026-11-27",
+ "updated": "2026-11-27",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jo-duchan"
+  },
+  {
+   "name": "maintainers",
+   "by": "jo-duchan"
+  }
+ ],
+ "assignees": [],
+ "body": "Parent: #1185\n\nAfter #1185, a failed screenshot fetch is classified by the client's current hold on the session. If the relay released the join when its socket closed, the call fails immediately as `EnvironmentStepError` with \"call connect_device again\". Boot/away advice is attached only while the session is held.\n\nTwo other session-scoped requests in `packages/mcp-server/src/client.ts` still use the older rule:\n\n- `queryUITreeWithTurn` treats `terminated || needsReboot` as `EnvironmentStepError` regardless of whether the session is held. It treats a closed relay socket as transient and does not include `closeDetail()`.\n- `reach` uses the same `terminated || needsReboot` check through `ended()`.\n\nThe screenshot method is also inconsistent internally: its HTTP-status path (`if (!res.ok)`) attaches `failed()` advice whether or not the session is held.\n\n**Reaching path:** during `run_flow`, the relay socket closes and the reconnect fails. The tree query retries until its deadline, while a screenshot in the same state ends immediately as an environment failure with different advice. At the MCP tool level this rarely shows: a successful reconnect is caught first by the wrapper in `tools.ts`, and a failed one makes the other tools report `Not connected to relay (…)`.\n\n**Decision needed:** one rule for \"session ended / released / needs boot\" across screenshot (network and HTTP status), UI tree and reach, and whether advice depends on the client still holding the session. Out of scope for #1185.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/jo-duchan/tapflow/pull/1185",
+   "title": "fix(mcp-server): preserve screenshot network error context",
+   "state": "closed",
+   "author": "vianbas",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:36Z"
+}

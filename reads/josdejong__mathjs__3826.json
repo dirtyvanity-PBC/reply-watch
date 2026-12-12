@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/josdejong/mathjs/issues/3826",
+ "repo": "josdejong/mathjs",
+ "number": 3826,
+ "title": "allow type convertor/constructors to take options and respect global config.",
+ "state": "open",
+ "author": "gwhitney",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-19",
+ "updated": "2026-11-19",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "gwhitney"
+  }
+ ],
+ "assignees": [],
+ "body": "I like the idea of using the option `predictable` for the contructor functions! The combination of using the global `predictable` setting and an optional function option `predictable` will make sure you can mix and match the exact behavior you want 👌.\r\n\r\nChanging the behavior of `number` and others to reckon with the global `predictable` option will be a breaking change, so we need to schedule it for `v15` then. I've added this discussion to the list in #3453.\r\n\r\n_Originally posted by @josdejong in https://github.com/josdejong/mathjs/discussions/3451#discussioncomment-12922193_",
+ "comments": [
+  {
+   "author": "gwhitney",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-19",
+   "body": "To be more explicit: the options that convertor/constructions, like `number`, `BigNumber`, and the like will take should include (and perhaps start only with) the option in the new config scheme that specifies that the type of all results is uniform. When this option is specified, the convertor/constructor will _only_ produce values of its like-named type, and if conversion is impossible, will return a NaN-like entity if the destination type has one, or throw an error if it does not.\n\nFurthermore, when the global config value of this option is set, the uniform-type behavior of the convertor/constructors becomes the default, but could be overridden by passing the option set to the \"varying return types are allowed\" setting.\n\nScheduled for v16."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/josdejong/mathjs/pull/3831",
+   "title": "perf: use Miller-Rabin for large bigints in isPrime",
+   "state": "open",
+   "author": "TheNetherWatcher",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:36Z"
+}

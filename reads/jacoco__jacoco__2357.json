@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/jacoco/jacoco/issues/2357",
+ "repo": "jacoco/jacoco",
+ "number": 2357,
+ "title": "support singlejars with duplicate classes",
+ "state": "open",
+ "author": "mortenbj-statnett",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "type: enhancement",
+   "by": "mortenbj-statnett"
+  }
+ ],
+ "assignees": [],
+ "body": "THIS IS A BUG TRACKER ONLY. FOR QUESTIONS PLEASE CHECK FAQ OR USE FORUM:\n\nhttp://www.jacoco.org/jacoco/trunk/doc/faq.html\n\nhttps://groups.google.com/forum/?fromgroups=#!forum/jacoco\n\nPlease understand that\nISSUES WITHOUT FOLLOWING INFORMATION WILL BE CLOSED WITHOUT COMMENTS!\nThank you for filling feature request!\n\n### Scenario\n\n* JaCoCo version: (from right bottom corner of JaCoCo report)  0.8.16\n* Operating system: linux ubuntu 24.04LTS\n* Tool integration: Maven / Ant / CLI / API (for others please report to respective project)\nCLI\n* Description of your use case: (detailed description or executable reproducer, e.g. GitHub repo)\nI have a massive singlejar that saves me from a massive classpath when running. both classpath and singlejar works fine, but we find it messy to work with a 2000 jarfiles hiearachy\n### Current Behaviour\n```bash\n$ java -jar /home/mortenbj/projects/mortenb-tools/standalone/jacococli.jar report coverage.exec --classfiles 42.0-SNAPSHOT/svk-fennoskan-applikasjon-42.0-SNAPSHOT.jar --html ./coverage-report\n[INFO] Loading execution data file /home/mortenbj/projects/mortenb-tools/standalone/coverage.exec.\nException in thread \"main\" java.io.IOException: Error while analyzing 42.0-SNAPSHOT/svk-fennoskan-applikasjon-42.0-SNAPSHOT.jar@BOOT-INF/lib/h2-2.4.240.jar@org/h2/util/Utils21.class with JaCoCo 0.8.16.202610240946/466838a.\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzerError(Analyzer.java:163)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeClass(Analyzer.java:135)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeClass(Analyzer.java:158)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeAll(Analyzer.java:195)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeZip(Analyzer.java:267)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeAll(Analyzer.java:198)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeZip(Analyzer.java:267)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeAll(Analyzer.java:198)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeAll(Analyzer.java:228)\n        at org.jacoco.cli.internal.commands.Report.analyze(Report.java:110)\n        at org.jacoco.cli.internal.commands.Report.execute(Report.java:84)\n        at org.jacoco.cli.internal.Main.execute(Main.java:90)\n        at org.jacoco.cli.internal.Main.main(Main.java:105)\nCaused by: java.lang.IllegalStateException: Can't add different class with same name: org/h2/util/Utils21\n        at org.jacoco.cli.internal.core.analysis.CoverageBuilder.visitCoverage(CoverageBuilder.java:137)\n        at org.jacoco.cli.internal.core.analysis.Analyzer$1.visitEnd(Analyzer.java:100)\n        at org.jacoco.cli.internal.asm.ClassVisitor.visitEnd(ClassVisitor.java:395)\n        at org.jacoco.cli.internal.core.internal.flow.ClassProbesAdapter.visitEnd(ClassProbesAdapter.java:100)\n        at org.jacoco.cli.internal.asm.ClassReader.accept(ClassReader.java:759)\n        at org.jacoco.cli.internal.asm.ClassReader.accept(ClassReader.java:431)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeClass(Analyzer.java:117)\n        at org.jacoco.cli.internal.core.analysis.Analyzer.analyzeClass(Analyzer.java:133)\n        ... 11 more\n```\n### Wanted Behaviour\njust ignore it like maven singlejars do so I do not have to unzip the jar \n### Possible Workarounds\nJust unpack the classes in the jars to a directory:\n```bash\n$ unzip -q 42.0-SNAPSHOT/svk-fennoskan-applikasjon-42.0-SNAPSHOT.jar \\\n  'BOOT-INF/classes/*' \\\n  'BOOT-INF/lib/*-42.0-SNAPSHOT.jar' \\\n  -d coverage-classes\n\n$ java -jar jacococli.jar report coverage.exec \\\n  --classfiles coverage-classes/BOOT-INF \\\n  --html coverage-report\n[INFO] Loading execution data file /home/mortenbj/projects/mortenb-tools/standalone/coverage.exec.\n[INFO] Analyzing 2767 classes.\n```\n",
+ "comments": [
+  {
+   "author": "marchof",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "So what versions of the class files do you expect to be shown in your report in case of different duplicates?"
+  },
+  {
+   "author": "mortenbj-statnett",
+   "assoc": "NONE",
+   "date": "2026-11-23",
+   "body": "if I look at the jar files, they have a boot sector org/springframework/boot and a BOOT-INF, if I skip the boot stuff coverage works fine. You should support any jar that java manages to run. so ingore anything outside of the BOOT-INF, but AFAIK there may be lots of divergent usecases."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:36Z"
+}
