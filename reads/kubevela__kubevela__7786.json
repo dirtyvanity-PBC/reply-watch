@@ -1,0 +1,49 @@
+{
+ "url": "https://github.com/kubevela/kubevela/issues/7786",
+ "repo": "kubevela/kubevela",
+ "number": 7786,
+ "title": "Addons: an addon can't ship a SourceDefinition",
+ "state": "open",
+ "author": "briankane",
+ "assoc": "MEMBER",
+ "created": "2026-11-30",
+ "updated": "2026-12-01",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "briankane"
+  },
+  {
+   "name": "area/addon",
+   "by": "briankane"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nAn addon can't ship a SourceDefinition. Put one in an addon's `definitions/` folder, CUE or YAML, and `vela addon enable` fails before anything is applied:\n\n```\nError: cannot pass definition to addon app's annotation: cannot handle definition types SourceDefinition, name <name>\n```\n\nSourceDefinitions are new in 1.12, and the addon installer never learned about them. When it enables an addon it renders the addon's definitions and records each one's name on the addon's Application, in one annotation per kind (`addon.oam.dev/componentDefinitions`, `traitDefinitions`, `workflowStepDefinitions`, `policyDefinitions`). That step knows the four older kinds and refuses anything else, so the whole enable stops there. Rendering the SourceDefinition is fine; it is only the bookkeeping that refuses it.\n\nThe same four kinds are hardcoded in the disable path too. The \"is this addon still in use\" check reads those annotations back and matches them against each Application's component, trait, step and policy types; it never looks at `spec.sources`. So even with the enable fixed, an addon could be disabled (and its SourceDefinition garbage collected) while Applications still bind it as a source. The fallback for older addon Applications that carry no annotation, which re-reads the definitions from the registry, has the same gap, and it also skips PolicyDefinitions, which looks like an oversight from when it was written.\n\nNothing about this is controller side. The CLI and VelaUX both go through `pkg/addon` for enable, upgrade and disable, so both are affected. The `addon` component (`EnableAddonComponent`) renders definitions without the annotation step, so it isn't.\n\n**To Reproduce**\n\n1. A minimal addon with one SourceDefinition:\n\n   ```\n   src-probe/\n     metadata.yaml\n     definitions/echo-source.cue\n   ```\n\n   `metadata.yaml`:\n\n   ```yaml\n   name: src-probe\n   version: 1.0.0\n   description: An addon that ships one SourceDefinition\n   system:\n     vela: \">=1.12.0-alpha.1\"\n   ```\n\n   `definitions/echo-source.cue`:\n\n   ```cue\n   \"echo-source\": {\n   \ttype:        \"source\"\n   \tdescription: \"Returns the name it is given.\"\n   }\n\n   template: {\n   \tschema: name: string\n   \tparameter: name: string\n   \toutput: name: parameter.name\n   }\n   ```\n\n2. Enable it, dry run is enough:\n\n   ```shell\n   vela addon enable ./src-probe --dry-run\n   ```\n\n3. Observed:\n\n   ```\n   Error: cannot pass definition to addon app's annotation: cannot handle definition types SourceDefinition, name echo-source\n   ```\n\n   The same happens without `--dry-run`, and with the definition written as YAML (`kind: SourceDefinition`) instead of CUE.\n\n**Expected behavior**\n\nA SourceDefinition is an X-Definition like the other four, and an addon should be able to ship it the same way:\n\n- `vela addon enable` applies it to `vela-system`, owned by the addon's Application, and records it on that Application (`addon.oam.dev/sourceDefinitions`).\n- The conflict check refuses a second addon that ships a SourceDefinition of the same name, as it does for the other kinds (`--override-definitions` to override).\n- `vela addon upgrade` keeps it, and `vela addon disable` removes it with the addon.\n- `vela addon disable` refuses while any Application binds the source in `spec.sources`, the same as it does for an Application using one of the addon's component, trait, step or policy types.\n\n**Screenshots**\n\nN/A.\n\n**KubeVela Version**\n\n```\nCLI Version: v1.12.0-alpha.3\nCore Version: v1.12.0-alpha.3\n```\n\nAffects every release that has SourceDefinitions: v1.12.0-alpha.1 to alpha.3, and `master`. Releases before 1.12 have no SourceDefinition kind, so they aren't affected.\n\n**Cluster information**\n\nk3d, local single-node.\n\n**Additional context**\n\n- Where it appears in the code (`pkg/addon/utils.go` on `master` at 0ab92686e):\n  - `passDefInAppAnnotation` (lines 57-90) switches on the four kinds and returns `cannot handle definition types %s, name %s` for anything else. It is called from `Installer.dispatchAddonResource` (`pkg/addon/addon.go:1525`), before the dry-run branch, which is why `--dry-run` fails too.\n  - `checkAddonHasBeenUsed` (lines 93-153) only collects the four annotations, and matches components, traits, workflow steps and policies; `spec.sources` is never read.\n  - `merge2DefMap` (lines 156-171) has the same four cases.\n  - `findLegacyAddonDefs` (lines 234-247) maps rendered definitions to in-use keys, with an empty `PolicyDefinitionKind` case and no SourceDefinition case.\n- Kind-agnostic already, and fine with a SourceDefinition: `RenderDefinitions` (CUE via `definition.FromCUEString`, which knows `type: \"source\"`, and YAML), `checkConflictDefs`, the owner reference on apply, VelaUX's addon detail page (it lists definitions by `kind`), and the `addon` component renderer in `pkg/addon/service`.\n- Suggested fix: one table of the definition kinds an addon can ship, each with its annotation and in-use key, used by all four places, plus `spec.sources` in the in-use check. The new annotation is additive, so an addon Application written by an older CLI reads the same as before.\n- Not in scope: Go definitions (`godef/`) can't produce a SourceDefinition yet, since defkit has no source builder, so the godef conflict check doesn't need a `source-` prefix today.\n- Cross-repo: catalog addons waiting on this (sources planned for kaito, kserve, kagent, kueue, hami, cert-manager and Crossplane) need their `system.vela` floor raised to the first release with the fix. It wants backporting to `release-1.12` so 1.12.0 ships with it.\n- Reproduced on k3d with vela-core v1.12.0-alpha.3 (`vela addon enable --dry-run` of a probe addon). The fix is CLI and `pkg/addon` side only; the controller needs no change. With the fix, the same cluster enables the probe addon, the SourceDefinition is owned by `addon-<name>`, `vela addon upgrade` keeps it, and disable removes it.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/kubevela/kubevela/pull/7787",
+   "title": "Fix: let an addon ship a SourceDefinition",
+   "state": "closed",
+   "author": "briankane",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "jerrinfrancis/kubevela",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:26Z"
+}

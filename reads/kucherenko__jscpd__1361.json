@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/kucherenko/jscpd/issues/1361",
+ "repo": "kucherenko/jscpd",
+ "number": 1361,
+ "title": "`--dead-code` on a subfolder does not read package.json and framework configs, marks used files dead",
+ "state": "open",
+ "author": "kucherenko",
+ "assoc": "OWNER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kucherenko"
+  }
+ ],
+ "assignees": [],
+ "body": "`jscpd --dead-code .` in an Astro project works fine, plugins from `astro.config.mjs` and scripts from `package.json` count as used. But with a subfolder, like `jscpd --basta src` from the docs, jscpd doesn't read `package.json` and framework config at all:\n\n```\njscpd --dead-code src scripts integrations\nUnused files (11)\n- check-links.ts      certain 95%\n- og-image.ts         certain 95%\n- plugins/remark-reading-time.mjs  certain 95%\n...\n```\n\nno \"Frameworks\" line and no warning that the manifest is outside the scan. Reported in a blog post - https://kawarimidoll.com/posts/202611122/ (plugins and package.json scripts reported as unused), and studiq docs say dead code needs entry globs, otherwise 19 live files read as dead - https://github.com/logyQT/studiq/blob/HEAD/docs/ci.md\n\nI think manifest and framework configs should be found from project root (git root or cwd) even when scan paths are subfolders, or at least a warning when they are not found.\n\n<!-- brian settings start --><!--{}--><!-- brian settings end -->",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:26Z"
+}

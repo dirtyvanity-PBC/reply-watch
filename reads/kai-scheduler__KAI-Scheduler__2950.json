@@ -1,0 +1,47 @@
+{
+ "url": "https://github.com/kai-scheduler/KAI-Scheduler/issues/2950",
+ "repo": "kai-scheduler/KAI-Scheduler",
+ "number": 2950,
+ "title": "Shared DRA claim restores a device another claim took after a rollback",
+ "state": "open",
+ "author": "gshaibi",
+ "assoc": "MEMBER",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "gshaibi"
+  }
+ ],
+ "assignees": [],
+ "body": "### What happened?\n\nFollow-up from the #2926 review (#2924).\n\nAfter a statement rollback, a pod that shares a DRA claim still remembers the claim's old allocation. If another claim takes that device before the pod is placed again, the pod brings the old allocation back and both claims end up on the same device.\n\nRepro (unit test in `pkg/scheduler/plugins/dynamicresources`):\n\n- One node `node-a` with 2 devices in one ResourceSlice.\n- Job A: `pod-1` and `pod-2` share an unallocated claim `shared-claim`. Job B: `other` with its own claim `other-claim`.\n- In one statement: allocate `pod-1` and `pod-2` on `node-a`, then roll back to the checkpoint.\n- Allocate `other` on `node-a`. It gets device 0.\n- Run the predicates for `pod-2` on `node-a` (passes, device 1 is free), then allocate it.\n\n`shared-claim` gets device 0 too, the same device as `other-claim`.\n\nCause:\n\n- `deallocateResourceClaim` saves the claim's current allocation in `task.ResourceClaimInfo` for every pod except the last one to leave, and `Statement.unallocate` doesn't reset it. So after the rollback `pod-2` remembers device 0.\n- `allocateResourceClaim` restores a remembered allocation when the live claim has none and the node matches, without checking that the devices are still free.\n- The filter only looks at the live claim, so it doesn't catch this.\n\n### What did you expect to happen?\n\n`pod-2` gets device 1. Two claims never get the same device.\n\n### Environment\n\n- KAI Scheduler version: current `main` (after #2926)\n- Needs a claim shared by pods of one job, a rollback, another claim allocated on the same node, and the shared pods placed again in a different order. Not seen on a cluster yet; reproduced with the unit test above.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/kai-scheduler/KAI-Scheduler/pull/2955",
+   "title": "fix(scheduler): forget a shared DRA claim's rolled-back allocation",
+   "state": "open",
+   "author": "spicysharkco",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "gaoyk19/KAI-Scheduler",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "pkg/scheduler/api/node_info/shared_gpu_capacity_benchmark_test.go"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:24Z"
+}

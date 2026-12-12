@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/kucherenko/jscpd/issues/1358",
+ "repo": "kucherenko/jscpd",
+ "number": 1358,
+ "title": "Baseline: an edit on the first or last line of a clone, outside the clone, marks it new",
+ "state": "open",
+ "author": "kucherenko",
+ "assoc": "OWNER",
+ "created": "2026-12-07",
+ "updated": "2026-12-07",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kucherenko"
+  }
+ ],
+ "assignees": [],
+ "body": "Baseline fingerprint is a hash of whole lines of both fragments, so an edit outside the clone, but on its first or last line, makes the clone new. On 5.4.3 with `--baseline .jscpd-baseline.json --fail-on-new-clones`:\n\n- `return x + 1` -> `return x + 2` on the line where the clone starts (clone starts at `4:54`, the closing `}` of that line) gives `Clone found (typescript) [NEW]` and exit 1\n- `y.trim()` -> `y.trimEnd()` on the line where the clone ends, same result\n- re-indent of both copies, same tokens, also `[NEW]`\n\nRenaming or moving the file is fine. #1339 is the same problem for a comment inside the clone.\n\nThis is the main reason why people switch the new-clones gate off, e.g. `vouchington/vouchington#632` (six PRs dropped from merge queue) and `clouatre-labs/aptu-coder#1657`, others write own ratchet on top of json. I think fingerprint should be built from the clone tokens only, without whitespace, comments and tokens of neighbour lines.\n\n<!-- brian settings start --><!--{}--><!-- brian settings end -->",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:26Z"
+}

@@ -1,0 +1,54 @@
+{
+ "url": "https://github.com/kubevela/kubevela/issues/7792",
+ "repo": "kubevela/kubevela",
+ "number": 7792,
+ "title": "A task component whose Job hits its backoffLimit leaves the workflow waiting forever",
+ "state": "open",
+ "author": "briankane",
+ "assoc": "MEMBER",
+ "created": "2026-12-01",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "type/bug",
+   "by": "briankane"
+  },
+  {
+   "name": "area/workflow",
+   "by": "briankane"
+  },
+  {
+   "name": "area/definitions",
+   "by": "briankane"
+  }
+ ],
+ "assignees": [],
+ "body": "**Describe the bug**\n\nWhen the Job behind a `task` component fails for good (it hits its `backoffLimit`), the Application never says so. The\n`task` definition's health policy is healthy only once `status.succeeded` reaches the Job's `parallelism`, and it has no\ncase for a Job that has given up. So a Job with the `Failed` condition (`BackoffLimitExceeded`) reads the same as one\nstill running: the workflow step stays `running` on \"wait healthy\", every component that `dependsOn` the task stays\npending, and the Application stays in `runningWorkflow` with no end. The only hint is the custom status message,\n`Active/Failed/Succeeded:0/7/0`.\n\nRe-applying doesn't help either. A Job's pod template can't change, and KubeVela re-applies the same Job under the same\nname, so a failed Job stays failed even after whatever made it fail (a missing ConfigMap, RBAC, a registry) is fixed. The\nuser has to find the Job and delete it by hand.\n\nWe hit this in catalog addons that run a Job before a chart (a CRD install Job that the chart `dependsOn`): one failure\nleft the addon's Application waiting indefinitely, with nothing in `vela status` saying the Job had stopped trying.\n\n**To Reproduce**\n\n1. Apply an Application with a `task` that always fails, and a component that depends on it:\n\n```yaml\napiVersion: core.oam.dev/v1beta1\nkind: Application\nmetadata:\n  name: task-repro\n  namespace: task-repro\nspec:\n  components:\n  - name: check\n    type: task\n    properties:\n      image: busybox:1.36\n      cmd: [\"sh\", \"-c\", \"exit 1\"]\n  - name: after\n    type: k8s-objects\n    dependsOn: [check]\n    properties:\n      objects:\n      - {apiVersion: v1, kind: ConfigMap, metadata: {name: after}, data: {ran: \"yes\"}}\n```\n\n```shell\nkubectl create namespace task-repro\nkubectl apply -f task-repro.yaml\n```\n\n2. Wait for the Job to exceed its default `backoffLimit` (6 retries, about 5 minutes):\n\n```shell\nkubectl -n task-repro get job task-repro-check \\\n  -o jsonpath='{.status.conditions[?(@.type==\"Failed\")].reason}{\" failed=\"}{.status.failed}{\"\\n\"}'\n# BackoffLimitExceeded failed=7\n```\n\n3. Look at the Application:\n\n```shell\nkubectl -n task-repro get app task-repro -o jsonpath='{.status.status}{\"\\n\"}{range .status.workflow.steps[*]}{.name}{\" \"}{.phase}{\" \"}{.reason}{\" \"}{.message}{\"\\n\"}{end}'\n# runningWorkflow\n# check running Wait wait healthy\n# after pending  Pending on DependsOn: check\n```\n\nIt stays like this. `after` is never applied.\n\n**Expected behavior**\n\nA Job that has stopped retrying is a terminal failure, and the Application should say so: the `check` step fails with the\nJob's `Failed` condition as its message (e.g. \"Job has reached the specified backoff limit\"), and the workflow fails, or\nat least stops, rather than waiting on health that can't come.\n\n**Screenshots**\n\nN/A.\n\n**KubeVela Version**\n\n```\nCLI Version: v1.12.0\nGitRevision: git-45cc24ab0\n```\n\nRun against vela-core built from kubevela/kubevela#7790 (`25404a138`). The `task` definition's health policy is\nunchanged on master and was the same in v1.10.0 and v1.11.0, so the released versions should behave the same, though\nonly the 1.12 build was run.\n\n**Cluster information**\n\nk3d, local single-node, Kubernetes v1.35.5+k3s1.\n\n**Additional context**\n\n- Where it appears in the code: `vela-templates/definitions/internal/component/task.cue`, the `healthPolicy`\n  (`isHealth: succeeded == context.output.spec.parallelism`); nothing there reads `status.failed` or the `Failed`\n  condition.\n- A health policy can only answer healthy or not, so a fix may need a way for a definition to report a terminal\n  failure, not only a change to `task.cue`. If one already exists for definitions, the `task` definition could use it on\n  the Job's `Failed` condition.\n- The re-apply half is Kubernetes' Job semantics, not a KubeVela bug on its own; it matters here because it means\n  waiting longer never helps. Our workaround in the catalog is a `backoffLimit: 1000` patch on the Job, so it keeps\n  retrying until the cause is fixed.\n",
+ "comments": [
+  {
+   "author": "Abhaysiri",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "Hey @briankane , are you working on this issue? Do u mind me taking it up?"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "Abhaysiri"
+ ],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "jerrinfrancis/kubevela",
+   "pushed": "2026-12-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:25Z"
+}

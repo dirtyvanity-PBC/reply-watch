@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/kiali/kiali/issues/10652",
+ "repo": "kiali/kiali",
+ "number": 10652,
+ "title": "Surface Envoy proxy version and control plane version drift in Workload Details (and Pod status views)",
+ "state": "open",
+ "author": "aljesusg",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "aljesusg"
+  },
+  {
+   "name": "backlog",
+   "by": "jshaughn"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nThe Troubleshooting view reports proxy version drift between a workload's `istio-proxy` and the Istio control plane (rule `mesh-proxy-version`), for example:\n\n> **Problem details**\n> `proxy version ae0042b86a8eb4cbf5c784f24a4ddebfff23e69e972f812aa31f30e800f68954 differs from control plane 1.31.4`\n>\n> **Impact**\n> `Workload (Deployment) \"details-v1\" in namespace \"bookinfo\" is running Envoy proxy version ae0042b86a8eb4cbf5c784f24a4ddebfff23e69e972f812aa31f30e800f68954 while control plane is 1.31.4. Restart the workload to re-inject the matching proxy version.`\n\nHowever, when users navigate to the affected workload in Kiali (e.g., Workload Details → Pods), there is no visible proxy version or version-mismatch indicator explaining why Troubleshooting flagged the workload.\n\n## Current Behavior\n\n1. **Troubleshooting (`ai/mcp/troubleshooting/analyze.go`, `ai/mcp/list_or_get_resources/transforms.go`)**\n   - `TransformWorkloadDetail` populates `Istio.ProxyVersion` from the `istio-proxy` / `istio-init` container image (`strings.Split(c.Image, \":\")`).\n   - `analyze.go` compares `detail.Istio.ProxyVersion` against `controlPlaneVersion` and emits a `mesh-proxy-version` warning when they differ.\n2. **Core Kiali Workload / Pod views (`business/proxy_status.go`, `models/health.go`, `frontend/src/pages/WorkloadDetails/WorkloadPods.tsx`, `PodStatus.tsx`)**\n   - `controlPlaneMonitor` already fetches `kubernetes.ProxyStatus` from istiod (`/debug/syncz`) into `kialiCache`, which includes `IstioVersion`.\n   - `castProxyStatus` (`business/proxy_status.go`) only maps `CDS`, `EDS`, `LDS`, and `RDS` into `models.ProxyStatus`, dropping `IstioVersion`.\n   - `WorkloadPods.tsx` only renders the pod name/popover, `istio.io/rev`, and xDS sync status (`PodStatus` → `ProxyStatusList`), with no proxy version or version-drift warning against the control plane.\n\n## Expected Behavior\n\n- When Troubleshooting links to a workload with `mesh-proxy-version` drift, the Workload Details view (e.g., `WorkloadPods` / `PodStatus` / Pod info popover or Workload Istio details) should also display the pod's proxy version and indicate when it differs from the control plane version.\n- Both views should agree on how proxy version is determined (checking `kubernetes.ProxyStatus.IstioVersion` from istiod vs. `istio-proxy` container image tag/digest).\n\n## Scope / Areas to Check\n\n1. **Backend (`models/health.go`, `business/proxy_status.go`, `business/workloads.go`):**\n   - Expose proxy version (e.g., `IstioVersion` from `kubernetes.ProxyStatus` and/or `istio-proxy` image version) on workload/pod models and compare against the cluster/revision control plane version.\n   - Align with `ai/mcp/list_or_get_resources/transforms.go` and `ai/mcp/troubleshooting/analyze.go` (including deciding how `@sha256:...` digest-pinned images should be displayed/compared vs. istiod's `ProxyStatus.IstioVersion`).\n2. **Frontend (`frontend/src/pages/WorkloadDetails/WorkloadPods.tsx`, `PodStatus.tsx`, `ProxyStatusList.tsx`, `WorkloadInfo.tsx`):**\n   - Display the proxy version per pod (and/or workload summary) and show a warning badge/tooltip/validation check when the proxy version drifts from the control plane.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:24Z"
+}

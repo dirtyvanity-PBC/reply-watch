@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/krahabb/meross_lan/issues/772",
+ "repo": "krahabb/meross_lan",
+ "number": 772,
+ "title": "6.0.4: offline device keeps last state instead of becoming unavailable",
+ "state": "open",
+ "author": "rolandhe1902",
+ "assoc": "NONE",
+ "created": "2026-12-07",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "krahabb"
+  },
+  {
+   "name": "fixed",
+   "by": "krahabb"
+  }
+ ],
+ "assignees": [],
+ "body": "## Version of the custom_component\n6.0.4 (installed via the Home Assistant Marketplace; updated from 6.0.2 because 6.0.2 does not load on HA 2026.12)\nHome Assistant Core 2026.12.0, HA OS 18.5, Raspberry Pi 4\n\n## Configuration\n\n```yaml\nConfigured via UI (no YAML):\n- one Meross cloud profile entry (account)\n- device entries discovered via DHCP / integration discovery, options not changed\nDevices: 2x MSS210 (smart plugs), 1x MSG100 (garage door), 1x MSS620\nAffected device in the logs: MSS210 \"Leselampe\", local IP 192.168.47.42\n```\n\n## Describe the bug\nSince 6.0.4, a device that loses power is never marked offline. Its entities keep their last state indefinitely instead of becoming unavailable.\n\nObserved three times on 2026-12-07 with two MSS210 plugs: during a real power cut on that circuit (about 15 minutes) and twice with a controlled unplug test (6 and 15 minutes). In all cases the switch entity kept showing its last state (on/off) and never became unavailable. Devices that are reachable work normally (switching and state updates arrive within a second).\n\nWith 6.0.2 on HA 2026.11, offline devices did become unavailable (e.g. short unavailable periods were visible in the history).\n\nThe debug log below shows: HTTP requests time out, the integration switches to cloud MQTT, that times out too, falls back to HTTP, times out again, and then simply continues polling without ever marking the device offline. Most polling cycles afterwards do not send any request at all. When the plug is powered again, it comes back via an MQTT PUSH Appliance.System.Online.\n\nExpected behavior: entities become unavailable when the device cannot be reached, as before.\n\n## Debug log\n\n```text\n16:53:57.624 DEBUG [custom_components.meross_lan.leselampe] Polling begin\n16:53:57.625 DEBUG [custom_components.meross_lan.leselampe] MQTT: TX(49f7f1a4...) GET Appliance.System.All\n16:54:07.626 DEBUG [custom_components.meross_lan.leselampe] Polling end\n16:54:37.627 DEBUG [custom_components.meross_lan.leselampe] Polling begin\n16:54:37.628 DEBUG [custom_components.meross_lan.leselampe] Polling end\n16:55:07.632 DEBUG [custom_components.meross_lan.leselampe] Polling begin\n16:55:07.633 DEBUG [custom_components.meross_lan.leselampe] Polling end\n16:55:37.634 DEBUG [custom_components.meross_lan.leselampe] Polling begin\n16:55:37.635 DEBUG [custom_components.meross_lan.leselampe] HTTP: TX(3f5564ec...) GET Appliance.System.All\n16:55:38.638 DEBUG [custom_components.meross_lan.leselampe] HTTP: ConnectionTimeoutError(Connection timeout to host http://192.168.47.42/config) in _perform_request: retrying with 2 sec connect timeout\n16:55:40.641 DEBUG [custom_components.meross_lan.leselampe] HTTP: ConnectionTimeoutError(Connection timeout to host http://192.168.47.42/config) in _perform_request: retrying with 4 sec connect timeout\n16:55:44.644 DEBUG [custom_components.meross_lan.leselampe] HTTP: ConnectionTimeoutError(Connection timeout to host http://192.168.47.42/config) in _perform_request: retrying with 5 sec connect timeout\n16:55:49.647 DEBUG [custom_components.meross_lan.leselampe] HTTP: Disconnected\n16:55:49.648 DEBUG [custom_components.meross_lan.leselampe] Switching transport to mqtt\n16:55:49.653 DEBUG [custom_components.meross_lan.leselampe] MQTT: TX(8184fb1e...) GET Appliance.System.Runtime\n16:55:59.655 DEBUG [custom_components.meross_lan.leselampe] MerossTransportError(TimeoutError (GET Appliance.System.Runtime)) in mqtt request (client:Client(mqtt-eu-5.meross.com:443)): trying fall-back\n16:55:59.656 DEBUG [custom_components.meross_lan.leselampe] HTTP: TX(63dac8db...) GET Appliance.System.Runtime\n16:56:00.659 DEBUG [custom_components.meross_lan.leselampe] HTTP: ConnectionTimeoutError(Connection timeout to host http://192.168.47.42/config) in _perform_request: retrying with 2 sec connect timeout\n16:56:02.662 DEBUG [custom_components.meross_lan.leselampe] HTTP: ConnectionTimeoutError(Connection timeout to host http://192.168.47.42/config) in _perform_request: retrying with 4 sec connect timeout\n16:56:02.723 DEBUG [custom_components.meross_lan.leselampe] Polling end\n16:56:32.724 DEBUG [custom_components.meross_lan.leselampe] Polling begin\n16:56:32.725 DEBUG [custom_components.meross_lan.leselampe] Polling end\n16:57:02.726 DEBUG [custom_components.meross_lan.leselampe] Polling begin\n16:57:02.727 DEBUG [custom_components.meross_lan.leselampe] Polling end\n16:57:25.651 DEBUG [custom_components.meross_lan.leselampe] MQTT: RX(9d13e3af...) PUSH Appliance.System.Online   <- plug powered again\n```\n\nNo \"going offline\" message and no state change to unavailable at any point.\nEarlier, during the real power cut, the only log entry at default level was:\nWARNING [custom_components.meross_lan.leselampe] HTTP: ClientConnectorError(Cannot connect to host 192.168.47.42:80 ssl:default [Connect call failed ('192.168.47.42', 80)]) in async_poll (GET Appliance.System.Runtime)",
+ "comments": [
+  {
+   "author": "nileshpateluk",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "I have this issue too in this version, When will it be fixed ?"
+  },
+  {
+   "author": "krahabb",
+   "assoc": "OWNER",
+   "date": "2026-12-11",
+   "body": "I need to try pace the 'releasing' process since it went crazy lately. I'd like to publish it asap but expect maybe a week or so."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "7c7f013633c205081c14f2e50e09f42858126ae9",
+   "repo": "krahabb/meross_lan",
+   "by": "krahabb",
+   "date": "2026-12-07"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "nilvanis/meross_lan",
+   "pushed": "2026-12-11",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:24Z"
+}

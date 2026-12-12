@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/kucherenko/jscpd/issues/1362",
+ "repo": "kucherenko/jscpd",
+ "number": 1362,
+ "title": "Linux packaging: npm picks gnu binary on NixOS with no musl fallback, PyPI wheels need glibc 2.34",
+ "state": "closed",
+ "author": "kucherenko",
+ "assoc": "OWNER",
+ "created": "2026-12-07",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "kucherenko"
+  }
+ ],
+ "assignees": [],
+ "body": "Two packaging problems on Linux with 5.4.3:\n\n1. npm wrapper (platform-map.js) picks `jscpd-linux-x64-gnu` whenever Node reports glibc and never falls back. The gnu binary is dynamically linked with `/lib64/ld-linux-x86-64.so.2` and needs GLIBC_2.34, so on NixOS it can't start. The musl package is static and would run. People work around it by downloading musl binary or building from source (Chobble - https://coding-standards.chobble.com/techniques/static-checks/jscpd/ , RimSort, telekom/sutura). I didn't run it on NixOS myself, it's from the binary header and user reports. There is no jscpd in nixpkgs.\n2. PyPI has only `manylinux_2_34` wheels for Linux and no sdist, so Debian 11, Ubuntu 20.04, RHEL 8 get nothing from `pip install jscpd`. con/duct and dandi-cli tell contributors to use `SKIP=jscpd` for the pre-commit hook because of it.\n\nSuggest: fall back to the musl binary when gnu one fails to start (or use static musl on linux by default), build manylinux_2_28 wheels.\n\nAlso MegaLinter still allows jscpd only on linux/amd64 with comment that upstream has no linux-arm64-musl, it's published since 5.1.2 - https://github.com/oxsecurity/megalinter/blob/main/megalinter/descriptors/copypaste.megalinter-descriptor.yml\n\n<!-- brian settings start --><!--{}--><!-- brian settings end -->",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/kucherenko/jscpd/pull/1374",
+   "title": "fix(packaging): run the static musl build where the glibc one can't",
+   "state": "closed",
+   "author": "kucherenko",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:26Z"
+}

@@ -1,0 +1,38 @@
+{
+ "url": "https://github.com/kiali/kiali/issues/10678",
+ "repo": "kiali/kiali",
+ "number": 10678,
+ "title": "Selected trace data survives logout and session expiry",
+ "state": "open",
+ "author": "jshaughn",
+ "assoc": "COLLABORATOR",
+ "created": "2026-12-09",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "jshaughn"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nKiali stores the full selected trace in browser local storage, including span tags, operation names, and service names. The tracing reducer keeps that selection across token logout and session expiry. A later login in the same browser can therefore inherit trace data from the previous user, even after a page reload.\n\nThe trace details and graph views both treat a stored trace as current when its ID matches the URL. In that case they can display the stored selection without fetching the trace under the current user's credentials. An in-flight trace request can also write its result to Redux after the session that requested it has ended.\n\n### Expected behavior\n\nEnding a session should discard its selected trace from memory and browser storage. A late response from that session should leave the new session untouched. Trace links should continue to work across reloads by fetching the trace with the current user's credentials.\n\n### Evidence\n\nFound during code review of `master` at `ca7f0db`. The browser behavior has not been manually verified.\n\n- [Persistence configuration](https://github.com/kiali/kiali/blob/ca7f0db284717a76f3499d49263b4649e2b699aa/frontend/src/store/ConfigStore.ts#L127-L137) and [tracing reducer](https://github.com/kiali/kiali/blob/ca7f0db284717a76f3499d49263b4649e2b699aa/frontend/src/reducers/TracingState.ts#L15-L28)\n- [Trace details selection](https://github.com/kiali/kiali/blob/ca7f0db284717a76f3499d49263b4649e2b699aa/frontend/src/components/TracingIntegration/TracingResults/TraceDetails.tsx#L65-L75) and [graph selection](https://github.com/kiali/kiali/blob/ca7f0db284717a76f3499d49263b4649e2b699aa/frontend/src/pages/Graph/GraphPage.tsx#L375-L379)\n- [Trace request completion](https://github.com/kiali/kiali/blob/ca7f0db284717a76f3499d49263b4649e2b699aa/frontend/src/actions/TracingThunkActions.ts#L14-L34)\n",
+ "comments": [
+  {
+   "author": "atishay-kasliwal",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "I'd like to pick this up if nobody else has it.\n\nPlan: clear `selectedTrace` on `logoutSuccess` and `sessionExpired` in the tracing reducer, the same way `ChatAIState` does, and leave `selectedTrace` out of the persisted `tracingState` with a whitelist transform like the graph and user settings ones. After a reload the trace details and graph views then fetch the trace with the current credentials instead of reading it from storage. For late responses, the trace thunk would only dispatch `setTrace` if the session that started the request is still the current one.\n\nTests would cover the reducer clearing on both actions, the persist filter, and a response that lands after logout. OK if I go ahead?\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "atishay-kasliwal"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:24Z"
+}
