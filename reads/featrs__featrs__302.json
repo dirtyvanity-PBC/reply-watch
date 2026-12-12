@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/featrs/featrs/issues/302",
+ "repo": "featrs/featrs",
+ "number": 302,
+ "title": "SimpleImputer reports success on a frame with no Float64 columns and passes Int nulls through",
+ "state": "open",
+ "author": "DeathSurfing",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-09",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "help wanted",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "area: imputers",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "priority: medium",
+   "by": "DeathSurfing"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`SimpleImputer::fit` skips every non-`Float64` column and succeeds with an empty plan when none remain, so an all-integer frame (including one with nulls) is a successful no-op. Its own docs say it \"only operates on `Float64` columns\", and `AutoImputer` and `Winsorizer` reject the same frame with \"no Float64 columns\".\n\n## Why this matters\n\nThe stage whose job is to remove missing values reports success while leaving the missing values in place, and it disagrees with its sibling imputer on the identical input.\n\n## Evidence\n\n- `src/preprocessing/imputer.rs:102-106` (`continue` over non-`Float64`, no empty-plan check).\n- `src/preprocessing/auto_imputer.rs:258` and `src/preprocessing/winsorizer.rs:154-157` reject via `require_f64_columns`.\n\nVerified probe on HEAD `6e67792`:\n\n```text\nOBSERVED f7 simple int-only fit ok: true\nOBSERVED f7b winsorizer int-only fit: Err(\"invalid input: Winsorizer: no Float64 columns ...\")\nOBSERVED f7b auto int-only fit: Err(\"invalid input: AutoImputer: no Float64 columns ...\")\nOBSERVED f7b simple int-nulls out null_count: 1\n```\n\n## Reproduction\n\n```rust\nuse featrs::preprocessing::imputer::SimpleImputer;\nuse featrs::traits::Fit;\nuse polars::prelude::*;\n\n#[test]\nfn no_float64_columns_is_rejected() {\n    let df = DataFrame::new(2, vec![Column::from(Series::new(\"n\".into(), &[1_i64, 2]))]).unwrap();\n    let mut imp = SimpleImputer::mean();\n    assert!(imp.fit(df).is_err()); // currently Ok with an empty plan\n}\n```\n\nThe expected behaviour is `Error::InvalidInput` naming the missing `Float64` input, matching `AutoImputer`/`Winsorizer`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MAKHMUDuz/featrs",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:03Z"
+}

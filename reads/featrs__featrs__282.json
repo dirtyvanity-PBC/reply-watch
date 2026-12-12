@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/featrs/featrs/issues/282",
+ "repo": "featrs/featrs",
+ "number": 282,
+ "title": "PolynomialFeatures include_bias after fit bypasses the bias-name guard",
+ "state": "open",
+ "author": "DeathSurfing",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-08",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "help wanted",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "priority: high",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "area: feature-engineering",
+   "by": "DeathSurfing"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`PolynomialFeatures::fit` rejects an input column named `bias` when `include_bias` is enabled, because the generated bias column would collide with it. `include_bias` is read live by `transform` (`:336-339`), so setting it to `true` after a successful fit made with `include_bias(false)` recreates the collision that fit approved against.\n\nThe result is a late opaque `Computation` error from the output `DataFrame` construction, after the transformer has already been fitted successfully.\n\n## Why this matters\n\nA setter after fit turns an approved configuration into a failure at transform time. The caller has no indication that the setter needed a re-fit, and the error names a duplicate `bias` column rather than the setting that caused it. This is the builder-stale class already tracked for other types in #229 and #235.\n\n## Evidence\n\n- `src/preprocessing/polynomial_features.rs:93-97` sets `include_bias` without invalidating.\n- `src/preprocessing/polynomial_features.rs:266-273` is the fit-time guard.\n- `src/preprocessing/polynomial_features.rs:336-339` reads `include_bias` live during transform.\n\nVerified probe on HEAD `a1253ae`:\n\n```text\nT5 include_bias(true) after fit -> Computation(\"failed to create polynomial features: duplicate: could not create a new DataFrame: column with name 'bias' has more than one occurrence\")\n```\n\nThe probe fitted with `include_bias(false)` on a frame containing a `bias` column, then called `include_bias(true)` before transform.\n\n## Reproduction\n\n```rust\nuse featrs::preprocessing::polynomial_features::PolynomialFeatures;\nuse featrs::traits::{Fit, Transform};\nuse polars::prelude::*;\n\n#[test]\nfn include_bias_after_fit_does_not_bypass_guard() {\n    let x = DataFrame::new(\n        2,\n        vec![\n            Column::from(Series::new(\"a\".into(), &[1.0_f64, 2.0])),\n            Column::from(Series::new(\"bias\".into(), &[0.0_f64, 1.0])),\n        ],\n    )\n    .unwrap();\n    let mut poly = PolynomialFeatures::new(2).unwrap().include_bias(false);\n    poly.fit(x.clone()).unwrap();\n\n    let poly = poly.include_bias(true);\n    assert!(poly.transform(x).is_err()); // currently the opaque duplicate error\n}\n```\n\nThe expected behaviour is for the setter to clear the fitted state, so the next `transform` returns `NotFitted` until the transformer is fitted again.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MAKHMUDuz/featrs",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:04Z"
+}

@@ -1,0 +1,94 @@
+{
+ "url": "https://github.com/erebe/wstunnel/issues/567",
+ "repo": "erebe/wstunnel",
+ "number": 567,
+ "title": "Alpine for the containers",
+ "state": "open",
+ "author": "xorrvin",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-07",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "xorrvin"
+  }
+ ],
+ "assignees": [],
+ "body": "## Describe the feature\nSwitch to Alpine in the containers and provide a dedicated client image.\n\n## Describe the reason for such feature\nI'm running client with a custom Dockerfile on a router, it would be great to have it supported officially (and benefit from the existing release pipeline)\n\n## Describe alternatives you've considered\nCurrently running a custom Dockerfile. I've considered spinning up my own CI for this but if this sounds like something you'd be interested in, it would be great.\n\n\n\nSorry for reopening but bot has closed my previous issue.\n\nWould you consider switching to Alpine for the containers? Since you can compile statically with Rust, final image shouldn't require dependencies and also init can be replaced with `tini` which is already in Alpine's repos (and it doesn't require Python).\n\nAnother thing, is that provided image is server only. I've been running wstunnel on a routers with container support for quite some time and it works great, but I'm using a simple Dockerfile which looks like this:\n\n```docker\n# Download & unpack wstunnel\nFROM alpine:latest as fetcher\nARG WSTUNNEL_ARCH=arm64\nARG WSTUNNEL_VERSION=\"10.4.4\"\n\nRUN mkdir /download && cd /download && \\\n    wget https://github.com/erebe/wstunnel/releases/download/v${WSTUNNEL_VERSION}/wstunnel_${WSTUNNEL_VERSION}_linux_${WSTUNNEL_ARCH}.tar.gz && \\\n    tar -xvzf wstunnel* && \\\n    cp wstunnel / && \\\n    cp LICENSE / && \\\n    chmod +x /wstunnel\n\n# Make a container\nFROM alpine:latest\n\nCOPY --from=fetcher /wstunnel /\nCOPY --from=fetcher /LICENSE /\nCOPY ./entrypoint.sh /entrypoint.sh\n\nRUN chmod +x /entrypoint.sh\nENTRYPOINT [ \"/entrypoint.sh\" ]\n```\n\nand then `entrypoint.sh` is just assembling cmdline args together:\n\n```\nARGS=\"client -L 'udp://$LOCAL_BIND:$LOCAL_PORT:$REMOTE_BIND:$REMOTE_PORT?timeout_sec=0'\"\n\n# Check for secret path\nif [ -n \"$SECRET_PATH\" ]; then\n  ARGS=\"$ARGS -P $SECRET_PATH\"\nfi\n\n# Check for SNI override\nif [ -n \"$SNI_OVERRIDE\" ]; then\n  ARGS=\"$ARGS --tls-sni-override=$SNI_OVERRIDE\"\nfi\n```\n\nI can make a PR with this, would you be interested in these changes? Client image can be tagged as `wstunnel:client-<version>`, for example.\n\nThanks!",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "VanChung369/wstunnel",
+   "pushed": "2026-12-11",
+   "commits": 8,
+   "mentions": [],
+   "files": [
+    ".github/workflows/auto-close.yaml",
+    ".github/workflows/ci.yaml",
+    ".github/workflows/release.yaml",
+    "wstunnel/src/config.rs",
+    "wstunnel/src/protocols/tcp/server.rs",
+    "wstunnel/src/protocols/udp/server.rs",
+    "wstunnel/src/restrictions/mod.rs",
+    "wstunnel/src/restrictions/types.rs",
+    "wstunnel/src/tunnel/server/handler_websocket.rs",
+    "wstunnel/src/tunnel/server/handler_webtransport.rs",
+    "wstunnel/src/tunnel/server/server.rs",
+    "wstunnel/src/tunnel/server/utils.rs",
+    "wstunnel/src/tunnel/transport/http2.rs",
+    "wstunnel/src/tunnel/transport/mod.rs",
+    "wstunnel/src/tunnel/transport/websocket.rs",
+    "wstunnel/src/tunnel/transport/webtransport/client.rs"
+   ]
+  },
+  {
+   "fork": "misakazip/wstunnel",
+   "pushed": "2026-12-08",
+   "commits": 3,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "ARAS-Workspace/wstunnel",
+   "pushed": "2026-12-07",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "namukcom/wstunnel",
+   "pushed": "2026-11-16",
+   "commits": 4,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-windows.yml"
+   ]
+  },
+  {
+   "fork": "HandSonic/wstunnel",
+   "pushed": "2026-11-10",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".github/workflows/release.yaml",
+    ".goreleaser_hook.sh"
+   ]
+  },
+  {
+   "fork": "wangmice/wstunnel",
+   "pushed": "2026-11-08",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:03Z"
+}

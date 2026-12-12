@@ -1,0 +1,113 @@
+{
+ "url": "https://github.com/dragonflylee/switchfin/issues/283",
+ "repo": "dragonflylee/switchfin",
+ "number": 283,
+ "title": "VP9 >1080p stutters",
+ "state": "open",
+ "author": "Nama",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Nama"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem? Please describe.\n\nHi,\n\nI watch a lot of VP9 codec'd videos and up until 1080p, these play fine. But starting with 1440p the videos are unwatchable stuttering, even after toggling OC on.\n\nI'm sure this is a hardware limit and I just hope, that you have an idea how to overcome this.\nI know the jellyfin clients can report which codecs they can play. But they can't do that with resolutions, right? Idea would be, that the server would transcode only if VP9@1400p+.\n\nCurrent workaround is to lower the bitrate until the server transcodes (which can be a few tries).\n\n[GamersNexus](https://www.youtube.com/@GamersNexus/videos) are usually in 4k and can be tested with.\n\nThank you for this awesome project!\n\n### Describe the solution you'd like\n\n_No response_\n\n### Describe alternatives you've considered\n\n_No response_\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "dragonflylee",
+   "assoc": "OWNER",
+   "date": "2026-12-05",
+   "body": "@Nama It might be related to https://github.com/dragonflylee/switchfin/commit/7a94cb3c15499ef2c95ca2a347ff869966a565f2; you could try the latest [![nightly](https://img.shields.io/badge/nightly-build-green)](https://nightly.link/dragonflylee/switchfin/workflows/build.yaml/dev)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "ZoneJ561/switchfin-psc",
+   "pushed": "2026-11-29",
+   "commits": 48,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yaml",
+    ".github/workflows/psc-client.yml",
+    ".github/workflows/psc-probe.yml",
+    "CMakeLists.txt",
+    "README.md",
+    "app/include/utils/config.hpp",
+    "app/include/view/mpv_core.hpp",
+    "app/platform/psc/CMakeLists.txt",
+    "app/platform/psc/app.ini",
+    "app/platform/psc/client-app.ini",
+    "app/platform/psc/glibc_compat.c",
+    "app/platform/psc/probe.cpp",
+    "app/platform/psc/swap_profile.cpp",
+    "app/platform/psc/swap_profile.hpp",
+    "app/src/activity/player_view.cpp",
+    "app/src/tab/setting_tab.cpp",
+    "app/src/utils/config.cpp",
+    "app/src/utils/version.cpp",
+    "app/src/view/mpv_core.cpp",
+    "app/src/view/player_setting.cpp",
+    "app/src/view/video_view.cpp",
+    "cmake/toolchains/psc.cmake",
+    "cmake/toolchains/psc_glibc_compat.h",
+    "docs/PLAYSTATION_CLASSIC.md",
+    "docs/README_CLIENT_PSC.md",
+    "docs/TESTING_PSC.md",
+    "resources/icon/psc-icon.jpg",
+    "resources/icon/psc-icon.png",
+    "resources/xml/view/setting_about.xml",
+    "scripts/audit-psc-package.py",
+    "scripts/build-psc-dependencies.sh",
+    "scripts/build-psc.sh",
+    "scripts/package-psc-client.sh",
+    "scripts/package-psc-probe.sh"
+   ]
+  },
+  {
+   "fork": "Lucaspec72/switchfin",
+   "pushed": "2026-11-21",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    ".gitignore",
+    "CHANGELOG-NX2.md",
+    "CMakeLists.txt",
+    "PORT_NOTES.md",
+    "README.md",
+    "app/include/utils/config.hpp",
+    "app/include/view/mpv_core.hpp",
+    "app/src/activity/player_view.cpp",
+    "app/src/main.cpp",
+    "app/src/utils/version.cpp",
+    "library/borealis",
+    "portns2.ps1"
+   ]
+  },
+  {
+   "fork": "thcolin/gamepad-media-center-aggregator",
+   "pushed": "2026-11-21",
+   "commits": 38,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "duinch-media/switch-fin",
+   "pushed": "2026-11-11",
+   "commits": 9,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:01Z"
+}

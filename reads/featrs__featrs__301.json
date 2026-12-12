@@ -1,0 +1,59 @@
+{
+ "url": "https://github.com/featrs/featrs/issues/301",
+ "repo": "featrs/featrs",
+ "number": 301,
+ "title": "AutoImputer accepts non-finite and out-of-range thresholds that silently rewrite the imputation plan",
+ "state": "open",
+ "author": "DeathSurfing",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-09",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "help wanted",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "area: imputers",
+   "by": "DeathSurfing"
+  },
+  {
+   "name": "priority: medium",
+   "by": "DeathSurfing"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`AutoImputer::high_null_threshold` and `skew_threshold` store any `f64` with no fit-time check beyond what the docs bless. A negative high-null threshold marks every column with any null as `Skipped`; `NaN` as a high-null threshold disables the skip entirely (undocumented — the docs only bless values above `1.0` as the disable); a negative skew threshold forces `Median` on symmetric data and `+Inf` forces `Mean` on skewed data. The sibling numeric transformers validate equivalent knobs (`Winsorizer` quantiles, `OutlierClipper` `k`) at fit. Documented values stay valid: `high_null_threshold` above `1.0` disables the skip, and `NaN` as `skew_threshold` disables the skew heuristic.\n\n## Why this matters\n\nThresholds computed upstream (or mistyped) silently rewrite the plan: imputed columns become skipped columns with surviving nulls, or median fills become mean fills, with no error and a valid output frame.\n\n## Evidence\n\n- `src/preprocessing/auto_imputer.rs:198-202`, `:207-211` store the values; `fit` at `:324-336` consumes them in raw comparisons.\n- `src/preprocessing/winsorizer.rs:144-152` shows the sibling validation pattern.\n\nVerified probe on HEAD `6e67792`:\n\n```text\nOBSERVED f5b default(1/10 null) chosen: Some(\"Mean\")\nOBSERVED f5b high_neg(1/10 null) chosen: Some(\"Skipped\")\nOBSERVED f5b high_neg out last: None\nOBSERVED f5b default skewed chosen: Some(\"Median\")\nOBSERVED f5b skew_inf skewed chosen: Some(\"Mean\")\nOBSERVED f5b skew_inf skewed filled: Some(22.0)\n```\n\n(default skewed fill is `3.0`).\n\n## Reproduction\n\n```rust\nuse featrs::preprocessing::auto_imputer::AutoImputer;\nuse featrs::traits::{Fit, Transform};\nuse polars::prelude::*;\n\n#[test]\nfn negative_high_null_threshold_is_rejected() {\n    let mut vals: Vec<Option<f64>> = (1..=9).map(|i| Some(i as f64)).collect();\n    vals.push(None);\n    let df = DataFrame::new(10, vec![Column::from(Series::new(\"x\".into(), &vals))]).unwrap();\n    let mut imp = AutoImputer::new().high_null_threshold(-1.0);\n    assert!(imp.fit(df).is_err()); // currently Ok(Skipped) with the null surviving\n}\n```\n\nThe expected behaviour is a fit-time `InvalidInput` for out-of-domain thresholds — `high_null_threshold` outside `[0.0, 1.0]` except the documented above-`1.0` disable, and `skew_threshold` that is negative or infinite (`NaN` stays a documented disable) — matching `Winsorizer`/`OutlierClipper`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/featrs/featrs/pull/490",
+   "title": "fix(imputer): validate AutoImputer thresholds at fit",
+   "state": "open",
+   "author": "Hasnaathussain",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "MAKHMUDuz/featrs",
+   "pushed": "2026-11-18",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:04Z"
+}

@@ -1,0 +1,64 @@
+{
+ "url": "https://github.com/devoxx/DevoxxGenieIDEAPlugin/issues/1376",
+ "repo": "devoxx/DevoxxGenieIDEAPlugin",
+ "number": 1376,
+ "title": "[Enhancement] Add session execution history and an evidence-based /retro skill",
+ "state": "open",
+ "author": "stephanj",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-04",
+ "updated": "2026-11-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "stephanj"
+  }
+ ],
+ "assignees": [],
+ "body": "📚 Documentation Check\n\nReviewed the Features Overview and Introduction. They describe skills, custom commands, and conversation history, but do not document an evidence-based /retro workflow with access to a complete tool-execution trace.\n\nFeature Description\n\nIs your feature request related to a problem? Please describe.\n\nCoding agents can repeat the same mistakes across sessions: trying unavailable commands, rediscovering build instructions, or following guidance that adds unnecessary work.\n\nA retrospective skill needs access to actual session evidence to identify useful improvements. Currently, ChatMemoryService.getMessagesByKey(memoryKey) exposes retained messages, but TaskPreservingMessageWindowChatMemory evicts older tool exchanges. Early failures and retries may therefore be unavailable.\n\nAdditionally, run_script returns printed output to the model, which may omit internal tool calls and recovered failures.\n\nDescribe the solution you’d like:\n\nAdd a /retro command backed by a retrospective skill and a read-only session_history tool.\n\nAfter a completed task, /retro should inspect the available execution history and propose small improvements to repository instructions, tools, scripts, or configuration.\n\nEach proposal should include:\n\n* Concrete evidence references.\n* The observed problem and suspected cause.\n* Scope and an exact proposed patch.\n* Expected behavior on future tasks.\n* Validation criteria, potential overhead, and rollback.\n\nReturn zero proposals when the evidence does not justify a persistent change. Default to proposals; apply changes only within the user’s authorization.\n\nUse Case\n\nHow would this feature be used?\n\n1. A developer completes a coding task in Agent Mode.\n2. The agent initially tries mvn, which fails because Maven is not installed globally.\n3. The agent discovers that ./mvnw works and completes the task.\n4. The developer invokes /retro.\n5. The skill retrieves the relevant calls and results, then proposes a concise build-instructions update: “Use ./mvnw for Maven commands.”\n6. The developer reviews and authorizes the patch.\n7. Later retrospectives assess whether the instruction prevented the same mistake without adding unnecessary work.\n\nOther examples include repeated code-navigation discoveries, misleading repository guidance, and environment-specific test failures.\n\nWho would benefit from this feature?\n\n* [ ]\tAll users\n* [x]\tUsers with local LLMs\n* [x]\tUsers with cloud LLMs\n* [x]\tUsers with MCP servers\n* [ ]\tUsers with RAG enabled\n* [x]\tOther: Agent Mode users using a tool-calling-capable model; RAG is not required.\n\nAlternatives Considered\n\nDescribe alternatives you’ve considered:\n\n* Ask the agent to reflect using its current context: Simple, but older tool calls may have been evicted.\n* Increase chat-memory size: Retains more evidence, but increases context usage and remains bounded.\n* Manually inspect logs and update instructions: Possible, but requires developers to reconstruct the session themselves.\n* Automatically append lessons to repository instructions: Risks accumulating speculative, stale, or overly broad rules.\n\nA queryable execution trace provides concrete evidence without including the entire history in every model request.\n\nAdditional Context\n\nInspired by the paper:\n\nHow Do Coding-Agent Harnesses Self-Evolve? An Empirical Study of Retrospective Adaptation\n\nThe study distinguishes generating and implementing harness changes from demonstrating that they help on later tasks. The proposed feature should therefore support both evidence-backed proposals and subsequent evaluation.\n\nThis is a proposed DevoxxGenie implementation inspired by the paper, rather than a reproduction of its original skill.\n\nFor known-failure records, retain exact failure signatures, environment details, baseline revision, and verification date. Treat unlisted failures as unknown rather than automatically attributing them to current changes.\n\nImplementation Ideas (optional)\n\nPhase 1: Retained-history MVP\n\n* Add a read-only session_history tool scoped internally to the active conversation.\n* Read retained messages through ChatMemoryService.getMessagesByKey(activeMemoryKey).\n* Correlate requests from AiMessage with ToolExecutionResultMessage records using call IDs.\n* Handle multiple requests per message and incomplete request/result pairs.\n* Return structured output with pagination, bounded results, and evidence references.\n* Explicitly report missing history, truncation, and retained-window limitations.\n* Return historical content as tool output rather than replaying it into live chat memory.\n\nPhase 2: Durable session tracing\n\nIntroduce a SessionTraceService independent of bounded chat memory.\n\n* Capture user prompts, steering, assistant completions, tool starts, results, exceptions, denials, and cancellations.\n* Instrument actual execution paths for built-in tools, MCP tools, and nested calls inside run_script.\n* Record sequence numbers, timestamps, session/turn IDs, call IDs, parent call IDs, arguments, outcomes, and durations.\n* Preserve correlation during concurrent execution.\n* Store large outputs separately, exposing previews and bounded detail retrieval.\n* Preserve traces across memory eviction, conversation restoration, and IDE restarts.\n* Report unsupported execution paths and capture gaps explicitly.\n\nPhase 3: Retrospective workflow\n\n* Expose /retro through the existing command mechanism and load the retrospective skill in Agent Mode.\n* Freeze the evidence boundary at invocation so the retrospective excludes its own inspection calls.\n* Support selecting a completed task in conversations containing multiple tasks.\n* Inspect history, user corrections, verification results, relevant instructions, and the final diff where available.\n* Separate observed friction from speculative improvements.\n* Prepare minimal, reviewable patches and verify authorized changes.\n* Avoid adding tooling solely because it is absent or bundling unrelated instructions.\n\nPhase 4: Evaluate retained adaptations\n\nMaintain a lightweight record of implemented proposals and their hypotheses.\n\nOn later retrospectives, assess whether:\n\n* An opportunity for the adaptation to help occurred.\n* It covered the particular situation.\n* The guidance was loaded, consulted, and followed, where observable.\n* The targeted behavior recurred.\n* Correctness, verification quality, time, or tool-use overhead changed.\n\nMark missing evidence or absent opportunities as inconclusive. Recommend keeping, revising, or removing stale or ineffective adaptations. Fewer tool calls alone should not count as demonstrated improvement.\n\nData handling and verification\n\n* Keep history access read-only and scoped to the active conversation.\n* Redact credentials and configured sensitive values before storage or model exposure.\n* Treat historical content as evidence, not new instructions.\n* Explain that retrieved history enters the selected model’s context.\n* Define retention and deletion behavior for traces and output blobs.\n* Ensure tracing failures do not interrupt coding tasks; surface gaps.\n* Verify memory eviction, restoration, nested calls, concurrency, cancellation, pagination, redaction, and conversation isolation.\n\nRelevant code\n\n* ChatMemoryService.java\n* TaskPreservingMessageWindowChatMemory.java\n* run_script design\n\nRelated Issues\n\nNo existing /retro issue was found in the repository search.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "devel17/DevoxxGenieIDEAPlugin",
+   "pushed": "2026-11-22",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "DEVOXXGENIE.md",
+    "build.gradle.kts",
+    "commands",
+    "config/dev-defaults.properties",
+    "prompts/arch.txt",
+    "prompts/dev.txt",
+    "prompts/devoxgenie_defaults.md",
+    "prompts/reviewer.txt",
+    "prompts/test.txt",
+    "src/main/java/com/devoxx/genie/completion/CustomOpenAIFimProvider.java",
+    "src/main/java/com/devoxx/genie/completion/FimContextEnricher.java",
+    "src/main/java/com/devoxx/genie/completion/InlineCompletionService.java",
+    "src/main/java/com/devoxx/genie/service/credentials/CredentialKey.java",
+    "src/main/java/com/devoxx/genie/ui/settings/DevoxxGenieStateService.java",
+    "src/main/java/com/devoxx/genie/ui/settings/completion/CompletionSettingsComponent.java",
+    "src/main/kotlin/com/devoxx/genie/completion/DevoxxGenieInlineCompletionProvider.kt",
+    "src/test/java/com/devoxx/genie/completion/CustomOpenAIFimProviderTest.java",
+    "src/test/java/com/devoxx/genie/completion/FimContextEnricherTest.java",
+    "vllm/__pycache__/compare-bench.cpython-311.pyc",
+    "vllm/compare-bench.py",
+    "vllm/make-report.sh",
+    "vllm/run",
+    "vllm/run-bench-llamacpp.sh",
+    "vllm/run-bench-vllm.sh",
+    "vllm/vllm-metal-benchmarks.md",
+    "vllm/vllm-metal-setup.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T09:59Z"
+}

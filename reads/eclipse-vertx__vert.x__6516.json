@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/eclipse-vertx/vert.x/issues/6516",
+ "repo": "eclipse-vertx/vert.x",
+ "number": 6516,
+ "title": "Alternative channel flow control implementation",
+ "state": "open",
+ "author": "vietj",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "vietj"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the feature\n\n# Motivation\n\n`WriteStream` flow control relies on `writeQueueFull`/`drainHandler` methods, only its usage in a context is race free, there can be several types of races depending on the implementation of the stream, the thread doing the operation, the concurrency, etc...\n\nThis aims to improve and replace this API by providing an atomic view of a write operation. A `WriteResult` API result extending `Future<Void>` provides an atomic view of the write operation:\n\n- a `writable` field signaling whether the channel remains writable (replaces `WriteStream#writeQueueFull`)\n- a `drainHandler` signaling when the channel becomes writable again (replaces `WriteStream#drainHandler`)\n- a `disposeHandler` signaling that no drain will ever happen (the channel was closed before draining): the writer shall stop\n- extends `Future` providing the outcome of the result operation\n\nA result signals exactly once: either drained or disposed.\n\nSample usage pattern, implementing a pipe:\n\n```java\nvoid pipe(ReadStream<Buffer> src, WriteStream<Buffer> dst) {\n  src.handler(chunk -> {\n    WriteResult result = dst.write(chunk);\n    if (!result.isWritable()) {\n      src.pause();\n      result.drainHandler(v -> {\n        src.resume();\n      });\n    }\n  });\n}\n```\n\nIt looks very similar to the actual pipe implementation but is actually race free.\n\n# Goals\n\n- provide a base implementation in `vertx-core` and gradually to the stack.\n- `WriteStream#write` returns a `WriteResult`, so do other write operations like `HttpServerResponse#end(Buffer)`, this is a breaking change and will likely occur in Vert.x 6\n- deprecate `WriteStream#drainHandler` and `WriteStream#writeQueueFull`\n- reimplement flow controlled write using the new API, `ReadStream#pipe`, RxJava `WriteStream` support, Reactive Streams bridge.\n\n# Contributions\n\n- https://github.com/eclipse-vertx/vert.x/pull/6462\n- https://github.com/eclipse-vertx/vert.x/pull/6517\n\n# Todo\n\n- [x] provide support for correct implementation `OutboundWriteQueue`\n  - [x] signal queue close to write result (a result either drains or is disposed, exactly once)\n  - [x] improve handle drained signal, it should be triggered by element depth crossing the low watermark during drain\n- [x] `WriteResult` API\n- [x] internal API contracts: `WriteStreamInternal` applied to `StreamChannelInternal` (`NetSocketInternal`, `QuicStreamInternal`), `HttpServerResponseInternal`, `HttpClientRequestInternal`, `WebSocketInternal`\n- [ ] `WriteStream` flow control emulation using `WriteResult`\n- [x] Implementations\n  - [x] HTTP/1.1\n  - [x] HTTP/2\n  - [x] HTTP/3\n  - [x] TCP\n  - [x] QUIC\n  - [x] WebSocket\n  - [x] File system (flow control by in-flight element count, decremented by the write promise)\n\n\n### Contribution\n\n_No response_",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "",
+   "title": "a PR or branch was linked",
+   "state": "",
+   "author": "",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "sanjomo/vert.x",
+   "pushed": "2026-12-12",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "formalverification.html"
+   ]
+  },
+  {
+   "fork": "lzy-163/vert.x",
+   "pushed": "2026-11-30",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci-5.x.yml"
+   ]
+  },
+  {
+   "fork": "vietj/vert.x",
+   "pushed": "2026-11-21",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/ci.yml",
+    "vertx-core/src/test/java/io/vertx/tests/http/Http1xTest.java"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:02Z"
+}

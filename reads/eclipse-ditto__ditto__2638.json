@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/eclipse-ditto/ditto/issues/2638",
+ "repo": "eclipse-ditto/ditto",
+ "number": 2638,
+ "title": "SSE search: retrieve things in batches in SearchSource (configurable batch size) instead of one RetrieveThing per thing",
+ "state": "open",
+ "author": "thjaeckle",
+ "assoc": "MEMBER",
+ "created": "2026-11-06",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "thjaeckle"
+  }
+ ],
+ "assignees": [],
+ "body": "### Is your feature request related to a problem?\n\nStreaming search results via SSE (`GET /api/2/search/things` with `Accept: text/event-stream`) should be the natural way to export large result sets: one search stream instead of re-issuing the query for every page, results arrive immediately, and it is resumable via `Last-Event-ID`.\n\nIn practice, as soon as anything besides `thingId` is selected, SSE search is about **4x slower and costs about 3x more CPU in Ditto** than paging through the same results with `option=size(200),cursor(...)`.\n\nMeasured with Ditto 3.9.8 (docker-compose, SSE throttling disabled), 13,971 things of ~1 KB, two runs per variant in alternating order; \"Ditto CPU\" is the CPU time spent by all Ditto containers during the run (cgroup `cpu.stat`):\n\n| `fields`                      | paging: things/s | paging: Ditto CPU | SSE: things/s | SSE: Ditto CPU |\n|-------------------------------|------------------|-------------------|---------------|----------------|\n| `thingId`                     | 9,600–13,600     | 1.5–2.5 s         | 19,800–24,600 | 0.9–1.1 s      |\n| `thingId,_modified,_revision` | 2,200–3,300      | 6.9–11.4 s        | 550–640       | 25–31 s        |\n| (whole thing)                 | 2,300–2,700      | 8.7–9.8 s         | 620–630       | 25–26 s        |\n\nBoth variants returned identical results in identical order. With `fields=thingId` SSE is clearly better (no retrieves needed), which shows that the streaming part itself is efficient — the cost is in retrieving the things.\n\n### Cause\n\n`SearchSource` streams thing IDs from the search service and then retrieves **each thing with its own `RetrieveThing` command, one after another**:\n\n* [`SearchSource#resume`](https://github.com/eclipse-ditto/ditto/blob/30435a5feb135342bb9c395af984abe53488b184/internal/utils/search/src/main/java/org/eclipse/ditto/internal/utils/search/SearchSource.java#L155-L161): `.flatMapConcat(thingId -> retrieveThingForElement((String) thingId))`\n* [`SearchSource#retrieveThing`](https://github.com/eclipse-ditto/ditto/blob/30435a5feb135342bb9c395af984abe53488b184/internal/utils/search/src/main/java/org/eclipse/ditto/internal/utils/search/SearchSource.java#L211-L222): one `RetrieveThing` ask per thing\n\nThe paged HTTP search instead retrieves a whole page with a single `RetrieveThings` command ([`QueryThingsPerRequestActor`](https://github.com/eclipse-ditto/ditto/blob/30435a5feb135342bb9c395af984abe53488b184/gateway/service/src/main/java/org/eclipse/ditto/gateway/service/proxy/actors/QueryThingsPerRequestActor.java#L155)), which the `ThingsAggregatorActor` executes [in parallel](https://github.com/eclipse-ditto/ditto/blob/30435a5feb135342bb9c395af984abe53488b184/things/service/src/main/java/org/eclipse/ditto/things/service/aggregation/ThingsAggregatorActor.java#L201) (`ditto.things-aggregator.max-parallelism`, default 20). The per-command overhead (enforcement, cluster round trips, gateway processing) is paid once per page instead of once per thing; in the measurement above the additional SSE CPU time is mostly spent in `things` (16–20 s vs. 5–9 s) and `gateway` (7–9 s vs. 1.4–2.6 s).\n\n### Describe the solution you'd like\n\nLet `SearchSource` retrieve things in batches:\n\n* group the streamed thing IDs, e.g. with `groupedWithin(batchSize, maxDelay)` so that small or slow result streams don't wait for a full batch,\n* retrieve each group with one `RetrieveThings` command (as the paged search does), keeping the order of the search results,\n* keep the existing handling of things that turn out not to be accessible (out-of-sync detection / `ThingsOutOfSync`) for the IDs missing from a `RetrieveThingsResponse`,\n* keep resumption via `Last-Event-ID` working: the event IDs stay per thing, batching is internal,\n* make the batch size and the max delay configurable in the gateway's streaming config, e.g.\n\n  ```hocon\n  ditto.gateway.streaming.search {\n    retrieve-batch-size = 100        # 1 = current behaviour\n    retrieve-batch-size = ${?GATEWAY_STREAMING_SEARCH_RETRIEVE_BATCH_SIZE}\n    retrieve-batch-max-delay = 100ms\n    retrieve-batch-max-delay = ${?GATEWAY_STREAMING_SEARCH_RETRIEVE_BATCH_MAX_DELAY}\n  }\n  ```\n\n  and allow a client to choose a smaller batch size per request (e.g. via the `option` parameter's `size(n)`, which has no meaning for SSE today), capped by the configured maximum.\n\nWith `fields=thingId` (`thingIdOnly`) nothing changes: no retrieves are needed.\n\n### Describe alternatives you've considered\n\n* Parallel single retrieves (`mapAsync(n, ...)` instead of `flatMapConcat`): improves throughput, but keeps the per-command overhead and therefore the CPU cost per thing.\n* Clients avoiding SSE search and paging instead: works, but gives up the advantages of a single streamed query (no repeated query, immediate first results, server-side resumption).\n\n### Additional context\n\nFound while evaluating SSE search vs. paging for a CLI that exports large result sets. With batched retrieval, SSE could become the preferred way to stream large search results for clients and the cheaper one for Ditto.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/eclipse-ditto/dittoctl/pull/1",
+   "title": "Initial contribution of dittoctl, a command line tool for Eclipse Ditto",
+   "state": "open",
+   "author": "thjaeckle",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:01Z"
+}

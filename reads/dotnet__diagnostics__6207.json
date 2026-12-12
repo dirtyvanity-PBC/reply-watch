@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/dotnet/diagnostics/issues/6207",
+ "repo": "dotnet/diagnostics",
+ "number": 6207,
+ "title": "Isolate SOS hosting from other debugger extensions that use managed code",
+ "state": "open",
+ "author": "hoyosjs",
+ "assoc": "MEMBER",
+ "created": "2026-11-10",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hoyosjs"
+  }
+ ],
+ "assignees": [],
+ "body": "<!--This is just a template - feel free to delete any and all of it and replace as appropriate.-->\n\n### Description\n\n<!--\n* Please share a clear and concise description of the problem.\n* Include minimal steps to reproduce the problem if possible. E.g.: the smallest possible code snippet; or a small repo to clone, with steps to run it.\n* What behavior are you seeing, and what behavior would you expect?\n  -->\n\nSOS should work when another **WinDbg or LLDB extension that uses managed code** has already started a runtime or loaded different dependency versions. This concerns independently loaded debugger extensions, not optional SOS extensions.\n\nCurrent issues on `main`:\n\n- **CoreCLR dependency conflicts:** SOS infrastructure loads into Default, sharing assembly bindings with other managed debugger extensions. Incompatible dependencies loaded first can prevent initialization or break commands. `ExtensionLoadContext` isolates optional SOS extensions, not SOS infrastructure.\n- **Existing-runtime handling:** SOS selects a runtime and calls `coreclr_initialize` without explicitly handling an already-active CoreCLR. Its TPA/probing setup cannot be assumed to replace the existing host's configuration or make SOS assemblies discoverable there.\n- **Framework/AppDomain isolation:** SOS runs in the default AppDomain. Its failed-bind resolver cannot override incompatible bindings that already succeeded. A dedicated AppDomain could isolate dependencies, but managed objects cannot simply be shared across domains without marshaling/remoting. A native COM-compatible boundary can avoid remoting, provided the domain remains alive while the debugger retains interface pointers or callbacks. Unloading it would invalidate those pointers. AppDomain isolation also cannot replace the underlying CLR version.\n- **Incomplete initialization recovery:** Initialization publishes native pointers, the initialized flag, and managed singleton state before registration succeeds, without complete rollback. Failures can leave partial state and block reconfiguration. Windows may also fall back to Framework after CoreCLR initialization fails.\n\n### Configuration\n\n<!--\n* Is this related to a specific tool?\n* What OS and version, and what distro if applicable?\n* What is the architecture (x64, x86, ARM, ARM64)?\n* Do you know whether it is specific to that configuration?\n* Are you running in any particular type of environment? (e.g. Containers, a cloud scenario, app you are trying to target is a different user)\n* Is it a self-contained published application?\n* What's the output of `dotnet --info`\n  -->\n\nNative SOS hosting in WinDbg or LLDB. The Framework/AppDomain path applies to supported Windows configurations.\n\n### Regression?\n\n<!--\n* Did this work in a previous build or release - either of the tool or of the .NET runtime being used?\n  -->\n\nNot established.\n\n### Other information\n\n<!--\n* Please include any relevant stack traces or error messages. If possible please include text as text rather than images (so it shows up in searches).\n* If you have an idea where the problem might lie, let us know that here. Please include any pointers to code, relevant changes, or related issues you know of.\n* Do you know of any workarounds?\n  -->\n\nN/A\n\n<!-- Thanks for taking the time to report this! -->",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/dotnet/diagnostics/pull/6208",
+   "title": "Isolate SOS Framework hosting from debugger loads",
+   "state": "closed",
+   "author": "tommcdon",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/dotnet/diagnostics/pull/6209",
+   "title": "Isolate native SOS hosting in a private ALC",
+   "state": "open",
+   "author": "hoyosjs",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "85a4d4fb8235a1be280a6a053634b0b2257cf8f1",
+   "repo": "dotnet/diagnostics",
+   "by": "hoyosjs",
+   "date": "2026-11-11"
+  },
+  {
+   "sha": "c61acba4585fd56ade26a7e596bddf351a9224c2",
+   "repo": "hoyosjs/diagnostics",
+   "by": "max-charlamb",
+   "date": "2026-11-11"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "r-FreeBSD/diagnostics",
+   "pushed": "2026-12-02",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "README.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:01Z"
+}

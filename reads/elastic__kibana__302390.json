@@ -1,0 +1,61 @@
+{
+ "url": "https://github.com/elastic/kibana/issues/302390",
+ "repo": "elastic/kibana",
+ "number": 302390,
+ "title": "[Agent Builder] A service-account-bound agent cannot access private conversations",
+ "state": "open",
+ "author": "flash1293",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-02",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "flash1293"
+  },
+  {
+   "name": "Team:agent-builder",
+   "by": "flash1293"
+  }
+ ],
+ "assignees": [],
+ "body": "A service-account-bound agent cannot access a private conversation it is running in.\n\nIts tools and its pre/post-execution workflows resolve the conversation from the request, which for a bound run is the service account. The account is neither the owner nor on the conversation's ACL, so it reads nothing. Public conversations are unaffected.\n\nObserved with the Nightshift investigation agent, bound in elastic/kibana#301126:\n\n- sandbox tools fail resolving the conversation's telemetry target (`Investigation \"<id>\" not found`),\n- the post-execution workflow fails with the same lookup,\n- a round loader silently degrades to a poorer input instead of the persisted round.\n\nAgent Builder's own writes are fine: `execution_runner.ts` and `task_handler.ts` build the conversation client with `getScopedClientAsUser({ user: owner, runAs: serviceAccountId })`, so the ACL is checked as the owner and Elasticsearch access happens as the account. Tool handlers only receive `request` (`agent-builder-server/tools/handler.ts`), so plugin code cannot do the same.\n\nPrivate conversations were out of scope when binding landed, so this is a feature request rather than a bug.\n\nOptions discussed in https://elastic.slack.com/archives/C0A2RUHDJCB/p1793613849824749:\n\n1. Give tools and hooks the owner-scoped client Agent Builder already builds internally.\n2. Add the bound service account to the conversation's ACL. Needs an answer for rebinding and unbinding, and for how a service account renders in the sharing UI.\n3. Run pre/post-execution workflows with the credentials the agent ran with (Pierre's point). That is the current behaviour and what produces the failures, unless the identity used for conversation access is separated from the one used for everything else.\n4. A merged identity that can do what either the user or the account can.\n\nRelated: elastic/kibana#302095 (bound agent could not start its hook workflow at all), fixed by elastic/kibana#302309.\n",
+ "comments": [
+  {
+   "author": "pgayvallet",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "Related to https://github.com/elastic/kibana/issues/290130"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/elastic/kibana/pull/301126",
+   "title": "[Nightshift] Run the Nightshift agents as the space's agent service account",
+   "state": "closed",
+   "author": "flash1293",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "e90ebd5fc287ad4ee3a8fe48c86caa32e7b199e8",
+   "repo": "sbelastic/kibana",
+   "by": "sbelastic",
+   "date": "2026-11-04"
+  },
+  {
+   "sha": "b69f0a6322e7c924a986b6df2da71125c4ca6bb9",
+   "repo": "dej611/kibana",
+   "by": "dej611",
+   "date": "2026-11-11"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:02Z"
+}

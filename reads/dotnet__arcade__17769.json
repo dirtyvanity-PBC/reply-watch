@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/dotnet/arcade/issues/17769",
+ "repo": "dotnet/arcade",
+ "number": 17769,
+ "title": "Published Microsoft.DiaSymReader package contains unsigned binaries not rejected before publication",
+ "state": "open",
+ "author": "tmat",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-23",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "tmat"
+  }
+ ],
+ "assignees": [],
+ "body": "- [x] This issue is blocking: the Microsoft.DiaSymReader upgrade in Visual Studio is rejected by the downstream signing gate.\n- [ ] This issue is causing unreasonable pain\n\n## Problem\n\n`Microsoft.DiaSymReader` version `12.0.0-alpha.1.26554.104` was published to the public `dotnet-tools` feed with unsigned binaries and an unsigned NuGet container. This was detected when consuming the package downstream, rather than being rejected before publication.\n\nI verified that the anonymously downloaded public package is byte-for-byte identical to the consumed package (SHA-256 `5DCA40B7ADD6670FA89F2AB908066852DD1F4E7A45C8FAF516E9DAC8A84226DD`).\n\n| Artifact | Observed result |\n| --- | --- |\n| `lib/net12.0/Microsoft.DiaSymReader.dll` | `Get-AuthenticodeSignature`: `NotSigned` |\n| `lib/netstandard2.0/Microsoft.DiaSymReader.dll` | `Get-AuthenticodeSignature`: `NotSigned` |\n| `microsoft.diasymreader.12.0.0-alpha.1.26554.104.nupkg` | No `.signature.p7s` entry |\n\nThe DLL public key token is `31bf3856ad364e35`; that does not establish Authenticode signing.\n\n## Reproduction\n\n1. Download the [published package](https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-tools/nuget/v3/flat2/microsoft.diasymreader/12.0.0-alpha.1.26554.104/microsoft.diasymreader.12.0.0-alpha.1.26554.104.nupkg).\n2. Open the NuGet package as a ZIP archive and check for `.signature.p7s`.\n3. Extract the package and run these commands on Windows:\n\n```powershell\nGet-AuthenticodeSignature .\\lib\\net12.0\\Microsoft.DiaSymReader.dll | Select-Object Status\nGet-AuthenticodeSignature .\\lib\\netstandard2.0\\Microsoft.DiaSymReader.dll | Select-Object Status\n```\n\nExpected: packages published for signed downstream consumption have a valid NuGet signature and valid Authenticode signatures on their signable binaries. Publication must fail if required signatures are missing.\n\nActual: this published package has no NuGet signature, and both DLL variants return `NotSigned`.\n\n## Provenance and investigation scope\n\nThe package nuspec records VMR commit [dotnet/dotnet@5266c2b7ca5674372a257f104235a3f84fb87f62](https://github.com/dotnet/dotnet/commit/5266c2b7ca5674372a257f104235a3f84fb87f62). Its [source manifest](https://github.com/dotnet/dotnet/blob/5266c2b7ca5674372a257f104235a3f84fb87f62/src/source-manifest.json) maps symreader to commit [70b7354cf95843e15819fc0ec88bf23ffb993e10](https://github.com/dotnet/symreader/commit/70b7354cf95843e15819fc0ec88bf23ffb993e10), which contains the ARM64 fix being consumed.\n\nThis report concerns the effective signing-validation/publication gate. I have not identified the producing pipeline run or established whether validation was omitted, skipped, misconfigured, or applied to different artifacts than those published. It is not a claim that Arcade has no signing validation at all.\n\nThe component's legacy framework-specific certificate overrides do not by themselves explain the unsigned publication: a local Arcade signing dry run already falls back to the default rules. A [component signing-configuration update](https://github.com/tmat/symreader/commit/8098c36ea6773aa7a2ee51add0e36e4fe6917f72) makes the certificate rule framework-independent, but it is not a fix for the publication-validation gap and has not produced a real-signed replacement package.\n\nPlease investigate the producing build and ensure the final packages actually published are validated for both container and nested-binary signatures after signing/repacking and before publication. Add regression coverage so an unsigned NuGet package or an unsigned required DLL cannot silently pass that gate. If this is an intentionally unsigned development feed, make that distinction explicit and identify the signed artifact/channel intended for downstream insertion.\n\n---\n*Cowritten with Copilot (GPT-6.1 Sol)*",
+ "comments": [
+  {
+   "author": "mmitche",
+   "assoc": "MEMBER",
+   "date": "2026-11-16",
+   "body": "@tmat This is intentional. Daily builds of 12.0 are not signed. Weekend builds are signed."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:00Z"
+}
