@@ -1,0 +1,84 @@
+{
+ "url": "https://github.com/karmada-io/karmada/issues/8028",
+ "repo": "karmada-io/karmada",
+ "number": 8028,
+ "title": "Enhancement Request: Support Kind-Based Resource Selectors in WorkloadRebalancer",
+ "state": "open",
+ "author": "surenthar-rajamohan-work",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "kind/feature",
+   "by": "surenthar-rajamohan-work"
+  }
+ ],
+ "assignees": [],
+ "body": "Request to enhance WorkloadRebalancer to support resource selectors similar to PropagationPolicy (PP), where specifying apiVersion, kind, and namespace without a resource name selects all matching workloads.\n\nCurrently, WorkloadRebalancer requires explicit resource names. Whenever developers introduce new Deployments, the configuration must be updated manually, creating additional maintenance overhead.\n\nExpected Behaviour:\n- If name is specified, target only that resource.\n- If name is omitted, target all resources of the specified kind within the namespace, including newly created workloads.\n\nThis would align WorkloadRebalancer with PP's selector behaviour, reduce configuration duplication, and eliminate the need for manual updates whenever new workloads are deployed.\n\n@RainbowMango ",
+ "comments": [
+  {
+   "author": "zhzhuang-zju",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-09",
+   "body": "Hi @surenthar-rajamohan-work, I noticed that you previously opened an issue. Are you currently using Karmada in production? Understanding your deployment and use case would help us better assess this request."
+  },
+  {
+   "author": "surenthar-rajamohan-work",
+   "assoc": "NONE",
+   "date": "2026-11-11",
+   "body": "Hi @zhzhuang-zju, yes, we're currently using Karmada in production to manage workloads across a hybrid on-premises and cloud environment, with cross-cluster orchestration and disaster recovery capabilities.\n\nSimilar to how PropagationPolicy supports selecting resources by kind and namespace, having the same flexibility in WorkloadRebalancer, both with and without specifying individual resource names, would make workload management more dynamic. This would allow us to target specific workloads when needed or automatically include newly created workloads of the same kind, enabling more seamless adoption with less manual configuration.\n\nHappy to share more about our use case if needed. Thanks!"
+  },
+  {
+   "author": "zhzhuang-zju",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-11",
+   "body": "> yes, we're currently using Karmada in production to manage workloads across a hybrid on-premises and cloud environment, with cross-cluster orchestration and disaster recovery capabilities.\n\nGreat to hear that! We're building a Karmada adopter group to exchange technical knowledge and stay connected. If your organization isn't already on our [adopter list](https://karmada.io/adopters/), we'd love to include you. Just leave a comment on https://github.com/karmada-io/karmada/issues/4540, and someone from the community will help you get started.\n\n> This would allow us to target specific workloads when needed or automatically include newly created workloads of the same kind, enabling more seamless adoption with less manual configuration.\n\n`WorkloadRebalancer` is used when the existing workload distribution is no longer suitable and needs to be recalculated based on current cluster conditions. My understanding is that it is typically used to selectively rebalance one or a small number of workloads, rather than all workloads of a given kind.\n\nCould you share a concrete scenario where you need bulk selection, and explain when newly created workloads would need to be included? This would help us better understand the requirement."
+  },
+  {
+   "author": "surenthar-rajamohan-work",
+   "assoc": "NONE",
+   "date": "2026-11-11",
+   "body": "> Great to hear that! We're building a Karmada adopter group to exchange technical knowledge and stay connected. If your organization isn't already on our [adopter list](https://karmada.io/adopters/), we'd love to include you. Just leave a comment on [#4540](https://github.com/karmada-io/karmada/issues/4540), and someone from the community will help you get started.\n\nThanks for the suggestion! I'll check the existing adopter list and reach out on #4540 to see how we can get involved.\n\n<hr/>\n\n> Could you share a concrete scenario where you need bulk selection, and explain when newly created workloads would need to be included? This would help us better understand the requirement.\n\nRegarding the use case, we have an external controller that applies the WorkloadRebalancer once the primary cluster is healthy again.\n\nOur workloads are currently stateless, and our business requirement is to maintain deployments on only one cluster at a time. The secondary cluster essentially acts as a standby. Once the primary cluster recovers, we allow a grace period of around an hour before our controller applies the WorkloadRebalancer to move all workloads back to the primary.\n\nWe already follow a similar approach during failover, where we select all relevant Deployments rather than maintaining individual workload configurations in Propagation Policy. We'd like to have the same flexibility for failback, allowing all Deployments managed by Karmada to be selected by kind and namespace.\n\nExplicitly listing every Deployment is certainly possible, but as the number of workloads grows, keeping the WorkloadRebalancer configuration up to date introduces additional maintenance overhead. Being able to select by kind (while maintaining \"Name\" based selection as something optional just like the behaviour of PropagationPolicy) would make this process more dynamic and automatically include newly introduced Deployments in subsequent failback operations.\n\nHope this provides a clearer picture of our use case @zhzhuang-zju \n"
+  },
+  {
+   "author": "zhzhuang-zju",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-12",
+   "body": "Thanks for sharing the details—that clarifies your use case.\n\nMy understanding is that you have two or more clusters, with one acting as the primary and the others as standbys. If the primary cluster becomes unhealthy, existing workloads fail over to a standby cluster, and new workloads are also scheduled there. Once the primary recovers, your external controller waits for a grace period before applying a WorkloadRebalancer to move all workloads back to it. Is that correct?\n\nTwo more questions: \n1. How do you configure scheduling preferences to ensure that workloads prefer the primary cluster over the standby clusters? Do you use ClusterAffinities with an Overflow affinity group? \n2. Could you elaborate on the requirement to move all workloads back to the primary cluster after it recovers? Since migrating workloads can potentially cause service disruptions, would leaving them on the secondary cluster be an option? @surenthar-rajamohan-work "
+  },
+  {
+   "author": "surenthar-rajamohan-work",
+   "assoc": "NONE",
+   "date": "2026-11-12",
+   "body": "> My understanding is that you have two or more clusters, with one acting as the primary and the others as standbys. If the primary cluster becomes unhealthy, existing workloads fail over to a standby cluster, and new workloads are also scheduled there. Once the primary recovers, your external controller waits for a grace period before applying a WorkloadRebalancer to move all workloads back to it. Is that correct?\n\nYes, your understanding is correct. We use a primary/standby setup, with automatic failover and controller-managed failback after the primary has recovered and remained healthy for a defined period.\n\n\n> 1\\. How do you configure scheduling preferences to ensure that workloads prefer the primary cluster over the standby clusters? Do you use ClusterAffinities with an Overflow affinity group?\n\n\n\nYes, we use `ClusterAffinities` with `overflowAffinities` to prioritize the primary cluster and fall back to the secondary:\n\n```yaml\nplacement:\n  clusterAffinities:\n    - affinityName: primary-cluster\n      clusterNames:\n        - member-cluster-primary\n      overflowAffinities:\n        - affinityName: backup-cluster\n          clusterNames:\n            - member-cluster-secondary\n  replicaScheduling:\n    replicaSchedulingType: Divided\n    replicaDivisionPreference: Weighted\n    weightPreference:\n      dynamicWeight: AvailableReplicas\n\nfailover:\n  cluster:\n    purgeMode: Gracefully\n```\n\n> 2\\. Could you elaborate on the requirement to move all workloads back to the primary cluster after it recovers? Since migrating workloads can potentially cause service disruptions, would leaving them on the secondary cluster be an option?\n\nKeeping workloads on the secondary is technically an option, but our business requirements designate it strictly as a standby. Our on-premises clusters are physically separated, so running on the secondary may introduce slightly higher latency.\n\nOur applications are stateless and use an external cloud-based locking table, minimizing the risk of service disruption during failback.\n\nTo avoid premature migration, our external controller monitors cluster readiness metrics and only applies the `WorkloadRebalancer` after the primary has remained healthy for over an hour.\n\nUltimately, whether triggered automatically or manually through Argo CD, our expected behavior is to rebalance **all workloads back to the primary cluster**, rather than leaving them distributed across both clusters.\n\n@zhzhuang-zju \n\n\n\n\n\n\n\n"
+  },
+  {
+   "author": "RainbowMango",
+   "assoc": "MEMBER",
+   "date": "2026-11-13",
+   "body": "@surenthar-rajamohan-work Thanks for sharing the details, that helps a lot.\n\nFirst, some background on why `WorkloadRebalancer` requires explicit names. Karmada is very careful about rescheduling workloads. A wrong rescheduling in batch could cause a large-scale outage, so from the beginning the API was designed to only accept specific resource names. That doesn't mean batch selection will never be supported, but we need to be extra careful and we need strong reasons for it. This request is essentially the same as #5527, so I'd like to consider them together.\n\nA few more questions about your scenario:\n1. How is your failover implemented? Are you relying on Karmada's native failover capability, or on something external?\n2. What kind of problems does your primary cluster usually run into that cause workloads to migrate to the backup cluster? And how do you handle the service interruption during the migration?\n\nFinally, I'd like to point out that the PropagationPolicy you are using ( clusterAffinities  +  overflowAffinities ) is not the typical primary + backup setup. The reason you need it this way is a known limitation of  WorkloadRebalancer : it cannot start a fresh reschedule from the first affinity group. That is tracked in #5172."
+  },
+  {
+   "author": "surenthar-rajamohan-work",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Hi @RainbowMango, thanks for the detailed explanation! To answer your questions:\n\n\n> 1. How is your failover implemented? Are you relying on Karmada's native failover capability, or on something external?\n\n**Failover:** We rely on Karmada's native failover mechanism, using ClusterTaintPolicy (NoExecute) and PropagationPolicy with purgeMode: Gracefully. Our external controller is only responsible for failback, triggering WorkloadRebalancer after the primary cluster has remained healthy for over an hour.\n\n> 2. What kind of problems does your primary cluster usually run into that cause workloads to migrate to the backup cluster? And how do you handle the service interruption during the migration?> \n\n**Failure scenarios:** Our primary and secondary clusters are hosted in physically separate on-premises data centres. Failover is primarily intended for cluster unavailability, including infrastructure or network connectivity failures. We accept a temporary interruption during failover, and our applications are stateless with an external locking mechanism to prevent concurrent processing.\n\n> Finally, I'd like to point out that the PropagationPolicy you are using ( clusterAffinities  +  overflowAffinities ) is not the typical primary + backup setup. The reason you need it this way is a known limitation of  WorkloadRebalancer : it cannot start a fresh reschedule from the first affinity group. That is tracked in [#5172](https://github.com/karmada-io/karmada/issues/5172).\n\n**PropagationPolicy configuration:** Thanks for pointing this out! We currently use clusterAffinities with overflowAffinities because we want BGR to be the primary and CBJ to act strictly as standby, with all workloads returning to BGR after recovery. I understand that the conventional approach is to define primary and backup as separate clusterAffinities, but based on #5172, WorkloadRebalancer cannot currently restart scheduling from the first affinity group.\n\nCould you advise on the recommended configuration for a strict active/passive DR scenario where:\n\n- All application replicas should run on the primary cluster under normal conditions.\n- Workloads automatically fail over to the secondary when the primary becomes unavailable.\n- After recovery and a configurable grace period, all workloads should fail back to the primary.\n- New workloads should automatically be included without manually maintaining individual resource names.\n\nWould you recommend using separate clusterAffinities despite the failback limitation, or is our current overflowAffinities approach more suitable until #5172 is addressed? Thanks in advanced"
+  },
+  {
+   "author": "RainbowMango",
+   "assoc": "MEMBER",
+   "date": "2026-12-04",
+   "body": "@zhzhuang-zju, please make sure this is still in your queue.\n\n@surenthar-rajamohan-work, apologies for the slow response. We have been busy with the upcoming release recently; it may take us a while to get back to this issue. "
+  }
+ ],
+ "comment_count": 9,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:15Z"
+}

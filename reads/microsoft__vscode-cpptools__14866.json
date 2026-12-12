@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/microsoft/vscode-cpptools/issues/14866",
+ "repo": "microsoft/vscode-cpptools",
+ "number": 14866,
+ "title": "Each configuration in `c_cpp_properties.json` supports independent environment variables.",
+ "state": "open",
+ "author": "gtianw",
+ "assoc": "NONE",
+ "created": "2026-11-10",
+ "updated": "2026-11-10",
+ "labels": [
+  {
+   "name": "Language Service",
+   "by": "Colengms"
+  },
+  {
+   "name": "Feature Request",
+   "by": "Colengms"
+  }
+ ],
+ "assignees": [],
+ "body": "### Feature Request\n\nSome toolchains require environment variables to be set beforehand in order to compile successfully, such as QNX.\n\nFor example, changing the `c_cpp_properties.json` from\n```\n{\n    \"configurations\": [\n        {\n            \"name\": \"qnx710\",\n            \"compileCommands\": \"qnx710_build/compile_commands.json\",\n            \"browse\": {\n                \"path\": []\n            }\n        },\n        {\n            \"name\": \"qnx800\",\n            \"compileCommands\": \"qnx800_build/compile_commands.json\",\n            \"browse\": {\n                \"path\": []\n            }\n        }\n    ],\n    \"version\": 4\n}\n```\nto\n```\n{\n    \"configurations\": [\n        {\n            \"name\": \"qnx710\",\n            \"environmentSetupScript\": \"/opt/qnx710/qnxsdp-env.sh\",\n            \"compileCommands\": \"qnx710_build/compile_commands.json\",\n            \"browse\": {\n                \"path\": []\n            }\n        },\n        {\n            \"name\": \"qnx800\",\n            \"environmentSetupScript\": \"/opt/qnx800/qnxsdp-env.sh\",\n            \"compileCommands\": \"qnx800_build/compile_commands.json\",\n            \"browse\": {\n                \"path\": []\n            }\n        }\n    ],\n    \"version\": 4\n}\n```\n\nRequiring users to import environment variables before launching VS Code would be cumbersome, because a project may contain many configurations, not just the two mentioned above, and users may frequently switch between configurations.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:17Z"
+}

@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/microsoft/vscode-cpptools/issues/14869",
+ "repo": "microsoft/vscode-cpptools",
+ "number": 14869,
+ "title": "[BUG] Stop caused by cpptools’ own -exec-interrupt (to insert a breakpoint while running) shows ‘Exception has occurred. Signal 0’ and doesn’t resume.",
+ "state": "open",
+ "author": "NicoCaldo",
+ "assoc": "NONE",
+ "created": "2026-11-11",
+ "updated": "2026-11-13",
+ "labels": [
+  {
+   "name": "debugger",
+   "by": "Colengms"
+  }
+ ],
+ "assignees": [],
+ "body": "### Environment\n\n**Environment:**\n- **OS and Version:** Windows 10 x64\n- **VS Code Version:** 1.146.0\n- **C/C++ Extension Version:** v1.32.2\n- **Debugger:** GDB (both `x86_64-w64-mingw32-gdb` 18.1 and `gdb-multiarch` 18.1 from MSYS2)\n- **Target:** 32-bit (i386) executable running under WOW64.\n\n\n\n### Bug Summary and Steps to Reproduce\n\nWhen debugging a 32-bit (WOW64) process with a 64-bit GDB, the debugger halts and displays an \"Exception has occurred. Signal 0\" message. This happens when VS Code's `cppdbg` extension sends an `-exec-interrupt` command to pause the running process, typically to insert a new breakpoint.\n\nThe stop is reported by GDB with `reason=\"signal-received\"` and `signal-name=\"0\"` (an unknown signal), which the extension then surfaces as a blocking error dialog. The call stack is irrelevant to the cause; the program counter is simply wherever the thread happened to be (e.g., in a system or library function like `SDL_LogCritical`). This prevents adding breakpoints during an active debug session, as the user must manually click \"Continue\" to dismiss the false alarm every time.\n\n**To Reproduce:**\n\n1.  On Windows x64, configure `launch.json` to use a **64-bit GDB** (e.g., `C:/msys64/ucrt64/bin/gdb-multiarch.exe`) to debug a **32-bit (i386) executable**.\n2.  Start the debug session and let the program run.\n3.  While the program is running, **add a new breakpoint** in a source file via the editor gutter.\n4.  VS Code sends `-exec-interrupt` to pause the process. GDB responds with `*stopped,reason=\"signal-received\",signal-name=\"0\"`.\n5.  The extension displays the \"Exception has occurred. Signal 0\" error.\n\n**Expected behavior:**\n\nThe `-exec-interrupt` command should result in a normal, silent stop (e.g., `reason=\"signal-received\",signal-name=\"SIGINT\"`). The extension should not surface this as an exception or error to the user. The debugger should be ready for the subsequent `-break-insert` command without a blocking dialog.\n\n**Actual behavior:**\n\nThe extension interprets GDB's `signal-name=\"0\"` as a fatal error and surfaces an \"Exception has occurred\" dialog, halting the user's workflow.\n\n**Debugger Logs (`engineLogging`: true):**\n\nThe log clearly shows the sequence: VS Code sends `-exec-interrupt` in response to a `setBreakpoints` request, and GDB replies with the spurious signal.\n\n```\n<-- C (setBreakpoints-12): {\"command\":\"setBreakpoints\",\"arguments\":{\"source\":{\"name\":\"Model.cpp\",...},\"lines\":[174],...},\"type\":\"request\",\"seq\":12}\n1: (6400) <-1027-exec-interrupt\n1: (6410) ->~\"\\nThread 1 stopped.\\n\"\n1: (6415) ->*stopped,reason=\"signal-received\",signal-name=\"0\",signal-meaning=\"Signal 0\",frame={addr=\"0x6c7be23f\",func=\"SDL_LogCritical\",from=\"...SDL2.dll\",arch=\"i386\"},thread-id=\"1\",stopped-threads=\"all\"\n```\n\n**Additional context:**\n\n- The issue is **not** related to a specific C++ exception (a `catch throw` catchpoint has `times=\"0\"`).\n- The issue is **not** related to SDL's thread-naming exception (`0x406D1388`), as setting `SDL_WINDOWS_DISABLE_THREAD_NAMING=1` does not change the symptom.\n- The root cause is a known GDB bug where its Windows WOW64 support fails to correctly associate its own internal `DebugBreakProcess` call with the resulting `STATUS_BREAKPOINT` exception, misreporting it as `Signal 0`.\n- This behavior is reproducible with both `gdb` and `gdb-multiarch` from MSYS2.\n- A workaround is to set all breakpoints *before* starting the debug session, which avoids the `-exec-interrupt`. However, this is not a fix for dynamic breakpoint insertion.\n- **Relevant `launch.json` configuration used:**\n    ```json\n    {\n      \"type\": \"cppdbg\",\n      \"request\": \"launch\",\n      \"MIMode\": \"gdb\",\n      \"miDebuggerPath\": \"C:/msys64/ucrt64/bin/gdb-multiarch.exe\",\n      \"logging\": { \"engineLogging\": true, \"trace\": true },\n      \"setupCommands\": [ ... ]\n    }\n    ```\n- An `ignoreFailures` or a \"continue on signal 0\" option in the extension could serve as a potential workaround for users unable to change their GDB version.\n\n\n### Debugger Configurations\n\n```shell\nsee above\n```\n\n### Debugger Logs\n\n```shell\nsee above\n```\n\n### Other Extensions\n\n_No response_\n\n### Additional Information\n\n_No response_",
+ "comments": [
+  {
+   "author": "NicoCaldo",
+   "assoc": "NONE",
+   "date": "2026-11-13",
+   "body": "So i've loked into the issue more and found out:\n\nWhen I set a breakpoint while the program is running, cpptools sends `-exec-interrupt`, inserts the breakpoint, and then should resume. With gdb 18.1 on Windows it instead shows an “Exception has occurred. Signal 0” dialog and stays paused until I press Continue. With gdb 17.2 on Windows the same scenario works (I believe; please confirm this on your side).\n\nCause (confirmed with a gdb developer, see https://sourceware.org/bugzilla/show_bug.cgi?id=34994)\nThis is not a gdb bug. For an interrupt request, gdb 18.1 reports:\n\n`*stopped,reason=\"signal-received\",signal-name=\"0\",signal-meaning=\"Signal 0\",...,stopped-threads=\"all\"`\n\ngdb 17.2 on Windows reported the same interrupt as a new thread stopped at `ntdll!DbgBreakPoint` with `SIGTRAP`. gdb 17.2 and 18.1 on Linux both report signal 0 too, as gdb now does on Windows. The gdb maintainers regard signal 0 as the intended result of a requested stop, so MI clients can’t rely on SIGINT or SIGTRAP.\n\nReproduction (no VS Code involved)\n\n```c\nvolatile unsigned long n;\nint main(void) { for (;;) n++; }\n```\n\nRun gdb 18.1 in MI mode with `-gdb-set mi-async on`, `-exec-run`, then `-exec-interrupt`. Same result with a 32-bit and a 64-bit build.\n\nProposed fix\nRemember that cpptools itself sent an `-exec-interrupt`. Treat the next `*stopped,reason=\"signal-received\"` with `signal-name \"0\"` as the answer to that request, insert the breakpoint, then `-exec-continue`, without raising an exception event. Signals other than `0` (and SIGINT/SIGTRAP if you already treat those this way) would still surface as before, which keeps real signals from being swallowed.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:17Z"
+}

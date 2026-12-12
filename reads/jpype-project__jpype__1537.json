@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/jpype-project/jpype/issues/1537",
+ "repo": "jpype-project/jpype",
+ "number": 1537,
+ "title": "Python to Java char conversion: bytes sign-extended, non-BMP silently truncated, bytearray not length-checked",
+ "state": "open",
+ "author": "marscher",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "marscher"
+  }
+ ],
+ "assignees": [],
+ "body": "Found on master (06b5d7cf) with CPython 3.13 and OpenJDK 21.\n\nConverting Python values to Java `char` is inconsistent:\n- Bytes are sign-extended when assigned into a `char[]` (`native/python/jp_pythontypes.cpp:264`, also line 239 on PyPy): `a[0] = b'\\xe9'` and `a[0:1] = [b'\\xe9']` store U+FFE9 instead of U+00E9. `JChar(b'\\xe9')` is correct.\n- `JChar('\\U0001F600')` silently gives U+F600 (`native/common/jp_chartype.cpp:45` via `PyJPChar_new`), while assigning the same string into a `char[]` correctly raises `ValueError: Unable to pack 4 byte unicode into Java char`.\n- `JChar(bytearray(b'abc'))` returns `'a'` instead of raising (`native/python/pyjp_char.cpp:59`); `bytes` and `str` are length-checked, `bytearray` is not.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Thrameos/jpype/pull/60",
+   "title": "Make Python to Java char conversion consistent",
+   "state": "open",
+   "author": "Thrameos",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/jpype-project/jpype/pull/1544",
+   "title": "Make Python to Java char conversion consistent",
+   "state": "open",
+   "author": "Thrameos",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:14Z"
+}

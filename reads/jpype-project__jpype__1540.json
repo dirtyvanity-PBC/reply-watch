@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/jpype-project/jpype/issues/1540",
+ "repo": "jpype-project/jpype",
+ "number": 1540,
+ "title": "Proxy return values accept explicit float to int narrowing",
+ "state": "open",
+ "author": "marscher",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-06",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "marscher"
+  }
+ ],
+ "assignees": [],
+ "body": "Found on master (06b5d7cf) with CPython 3.13 and OpenJDK 21.\n\n`native/common/jp_proxy.cpp:216`: when a Python proxy method's return value is converted to the Java return type, explicit conversions are accepted, so a method declared to return `int` that returns `1.5` silently yields `1` in Java. Normal method arguments reject this implicit float to int narrowing.\n\nThis may be intended, but no test covers it. If it is intended, it should be documented; otherwise only implicit conversions should be allowed here.\n",
+ "comments": [
+  {
+   "author": "Thrameos",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-06",
+   "body": "Doesn't seem intended."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/jpype-project/jpype/pull/1563",
+   "title": "Require an implicit conversion for proxy return values",
+   "state": "open",
+   "author": "Thrameos",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:14Z"
+}

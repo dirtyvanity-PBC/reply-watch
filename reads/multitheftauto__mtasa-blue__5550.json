@@ -1,0 +1,73 @@
+{
+ "url": "https://github.com/multitheftauto/mtasa-blue/issues/5550",
+ "repo": "multitheftauto/mtasa-blue",
+ "number": 5550,
+ "title": "Crash every time disconnecting",
+ "state": "open",
+ "author": "ArranTuna",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-09",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ArranTuna"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\n\nAfter client has updated to Multi Theft Auto v1.6-release-24159 anytime I disconnect or reconnect from CIT my client crashes:\n\nhttps://upload.mtasa.com/u/972708321/client_1.6-release-24159.0.000_client_000c2155_5_CPM_B49E175E_55FD_028_80686_20261109_1415.dmp_\n\nhttps://upload.mtasa.com/u/609171900/client_1.6-release-24159.0.000_client_000c2155_5_CPM_B49E175E_55F3_022_80686_20261109_1413.dmp_\n\nVersion = 1.6-release-24159.0.000\nTime = Mon Nov  9 14:15:50 2026\nModule = C:\\Program Files (x86)\\MTA San Andreas 1.6\\mods\\deathmatch\\client.dll\nCode = 0xC0000005\nOffset = 0x000C2155\n\nEAX=352AD024  EBX=0B8D5038  ECX=00000000  EDX=00000000  ESI=00000000\nEDI=00000000  EBP=0177FA40  ESP=0177FA18  EIP=790E2155  FLG=00210246\nCS=0023   DS=002B  SS=002B  ES=002B   FS=0053  GS=002B\n\nInvalidParameterCount = 0\nCrashZone = 0\nThreadId = 5228\n\n\nPrecise crash time: 2026-11-09 14:15:50.006\nException Type: SEH:AccessViolation\nException: Access Violation - Invalid memory access\nResolved Module Path: C:\\Program Files (x86)\\MTA San Andreas 1.6\\mods\\deathmatch\\client.dll\nResolved Module Base: client.dll\nResolved Module Offset: 0x000C2155\nAdditional Info: Allocation telemetry: requested=0 bytes (no tagged context available)\nCrashTelemetry::Scope annotations: none executed on this thread before crash; instrument entry points to capture context.\n\nFatal Exception: Yes\nStack trace:\n  client.dll+0xC2155 [0x790E2155]\n  client.dll+0xC200C [0x790E200C]\n  client.dll+0xC2D61 [0x790E2D61]\n  client.dll+0xBFA08 [0x790DFA08]\n  client.dll+0xF8475 [0x79118475]\n  client.dll+0x69692 [0x79089692]\n  client.dll+0x4E221 [0x7906E221]\n  client.dll+0x11D78 [0x79031D78]\n  core.dll+0x121607 [0x7B331607]\n  core.dll+0x133244 [0x7B343244]\n  gta_sa.exe+0x3F9B12 [0x7F9B12]\n  gta_sa.exe+0x3FB1C3 [0x7FB1C3]\n\n\nReason: Access Violation - Invalid memory access at client.dll+0x000C2155 (ThreadId=5228)\n\n### Steps to reproduce\n\n1. start local server with this resource running: https://upload.mtasa.com/u/349160162/testIFP.zip_\n2. Join it with v1.6-release-24159\n3. You'll crash immediately.\n\n### Version\n\nMulti Theft Auto v1.6-release-24159\n\n### Additional context\n\n_No response_\n\n### Relevant log output\n\n```shell\n\n```\n\n### Security Policy\n\n- [x] I have read and understood the Security Policy and this issue is not security related.",
+ "comments": [
+  {
+   "author": "ArranTuna",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-24",
+   "body": "Test resource to reproduce the crash: https://upload.mtasa.com/u/349160162/testIFP.zip_\n\nIt creates and then destroys 3 IFP files."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Adam891prid1/AMURSKY-ENGINE",
+   "pushed": "2026-12-06",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yaml",
+    "Client/core/CMainMenu.cpp",
+    "Shared/data/MTA San Andreas/MTA/cgui/images/background.png",
+    "Shared/data/MTA San Andreas/MTA/cgui/images/background_logo.png",
+    "Shared/data/MTA San Andreas/MTA/locale/en_US/menu_disconnect.png",
+    "Shared/data/MTA San Andreas/MTA/locale/en_US/menu_quick_connect.png",
+    "Shared/data/MTA San Andreas/MTA/locale/en_US/menu_quit.png",
+    "Shared/data/MTA San Andreas/MTA/locale/en_US/menu_settings.png",
+    "Shared/data/MTA San Andreas/MTA/locale/ru_RU/menu_disconnect.png",
+    "Shared/data/MTA San Andreas/MTA/locale/ru_RU/menu_quick_connect.png",
+    "Shared/data/MTA San Andreas/MTA/locale/ru_RU/menu_quit.png",
+    "Shared/data/MTA San Andreas/MTA/locale/ru_RU/menu_settings.png"
+   ]
+  },
+  {
+   "fork": "ivancolins2013/mtasa-blue",
+   "pushed": "2026-12-02",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build.yaml"
+   ]
+  },
+  {
+   "fork": "juanpe500/mtasa-blue",
+   "pushed": "2026-11-25",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:18Z"
+}

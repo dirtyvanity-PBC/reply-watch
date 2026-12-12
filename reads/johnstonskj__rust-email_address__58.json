@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/johnstonskj/rust-email_address/issues/58",
+ "repo": "johnstonskj/rust-email_address",
+ "number": 58,
+ "title": "Optional `diesel` feature for `EmailAddress` columns",
+ "state": "open",
+ "author": "LucaCappelletti94",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-08",
+ "updated": "2026-11-17",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "LucaCappelletti94"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nSince #33 `EmailAddress` works as an sqlx column type, but diesel users have to store a `String` and convert at every query, because the orphan rule keeps them from implementing diesel's traits on `EmailAddress`.\n\n## Solution\n\nAn optional `diesel` feature mirroring the sqlx one, with `AsExpression`, `FromSqlRow`, `ToSql<Text, DB>` and `FromSql<Text, DB>`. Reading validates with `EmailAddress::from_str`, as the sqlx `Decode` impl does. I am a diesel maintainer and would happily write the PR.\n\n## Alternatives\n\nA local newtype in every downstream crate.\n\n## Additional context\n\nDiesel's next release supports `no_std` with the SQLite backend (diesel-rs/diesel#4906), so with #57 the feature would not need to imply `std`.",
+ "comments": [
+  {
+   "author": "johnstonskj",
+   "assoc": "OWNER",
+   "date": "2026-11-16",
+   "body": "If you're willing to put together the PR..."
+  },
+  {
+   "author": "LucaCappelletti94",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-17",
+   "body": "I will open the diesel PR after https://github.com/johnstonskj/rust-email_address/pull/59 merges as it works also with no-std."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/johnstonskj/rust-email_address/pull/63",
+   "title": "Add an optional diesel feature for EmailAddress columns",
+   "state": "open",
+   "author": "LucaCappelletti94",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:14Z"
+}

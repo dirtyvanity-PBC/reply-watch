@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/jpype-project/jpype/issues/1520",
+ "repo": "jpype-project/jpype",
+ "number": 1520,
+ "title": "Java collection customizers deviate from Python list/dict semantics",
+ "state": "open",
+ "author": "marscher",
+ "assoc": "MEMBER",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "Bug",
+   "by": "marscher"
+  }
+ ],
+ "assignees": [],
+ "body": "Found on master (06b5d7cf) with CPython 3.13 and OpenJDK 21. Using `java.util.ArrayList(['a','b','c'])` as `lst` and `HashMap` as `m`:\n\n| Expression | JPype result | Python list/dict |\n|---|---|---|\n| `lst[1:100]` | `IndexOutOfBoundsException: toIndex = 100` | `['b','c']` |\n| `lst[-100:]` | `IndexOutOfBoundsException: fromIndex = -97` | `['a','b','c']` |\n| `lst[2:1]` | `IllegalArgumentException: fromIndex(2) > toIndex(1)` | `[]` |\n| `lst[1:100] = ['Z']` | `IndexOutOfBoundsException` | `['a','Z']` |\n| `lst[::0]` | returns the whole list | `ValueError` |\n| `lst.index('zzz')` | `-1` | `ValueError` |\n| `lst += ['x','y']` | `TypeError: No matching overloads ... add(list)` | extends the list |\n| `del m['missing']` | silently does nothing | `KeyError` |\n| `3 * lst` | `TypeError` | repeated list |\n| `entry[-1]` on a `Map.Entry` | `IndexError: Pairs are always length 2` | value |\n\nLocations:\n- `jpype/_jcollection.py:62-76,92` (`_sliceAdjust`): slice bounds are not clamped the way Python clamps them, and a zero step is not rejected.\n- `jpype/_jcollection.py:128`: `index()` returns Java's `indexOf` result directly.\n- `jpype/_jcollection.py:162-163`: `__iadd__` calls `add(x)`; the existing test only passes because it adds a one-character string.\n- `jpype/_jcollection.py:205`: `Map.__delitem__` ignores the result of `remove`.\n\nRelated, for Java arrays and strings:\n- `JArray(JChar)(\"abc\") == \"abc\"` is True but `hash()` differs from `hash(\"abc\")`.\n- `\"x\" + JString(\"y\")` and `JString(\"ab\") * 2` raise `TypeError`.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Thrameos/jpype/pull/65",
+   "title": "Bring Java List/Map customizers closer to Python semantics",
+   "state": "open",
+   "author": "Thrameos",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/jpype-project/jpype/pull/1549",
+   "title": "Bring Java List/Map customizers closer to Python semantics (partial #1520)",
+   "state": "closed",
+   "author": "Thrameos",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "8df62aa102eb008cdac1e945862eceb845642b40",
+   "repo": "jpype-project/jpype",
+   "by": "marscher",
+   "date": "2026-11-30"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:14Z"
+}

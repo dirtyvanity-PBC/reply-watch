@@ -1,0 +1,135 @@
+{
+ "url": "https://github.com/luka-dev/mib2q-carplay-rgi/issues/94",
+ "repo": "luka-dev/mib2q-carplay-rgi",
+ "number": 94,
+ "title": "[Bug] Subwoofer control is shown (and unresponsive) on Standard Sound (8RM) systems with internal 6-channel DSP (0x0122 / type 3)",
+ "state": "open",
+ "author": "ArtemKaRv",
+ "assoc": "NONE",
+ "created": "2026-11-05",
+ "updated": "2026-11-05",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "luka-dev"
+  },
+  {
+   "name": "wip",
+   "by": "luka-dev"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the bug\nOn vehicles equipped with the **Standard Sound System (`8RM` — 8 passive speakers, no physical subwoofer)** using the internal 6-channel C674x DSP (`0x0122`, reported by `DSISound` as `type == 3`), the **Subwoofer** menu item appears in the Sound Settings menu, but rotating the MMI knob does nothing (the slider does not move and has no audio effect).\n\n### Vehicle / Firmware Info\n- **Vehicle:** Audi Q7 (4M) with Standard Sound System (`8RM`, no subwoofer)\n- **Firmware:** `MHI2Q_ER_AUG22_P5092` (`MU1329`)\n- **Parameter set:** `4M0909545R`\n- **Internal DSP ID (`0xC0030024`):** `0x0122` (`DSISound` amplifier `type == 3`, `AmplifierVariant.STANDARD_SOUND`)\n- **Tone range dataset (`0xC0030021`):**\n  `004060 f70009 (Treble -9..9) f70009 (Bass -9..9) f70009 (Balance -9..9) 000000 (Middle 0..0) f70009 (Fader -9..9) 000000 (Subwoofer 0..0) f70009 ...`\n\n### Root Cause Analysis\nThere are two separate issues in `java_patch/com/luka/carplay/tone/SoundControlUi.java`:\n\n1. **`amplifier` starts at `-1` (before `DSISound` reports the amplifier type):**\n   - `subwooferSupported(int type)` currently checks `return type != 1 && type != 2;`.\n   - When `Bank.createModel(INDEX_SUBWOOFER)` is called before `updateAmplifier(type)` arrives, `amplifier` is still `-1` (or `0`), so `subwooferSupported(-1)` evaluates to `true` and unlocks the Subwoofer model to `-9..+9` on all 2ch/4ch/6ch systems.\n\n2. **Internal 6-channel DSP `0x0122` (`type == 3`) is shared between `8RM` (no subwoofer) and `9VD` (Audi Sound System with subwoofer):**\n   - On **`8RM` (Standard Sound on Q7 4M / A4 B9 / A5 F5)**, all 6 internal amplifier channels drive cabin speakers and there is no subwoofer. Dataset `0xC0030021` sets the Subwoofer slot to `00 00 00` (`min = 0, max = 0`), so the DSP sends `updateSubwooferRange(0, 0, 1)` to hide the control.\n   - Because `subwooferSupported(3)` returns `true`, `SoundControlUi` intercepts `setLimits(0, 0, 1)` and overrides it to `(-9, 9, 1)`. The HMI then displays the Subwoofer knob, while the internal C674x DSP ignores `setSubwoofer` calls because its dataset limit in `0xC0030021` is `0..0`.\n   - Conversely, on **`9VD` (Audi Sound System with subwoofer)** — which also uses `0x0122` (`type == 3`) — dataset `0xC0030021` natively has `f7 00 09` (`-9..+9`) in the Subwoofer slot, so the internal DSP natively reports `updateSubwooferRange(-9, 9, 1)` (not `0, 0`) and does **not** need the `0..0 -> -9..+9` override.\n   - Only **external MOST amplifiers (`type > 3`: B&O `4/5`, Bose `17/18/19`, B&O 3D Adv / Burmester `21/22/23`)** report `0..0` over MOST when a physical subwoofer channel exists that can be unlocked to `-9..+9`.\n\n### Proposed Fix in `SoundControlUi.java`\n1. Change `subwooferSupported(int type)` (and `surroundSupported(int type)`) to `return type > 3;` so that only external MOST amplifiers override a `0..0` subwoofer range to `-9..+9`, while internal C674x DSP variants (`type <= 3`) obey their dataset `0xC0030020` / `0xC0030021` (`0..0` hidden on `8RM`, native `-9..+9` on `9VD`).\n2. In `updateAmplifier(int type)`, only unlock `0..0 -> -9..+9` when `subwooferSupported(type)` is `true` (without forcing `0..0` in an `else` branch so native `-9..+9` on `9VD` `type == 3` is preserved).\n3. In `Bank.createModel(INDEX_SUBWOOFER)`, initialize `m.setLimits(0, 0, 1, 0)` when `!subwooferSupported()` and notify `stateChanged()` inside `setLimits` when `min`/`max` change so the HMI updates visibility dynamically if `updateSubwooferRange` or `updateAmplifier` arrives after model creation.",
+ "comments": [
+  {
+   "author": "ArtemKaRv",
+   "assoc": "NONE",
+   "date": "2026-11-05",
+   "body": "And looks like on 9VD Subwoofer controls through Bass settings and doesn't have a separate channel "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "4847fbd5dea497df866cb3817e1db6588103ec68",
+   "repo": "luka-dev/mib2q-carplay-rgi",
+   "by": "luka-dev",
+   "date": "2026-11-06"
+  }
+ ],
+ "forks": [
+  {
+   "fork": "tfourj/mib2q-carplay-rgi",
+   "pushed": "2026-12-11",
+   "commits": 15,
+   "mentions": [],
+   "files": [
+    "docs/wireless-carplay/FILE_MFI.md",
+    "docs/wireless-carplay/IAP2_DAEMON.md",
+    "docs/wireless-carplay/README.md",
+    "docs/wireless-carplay/TEST_SOFTWARE_MFI.md",
+    "hook/carplay_hook.exports.map",
+    "hook/wireless/mfi_file.c",
+    "install_MoreIncredibleBash/mod/custom.sh",
+    "scripts/build_hook_common.sh",
+    "scripts/run_tests.sh",
+    "tests/file_mfi_hook_stock.c",
+    "tests/file_mfi_hook_test.c",
+    "tests/file_mfi_shim_test.c",
+    "wireless/daemon/build.rs",
+    "wireless/daemon/src/file_mfi.rs",
+    "wireless/daemon/src/lib.rs",
+    "wireless/daemon/src/main.rs",
+    "wireless/daemon/src/qnx_filemfi.c",
+    "wireless/daemon/src/qnx_filemfi.h",
+    "wireless/daemon/tests/file_mfi.rs",
+    "wireless/integration/build_launch_candidate.py",
+    "wireless/integration/test_wireless_autoconf.py",
+    "wireless/integration/wireless_autoconf.c"
+   ]
+  },
+  {
+   "fork": "ArtemKaRv/mib2q-carplay-rgi",
+   "pushed": "2026-12-08",
+   "commits": 7,
+   "mentions": [],
+   "files": [
+    ".github/workflows/mib-sd-release.yml",
+    "altscreen_render/Makefile",
+    "altscreen_render/main.c",
+    "altscreen_render/pipeline_timing.h",
+    "altscreen_render/protocol.h",
+    "altscreen_render/screen_egl_present.c",
+    "altscreen_render/screen_egl_present.h",
+    "altscreen_render/sink.h",
+    "altscreen_render/sink_omx_qnx.c",
+    "deploy/mib_sd/README.txt",
+    "deploy/mib_sd/custom.sh",
+    "deploy/mib_sd/menu_action.sh",
+    "deploy/mib_sd/setup_menu.py",
+    "docs/altscreen-and-video/ALTSCREEN_CLUSTER_VIDEO.md",
+    "docs/altscreen-and-video/CLUSTER_LOADER.md",
+    "docs/altscreen-and-video/README.md",
+    "docs/altscreen-and-video/VIDEO_PIPELINE.md",
+    "docs/build-and-deploy/DEPLOY_AND_RELEASE.md",
+    "docs/connect-and-usb/HMI_STARTUP_AND_IDENTITY.md",
+    "docs/connect-and-usb/SESSION_LIFECYCLE.md",
+    "java_patch/com/luka/carplay/core/AltScreenModule.java",
+    "java_patch/com/luka/carplay/core/AltscreenControlServer.java",
+    "logging_MoreIncredibleBash/mod/custom.sh",
+    "scripts/build_hook_common.sh",
+    "scripts/build_renderers.sh",
+    "scripts/package_mib_sd.py",
+    "scripts/run_tests.sh",
+    "scripts/test_logging_mib.sh",
+    "scripts/test_mib_sd_package.py",
+    "tests/AltScreenStartupTest.java",
+    "tests/altscreen_mailbox_test.c",
+    "tests/altscreen_present_test.c",
+    "tests/altscreen_readiness_test.c",
+    "tests/altscreen_sink_fixture.h",
+    "tests/altscreen_sink_test.c",
+    "tests/altscreen_timing_test.c",
+    "tools/loader_preview/PRISM.md",
+    "wireless/integration/build_owner_offline.py"
+   ]
+  },
+  {
+   "fork": "LuggageHaddock/mib2q-carplay-rgi",
+   "pushed": "2026-12-07",
+   "commits": 9,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-hook.yml",
+    "hook/audio/audio_hook.c",
+    "scripts/ci/patch_toolchain_dockerfile.py"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:16Z"
+}

@@ -1,0 +1,111 @@
+{
+ "url": "https://github.com/malbiruk/driftwm/issues/339",
+ "repo": "malbiruk/driftwm",
+ "number": 339,
+ "title": "Option to disable the internal panel (eDP) when external monitors are connected",
+ "state": "open",
+ "author": "VADITIM",
+ "assoc": "NONE",
+ "created": "2026-11-11",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "malbiruk"
+  }
+ ],
+ "assignees": [],
+ "body": "Add an option that turns off the laptop's built-in display (eDP) whenever external monitors are connected. Windows on the internal panel would move to an active external output, and the panel would turn back on when all external monitors are disconnected.\n\n- **Trigger:** One or more external outputs are connected and active.\n- **Action:** Disable the eDP output and move windows that were on it to an active output.\n- **Restore:** Re-enable eDP when all external outputs are disconnected.\n- **Config:** Off by default, for example `disable_internal_when_external = true` in `config.toml`, so existing behavior doesn't change.\n\nThis suits a docked laptop where the internal screen isn't needed while external monitors are in use.",
+ "comments": [
+  {
+   "author": "Granitosaurus",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-13",
+   "body": "I agree this would be a useful feature.\n\nIn the meantime, you can kinda hack it together with udev rules and I used it for a couple days successfully until I reverted and put my internal display to work. \n\nHere's a quick summary from my setup by Claude 👇 \n\n----\n\n**Workaround until driftwm supports disabling outputs: force the internal panel \"disconnected\" in the kernel**\n\ndriftwm can't disable an output yet. It rejects the wlr-output-management disable request. But you can tell the kernel the panel isn't connected, so driftwm never sees it. I ran this for a while on a docked laptop (eDP-1 plus an external monitor).\n\nThe kernel lets you override a connector's state through sysfs:\n\n```sh\necho off    | sudo tee /sys/class/drm/card1-eDP-1/status   # panel disappears\necho detect | sudo tee /sys/class/drm/card1-eDP-1/status   # panel comes back\n```\n\nThe card number varies, so use a glob (`card*-eDP-*`). Writing `status` sends no uevent, so driftwm won't notice the change until the next real hotplug. Fire one yourself afterwards:\n\n```sh\nsudo udevadm trigger --action=change --subsystem-match=drm\n```\n\nTo automate it, a script plus a udev rule on DRM change events:\n\n`/usr/local/bin/single-display`\n```sh\n#!/bin/sh\n# external connected? (ignore the internal panel and writeback connectors)\next=0\nfor s in /sys/class/drm/card*-*/status; do\n  case $s in *eDP*|*LVDS*|*Writeback*) continue ;; esac\n  [ \"$(cat \"$s\")\" = connected ] && ext=1\ndone\n\nchanged=0\nfor p in /sys/class/drm/card*-eDP-*/status; do\n  cur=$(cat \"$p\")\n  if [ \"$ext\" = 1 ] && [ \"$cur\" = connected ]; then\n    echo off > \"$p\" && changed=1\n  elif [ \"$ext\" = 0 ] && [ \"$cur\" = disconnected ]; then\n    echo detect > \"$p\" && changed=1\n  fi\ndone\n\n# only re-trigger when something changed, otherwise the udev rule loops\n[ \"$changed\" = 1 ] && udevadm trigger --action=change --subsystem-match=drm\nexit 0\n```\n\n`/etc/udev/rules.d/99-single-display.rules`\n```\nACTION==\"change\", SUBSYSTEM==\"drm\", KERNEL==\"card[0-9]*\", RUN+=\"/usr/bin/systemctl --no-block start single-display.service\"\n```\n\n`/etc/systemd/system/single-display.service`\n```ini\n[Unit]\nDescription=Keep only one display active (external wins)\n\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/single-display\n\n[Install]\nWantedBy=multi-user.target\n```\n\nThen `sudo systemctl enable --now single-display`.\n\nNotes:\n- The `status` override is volatile. After a reboot the panel starts normal, and the boot-time run of the service re-applies it.\n- Use `--no-block` in the udev rule so udev doesn't wait on systemd.\n- It needs root, so it can't live inside driftwm. That's why a real `disable_internal_when_external` option would still be better.\n- Caveat: unplugging the monitor while the panel is forced off leaves the panel dark until the `detect` branch runs. The udev rule handles it, but test it before relying on it.\n- Windows on the panel won't be moved automatically. I also had a small script to carry the canvas camera across the swap.\n\nOn NixOS it's the same logic as a `systemd.services.single-display` oneshot plus a `services.udev.extraRules` entry."
+  },
+  {
+   "author": "malbiruk",
+   "assoc": "OWNER",
+   "date": "2026-12-05",
+   "body": "Thanks. driftwm can't turn an output off yet: it rejects the output-management disable request, so `wlr-randr --off` fails too. Rather than a docked option in driftwm, I plan to accept that request, so kanshi can turn the panel off while an external is connected. Until then, @Granitosaurus's workaround above is worth a try (I haven't tested it)."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Fire-K/driftwm",
+   "pushed": "2026-12-12",
+   "commits": 31,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "lordor5/driftwm",
+   "pushed": "2026-12-11",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "config.reference.toml",
+    "docs/config.md",
+    "src/config/display.rs",
+    "src/config/parse.rs",
+    "src/config/types.rs",
+    "src/grabs/adaptive_pan_grab.rs",
+    "src/grabs/mod.rs",
+    "src/grabs/pan_grab.rs",
+    "src/grabs/touch_gesture_grab.rs",
+    "src/grabs/touch_recognizer.rs",
+    "src/grabs/touch_recognizer/tests.rs",
+    "src/input/gestures.rs",
+    "src/input/gestures/swipe.rs",
+    "src/input/pointer.rs",
+    "src/state/mod.rs",
+    "src/tests/camera_animation.rs",
+    "tests/config_parse_test.rs"
+   ]
+  },
+  {
+   "fork": "ItsRiprod/driftwm",
+   "pushed": "2026-12-09",
+   "commits": 30,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "hxorasani/driftwm",
+   "pushed": "2026-11-19",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "config.reference.toml",
+    "src/canvas.rs",
+    "src/config/mod.rs",
+    "src/config/toml.rs",
+    "src/grabs/touch_gesture_grab.rs",
+    "src/input/actions.rs",
+    "src/input/gestures/pinch.rs",
+    "src/input/pointer.rs",
+    "src/ipc/mod.rs",
+    "src/state/fill.rs",
+    "src/state/navigation.rs",
+    "src/state/output.rs",
+    "src/state/session_store.rs",
+    "tests/canvas_zoom_test.rs"
+   ]
+  },
+  {
+   "fork": "nationi/driftline",
+   "pushed": "2026-11-14",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:16Z"
+}

@@ -1,0 +1,71 @@
+{
+ "url": "https://github.com/mtkennerly/ludusavi/issues/664",
+ "repo": "mtkennerly/ludusavi",
+ "number": 664,
+ "title": "Add manifest source for Lepton games",
+ "state": "open",
+ "author": "Sanaki",
+ "assoc": "NONE",
+ "created": "2026-11-07",
+ "updated": "2026-11-09",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Sanaki"
+  }
+ ],
+ "assignees": [],
+ "body": "### What's your idea?\n\nI recently brought up the topic in the PCGW discord of how to handle Lepton save/config directory information submissions and they decided not to include Lepton builds within the scope of the wiki. As such, if Ludusavi is going to provide backup ability for these games when running on the Steam Frame, it needs a source for that information.\n\nLepton builds are android apps, but unlike an actual android system have a fully accessible directory structure. As an example, for Real VR Fishing, the following appear to be the config and save data paths:\n\nconfig: `compatdata/1266470/internal/com.DevsUnitedGames.RealVrFishing/shared_prefs/com.DevsUnitedGames.RealVrFishing.v2.playerprefs.xml`\nsave: `compatdata/1266470/external/Android/data/com.DevsUnitedGames.RealVrFishing/files/Saves/User_<steamID>/RemasterLocalSaveData.json`\n\nNow, I did replace my personal steam ID with `<steamID>` there, presumably there would be other games with variables needing accounting for like that as well.",
+ "comments": [
+  {
+   "author": "mtkennerly",
+   "assoc": "OWNER",
+   "date": "2026-11-09",
+   "body": "Hi! I think this would be a good use case for a secondary manifest. You could create a GitHub repository with a YAML file like:\n\n```yaml\nReal VR Fishing:\n  files:\n    \"<root>/compatdata/<storeGameId>/external/Android/data/com.DevsUnitedGames.RealVrFishing/files/Saves/User_<steamID>/RemasterLocalSaveData.json\":\n      tags:\n        - save\n    \"<root>/compatdata/<storeGameId>/internal/com.DevsUnitedGames.RealVrFishing/shared_prefs/com.DevsUnitedGames.RealVrFishing.v2.playerprefs.xml\":\n      tags:\n        - config\n```\n\nand then just add the file URL in Ludusavi (other screen -> manifests).\n\nDo you add these games as a \"non-Steam shortcut\" with Lepton enabled? If so, Ludusavi supports scanning those shortcuts and can detect the auto-generated app ID, so `<storeGameId>` should work.\n\nI don't think I have the bandwidth to maintain it myself, but if you or anyone else decides to create a manifest for this, I'd be happy to link it in the README's community section."
+  },
+  {
+   "author": "Sanaki",
+   "assoc": "NONE",
+   "date": "2026-11-09",
+   "body": "No, these are actual steam games, they're android depots. On the Steam Frame you wouldn't know the difference without looking at what compatibility tool is being used. I agree that this is the perfect use case for a secondary manifest, my concern is that without an \"official\" source, they'll be left by the wayside. Still, maybe I'll start one anyway. Someone has to after all. I can always donate the repo to an org down the line if necessary.\n\nTo be clear though, Real VR Fishing when run from a PC will be a Windows depot, and from a Steam Frame will be an android depot. Both share the same steam app ID, but extremely different save paths."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Woesch-Nich/ludusavi",
+   "pushed": "2026-12-03",
+   "commits": 13,
+   "mentions": [],
+   "files": [
+    ".github/workflows/sync-and-release.yml",
+    "Cargo.lock",
+    "Cargo.toml",
+    "NOTICE.md",
+    "README.md",
+    "build.rs",
+    "lang/de-DE.ftl",
+    "lang/en-US.ftl",
+    "src/gui.rs",
+    "src/gui/app.rs",
+    "src/gui/common.rs",
+    "src/gui/schedule.rs",
+    "src/gui/screen.rs",
+    "src/gui/update.rs",
+    "src/lang.rs",
+    "src/main.rs",
+    "src/metadata.rs",
+    "src/prelude.rs",
+    "src/resource/cache.rs",
+    "src/resource/config.rs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:18Z"
+}

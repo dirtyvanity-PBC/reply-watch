@@ -1,0 +1,44 @@
+{
+ "url": "https://github.com/josdejong/mathjs/issues/3746",
+ "repo": "josdejong/mathjs",
+ "number": 3746,
+ "title": "Logical operators should return the truthy/falsy value that triggered their return [breaking]",
+ "state": "open",
+ "author": "gwhitney",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-02",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "gwhitney"
+  }
+ ],
+ "assignees": [],
+ "body": "\n### Discussed in https://github.com/josdejong/mathjs/discussions/3415\n\n<div type='discussions-op-text'>\n\n<sup>Originally posted by **gwhitney** March  8, 2025</sup>\nCurrently they always convert their outputs to boolean, losing the information of what exactly truthy/falsy value was input. But in many languages, `and` of a number of arguments returns the first \"falsy\" argumen, or the last argument if they are all \"truthy\", whereas `or` of a number of arguments returns the first \"truthy\" argument, or the last argument if they are all \"falsy\". Here \"falsy\" means \"converts to boolean false\" and analogously for \"truthy\". For example, `2 or false` would return `2` under this alternate convention. This alternative version of the logical operators can be very useful for producing concise formulas that filter out bad values, avoiding ternaries like `x ? x : false` and the like. If there was interest in adopting a revised convention, it would be a breaking change, but it would be convenient to implement it along with fixes to #3414.</div>\n\nNote that this proposal was approved by Jos as a desired change for a future major version update in the discussion.",
+ "comments": [
+  {
+   "author": "gwhitney",
+   "assoc": "COLLABORATOR",
+   "date": "2026-11-02",
+   "body": "There's a legitimate question of whether xor can work this way as well. If all of the arguments are false, it can return the last one. And if just one is true, it can return that one. But if more than one is true, it can only return `false`, since there is no other reasonable \"falsy\" value to return -- the \"reason\" for the false return value is the presence of two or more true inputs. But I do think it's worth returning the the appropriate input in the first two cases."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/josdejong/mathjs/pull/3744",
+   "title": "feat: support more than two arguments in and, or, and xor",
+   "state": "open",
+   "author": "buzzgrewal",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:14Z"
+}

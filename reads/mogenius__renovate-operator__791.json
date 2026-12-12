@@ -1,0 +1,112 @@
+{
+ "url": "https://github.com/mogenius/renovate-operator/issues/791",
+ "repo": "mogenius/renovate-operator",
+ "number": 791,
+ "title": "[Feature] Github Enterprise Server auth support for UI",
+ "state": "open",
+ "author": "Rich7690",
+ "assoc": "NONE",
+ "created": "2026-11-04",
+ "updated": "2026-12-08",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "Rich7690"
+  },
+  {
+   "name": "help wanted",
+   "by": "lukashankeln"
+  },
+  {
+   "name": "accepted",
+   "by": "wittdennis"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nMy organization currently uses the self-hosted Github enterprise server and currently the renovate-operator github oauth is hard coded for Github.com. See: [github_oauth.go](https://github.com/mogenius/renovate-operator/blob/main/src/ui/github_oauth.go)\n\n**Describe the solution you'd like**\nIf possible, it would be good if these addresses were configurable so that I can configure UI auth using my custom GHES hosted instance for users to login to the UI.\n\n**Describe alternatives you've considered**\nI've considered using the OIDC integration instead using a broker app of sorts (Dex for example), but ideally that would not be necessary if the addresses were configurable. \n\n**Additional context**\nIf the maintainers are open to this feature request and don't have access to GHES to test it out, I'm more than willing to help contribute myself and validate as necessary.\n\nThanks!\n",
+ "comments": [
+  {
+   "author": "wittdennis",
+   "assoc": "MEMBER",
+   "date": "2026-11-10",
+   "body": "Feel free to open a PR yourself if you want to otherwise we'll work on this when we get to it!"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "codeministry-io/renovate-operator",
+   "pushed": "2026-11-26",
+   "commits": 12,
+   "mentions": [],
+   "files": [
+    ".github/workflows/build-codeministry-image.yaml",
+    ".github/workflows/codeministry-ci.yaml",
+    ".github/workflows/codeministry-upstream-sync.yaml",
+    "CLAUDE.md",
+    "charts/renovate-operator/README.md",
+    "charts/renovate-operator/crd/renovate-operator.mogenius.com_renovateprojects.yaml",
+    "charts/renovate-operator/templates/deployment.yaml",
+    "charts/renovate-operator/unittests/deployment/deployment.yaml",
+    "charts/renovate-operator/values.schema.json",
+    "charts/renovate-operator/values.yaml",
+    "docs/README.md",
+    "docs/configuration/auth.md",
+    "docs/operations/job-overview.md",
+    "docs/operations/security-view.md",
+    "src/api/v1alpha1/renovateproject_types.go",
+    "src/api/v1alpha1/renovateproject_types_test.go",
+    "src/cmd/main.go",
+    "src/internal/parser/securityFindings.go",
+    "src/internal/parser/securityFindings_test.go",
+    "src/internal/parser/testdata/renovate-osv/debug.ndjson",
+    "src/internal/parser/testdata/renovate-osv/info.ndjson",
+    "src/internal/renovate/executor.go",
+    "src/internal/renovate/executorDryRun_test.go",
+    "src/internal/renovate/executorSecurityFindings_test.go",
+    "src/internal/renovate/executor_test.go",
+    "src/internal/types/renovateStatusUpdate.go",
+    "src/internal/utils/projectStatus.go",
+    "src/internal/utils/projectStatus_test.go",
+    "src/static/index.html",
+    "src/static/js/platform-urls.js",
+    "src/static/pages/overview.html",
+    "src/static/pages/security.html",
+    "src/ui/access_test.go",
+    "src/ui/auth.go",
+    "src/ui/features_test.go",
+    "src/ui/overview.go",
+    "src/ui/overview_test.go",
+    "src/ui/renovateController.go",
+    "src/ui/security.go",
+    "src/ui/security_test.go",
+    "src/ui/server.go",
+    "src/ui/ui.go",
+    "tests/ui/README.md",
+    "tests/ui/fixtures/dashboardFixture.mjs",
+    "tests/ui/fixtures/overviewFixture.mjs",
+    "tests/ui/fixtures/securityFixture.mjs",
+    "tests/ui/mockOperatorApi.mjs",
+    "tests/ui/specs/jobOverview.spec.mjs",
+    "tests/ui/specs/securityView.spec.mjs",
+    "tests/ui/staticFrontendServer.mjs"
+   ]
+  },
+  {
+   "fork": "martynvdijke/renovate-operator",
+   "pushed": "2026-11-14",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    ".pre-commit-config.yaml"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:17Z"
+}
