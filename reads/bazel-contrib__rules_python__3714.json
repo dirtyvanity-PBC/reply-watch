@@ -1,0 +1,65 @@
+{
+ "url": "https://github.com/bazel-contrib/rules_python/issues/3714",
+ "repo": "bazel-contrib/rules_python",
+ "number": 3714,
+ "title": "`runfiles` module name conflicts with PyCharm",
+ "state": "open",
+ "author": "jvolkman",
+ "assoc": "COLLABORATOR",
+ "created": "2026-04-17",
+ "updated": "2026-04-20",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "aignas"
+  }
+ ],
+ "assignees": [],
+ "body": "# 🐞 bug report\n\n### Affected Rule\n\n`runfiles`\n\n\n### Is this a regression?\n\nNo\n\n### Description\n\nPyCharm's Python console adds some stuff to the import path including a `runfiles` module. So when users open a project that supports both Bazel and virtual environments using this console, they run into errors like\n\n```\n>>> import mytest\nTraceback (most recent call last):\n  File \"<input>\", line 1, in <module>\n  File \"/Applications/PyCharm.app/Contents/plugins/python-ce/helpers/pydev/_pydev_bundle/pydev_import_hook.py\", line 21, in do_import\n    module = self._system_import(name, *args, **kwargs)\n  File \"/tmp/PythonProject/mytest/__init__.py\", line 1, in <module>\n    from runfiles import Runfiles\nImportError: cannot import name 'Runfiles' from 'runfiles' (/Applications/PyCharm.app/Contents/plugins/python-ce/helpers/pydev/runfiles.py)\n```\n\nThere doesn't seem to be any way around this other than wrapping `from runfiles import Runfiles` in some `try/except` or similar, which is unfortunate.\n\nWhat if we had the `bazel-runfiles` package ship its implementation in a `bazel_runfiles` module instead, with `runfiles` remaining and serving as a simple proxy? This would allow affected environments to use\n\n```\nfrom bazel_runfiles import Runfiles\n```\n\nwhich should avoid any naming conflicts.",
+ "comments": [
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2026-04-18",
+   "body": "I am in favour of this change and since the PyPI package is named bazel-runfiles already, it would not be suprising to use such import name."
+  },
+  {
+   "author": "dougthor42",
+   "assoc": "COLLABORATOR",
+   "date": "2026-04-20",
+   "body": "+1 I always thought it was strange to name the python package just `runfiles`."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/bazel-contrib/rules_python/pull/4616",
+   "title": "feat(runfiles): add the bazel_runfiles import name to the bazel-runfiles wheel",
+   "state": "open",
+   "author": "dirtyvanity",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mukhibillaev/rules_python",
+   "pushed": "2026-11-12",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "gazelle/python/BUILD.bazel",
+    "gazelle/python/configure.go",
+    "gazelle/python/parser.go",
+    "gazelle/python/prefetch.go",
+    "gazelle/python/prefetch_test.go",
+    "news/gazelle-parse-ahead.changed.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:13Z"
+}

@@ -1,0 +1,96 @@
+{
+ "url": "https://github.com/bazel-contrib/rules_python/issues/2009",
+ "repo": "bazel-contrib/rules_python",
+ "number": 2009,
+ "title": "Cannot use `runfiles.python` import path when running `bazel coverage`",
+ "state": "open",
+ "author": "michaelboyd2",
+ "assoc": "NONE",
+ "created": "2024-06-24",
+ "updated": "2026-07-19",
+ "labels": [],
+ "assignees": [],
+ "body": "# 🐞 bug report\r\n\r\n### Affected Rule\r\n\r\ncompile_pip_requirements\r\n\r\n### Is this a regression?\r\n\r\nNot sure.\r\n\r\n### Description\r\n\r\nIn some situations it is possible to get a conflict between the python module from the coverage package and the python package from the runfiles library. I would say this is due to the slightly risky use of \"python\" as a module/package name and the import `from python.runfiles import runfiles` in dependency_resolver.py.\r\n\r\n## 🔬 Minimal Reproduction\r\n\r\n```\r\ncd examples/multi_python_versions\r\nbazel coverage --incompatible_default_to_explicit_init_py //requirements:requirements_3_10_test\r\n```\r\n\r\n## 🔥 Exception or Error\r\n\r\n```\r\nmichaelboyd multi_python_versions $ bazel coverage --incompatible_default_to_explicit_init_py //requirements:requirements_3_10_test\r\nINFO: Using default value for --instrumentation_filter: \"^//requirements[/:]\".\r\nINFO: Override the above default with --instrumentation_filter\r\nINFO: Analyzed target //requirements:requirements_3_10_test (0 packages loaded, 0 targets configured).\r\nFAIL: //requirements:requirements_3_10_test (see /private/var/tmp/_bazel_michaelboyd/52019027f6106b6e52388536c05b77eb/execroot/_main/bazel-out/darwin_arm64-fastbuild-ST-eaf12dacd369/testlogs/requirements/requirements_3_10_test/test.log)\r\nINFO: From Testing //requirements:requirements_3_10_test:\r\n==================== Test output for //requirements:requirements_3_10_test:\r\nTraceback (most recent call last):\r\n  File \"/private/var/tmp/_bazel_michaelboyd/52019027f6106b6e52388536c05b77eb/execroot/_main/bazel-out/darwin_arm64-fastbuild-ST-eaf12dacd369/bin/requirements/requirements_3_10_test.runfiles/rules_python~/python/private/pypi/dependency_resolver/dependency_resolver.py\", line 28, in <module>\r\n    from python.runfiles import runfiles\r\nModuleNotFoundError: No module named 'python.runfiles'; 'python' is not a package\r\n```\r\n\r\n\r\n## 🌍  Your Environment\r\n\r\n**Operating System:**\r\n\r\n<pre>\r\n  <code>\r\nMacOS\r\n  </code>\r\n</pre>\r\n\r\n**Output of `bazel version`:**\r\n\r\n<pre>\r\n  <code>\r\nBazelisk version: development\r\nBuild label: 7.2.0\r\nBuild target: @@//src/main/java/com/google/devtools/build/lib/bazel:BazelServer\r\nBuild time: Mon Jun 10 13:04:55 2024 (1718024695)\r\nBuild timestamp: 1718024695\r\nBuild timestamp as int: 1718024695  </code>\r\n</pre>\r\n\r\n**Rules_python version:**\r\n\r\n<pre>\r\n  <code>\r\nTested on main: ea49937782fb0b969c72625f3b397f4bab53d412\r\n  </code>\r\n</pre>\r\n\r\n",
+ "comments": [
+  {
+   "author": "michaelboyd2",
+   "assoc": "NONE",
+   "date": "2024-06-24",
+   "body": "I feel like this patch fixes the immediate issue:\r\n\r\n```\r\n--- python/pip_install/tools/dependency_resolver/dependency_resolver.py\r\n+++ python/pip_install/tools/dependency_resolver/dependency_resolver.py\r\n@@ -25,7 +25,7 @@ import click\r\n import piptools.writer as piptools_writer\r\n from piptools.scripts.compile import cli\r\n\r\n-from python.runfiles import runfiles\r\n+from rules_python.python.runfiles import runfiles\r\n\r\n # Replace the os.replace function with shutil.copy to work around os.replace not being able to\r\n # replace or move files across filesystems.\r\n```\r\n\r\nI could raise a PR with this change if it was thought to be a good idea.\r\n\r\nEdit: Now think this may not work with bazlmod where the directory is `rules_python~`"
+  },
+  {
+   "author": "michaelboyd2",
+   "assoc": "NONE",
+   "date": "2024-06-24",
+   "body": "It is also possible to fix with `legacy_create_init = True` but I feel this shouldn't be needed? This [issue](https://github.com/bazelbuild/bazel/issues/10076) implies that this will  not be an option long term (although I imagine this may not change quickly)."
+  },
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2024-08-06",
+   "body": "I think this is the same issue that I saw below:\r\n\r\nI found this when working on an [unrelated change][coverage]. This means that technically, a `root` module could break the `non-root` module if a toolchain with coverage is added and the non-root module has not verified that everything works with and without `coverage`, which itself would be annoying. This would only manifest in breakage when executing `bazel coverage`.\r\n\r\n[coverage]: https://github.com/bazelbuild/rules_python/pull/2106#discussion_r1701419451\r\n"
+  },
+  {
+   "author": "kilian-funk-wayve",
+   "assoc": "NONE",
+   "date": "2025-10-31",
+   "body": "@aignas Are you aware of any activity on this issue? Is there an effective workaround? \n\nMy workaround right now is to look through the `sys.path` and use the `rules_python` path to manually load the runfiles module in case the regular import fails.\n\nI would be happy to support, but am unsure if this should be solved through a special coverage solution or if this is more of a basic Bazel/Python import issue. \n\nMy observation so far is that in the coverage case I find `/.../external/python_3_10_x86_64-unknown-linux-gnu_coverage/coverage` on the path. However, I would have expected to rather find the parent directory in the path. I was not able to understand where this path is actually added to sys.path.\n"
+  },
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2025-10-31",
+   "body": "To be honest, I think that the best way to fix this would be to exclude the test from being executed when running `bazel coverage`. There is a way to have a `select` statement to generate the right `target_compatible_with` attribute value.\n\nSimilar to how https://github.com/bazel-contrib/rules_python/blob/d08cf537541ffc99bbd98dd71949a507516a4ff8/python/private/hermetic_runtime_repo_setup.bzl#L225-L229 is done."
+  },
+  {
+   "author": "kilian-funk-wayve",
+   "assoc": "NONE",
+   "date": "2025-10-31",
+   "body": "@aignas Thanks for the hint. However, that will exclude any code using the idiomatic Bazel way to depend on runtime resources, which may be a really large portion of the code base...\n\nOr am I missing something here?\n"
+  },
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2025-11-01",
+   "body": "I am only suggesting we do this for the `requirements.test` that is documented in the first post of the issue. @kilian-funk-wayve, are you experiencing this with regular tests?\n\nIf that is the case, for you the current workaround might be to install the `bazel-runfiles` library via PyPI."
+  },
+  {
+   "author": "Glinte",
+   "assoc": "NONE",
+   "date": "2026-07-19",
+   "body": "Stumbled onto this issue while I'm looking for import machinery related issues to test my own debugging tool.\n\nThis seems like a very weird edge case of the `sys.path` behavior in [PEP 420](https://peps.python.org/pep-0420/#specification)\n\n1. An earlier entry in `sys.path` contains the `rules_python/python` directory. It is recognized as a potential namespace package portion, as it has no `__init__.py`, but the search over `sys.path` continues per PEP 420.\n2. `coverage/`, which is later in `sys.path` takes priority because `coverage/python.py` is a module. That directory presumably should not be present in `sys.path` in the first place, because it exposes `coverage/python.py` incorrectly as the top-level module `python`.\n3. A namespace package is created only if the entire search completes without finding a regular module or package. As a module is found, the namespace package is not created.\n\nThis namespace package behavior is specified in https://peps.python.org/pep-0420/#specification\n\n> During import processing, the import machinery will continue to iterate over each directory in the parent path as it does in Python 3.2. While looking for a module or package named “foo”, for each directory in the parent path:\n>\n> - If `<directory>/foo/__init__.py` is found, a regular package is imported and returned.\n> - If not, but `<directory>/foo.{py,pyc,so,pyd}` is found, a module is imported and returned. The exact list of extension varies by platform and whether the -O flag is specified. The list here is representative.\n> - If not, but `<directory>/foo` is found and is a directory, it is recorded and the scan continues with the next directory in the parent path.\n> - Otherwise the scan continues with the next directory in the parent path.\n>\n> **If the scan completes without returning a module or package, and at least one directory was recorded, then a namespace package is created.**\n\nBelow is an AI generated explanation. The explanation does look correct based on the reproduction and my understanding of the import system. It also suggested a resolution, but I don't have enough familiarity with this repo to say that it is the right thing to do. Also, here is a reduced reproduciton: https://github.com/Glinte/metapathology/tree/main/reproductions/rules-python-2009\n\n<details>\n<summary>The AI generated explanation</summary>\n\nThis is not a coverage.py bug. It is a rules_python integration bug caused by how rules_python launches coverage.py.\n\nThe exact mechanism is:\n\n1. rules_python downloads the coverage.py wheel and uses `coverage/__main__.py` as Bazel’s coverage tool.\n2. It executes that file directly. CPython consequently sets `sys.path[0]` to the directory containing the script:\n\n   ```text\n   .../external/python_3_10_..._coverage/coverage\n   ```\n\n3. That directory contains coverage.py’s internal `python.py`. Because the package directory itself is on `sys.path`, the internal file becomes importable incorrectly as top-level `python`, rather than only as `coverage.python`.\n4. rules_python already recognized this path problem and patches coverage’s `__main__.py` with:\n\n   ```python\n   sys.path.append(sys.path.pop(0))\n   ```\n\n   That moves the problematic directory to the end of `sys.path`, but does not remove it.\n5. With `--incompatible_default_to_explicit_init_py`, the intended `python` directory containing `python/runfiles` is a PEP 420 namespace package.\n6. `PathFinder` does not immediately accept the earlier namespace portion. It continues searching in case a regular module/package exists later.\n7. At the end of `sys.path`, it finds `coverage/python.py`. A regular module takes precedence over collected namespace portions.\n8. Therefore `python` becomes coverage’s internal module, and this fails:\n\n   ```text\n   ModuleNotFoundError: No module named 'python.runfiles'; 'python' is not a package\n   ```\n\nThis also explains why `legacy_create_init = True` works: it turns the intended `python` directory into a regular package, which wins before the search reaches `coverage/python.py`.\n\nCoverage.py is not responsible because `coverage/python.py` is ordinarily available only as `coverage.python`. It becomes a top-level module only because rules_python directly executes `coverage/__main__.py` and retains its package directory on `sys.path`.\n\nCurrent status:\n\n- The problematic rules_python coverage patch still exists on `main`.\n- The dependency resolver still imports `from python.runfiles import runfiles`.\n- The newer bootstrap adds the coverage wheel’s parent directory, but the patch still moves the package directory to the end rather than removing it.\n- Therefore the underlying namespace-versus-regular-module collision is not clearly fixed.\n\nThe clean fix is in rules_python:\n\n- Ensure the coverage wheel’s parent directory is on `sys.path`.\n- Remove the `.../coverage` package directory entirely instead of moving it to the end.\n- Ideally migrate the dependency resolver to the separately packaged `bazel-runfiles` import path, avoiding the generic top-level `python` namespace.\n</details>"
+  }
+ ],
+ "comment_count": 8,
+ "prs": [
+  {
+   "url": "https://github.com/envoyproxy/nighthawk/pull/1441",
+   "title": "Updating Envoy version to 2a33d4e (Oct 27, 2025)",
+   "state": "closed",
+   "author": "tomjzzhang",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mukhibillaev/rules_python",
+   "pushed": "2026-11-12",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "gazelle/python/BUILD.bazel",
+    "gazelle/python/configure.go",
+    "gazelle/python/parser.go",
+    "gazelle/python/prefetch.go",
+    "gazelle/python/prefetch_test.go",
+    "news/gazelle-parse-ahead.changed.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T10:13Z"
+}
