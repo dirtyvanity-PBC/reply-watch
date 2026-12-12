@@ -1,0 +1,67 @@
+{
+ "url": "https://github.com/bazel-contrib/rules_python/issues/3138",
+ "repo": "bazel-contrib/rules_python",
+ "number": 3138,
+ "title": "`PIP_REQUIRE_VIRTUALENV` breaks installation of dependencies from `.tar.gz` URIs",
+ "state": "open",
+ "author": "a-khabarov",
+ "assoc": "NONE",
+ "created": "2025-08-04",
+ "updated": "2025-08-06",
+ "labels": [
+  {
+   "name": "help wanted",
+   "by": "aignas"
+  },
+  {
+   "name": "type: pip",
+   "by": "aignas"
+  }
+ ],
+ "assignees": [],
+ "body": "<!--🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅\n\nOh hi there! 😄 \n\nTo expedite issue processing please search open and closed issues before submitting a new one.\nExisting issues often contain information about workarounds, resolution, or progress updates.\n\n🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅🔅-->\n\n\n# 🐞 bug report\n\n### Affected Rule\n\n<!-- Can you pin-point one or more rules as the source of the bug? -->\n<!-- ✍️edit: -->\n\nThis might be related to how `wheel_installer` is invoked.\n\n### Is this a regression?\n\n<!-- Did this behavior use to work in the previous version? -->\n<!-- ✍️--> \n\nNo, 1.4.1 and https://github.com/bazel-contrib/rules_python/pull/3115 (commit https://github.com/bazel-contrib/rules_python/commit/75871bbb9b33723c60565de0d7959c3262f87337) have this problem. 1.5.0 and 1.5.1 likely also have this problem, but I can't confirm since `.tar.gz` installation is broken in those releases (see #3131).\n\n### Description\n\n<!-- ✍️--> \n\nRunning a `py_test` target with `PIP_REQUIRE_VIRTUALENV` set to `true` results in errors if one of the dependencies is installed from a `.tar.gz` URI.\nAdding `common --action_env PIP_REQUIRE_VIRTUALENV=false` to `.bazelrc` can be used as a workaround.\n\n## 🔬 Minimal Reproduction\n\n<!--\nPlease create and share minimal reproduction of the issue. For the purpose you can create a GitHub repository and share a link. Make sure you don't upload any confidential files.\n-->\n\n`export PIP_REQUIRE_VIRTUALENV=true` in the shell. Then follow the minimal reproduction steps in #3131 but for `rules_python` 1.4.1 or https://github.com/bazel-contrib/rules_python/pull/3115 (commit https://github.com/bazel-contrib/rules_python/commit/75871bbb9b33723c60565de0d7959c3262f87337). 1.5.0 and 1.5.1 would fail with a different error due to #3131. \n\n## 🔥 Exception or Error\n\n<pre><code>  error: subprocess-exited-with-error\n\n  × pip subprocess to install build dependencies did not run successfully.\n  │ exit code: 3\n  ╰─> [1 lines of output]\n      ERROR: Could not find an activated virtualenv (required).\n      [end of output]\n\n  note: This error originates from a subprocess, and is likely not a problem with pip.\nerror: subprocess-exited-with-error\n\n× pip subprocess to install build dependencies did not run successfully.\n│ exit code: 3\n╰─> See above for output.\n</code></pre>\n\n\n## 🌍  Your Environment\n\n**Operating System:**\n\n<pre>\n  <code>\nLinux\n  </code>\n</pre>\n\n**Output of `bazel version`:**\n\n<pre>\n  <code>\nBazelisk version: development\nBuild label: 8.1.1\nBuild target: @@//src/main/java/com/google/devtools/build/lib/bazel:BazelServer\nBuild time: Tue Feb 25 18:50:42 2025 (1740509442)\nBuild timestamp: 1740509442\nBuild timestamp as int: 1740509442\n  </code>\n</pre>\n\n**Rules_python version:**\n\n<pre>\n  <code>\n1.4.1, 75871bbb9b33723c60565de0d7959c3262f87337\n  </code>\n</pre>\n\n**Anything else relevant?**\n\n",
+ "comments": [
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2025-08-05",
+   "body": "I am not sure I understand the issue here.\n\nThe `action_env` affects build actions, whereas the invocation of the `wheel_installer` happens before that (i.e. outside the bulid action).\n\nCould you please explain why this env variable is important and what is the desired behaviour?"
+  },
+  {
+   "author": "a-khabarov",
+   "assoc": "NONE",
+   "date": "2025-08-05",
+   "body": "Having `PIP_REQUIRE_VIRTUALENV` set to `true` in the shell environment helps prevent accidental pollution of the global pip directory. E.g. if you have some Python project that doesn't use `rules_python` (or `uv`, etc), you can forget to activate your virtual environment, and just run `pip install` by accident. So it is a good idea to always have it enabled.\n\nAt the moment `rules_python` crashes when the variable is set to `true` and the project has a `.tar.gz` dependency. `rules_python` should install the dependency without crashing regardless of what this variable is set to."
+  },
+  {
+   "author": "aignas",
+   "assoc": "COLLABORATOR",
+   "date": "2025-08-05",
+   "body": "There are two complications:\n1. The user may want to use a venv and rules python, where they decide to manage the interpreter outside rules python. In that case I assume the env variable would not do anything.\n2. The user may want to use the toolchains provided by rules_python, in that case the env variable should be unset when building python wheels from sdist.\n\nPRs that help solve this would be welcome and I can help dig arround the codebase."
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "mukhibillaev/rules_python",
+   "pushed": "2026-11-12",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    "gazelle/python/BUILD.bazel",
+    "gazelle/python/configure.go",
+    "gazelle/python/parser.go",
+    "gazelle/python/prefetch.go",
+    "gazelle/python/prefetch_test.go",
+    "news/gazelle-parse-ahead.changed.md"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T02:14Z"
+}
