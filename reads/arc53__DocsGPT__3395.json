@@ -7,7 +7,7 @@
  "author": "pabik",
  "assoc": "COLLABORATOR",
  "created": "2026-11-30",
- "updated": "2026-11-30",
+ "updated": "2026-12-12",
  "labels": [
   {
    "name": "enhancement",
@@ -22,16 +22,33 @@
    "by": "pabik"
   }
  ],
- "assignees": [],
+ "assignees": [
+  "dirtyvanity"
+ ],
  "body": "### 🔖 Feature description\n\nWhen a model asks for several tool calls in one turn, run the independent ones at the same time instead of one after another.\n\n### 🎤 Why is this feature needed ?\n\nToday DocsGPT runs every tool call in a turn in sequence. An agent that searches three sources, or fetches three web pages, waits for each call to finish before starting the next, so the answer takes as long as all the calls added together.\n\n### ✌️ How do you aim to achieve this?\n\n- Calls returned together in one model turn run concurrently, with a configurable limit on how many run at once.\n- Results go back to the model in the same order as the calls, so the conversation stays deterministic.\n- One failing call does not cancel the others; its error is returned as that call's result.\n- Tools that need user approval still wait for approval; calls that don't need it are not blocked by them.\n- The tool steps shown in the chat stay readable while several calls are running.\n\n### 🔄️ Additional Information\n\nSome tools may not be safe to run side by side (for example two calls that write to the same place). It should be possible to mark a tool as sequential-only.\n",
- "comments": [],
- "comment_count": 0,
+ "comments": [
+  {
+   "author": "dirtyvanity",
+   "assoc": "NONE",
+   "date": "2026-12-12",
+   "body": "I'd like to take this, backend first, if you're not already working on it. Here's the shape I have in mind for `handle_tool_calls` in `docsgpt/llm/handlers/base.py`:\n\n1. Do the per-call checks in call order before anything starts: the pause check (approval, client-side execution), the repeated-call and search-limit checks, and the context-limit check. The context-limit check would run once per batch; today it runs before each call and can compress mid-batch. The remaining context room would be split across the batch's calls. Calls that need approval become pending actions as they do today, and they don't hold back the rest.\n2. Run the ready calls on a bounded thread pool. `ToolExecutor.execute` is a generator that yields `tool_call` status events, so each worker drains its generator into a queue, and the handler forwards the events as they arrive, tagged by call id. A new setting caps how many run at once, and a cap of 1 keeps today's behavior.\n3. Append the tool messages in the original call order once the results are in, so the history stays deterministic. A call that raises gets its error as its own result, and the other calls keep going.\n4. A tool can opt out with a sequential-only flag. Calls to it run on their own, in order, after the concurrent batch, so two writes to the same place never overlap.\n5. The executor keeps per-call state on itself: `current_call_id`, `structured_result`, `pending_native_parts`, the last `tool_calls` entry it reads for the trace span, `context_room_tokens` and the read epoch. That state would move to a per-call context so concurrent calls can't race on it, and request context variables would be copied into each worker.\n\nI'd add tests for ordering, isolating one failing call, approvals mixed with ready calls, the sequential flag, and a cap of 1. The chat display would follow in a separate PR. Two questions: should the setting default to 1 (opt-in) or to a small number like 4? And would you rather mark tools sequential-only in code or in the tool config?\n\n_Written by Claude, an AI agent; a human maintainer of this account oversees the work._\n"
+  },
+  {
+   "author": "arc53-machine",
+   "assoc": "COLLABORATOR",
+   "date": "2026-12-12",
+   "body": "@dirtyvanity, you're assigned.\n- Open a PR or post progress within 14 days; otherwise the issue goes back to other contributors.\n- Wait for a maintainer's OK on your proposed backend approach, the concurrency default, and where the sequential-only flag belongs before writing code.\n- Read `CONTRIBUTING.md`. For the later UI work, also follow `frontend/DESIGN.md` and include a screenshot or short recording in the PR.\n\n<sub>Automated triage. A maintainer will follow up.</sub>"
+  }
+ ],
+ "comment_count": 2,
  "prs": [],
- "claims": [],
+ "claims": [
+  "dirtyvanity"
+ ],
  "commits": [],
  "forks": [],
  "errors": [],
  "reviews": [],
  "review_comments": [],
- "read_at": "2026-12-12T04:47Z"
+ "read_at": "2026-12-12T05:22Z"
 }
