@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/EasyCorp/EasyAdminBundle/issues/7962",
+ "repo": "EasyCorp/EasyAdminBundle",
+ "number": 7962,
+ "title": "Do not use `join` with `group by` for `*-to-many` in filter",
+ "state": "open",
+ "author": "maxkain",
+ "assoc": "NONE",
+ "created": "2026-11-27",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "javiereguiluz"
+  },
+  {
+   "name": "performance",
+   "by": "javiereguiluz"
+  }
+ ],
+ "assignees": [],
+ "body": "The subquery (semi-join) is much faster and makes it possible to iterate over all elements on all pages. It also makes it easier to construct conditions.",
+ "comments": [
+  {
+   "author": "TheNetherWatcher",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "@maxkain are you planning to send a PR for this? If not, I can take it.\n\nThe idea would be to replace the `leftJoin` in `EntityFilter` for to-many associations with a subquery on the association. Without the join, the paginator no longer needs `DISTINCT`.\n\nOne behavior change to flag: with \"is not\", an entity that has both a selected and an unselected item matches today, through the row of the unselected item. With a subquery it would be excluded, which seems closer to what \"is not\" means.\n\n@javiereguiluz does that sound OK to you?"
+  },
+  {
+   "author": "maxkain",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "@TheNetherWatcher , not planned. A `Search` makes `to-many` joins too, docs editing is needed, maybe something else. The research is needed."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [
+  "TheNetherWatcher"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:13Z"
+}

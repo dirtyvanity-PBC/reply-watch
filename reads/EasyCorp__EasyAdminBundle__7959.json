@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/EasyCorp/EasyAdminBundle/issues/7959",
+ "repo": "EasyCorp/EasyAdminBundle",
+ "number": 7959,
+ "title": "AssociationField autocomplete: unnecessary delay before sending the request",
+ "state": "open",
+ "author": "axzx",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "javiereguiluz"
+  },
+  {
+   "name": "performance",
+   "by": "javiereguiluz"
+  }
+ ],
+ "assignees": [],
+ "body": "## Description\n\nWhen using `AssociationField` with the `->autocomplete()` option, there is a noticeable delay between opening the dropdown and sending the HTTP request to fetch autocomplete results.\n\nThe dropdown immediately displays a loading indicator, but the actual network request is triggered only after a noticeable pause.\n\nInterestingly, the endpoint itself responds very quickly (around 71 ms in my case). The delay occurs **before the request is even sent**, so it does not appear to be related to server-side performance.\n\n## Steps to reproduce\n\n1. Add an `AssociationField` to a CRUD form.\n2. Enable autocomplete using `->autocomplete()`.\n3. Open the autocomplete dropdown.\n4. Observe the time between opening the dropdown and the actual HTTP request in the Network tab.\n\n## Expected behavior\n\nThe autocomplete request should be triggered immediately (or with minimal delay) after opening the dropdown or entering a search query.\n\n## Actual behavior\n\nThere is a noticeable delay before the HTTP request is sent. During this time, the loading indicator is displayed, even though no request has been initiated yet.\n\n## Additional information\n\n- The autocomplete endpoint responds in approximately 71 ms.\n- The delay happens on the client side, before the request is sent.\n- It would be worth investigating whether there is an unnecessary timeout or debounce mechanism involved.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:13Z"
+}

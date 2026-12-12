@@ -1,0 +1,51 @@
+{
+ "url": "https://github.com/CelestiaProject/Celestia/issues/2783",
+ "repo": "CelestiaProject/Celestia",
+ "number": 2783,
+ "title": "Runtime Keyboard Event Handling for *.celx Scripts",
+ "state": "open",
+ "author": "RacerBG",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-19",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "375gnu"
+  },
+  {
+   "name": "lua",
+   "by": "375gnu"
+  }
+ ],
+ "assignees": [],
+ "body": "**Is your feature request related to a problem? Please describe.**\nI am currently developing a spacecraft *.celx script for Celestia. The idea is to use Celestia as the visual space environment while providing a separate cockpit interface and keyboard-based spacecraft controls.\n\nFor example, I would like to detect arrow key presses to trigger secondary engine sounds, Home/End to trigger main engine sounds, and other navigation commands to provide different audio feedback. This would also make CELX more flexible for other interactive add-ons, custom interfaces and accessibility features.\n\n**Describe the solution you'd like**\nI would like to request support for registering keyboard event handlers directly from regular *.celx scripts, including events for special keys. Currently, *.celx scripts can handle ordinary keyboard input through registereventhandler(\"key\"), but there does not appear to be a documented way for a standalone *.celx script to receive special key events such as:\n\n- Arrow keys\n- Home and End\n- NumPad keys\n- Other special keys, including modifier combinations\n\nThe existing Lua hook mechanism provides access to these events, but it seems to rely on a separate Lua hook configuration in celestia.cfg.\n\n**Additional context**\nFor example, an API along these lines:\n\n```\ncelestia:registereventhandler(\"keydown\", onKeyDown)\ncelestia:registereventhandler(\"keyup\", onKeyUp)\n```\n\nRegards,\nGeorgi",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "celestiamobile/Celestia",
+   "pushed": "2026-12-11",
+   "commits": 29,
+   "mentions": [],
+   "files": []
+  },
+  {
+   "fork": "habbit-baggins/Celestia",
+   "pushed": "2026-12-11",
+   "commits": 2,
+   "mentions": [],
+   "files": [
+    ".gitattributes",
+    "src/celestia/CMakeLists.txt"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:11Z"
+}

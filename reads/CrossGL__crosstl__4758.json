@@ -1,0 +1,78 @@
+{
+ "url": "https://github.com/CrossGL/crosstl/issues/4758",
+ "repo": "CrossGL/crosstl",
+ "number": 4758,
+ "title": "An unqualified array parameter is copied by Metal, HLSL and GLSL output but aliased by CUDA and HIP output, so callee writes reach the caller on some targets only",
+ "state": "open",
+ "author": "NripeshN",
+ "assoc": "MEMBER",
+ "created": "2026-11-20",
+ "updated": "2026-11-22",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:metal",
+   "by": "NripeshN"
+  },
+  {
+   "name": "area:frontend",
+   "by": "NripeshN"
+  },
+  {
+   "name": "area:codegen",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:cuda",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:hip",
+   "by": "NripeshN"
+  },
+  {
+   "name": "direction:input",
+   "by": "NripeshN"
+  },
+  {
+   "name": "direction:output",
+   "by": "NripeshN"
+  }
+ ],
+ "assignees": [],
+ "body": "A CrossGL array parameter without a qualifier means two different things. Metal, HLSL and GLSL output pass it by value, while CUDA and HIP output pass a C array, which decays to a pointer. Both translation directions therefore change what a write to the parameter does, and the generated code compiles without a diagnostic.\n\n**CrossGL to CUDA and HIP.** Here the callee's write stays local in Metal but reaches the caller in CUDA and HIP:\n\n```wgsl\nfn clobber(v: i32[3]) -> i32 {\n    v[0] = 100;\n    return v[0];\n}\n@compute\n@workgroup_size(1, 1, 1)\nfn probe(\n    @group(0) @binding(0) var<storage, read_write> outp: array<f32>\n) {\n    var a: i32[3] = i32[3](7, 8, 9);\n    let r = clobber(a);\n    outp[0] = f32(a[0] * 1000 + r);\n}\n```\n\nOn main at 2e2ddcb2e:\n\n- `--backend metal` writes `int clobber(int cgl_array_argument_v_0[3])` and copies the argument into a local `v`. Run on an Apple GPU, it stores `7100`.\n- `--backend cuda` and `--backend hip` write `__device__ int clobber(int v[3]) { v[0] = 100; return v[0]; }`. nvcc 13.0.88 and hipcc 5.7.31921 compile it. The write goes through the pointer to `a`, so the kernel stores `100100`. Compiling the generated device code as host C++ (Apple clang 21) also prints `100100`.\n\n**CUDA and HIP to Metal.** The importer drops the pointer meaning:\n\n```cuda\n__device__ float first(float v[2]) { v[0] = 3.0f; return v[0] + v[1]; }\n__global__ void k(float* results) { float a[2] = {1.0f, 2.0f}; results[0] = first(a); results[1] = a[0]; }\n```\n\nUnder C++ rules `v` is a `float*`, so `results` is `{5, 3}`. Compiling the file as host C++ prints `5 3`. On main, both the `.cu` and `.hip` versions import as `f32 first(array<f32, 2> v)`. Metal output copies `v` into a local, and on an Apple GPU `results` is `{5, 1}`. HLSL and GLSL output write `float first(float v[2])`, which those languages also pass by value, so they lose the write in the same way.\n\nThe split is deliberate in `crosstl/translator/codegen/value_array_parameters.py`. CUDA and HIP output copy only a written array parameter marked `in` (#2251, and #3162 for GLSL input), and the module says that arrays without a qualifier \"keep their declaration, because sources such as CUDA treat them as pointers\". Metal output copies them anyway, so whether a write reaches the caller depends on the target.\n\nExpected: an unqualified CrossGL array parameter has one meaning on every target. If it is a value, as in WGSL, GLSL, HLSL and Metal output, then CUDA and HIP output copy it when the callee writes it, and the CUDA and HIP importers write a C array parameter as a pointer, because that is what it is. If CrossGL keeps the pointer meaning for these parameters, then the targets that copy should stop copying them or refuse them. Each direction needs a regression test that checks the value read back after a write in the callee.\n\nThe coverage probes do not exercise this. The CUDA `array-parameter` template in `tools/coverage/templates/functions.py` declares `const float v[4]` and never writes it.\n\nRelated: #2251, #3162 and #3245 (HIP `float (&v)[2]` parameters).\n",
+ "comments": [
+  {
+   "author": "NripeshN",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "Decision for the CrossGL IR: an array parameter without `out` or `inout` is a value, with or without `in`. A write in the callee changes only the callee's copy. This is what GLSL (4.60 section 6.1.1), HLSL, WGSL and SPIR-V (`OpFunctionParameter` of array type) do, and what the HLSL, GLSL, Metal and SPIR-V generators already emit. A parameter that aliases the caller's storage is spelled as a pointer (`float* v`) or as `inout`.\n\nWhat follows from it:\n- CUDA and HIP output: `plan_value_array_copies` in `crosstl/translator/codegen/value_array_parameters.py` copies every written array parameter that is not `out` or `inout`, not only the `in` ones, and `_call_writes_argument` stops treating an unqualified array argument as written by the callee.\n- C and C++ family importers (CUDA, HIP, Metal and OpenCL C): a parameter declared as an array, `float v[2]`, has pointer type under C++ [dcl.fct]/5 and C11 6.7.6.3p7, so the importer writes it as a pointer to the element type. The array bound is not part of the type.\n- Each direction needs a regression test that writes the parameter in the callee and checks the caller's value afterwards, as the reproducers above do (expected: `7100` for the CrossGL program, `{5, 3}` for the CUDA one).\n\nThe generator copy and the importer change have to land together. Changing only the generator would turn CUDA-to-CUDA pointer semantics into copies. The CUDA lane owns both importers and both generators. The `value_array_parameters.py` change is a few lines in the Core lane, and it can go into the same pull request.\n"
+  },
+  {
+   "author": "Dio77799",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-22",
+   "body": "Hi @NripeshN, I'd like to take this one, but only if you're fine with it. I saw your note that the CUDA lane owns both importers and both generators, so if you'd rather keep it, just say so and I'll leave it.\n\nIf it's open, I'd follow what you decided:\n\n1. `plan_value_array_copies` copies every written array parameter that isn't `out` or `inout`.\n2. `_call_writes_argument` stops treating an unqualified array argument as written by the callee.\n3. The CUDA, HIP, Metal and OpenCL C importers read `float v[2]` as a pointer.\n4. Tests in both directions with the reproducers from the issue (`7100` and `{5, 3}`).\n\nGenerator and importers would go in one PR, so CUDA to CUDA doesn't turn into copies. I've started on a local branch, but I won't open a PR unless you're fine with it.\n"
+  },
+  {
+   "author": "Dio77799",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-22",
+   "body": "Quick update before going further. The generator part works: the issue program prints `7100` after the change (`100100` before), and CUDA to CUDA still gives `5 3` with no copy.\n\nThe importer part has a side effect I don't think you want. Once `float v[2]` imports as a pointer, CUDA and HIP input going to SPIR-V, WGSL and Slang refuses every helper with an array parameter, read only ones included, because those targets don't take pointer parameters on helpers. That breaks the `array-parameter` and `struct-array-parameter` coverage probes, which translate today. OpenCL C hits the same wall: its lowering refuses pointer parameters on helpers for every target, so I left OpenCL out.\n\nA read only array parameter behaves the same as a value or a pointer, so one option is to import as a pointer only the array parameters the callee writes (directly, through a call or through `&`) and keep the rest as arrays. The written ones would then be refused on those three targets instead of translating with a wrong result, as Slang does today.\n\nAlso, 7 existing generator tests pin the old aliasing on the CUDA and HIP side (for example `test_mutable_scalar_and_array_params_emit_cuda_updates`), so I'd update them in the same PR.\n\nWould that work for you, or do you prefer the plain pointer rule and accepting the refusals?\n\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "Dio77799"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:12Z"
+}

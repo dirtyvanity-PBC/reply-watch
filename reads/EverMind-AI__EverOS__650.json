@@ -1,0 +1,107 @@
+{
+ "url": "https://github.com/EverMind-AI/EverOS/issues/650",
+ "repo": "EverMind-AI/EverOS",
+ "number": 650,
+ "title": "[Feature]: distinguish validated from admitted /add requests in the input log",
+ "state": "open",
+ "author": "chuiwenwei",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-12-02",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "chuiwenwei"
+  }
+ ],
+ "assignees": [],
+ "body": "### Area\n\narchitecture methods\n\n### Problem or opportunity\n\nThe input log is written in the route before `MemoryService.add()`, so a\nrequest that passes validation but is rejected by queue admission (429) is\nstill written to the log.\n\nThe #537 contract says \"one line per accepted `/add`\". It is not defined\nwhether \"accepted\" means:\n\n- the request passed validation and purge refusal, or\n- the request was admitted by the queue / started inline.\n\nIf it means admitted, the current order is wrong: a 429 leaves a raw input\nline for a request the client was told was not accepted.\n\nThis matters because the input log is an audit artifact and deletion target,\nnot a debug trace.\n\n### Proposed solution\n\nChoose one contract and make it explicit:\n\nA. `validated` — keep the current route-level write, and document that a\n   429 can still have a log line. This is the simplest behaviour, but\n   \"accepted\" should be renamed to \"validated\" in the docs.\n\nB. `admitted` — move the write after queue admission (or after the inline\n   call starts), so a 429 produces no line. This preserves \"accepted = one\n   line\" but introduces a crash window between admission and the log write.\n\nTests for B:\n- 429 -> no new line;\n- 200 -> exactly one line;\n- 202 -> exactly one line;\n- crash between admission and log write is either accepted as a known gap\n  or covered by a durable intent.\n\nDocumentation must match the chosen meaning.\n\n### Alternatives considered\n\n- Move the write to the end of `/add`: simple, but loses the log if the\n  process dies during extraction.\n- Keep the current order and call the contract \"validated\": no code change,\n  but the docs and `#537` need to say so.\n\n### Additional context\n\nBoth options are small, but they have different audit guarantees. The\nanswer determines whether this is a bug fix or a documentation change.",
+ "comments": [
+  {
+   "author": "chuiwenwei",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-02",
+   "body": "I would choose A (validated), not B.\n\nThe log is an audit artifact: a missing line is worse than a line for a\nrequest the queue later refused with 429. The 429 is a capacity decision,\nnot a validation failure, so \"the request was validated and purge-refused\"\nis a defensible contract.\n\nThat makes this a documentation change: rename \"accepted\" to \"validated\"\nand state that a 429 can still have a line. B would need a durable admission\nintent to avoid the crash gap, which is the same cost class as #649."
+  },
+  {
+   "author": "gloryfromca",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "Agreed on A. Nothing reads the input log back today: it is written, trimmed by owner / session deletion and retention, purged, and archived. So a line for a request the queue later refused with 429 only adds an audit record, and the `request_id` on each line tells a retry apart from the original.\n\nPlease make it explicit in `docs/configuration.md` (`[memorize.input_log]`): \"accepted\" means the request passed validation and the purge check, not that the queue admitted it, so a request answered with 429 can still have a line. #669 follows the same order for `/device/add`.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Stephen-Tp/EverOS",
+   "pushed": "2026-12-04",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "apps/shoushou-desktop/.gitignore",
+    "apps/shoushou-desktop/README.md",
+    "apps/shoushou-desktop/index.html",
+    "apps/shoushou-desktop/package.json",
+    "apps/shoushou-desktop/pnpm-lock.yaml",
+    "apps/shoushou-desktop/pnpm-workspace.yaml",
+    "apps/shoushou-desktop/src-tauri/Cargo.lock",
+    "apps/shoushou-desktop/src-tauri/Cargo.toml",
+    "apps/shoushou-desktop/src-tauri/build.rs",
+    "apps/shoushou-desktop/src-tauri/capabilities/default.json",
+    "apps/shoushou-desktop/src-tauri/icons/128x128.png",
+    "apps/shoushou-desktop/src-tauri/icons/32x32.png",
+    "apps/shoushou-desktop/src-tauri/icons/icon.png",
+    "apps/shoushou-desktop/src-tauri/src/config_mgr.rs",
+    "apps/shoushou-desktop/src-tauri/src/everos_client.rs",
+    "apps/shoushou-desktop/src-tauri/src/everos_proc.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/db.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/git_ops.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/mod.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/privacy.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/window.rs",
+    "apps/shoushou-desktop/src-tauri/src/lib.rs",
+    "apps/shoushou-desktop/src-tauri/src/main.rs",
+    "apps/shoushou-desktop/src-tauri/src/memory_hub.rs",
+    "apps/shoushou-desktop/src-tauri/src/storage_guard.rs",
+    "apps/shoushou-desktop/src-tauri/src/tray.rs",
+    "apps/shoushou-desktop/src-tauri/tauri.conf.json",
+    "apps/shoushou-desktop/src/App.tsx",
+    "apps/shoushou-desktop/src/components/CommandPalette.tsx",
+    "apps/shoushou-desktop/src/components/DataEgressTable.tsx",
+    "apps/shoushou-desktop/src/index.css",
+    "apps/shoushou-desktop/src/lib/ipc.ts",
+    "apps/shoushou-desktop/src/main.tsx",
+    "apps/shoushou-desktop/src/pages/DashboardPage.tsx",
+    "apps/shoushou-desktop/src/pages/MemoryHubPage.tsx",
+    "apps/shoushou-desktop/src/pages/OnboardingWizard.tsx",
+    "apps/shoushou-desktop/src/pages/RoadmapPlaceholderPage.tsx",
+    "apps/shoushou-desktop/src/pages/SettingsPage.tsx",
+    "apps/shoushou-desktop/src/types/ipc.ts",
+    "apps/shoushou-desktop/tsconfig.json",
+    "apps/shoushou-desktop/vite.config.ts",
+    "docs/shoushou-ever/00_索引与总览.md",
+    "docs/shoushou-ever/01_产品需求文档_PRD.md",
+    "docs/shoushou-ever/02_系统架构设计.md",
+    "docs/shoushou-ever/03_记忆库可视化与治理设计.md",
+    "docs/shoushou-ever/04_知识库管理设计.md",
+    "docs/shoushou-ever/05_连接器中心设计.md",
+    "docs/shoushou-ever/06_模型与本地Agent混合驱动方案.md",
+    "docs/shoushou-ever/07_研发路线图与开发规范.md"
+   ]
+  },
+  {
+   "fork": "nareshh74/EverOS",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:14Z"
+}

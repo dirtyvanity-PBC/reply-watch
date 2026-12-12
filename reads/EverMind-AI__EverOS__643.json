@@ -1,0 +1,113 @@
+{
+ "url": "https://github.com/EverMind-AI/EverOS/issues/643",
+ "repo": "EverMind-AI/EverOS",
+ "number": 643,
+ "title": "[Feature]: expose input-log write failures in health and metrics",
+ "state": "open",
+ "author": "chuiwenwei",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-24",
+ "updated": "2026-12-04",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "chuiwenwei"
+  }
+ ],
+ "assignees": [],
+ "body": "### Area\n\narchitecture methods\n\n### Problem or opportunity\n\nThe raw input log is an audit artifact: a session deletion and a purge rely\non it being present. Today `InputLogWriter.log_add()` catches every write\nfailure, logs `input_log_write_failed`, and returns, so `/add` still\nsucceeds. That part is intentional, but there is no operator-visible signal\nthat the audit trail is now incomplete.\n\nA host can see green `/health` while every `/add` silently failed to write\nits raw line. The failure is only in the process log, which is not a health\ncontract and is easy to miss.\n\n### Proposed solution\n\nKeep the request path best-effort, but make the loss visible:\n\n- count input-log write failures since start;\n- remember the last failure timestamp and request_id (never the payload);\n- add a `/health` reason when the count is non-zero, with the count and last\n  timestamp;\n- optionally expose the same counter as an application metric;\n- do not retry and do not fail `/add`.\n\nQuestions:\n1. Should the health reason clear after a successful write, or stay until\n   restart?\n2. Is a monotonically increasing counter enough, or do you want a\n   per-scope failure count?\n3. Should this be part of the existing health report, or a separate\n   `/health/audit` section?\n\n### Alternatives considered\n\nCurrent behavior:\n- `InputLogWriter.log_add()` catches `Exception` and only logs.\n- `MemoryService` has no access to that failure state.\n- `/health` already has a `reasons` list, so this can reuse it.\n\nTests:\n- force `_append_sync` to raise OSError, assert `/health` has the reason;\n- assert `/add` still succeeds;\n- assert a subsequent successful write does not hide the historical failure\n  unless the chosen policy says it should.\n\n### Additional context\n\n_No response_",
+ "comments": [
+  {
+   "author": "codelikepreety",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Hi @chuiwenwei, thanks for the clear write-up. Are you planning to implement this yourself? If not, I'd be glad to take it.\n\nProposed answers to the three questions:\n\n1. **Stay until restart.** A later successful write doesn't bring back the lost lines, so the audit trail is still incomplete.\n2. **One process-wide counter** plus the last failure timestamp and `request_id` (never the payload). Same counter exposed as `everos_input_log_write_failures_total`, with no labels so no scope ids end up in metrics.\n3. **Existing `/health`, no separate endpoint.** `/health` keeps `reasons` per block (`cascade`, `memorize_queue`), so I'd add an `input_log` block with the same shape: `healthy`, `reasons`, `write_failures`, `last_failure_at`, `last_failure_request_id`. It is `null` while the input log is disabled. `status` stays `\"ok\"` and `/add` never fails.\n\nTests would follow your plan: force `_append_sync` to raise `OSError`, check the `/health` reason, check `/add` still succeeds, and check a later successful write keeps the failure visible.\n"
+  },
+  {
+   "author": "chuiwenwei",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-03",
+   "body": "Thanks — I'm already implementing this in #653, which is open.\n\nIt adds an `input_log` block to `/health` with `healthy`, `failures`,\n`last_failure_at`, `last_request_id`, and `reasons`; it is `null` when the\ninput log is not configured, and `/add` still succeeds. The tests cover a\nforced `_append_sync` failure, the health reason, and the reason surviving a\nlater successful write.\n\nI did not add the Prometheus counter yet — I kept #653 to the health/audit\nscope. If you'd like to take `everos_input_log_write_failures_total` as a\nfollow-up after #653, that would be welcome. I'm also happy to rename\n`failures` to `write_failures` if maintainers prefer the clearer name."
+  },
+  {
+   "author": "codelikepreety",
+   "assoc": "NONE",
+   "date": "2026-12-04",
+   "body": "Thanks @chuiwenwei! Happy to take `everos_input_log_write_failures_total` as a follow-up. I'll open it once #653 is merged, so it stays a small diff on top of yours.\n\nOne small thing I noticed while reading #653: `HealthReport.input_log` is set, but `routes/health.py` builds `HealthResponse` field by field and the schema has no `input_log` field, so the block may not show up in the `/health` response yet. Feel free to ignore if that's planned for later.\n"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "Stephen-Tp/EverOS",
+   "pushed": "2026-12-04",
+   "commits": 3,
+   "mentions": [],
+   "files": [
+    "apps/shoushou-desktop/.gitignore",
+    "apps/shoushou-desktop/README.md",
+    "apps/shoushou-desktop/index.html",
+    "apps/shoushou-desktop/package.json",
+    "apps/shoushou-desktop/pnpm-lock.yaml",
+    "apps/shoushou-desktop/pnpm-workspace.yaml",
+    "apps/shoushou-desktop/src-tauri/Cargo.lock",
+    "apps/shoushou-desktop/src-tauri/Cargo.toml",
+    "apps/shoushou-desktop/src-tauri/build.rs",
+    "apps/shoushou-desktop/src-tauri/capabilities/default.json",
+    "apps/shoushou-desktop/src-tauri/icons/128x128.png",
+    "apps/shoushou-desktop/src-tauri/icons/32x32.png",
+    "apps/shoushou-desktop/src-tauri/icons/icon.png",
+    "apps/shoushou-desktop/src-tauri/src/config_mgr.rs",
+    "apps/shoushou-desktop/src-tauri/src/everos_client.rs",
+    "apps/shoushou-desktop/src-tauri/src/everos_proc.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/db.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/git_ops.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/mod.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/privacy.rs",
+    "apps/shoushou-desktop/src-tauri/src/governance/window.rs",
+    "apps/shoushou-desktop/src-tauri/src/lib.rs",
+    "apps/shoushou-desktop/src-tauri/src/main.rs",
+    "apps/shoushou-desktop/src-tauri/src/memory_hub.rs",
+    "apps/shoushou-desktop/src-tauri/src/storage_guard.rs",
+    "apps/shoushou-desktop/src-tauri/src/tray.rs",
+    "apps/shoushou-desktop/src-tauri/tauri.conf.json",
+    "apps/shoushou-desktop/src/App.tsx",
+    "apps/shoushou-desktop/src/components/CommandPalette.tsx",
+    "apps/shoushou-desktop/src/components/DataEgressTable.tsx",
+    "apps/shoushou-desktop/src/index.css",
+    "apps/shoushou-desktop/src/lib/ipc.ts",
+    "apps/shoushou-desktop/src/main.tsx",
+    "apps/shoushou-desktop/src/pages/DashboardPage.tsx",
+    "apps/shoushou-desktop/src/pages/MemoryHubPage.tsx",
+    "apps/shoushou-desktop/src/pages/OnboardingWizard.tsx",
+    "apps/shoushou-desktop/src/pages/RoadmapPlaceholderPage.tsx",
+    "apps/shoushou-desktop/src/pages/SettingsPage.tsx",
+    "apps/shoushou-desktop/src/types/ipc.ts",
+    "apps/shoushou-desktop/tsconfig.json",
+    "apps/shoushou-desktop/vite.config.ts",
+    "docs/shoushou-ever/00_索引与总览.md",
+    "docs/shoushou-ever/01_产品需求文档_PRD.md",
+    "docs/shoushou-ever/02_系统架构设计.md",
+    "docs/shoushou-ever/03_记忆库可视化与治理设计.md",
+    "docs/shoushou-ever/04_知识库管理设计.md",
+    "docs/shoushou-ever/05_连接器中心设计.md",
+    "docs/shoushou-ever/06_模型与本地Agent混合驱动方案.md",
+    "docs/shoushou-ever/07_研发路线图与开发规范.md"
+   ]
+  },
+  {
+   "fork": "nareshh74/EverOS",
+   "pushed": "2026-12-03",
+   "commits": 2,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:14Z"
+}

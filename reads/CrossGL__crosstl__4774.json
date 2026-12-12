@@ -1,0 +1,100 @@
+{
+ "url": "https://github.com/CrossGL/crosstl/issues/4774",
+ "repo": "CrossGL/crosstl",
+ "number": 4774,
+ "title": "WGSL, SPIR-V, Slang, CUDA, HIP, Rust and Mojo output write a union as a struct with separate members, so reading another member returns zero or an undefined value",
+ "state": "open",
+ "author": "NripeshN",
+ "assoc": "MEMBER",
+ "created": "2026-11-20",
+ "updated": "2026-11-20",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:spirv",
+   "by": "NripeshN"
+  },
+  {
+   "name": "area:codegen",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:cuda",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:hip",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:slang",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:wgsl",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:rust",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:mojo",
+   "by": "NripeshN"
+  },
+  {
+   "name": "direction:output",
+   "by": "NripeshN"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nA CrossGL struct marked `@union_layout`, which is how the Metal importer (and the CUDA importer in #4768) records a source union, keeps its overlapping storage only in Metal, HLSL and GLSL output. WGSL, SPIR-V, Slang, CUDA, HIP, Rust and Mojo output write it as an ordinary struct with one member per union member. Writing one member and reading another then returns zero or an undefined value instead of the reinterpreted bits. Every reference compiler accepts the output, so nothing flags it.\n\n## Reproducer\n\n`union_layout.cgl`:\n\n```glsl\nshader main {\n    @union_layout(4, 4, little_endian, metal)\n    struct Bits {\n        @union_member_layout(0, 4, 4) float f;\n        @union_member_layout(0, 4, 4) uint u;\n    }\n\n    compute {\n        layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;\n        buffer float* inp;\n        buffer uint* out_;\n\n        void main() {\n            uint i = gl_GlobalInvocationID.x;\n            Bits b;\n            b.f = inp[i];\n            out_[i] = b.u;\n        }\n    }\n}\n```\n\nThe same output comes from Metal source through the importer, for example `struct Bits { union { float f; uint u; } v; float scale; };` with `b.v.f = inp[i]; out[i] = b.v.u;`.\n\n```bash\ncrosstl translate union_layout.cgl --backend wgsl --output -\n```\n\n## Expected\n\n`out_[i]` holds the bit pattern of `inp[i]`. With `inp = {1.5, -2.0}` that is `{1069547520, 3221225472}`, which the native Metal kernel, CrossTL's Metal output, and the HLSL and GLSL outputs (single `CrossGLUnionStorage` word with `asuint` / `floatBitsToUint`) all give. A target that cannot express the layout should refuse it with a typed diagnostic.\n\n## Actual (main a0be96076)\n\n| Output | Emitted | Validator | Result |\n|---|---|---|---|\n| WGSL | `struct Bits { f: f32, u: u32 }` | naga accepts | `{0, 0}` on an Apple GPU (naga to MSL) |\n| SPIR-V | `OpTypeStruct %float %uint`, store member 0, load member 1 | spirv-val accepts | `{0, 0}` on an Apple GPU (spirv-cross to MSL) |\n| Slang | `float f : union_member_layout; uint u : union_member_layout;` | slangc accepts | slangc stores an undefined value and drops the `inp` read |\n| CUDA | `struct Bits { float f; uint u; }` | nvcc accepts | `u` is never written |\n| HIP | `struct Bits { float f; uint u; }` | hipcc 5.7 accepts | `u` is never written |\n| Rust | `pub struct Bits { pub f: f32, pub u: u32 }` | | `u` is never written |\n| Mojo | `struct Bits:` with separate fields | | `u` is never written |\n\nCUDA and HIP have native unions. The others can reuse the storage-word lowering that HLSL and GLSL output already apply (`crosstl/translator/codegen/union_layout.py`, `glsl_union_storage.py`), or refuse.\n\n## Notes\n\n- The coverage inventories for these output rows list no union feature, so the coverage report does not measure this.\n- Related: #4754 (CUDA input imports a union as a struct), #1696 (closed, union aliasing on pointer-free targets).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/CrossGL/crosstl/pull/4782",
+   "title": "SPIR-V, WGSL, Slang: keep a union's overlapping storage; WGSL quantizeToF16; Slang HitTriangleVertexPosition",
+   "state": "closed",
+   "author": "NripeshN",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/CrossGL/crosstl/pull/4784",
+   "title": "Coverage: measure unions written through one member and read through another",
+   "state": "closed",
+   "author": "NripeshN",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/CrossGL/crosstl/pull/4786",
+   "title": "CUDA and HIP output: write a CrossGL union-layout struct as a C++ union",
+   "state": "closed",
+   "author": "NripeshN",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "ba41504905b499b31c4fb1839a103562e19e7f74",
+   "repo": "Dio77799/crosstl",
+   "by": "Dio77799",
+   "date": "2026-11-21"
+  },
+  {
+   "sha": "7a3e6ce2a8c1ae5027e28f06f32c7c99a66dde1c",
+   "repo": "0PeterAdel/crosstl",
+   "by": "0PeterAdel",
+   "date": "2026-11-21"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:12Z"
+}

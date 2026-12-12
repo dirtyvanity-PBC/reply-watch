@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/CollaboraOnline/online/issues/16418",
+ "repo": "CollaboraOnline/online",
+ "number": 16418,
+ "title": "Sorting a column should also reorder other columns",
+ "state": "open",
+ "author": "PaulPruenster",
+ "assoc": "NONE",
+ "created": "2026-11-16",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "timur-g"
+  },
+  {
+   "name": "26.04",
+   "by": "PaulPruenster"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe the Bug\nWhen i sort a column it only sorts the selected one breaking all the data in the rows. In other spreadsheets like google sheets or excel the other columns are also reordered.\n\n### Steps to Reproduce\n1. Select a column\n2. Reorder it  in DATA > Sort ascending or descending\n3. See that the other columns do not change breaking the rows\n\n### Expected Behavior\nThe other rows should also reorder themself following the data in the reordered column\n\n### Actual Behavior\nOnly the selected column gets sorted\n\n### Screenshots\n<img width=\"307\" height=\"206\" alt=\"grafik\" src=\"https://github.com/user-attachments/assets/9d871f49-d7b0-41d7-84ff-23da327cec03\" />\n\n<img width=\"342\" height=\"199\" alt=\"grafik\" src=\"https://github.com/user-attachments/assets/af4fa25b-ab20-4e50-b584-d717476c75fb\" />\n\n### Desktop\nVersion: 26.04.6.1snapshot (git hash: 80513b0628  (E)) in the nextcloud but also in the desktop version\n",
+ "comments": [
+  {
+   "author": "timur-g",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-18",
+   "body": "Not a bug . If we do not select column, all data area is sorted. If we do, only that column is sorted.\nI mark as Enhancement, as a dialog should ask for confirmation, as in Core.\n\n<img width=\"456\" height=\"220\" alt=\"image\" src=\"https://github.com/user-attachments/assets/3bccb1ac-a15a-4ef3-a558-fb2ceed05d80\" />"
+  },
+  {
+   "author": "PaulPruenster",
+   "assoc": "NONE",
+   "date": "2026-11-18",
+   "body": "Hi, thanks for the reply, \ninteresting so if I understand correctly, i get the same behavior if i select the data and also when i select the whole column, but when i only have the cursor in the column somewhere it selects all the data and sorts the way i would expect.\nIn my opinion from a users view, selecting a column should respect the other data to not break the other data in the spreadsheet. Like in google sheets for example, because i personally for example did not even think of sorting without selecting anything. Let me know what you think thanks.\nCheers"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:12Z"
+}

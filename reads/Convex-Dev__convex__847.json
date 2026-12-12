@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/Convex-Dev/convex/issues/847",
+ "repo": "Convex-Dev/convex",
+ "number": 847,
+ "title": "Offer HTTP/2 (h2c) on the REST server",
+ "state": "open",
+ "author": "brittleboye",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-16",
+ "updated": "2026-11-16",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "brittleboye"
+  }
+ ],
+ "assignees": [],
+ "body": "The REST server (`RESTServer`, Javalin 7 on Jetty 12) speaks only HTTP/1.1. Jetty supports HTTP/2, and clients that connect to the REST port directly would benefit from it: the Java client in `convex-java`, local tools, and the hop from a reverse proxy configured to use it. The JDK `HttpClient` that `convex-java` uses already offers an HTTP/2 upgrade (`Upgrade: h2c`) by default, and the server declines it.\n\n## Why\n\n- HTTP/2 carries many requests over one connection at once.\n- A server that answers a request before reading its body can cancel just that stream (RFC 9113 §8.1). HTTP/1.1 instead needs the rest of the body read, or the connection torn down carefully, for the response to reach the client.\n\n## Scope\n\n- Add `jetty-http2-server` at the Jetty version Javalin brings in, kept in step with it, and add cleartext HTTP/2 (h2c) to the connector in `RESTServer.buildApp`. The server has no TLS of its own, so it is h2c only: browsers use HTTP/2 only over TLS and are unaffected. Deployments behind Caddy ([DEPLOY.md](https://github.com/Convex-Dev/convex/blob/develop/DEPLOY.md)) already get HTTP/2 between Caddy and the client.\n- Keep HTTP/1.1 fully supported: many clients stay on it.\n- Configure HTTP/2 limits suitable for a public server: concurrent streams per connection, rate control and header size.\n- Check that the MCP stream cap (#659) still counts what it should when several requests share one connection, and that a graceful stop tells HTTP/2 clients to stop sending new requests.\n- The REST tests use JDK clients that offer HTTP/2 by default, so many will start running over HTTP/2. Cover both protocols deliberately.\n- Decide whether `DLFSServer` gets the same.\n\n## Done when\n\nThe REST server accepts h2c, both with prior knowledge and by upgrade, alongside HTTP/1.1, with its limits configured and documented and tests covering both protocols.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:12Z"
+}

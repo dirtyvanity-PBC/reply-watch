@@ -1,0 +1,48 @@
+{
+ "url": "https://github.com/FlaxEngine/FlaxEngine/issues/4450",
+ "repo": "FlaxEngine/FlaxEngine",
+ "number": 4450,
+ "title": "[Bug]: Crash during initial object replication",
+ "state": "open",
+ "author": "dolphineye74",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-23",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "crash",
+   "by": "mafiesto4"
+  },
+  {
+   "name": "networking",
+   "by": "mafiesto4"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\n# Description\nIn a particular setup, an object's replication can cause an engine crash due to dangling pointers into `NetworkMessage::Keys.Table` causing an assertion failure.\n\nIn the sample project provided, when a client connects, I send a `Client_LoadScenes` RPC to my connecting client and I create a new `ClientState` entry for my client. In the server's update function, I iterate over my client states and create an new `DummyActor` for clients that don't yet have any actor assigned. It appears the network replication system doesn't really like this setup 🤷‍♂️ \n\nI'm not exactly sure of what's going on but I noticed a few things:\n\n1. If I delay the call of the `Client_LoadScenes` RPC to the next update the crash vanishes\n2. If I give authority of my actor to the client, then the crash vanishes\n\n<img width=\"2086\" height=\"1212\" alt=\"image\" src=\"https://github.com/user-attachments/assets/0c49594b-36ff-412d-bdea-f3b1f4ce40bc\" />\n\n\n### Sample project\n\n[BasicTemplate-Issue-4450.zip](https://github.com/user-attachments/files/35303046/BasicTemplate-Issue-4450.zip)\n\n### Steps to reproduce\n\nReproduction steps:\n1. Start two editor instances (also works with cooked games)\n2. Start game on first editor (host)\n3. Start game on second editor (client)\n4. Notice the assertion failure as shown below\n\n<img width=\"545\" height=\"297\" alt=\"image\" src=\"https://github.com/user-attachments/assets/454d86f5-92e9-4606-a706-4f9e1e1bafdf\" />\n\n### Version\n\nmaster branch\n",
+ "comments": [
+  {
+   "author": "dolphineye74",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-23",
+   "body": "While trying to reproduce the original issue, I stumbled on an actual crash hence I updated the ticket accordingly"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "experyments/FlaxEngine",
+   "pushed": "2026-12-10",
+   "commits": 13,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:14Z"
+}

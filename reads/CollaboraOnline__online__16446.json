@@ -1,0 +1,33 @@
+{
+ "url": "https://github.com/CollaboraOnline/online/issues/16446",
+ "repo": "CollaboraOnline/online",
+ "number": 16446,
+ "title": "Calc: no way to set \"Precision as shown\" in the online interface",
+ "state": "open",
+ "author": "Darshan-upadhyay1110",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "timur-g"
+  },
+  {
+   "name": "26.04",
+   "by": "Darshan-upadhyay1110"
+  }
+ ],
+ "assignees": [],
+ "body": "A user wants to use \"Precision as shown\" in Calc, so that calculations use the values as displayed in cells. This matters for budgets and other financial sheets. In Collabora Online there is no way to switch it on.\n\nReported in GitHub discussion #16440 and forum topic https://forum.collaboraonline.com/t/how-am-i-supposed-to-use-such-a-basic-feature-as-precision-as-shown/5252\n\n### Current state\n\n- The online interface has no control for this setting. The help still points to Tools > Options > Calc > Calculate, which Collabora Online does not have.\n- The setting is stored in the document. An ODS file with `table:precision-as-shown=\"true\"` is honoured, so today the only way is to set it in a desktop application and save as ODS.\n- XLSX import reads `fullPrecision`, but XLSX export does not write it (engine/sc/source/filter/excel/excdoc.cxx, the OOXTODO comment in the calcPr export). The setting is lost when an XLSX file is saved.\n- It cannot be set through the settings dialog or coolwsd.xml: the xcu allowlist in engine/desktop/source/lib/init.cxx has no org.openoffice.Office.Calc/Calculate entries, and it would only set the default for new documents anyway.\n\n### Request\n\n1. Make the Calc calculation settings for the document available in the online interface, starting with \"Precision as shown\".\n2. Write `fullPrecision` on XLSX export so the setting survives a save.\n\nRelated: #13692 (manual or automatic calculation in the desktop app).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:12Z"
+}

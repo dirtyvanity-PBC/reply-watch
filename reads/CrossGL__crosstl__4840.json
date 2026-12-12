@@ -1,0 +1,103 @@
+{
+ "url": "https://github.com/CrossGL/crosstl/issues/4840",
+ "repo": "CrossGL/crosstl",
+ "number": 4840,
+ "title": "GLSL, SPIR-V and Metal output form compute quads from four consecutive lanes, so HLSL quad operations in a thread group with even x and y read the wrong threads",
+ "state": "open",
+ "author": "NripeshN",
+ "assoc": "MEMBER",
+ "created": "2026-11-21",
+ "updated": "2026-11-21",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:metal",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:glsl",
+   "by": "NripeshN"
+  },
+  {
+   "name": "backend:spirv",
+   "by": "NripeshN"
+  },
+  {
+   "name": "area:codegen",
+   "by": "NripeshN"
+  },
+  {
+   "name": "direction:output",
+   "by": "NripeshN"
+  }
+ ],
+ "assignees": [],
+ "body": "In an HLSL compute shader whose thread group has even x and y dimensions, Shader Model 6.6 forms each quad from a 2x2 block of threads. GLSL, SPIR-V and Metal output instead use quads of four consecutive lanes, so `QuadReadAcrossX/Y/Diagonal`, `QuadReadLaneAt`, `QuadAll` and `QuadAny` read different threads than the HLSL source and compute different results.\n\n`crosstl/translator/codegen/spirv_compute_derivative_groups.py` already states the HLSL rule: 2x2 quads when x and y are even, otherwise four consecutive `SV_GroupIndex` values. SPIR-V output applies it only when the stage takes derivatives (`requires_compute_derivatives`), not when it uses a quad operation. GLSL output never declares a derivative group.\n\n```hlsl\nRWStructuredBuffer<int> fin : register(u0);\nRWStructuredBuffer<int> outp : register(u1);\n[numthreads(8, 8, 1)]\nvoid main(uint gi : SV_GroupIndex) {\n    outp[gi] = QuadReadAcrossY(fin[gi]);\n}\n```\n\nMain at 7fdc5af18 writes:\n\n- GLSL (`--backend opengl`): `subgroupQuadSwapVertical(fin[gl_LocalInvocationIndex])` with `layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;` and no `derivative_group_quadsKHR` layout.\n- SPIR-V (`--backend vulkan`): `OpGroupNonUniformQuadSwap` with no `DerivativeGroupQuadsKHR` execution mode.\n- Metal (`--backend metal`): `quad_shuffle_xor(fin[gi], ushort(2))`. A Metal quad-group is four consecutive threads of a SIMD-group.\n\nEach output passes its validator. One workgroup run with `fin[i] = i`, first 16 results of `outp`:\n\n| Module | Runtime | `outp[0..15]` |\n|---|---|---|\n| DXC 1.9.0.5191 `-spirv -T cs_6_6` (native) | lavapipe, Mesa 25.2.8 | 8 9 10 11 12 13 14 15 0 1 2 3 4 5 6 7 |\n| CrossTL GLSL, glslang 16.6.0 `-V` | lavapipe | 2 3 0 1 6 7 4 5 10 11 8 9 14 15 12 13 |\n| CrossTL SPIR-V, spirv-as | lavapipe | 2 3 0 1 6 7 4 5 10 11 8 9 14 15 12 13 |\n| CrossTL Metal | Apple M2 Max, macOS 27.2 | 2 3 0 1 6 7 4 5 10 11 8 9 14 15 12 13 |\n\nDXC writes `OpExecutionMode %main DerivativeGroupQuadsKHR` for this thread group (and `DerivativeGroupLinearKHR` for `[numthreads(64, 1, 1)]`). The native result is the 2x2 one: thread (x, y) reads (x, y ^ 1), which is `gi ^ 8`.\n\nThe quad votes added by #4797 behave the same way. With `[numthreads(8, 8, 1)]`, `outp[gi] = (QuadAll(a) ? 2 : 0) + (QuadAny(a) ? 1 : 0)` and `fin` positive only at `gi` 0, 4, 5, 12 and 13:\n\n- DXC `-T cs_6_7` on lavapipe: `1 1 0 0 3 3 0 0 1 1 0 0 3 3 0 0`\n- CrossTL GLSL on lavapipe: `1 1 1 1 1 1 1 1 0 0 0 0 1 1 1 1`\n\nA CrossGL compute stage with `local_size_x = 8, local_size_y = 8` and the same body produces the same GLSL. With `[numthreads(64, 1, 1)]` the GLSL quad votes match DXC on lavapipe, so the 1D case is correct.\n\nAdding these two lines to CrossTL's GLSL output makes both probes match DXC on lavapipe, with glslang 16.6.0 `-V` and spirv-val v2026.4 passing:\n\n```glsl\n#extension GL_KHR_compute_shader_derivatives : require\nlayout(derivative_group_quadsKHR) in;\n```\n\nExpected: when a compute stage (or mesh or task stage) uses a quad operation, GLSL and SPIR-V output declare the derivative group that HLSL implies: quads when x and y are even, linear when the invocation count is a multiple of four. They refuse with a typed diagnostic when neither fits, as `emit_compute_derivative_group` already does for derivatives. Metal has no 2x2 compute quad-group, so Metal output should either remap the lanes or refuse a 2D thread group whose quads would differ.\n",
+ "comments": [
+  {
+   "author": "NripeshN",
+   "assoc": "MEMBER",
+   "date": "2026-11-21",
+   "body": "IR decision (Core) for compute, mesh and task quads in CrossGL:\n\n- A stage with no `layout(derivative_group_*KHR) in;` forms quads for `Quad*` operations from four consecutive subgroup lanes (lanes 4k to 4k+3). This is the GLSL and SPIR-V default and Metal's quad-group.\n- `layout(derivative_group_quadsKHR) in;` means 2x2 quads of the x and y local invocation ids. `layout(derivative_group_linearKHR) in;` means four consecutive local invocation indices.\n- The HLSL importer writes the layout chosen by the Shader Model 6.6 rule (`spirv_compute_derivative_groups.compute_derivative_group`: quads when x and y are even, otherwise linear) on stages that use quad operations or take derivatives. HLSL sources therefore keep their meaning in CrossGL.\n- A stage that takes derivatives and has no layout keeps the group the SPIR-V output already derives by that rule, and its `Quad*` operations use the same group. GLSL input cannot produce this case, because GLSL requires the layout for compute derivatives.\n- Every output honours the declared or derived group: GLSL emits the layout with the extension, SPIR-V emits the execution mode, and HLSL output uses native quads only when the group is 2x2 quads and the size is even. Where an output cannot form the group natively (for example Metal 2x2 quads, or HLSL subgroup quads in an even-sized group), it lowers to lane shuffles or refuses with a typed diagnostic. It never emits a native quad operation that reads different threads.\n"
+  },
+  {
+   "author": "NripeshN",
+   "assoc": "MEMBER",
+   "date": "2026-11-21",
+   "body": "Metal part: #4904 (Metal output forms compute quads from the declared derivative group, following the IR decision above: subgroup quads with no derivative group, linear index quads with derivative_group_linearKHR, 2x2 x/y blocks with derivative_group_quadsKHR; GPU-checked on Apple M2 Max)."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/CrossGL/crosstl/pull/4851",
+   "title": "SPIR-V: honour and import the declared compute derivative group",
+   "state": "closed",
+   "author": "NripeshN",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/CrossGL/crosstl/pull/4888",
+   "title": "GLSL output: keep a compute stage's derivative group layout",
+   "state": "closed",
+   "author": "NripeshN",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/CrossGL/crosstl/pull/4904",
+   "title": "Metal output: form 2x2 compute quads from the declared derivative group",
+   "state": "closed",
+   "author": "NripeshN",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "a4da15b777242eddf67d37041898e163eb427673",
+   "repo": "CrossGL/crosstl",
+   "by": "NripeshN",
+   "date": "2026-11-21"
+  },
+  {
+   "sha": "5a0255a4f8b0b63250f9dd56910b5d9f4e0a6b3b",
+   "repo": "sogav21/crosstl",
+   "by": "sogav21",
+   "date": "2026-11-21"
+  },
+  {
+   "sha": "4dd760fd5d1f7899d0c9858b607ef92e2c24c7a6",
+   "repo": "sogav21/crosstl",
+   "by": "sogav21",
+   "date": "2026-11-21"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:12Z"
+}

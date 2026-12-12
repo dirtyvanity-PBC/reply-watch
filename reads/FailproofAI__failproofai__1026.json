@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/FailproofAI/failproofai/issues/1026",
+ "repo": "FailproofAI/failproofai",
+ "number": 1026,
+ "title": "OpenClaw plugin fail-closed blocks are not recorded in hook activity or Cloud",
+ "state": "open",
+ "author": "NiveditJain",
+ "assoc": "MEMBER",
+ "created": "2026-11-18",
+ "updated": "2026-11-18",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "NiveditJain"
+  },
+  {
+   "name": "reliability",
+   "by": "NiveditJain"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\nWhen the OpenClaw plugin fails closed because it got no verdict, the block is recorded **only** in the OpenClaw gateway log.\n- Nothing is written to `~/.failproofai/hook-activity/`.\n- Nothing reaches Cloud.\n- The daemon logs nothing either: it drops a connection that closes before sending a frame without a log line (`crates/failproofaid/src/server.rs`, the `read_message` failure branch in `handle_connection`).\n\nIn a production incident (17–18 Nov 2026), 18 tool calls were blocked this way. The customer found them only by reading agent transcripts and gateway logs. Their hook-activity pages showed just the *follow-on* policy denies, which made the daemon look responsible.\n\n## Proposed fix\n\n- Have the plugin record each fail-closed block in hook activity with:\n  - a distinct decision or source (e.g. `policySource: \"plugin-failclosed\"`),\n  - the failure kind (`unreachable` / `timeout` / `protocol-mismatch` / `invalid`),\n  - the errno and the elapsed time.\n- The plugin cannot reach the daemon at that moment, so append to a local spool that the collector already tails, or queue the record and send it with the next successful request.\n- Consider a debug-level daemon log line for connections that close before sending a frame, so the daemon side shows that clients are aborting.\n\nRelated: #1024 (the false `unreachable` from the OpenClaw connect timer).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/FailproofAI/failproofai/pull/1023",
+   "title": "Customer fixes: stale-gateway denials, gateway restart, false 401s, cloud messaging, daemon resilience, logs, version, event mapping",
+   "state": "closed",
+   "author": "chhhee10",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/FailproofAI/failproofai/pull/1029",
+   "title": "Release 1.0.15: OpenClaw tool calls no longer blocked while the gateway is busy",
+   "state": "closed",
+   "author": "chhhee10",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/FailproofAI/failproofai/pull/1130",
+   "title": "Add operator setting for daemon.on_unavailable",
+   "state": "open",
+   "author": "githarshil",
+   "merged": false
+  },
+  {
+   "url": "https://github.com/FailproofAI/failproofai/pull/1136",
+   "title": "fix(hooks): tell agents to retry once when the daemon is unreachable",
+   "state": "open",
+   "author": "Kakahaja07",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:14Z"
+}
