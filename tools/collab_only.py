@@ -141,6 +141,8 @@ AI_BAN = re.compile(
     rf"|(?:do not|don'?t|must not|may not) (?:submit|open|send) {_AI}[- ]{_MADE} {_WORK}\b"
     r"|\bstrict no[- ](?:ai|llm)\b"
     rf"|{_NO} (?:accept|allow|merge|review|take|want) (?:any )?{_AI} {_WORK}\b"  # manyfold AGENTS.md, 12-12
+    rf"|{_NO} (?:accept|allow|merge|review|take|want) (?:any )?{_WORK} (?:with|whose) (?:descriptions?|text|comments?) "
+    rf"(?:is |are )?(?:written|generated|authored) by (?:an? )?(?:{_AI}|agents?)\b"  # harper AGENT_POLICY.md, 12-12
     rf"|\bno {_AI}s? (?:tools )?(?:for|in) {_WORK}\b"
     rf"|\bno {_AI}[- ]{_MADE} {_WORK}\b"
     rf"|\b{_AI}[- ]?{_WORK} (?:are|is) (?:not (?:accepted|allowed|welcome|permitted)|banned|prohibited|forbidden)"
@@ -177,6 +179,7 @@ QUALIFIED = re.compile(r"\b(?:unless|if you (?:have|did|do) not|if you (?:haven|
                        r"categorically|not (?:\w+ )?reject|don'?t understand|or (?:\w+ )?reviewed)",
                        re.I)
 AI_PATHS = CONTRIB_PATHS + ("AGENTS.md", "AI_POLICY.md", ".github/AI_POLICY.md", "docs/AI_POLICY.md",
+                            "AGENT_POLICY.md", ".github/AGENT_POLICY.md",  # harper (12-12)
                             ".github/copilot-instructions.md", "CLAUDE.md", "CODE_OF_CONDUCT.md",
                             ".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md",
                             "PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE.MD",  # MudBlazor (12-12)
