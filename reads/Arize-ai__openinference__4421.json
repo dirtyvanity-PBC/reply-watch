@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/Arize-ai/openinference/issues/4421",
+ "repo": "Arize-ai/openinference",
+ "number": 4421,
+ "title": "semantic-conventions: snapshot-test the generated packages' public API",
+ "state": "open",
+ "author": "RogerHYang",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "RogerHYang"
+  },
+  {
+   "name": "semantic conventions",
+   "by": "RogerHYang"
+  }
+ ],
+ "assignees": [],
+ "body": "**Problem.** The semantic-conventions packages (Python, TypeScript, Java, Go) are generated from `semantic-conventions/model` (#4408), but no check guards their public API:\n\n- `check-generated` only proves the committed files match the templates, so any model or template change passes once regenerated.\n- `check_parity.py` compares wire values (keys like `\"llm.model_name\"`, enum values like `\"LLM\"`), and only for Python.\n\nSo a renamed constant (`LLM_MODEL_NAME` → `LLM_MODEL`), a removed one, or a reordered enum passes CI in every language. For example, #4408 reorders the Java enums `OpenInferenceSpanKind`, `LLMSystem` and `LLMProvider`, changing their ordinals, and both checks pass; the change is visible only inside a ~1,000-line regenerated Java diff. Separately, #4274 inserted `IBM` before `TYPESAFE` in the hand-written Java `LLMProvider`, also unnoticed.\n\n**Proposal.** Commit a readable snapshot of each package's public API and check it append-only.\n\n- `semantic-conventions/api/{python,typescript,java,go}.txt`, one line per public name with its value, plus the position for Java enums:\n  ```\n  SemanticConventions.LLM_MODEL_NAME = \"llm.model_name\"\n  OpenInferenceSpanKind[1] = CHAIN (\"CHAIN\")\n  ```\n- `scripts/check_api.py` extracts the API from the generated files and writes the snapshots. The generated files have a regular shape, so it can parse them as text (Python via `ast`, as `check_parity.py` does), with no JDK, Node or Go toolchain needed.\n- A `make check-api` target, run in the semantic-conventions CI job and in `check-all`:\n  1. Fail if the snapshots don't match the generated code.\n  2. On pull requests, fail if any snapshot line was removed or changed compared with the base branch. Added lines are fine. An intentional break needs an explicit override (e.g. a PR label).\n\n**Baseline.** Generate the first snapshots from the packages on `main` before #4408 merges, so #4408's own changes are checked against them.\n\n**Related.** Document \"enum members are append-only\" in the README's modeling rules.\n",
+ "comments": [
+  {
+   "author": "ADAMAMZAR",
+   "assoc": "NONE",
+   "date": "2026-11-25",
+   "body": "@RogerHYang Is an outside PR welcome for this? If so, I'd like to take it. Plan: snapshot tests of the generated public API for Python and TypeScript first (exported constant names, enum members and their order), so a rename like LLM_MODEL_NAME → LLM_MODEL or a reordered enum fails CI as a reviewable diff, then Java and Go in a follow-up. Happy to use whatever snapshot format you prefer."
+  },
+  {
+   "author": "ADAMAMZAR",
+   "assoc": "NONE",
+   "date": "2026-11-28",
+   "body": "@RogerHYang following up on this: happy to take it if an outside PR is welcome, or to leave it if the team has plans."
+  }
+ ],
+ "comment_count": 2,
+ "prs": [
+  {
+   "url": "https://github.com/Arize-ai/openinference/pull/4408",
+   "title": "feat(semantic-conventions): generate the language packages from the model",
+   "state": "closed",
+   "author": "mikeldking",
+   "merged": true
+  }
+ ],
+ "claims": [
+  "ADAMAMZAR"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:10Z"
+}

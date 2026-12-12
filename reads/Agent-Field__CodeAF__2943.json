@@ -1,0 +1,45 @@
+{
+ "url": "https://github.com/Agent-Field/CodeAF/issues/2943",
+ "repo": "Agent-Field/CodeAF",
+ "number": 2943,
+ "title": "a person removed after joining by an access link can sign back in through the same link",
+ "state": "open",
+ "author": "AbirAbbas",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "sev:papercut",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "needs a ruling",
+   "by": "AbirAbbas"
+  }
+ ],
+ "assignees": [],
+ "body": "## What is true now\n\nWhen an operator removes a person who joined through an anonymous access link, the person leaves People and every grant they held ends. If the link is still open, though, that person can sign in again through the same link, and no new use of the link is spent: the server treats someone already counted on a link as welcome back. They come back with no grants and no chats, as a new member, but they come back.\n\nRemoval through a named invite does not have this shape, because removal revokes that invite.\n\nThis is how sign-in through a link behaved before the removal fix on the `org/main` line, and the existing test for GitHub sign-in encodes it, so the fix kept it rather than change a default in the last wave before the merge into `dev`.\n\n## The call to make\n\nWhen an operator removes someone, should the link they came in by keep admitting them?\n\n- **Keep as it is.** Removal ends their place and grants; an operator who wants them out for good revokes the link. Cheapest, and the README says so.\n- **Refuse them on that link.** Removal marks them as removed on the link, and the link refuses that handle with a sentence of its own. They can still join through a different link, which is a deliberate act by an operator.\n- **Ask at removal.** The remove action offers \"and close the link they came in by\" when the link is still open and other people hold it.\n\n## Acceptance\n\nWhichever is chosen: a removed person who tries the same link gets the chosen result, shown by a test through the real sign-in handlers on each door that accepts the link, and the operator README's removal paragraph says which it is.\n\nOn the `org/main` feature line (#2903).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Agent-Field/CodeAF/pull/2944",
+   "title": "org: fixes from the production run-through (removal of link joiners, Railway script, backup recipe)",
+   "state": "closed",
+   "author": "AbirAbbas",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:06Z"
+}

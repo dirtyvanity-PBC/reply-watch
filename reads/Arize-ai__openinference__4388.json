@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/Arize-ai/openinference/issues/4388",
+ "repo": "Arize-ai/openinference",
+ "number": 4388,
+ "title": "[js] share GenAI conversion vocabulary, types and helpers between openinference-core and openinference-genai",
+ "state": "open",
+ "author": "mikeldking",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-12-03",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "mikeldking"
+  },
+  {
+   "name": "language: js",
+   "by": "mikeldking"
+  },
+  {
+   "name": "c/core",
+   "by": "mikeldking"
+  }
+ ],
+ "assignees": [],
+ "body": "## Problem\n\nTwo JS packages convert between OpenInference and OTel GenAI attributes, in opposite directions, and share no code.\n\n* `@arizeai/openinference-genai` converts `gen_ai.*` to OpenInference. It runs at export time and is used by `openinference-vercel`.\n* `@arizeai/openinference-core` (`src/trace/genai`, added in PR Arize-ai/openinference#4385) converts OpenInference to `gen_ai.*`. It runs at span end inside `OISpan`.\n\nBecause nothing ties them together, they duplicate code and disagree on some mappings.\n\n## What is duplicated\n\n* **Generic helpers.** `openinference-genai/src/utils.ts` re-implements `withSafety`, `safelyJSONStringify` and JSON parsing, which core already exports. Its `getString`, `getNumber`, `getStringArray` and `isRecord` overlap with core's `toNonEmptyString`, `coerceNumber`, `coerceStringArray` and `isRecord`.\n* **The** `gen_ai.*` **vocabulary.** Core keeps a local copy that is drift-tested against `@opentelemetry/semantic-conventions/incubating`. `openinference-genai` imports from `/incubating` at runtime and adds six local literals that core now also defines.\n* **The mapping tables.** Token counts, request parameters, model names, conversation id and agent name are the same pairs, written out once per direction.\n* **Message types.** `openinference-genai` has types generated from the OTel message JSON schemas. Core hand-rolls untyped records.\n\n## Where the two directions disagree\n\n* **Max tokens.** `openinference-genai` writes `gen_ai.request.max_tokens` into invocation parameters as `max_completion_tokens`.\n* **Provider.** `openinference-genai` copies `gen_ai.provider.name` verbatim into `llm.system` and `llm.provider`, so `gcp.gen_ai` or `aws.bedrock` lands there. Core maps `google` to `gcp.gen_ai` and `aws` to `aws.bedrock` in the other direction.\n* **Finish reason.** `openinference-genai` defaults a missing finish reason to `stop`. Core infers it from message parts.\n\n## Proposed work\n\n1. Export the GenAI constants from core and import them in `openinference-genai`. This removes its runtime `/incubating` import and its peer dependency on `@opentelemetry/semantic-conventions`, which OTel advises libraries against.\n2. Move the generated input and output message types into core, and type core's message builders with them.\n3. Delete the duplicated helpers in `openinference-genai` and use core's.\n4. Define the one-to-one pairs (token counts, request parameters) once and read them in both directions. Resolve the three disagreements above here.\n5. Add a round-trip test: OpenInference to `gen_ai.*` and back, asserting the stable fields survive.\n\nItems 1 to 3 are mechanical. Item 4 changes emitted attributes, so it should be its own PR.\n\n## Notes\n\n* `openinference-genai` gains a dependency on core. Core is light, and `openinference-vercel` already depends on both.\n* Alternative: move the reverse converter into core too and leave `openinference-genai` as a thin re-export. One home for both directions, but a bigger change to what core is for.\n* Do this after PR Arize-ai/openinference#4385 merges. It touches a second published package and needs its own changeset.\n* The Python reference keeps its conversion private in `openinference-instrumentation`. Any mapping change in item 4 should be checked against it.\n\n<details><summary>Agent notes</summary>\n\nFiles:\n\n* `js/packages/openinference-core/src/trace/genai/genAIAttributes.ts` (constants, registry-backed and schema-backed groups)\n* `js/packages/openinference-core/src/trace/genai/conversionUtils.ts`, `messages.ts`, `tools.ts`, `getGenAIAttributes.ts`\n* `js/packages/openinference-core/test/trace/genai/genAIAttributes.test.ts` (drift test)\n* `js/packages/openinference-genai/src/attributes.ts` (`mapProviderAndSystem`, `mapInvocationParameters`, `mapFinishReason`, `mapTokenCounts`, local `ATTR_GEN_AI_*` literals near line 118)\n* `js/packages/openinference-genai/src/utils.ts`, `src/__generated__/opentelemetry{Input,Output}Messages.ts`\n* `js/packages/openinference-vercel/src/utils.ts` (only consumer of `openinference-genai`)\n\nPinned semantic conventions version: v1.41.1.\n\n</details>",
+ "comments": [
+  {
+   "author": "wufei-png",
+   "assoc": "NONE",
+   "date": "2026-12-03",
+   "body": "I'd like to take on items 1–3 as a focused PR. I checked the current `main`: `openinference-genai/utils` is a published subpath, and its numeric helper accepts only finite numbers. I'd share the constants, message types, and helper implementations from core while preserving that API and the current emitted attributes. The mapping changes in item 4 would stay in a separate PR.\n\nWould you welcome a contribution with that scope, and is anyone already working on it?\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "wufei-png"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:09Z"
+}

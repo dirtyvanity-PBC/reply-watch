@@ -1,0 +1,55 @@
+{
+ "url": "https://github.com/Arize-ai/openinference/issues/4419",
+ "repo": "Arize-ai/openinference",
+ "number": 4419,
+ "title": "semantic-conventions: validate flattened-list leaves in live-check",
+ "state": "open",
+ "author": "RogerHYang",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-11-20",
+ "updated": "2026-11-29",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "RogerHYang"
+  },
+  {
+   "name": "semantic conventions",
+   "by": "RogerHYang"
+  }
+ ],
+ "assignees": [],
+ "body": "**Problem.** Flattened lists like `llm.input_messages` are `template[any]` attributes, so Weaver only checks the prefix. A typo in a leaf (`llm.input_messages.0.message.rol`) or a wrong leaf type (an int `tool_call.function.name`) passes both `make test` and live-check. The `item_namespaces` annotation describes the allowed leaves, but nothing enforces it: `encoding.rego` only checks that the root namespace exists.\n\n**Plan.**\n1. Tighten `item_namespaces`. Today `[\"tool\"]` under `llm.tools` also admits `tool.parameters` and `tool.id`; `[\"prompt\"]` and `[\"embedding\"]` are similarly broad.\n2. Add a leaf check that strips the prefix and index, checks the leaf against `item_namespaces`, looks it up in the registry and checks its type, then recurses into nested lists. It could go in `check_live.py` or a Weaver live-check Rego policy; that needs a spike.\n3. Run real instrumentor spans through live-check in CI, so the check sees actual telemetry.\n\n**Open questions.** Should an int be accepted where a double is expected? Is a missing index an error? How does `also_accepts` apply inside lists?\n\nFollow-up from review of #4406.\n",
+ "comments": [
+  {
+   "author": "archit15singh",
+   "assoc": "NONE",
+   "date": "2026-11-29",
+   "body": "Would you be open to an outside contribution on #4419? I checked current main with Weaver 0.28.0. The existing registry already lists the permitted leaves for advertised tools and embeddings. Live-check still accepts an advertised tool's `tool.id`, a numeric nested function name, and missing list indexes, while an unknown root is reported as missing.\n\nFor a first PR I’d propose checking the path and allowed leaves for the existing tool, message and embedding fixtures, including one nested tool call and sparse indexes as controls. I’d leave int/double coercion and general `also_accepts` behavior for a follow-up decision. The live-check advice hook receives the matched template, but the CLI says a custom advice directory replaces the default rules. Would you prefer an initial check in the existing Python script, or do you want the first PR to include policy integration? Codex assisted with the local checks."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [
+  {
+   "url": "https://github.com/Arize-ai/openinference/pull/4406",
+   "title": "feat(semantic-conventions): add machine-readable semantic convention registry",
+   "state": "closed",
+   "author": "mikeldking",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [
+  {
+   "sha": "672e68ec542e7370f758be93bf994821387aebaf",
+   "repo": "Arize-ai/openinference",
+   "by": "mikeldking",
+   "date": "2026-11-20"
+  }
+ ],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:10Z"
+}

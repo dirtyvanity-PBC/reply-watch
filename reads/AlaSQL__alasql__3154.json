@@ -1,0 +1,37 @@
+{
+ "url": "https://github.com/AlaSQL/alasql/issues/3154",
+ "repo": "AlaSQL/alasql",
+ "number": 3154,
+ "title": "INSERT INTO ? SELECT from a file source through alasql.promise rejects with a TypeError",
+ "state": "open",
+ "author": "mathiasrw",
+ "assoc": "MEMBER",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "Bug: Code provided to reproduced",
+   "by": "mathiasrw"
+  }
+ ],
+ "assignees": [],
+ "body": "```js\n// j.json holds [{\"a\":1,\"b\":1},{\"a\":2,\"b\":2}]\nconst out = [];\nawait alasql.promise('INSERT INTO ? SELECT * FROM JSON(\"j.json\")', [out]);\n```\n\nIt rejects with `TypeError: Cannot read properties of undefined (reading 'data')`, and `out` stays empty.\n\nIt should resolve with 2 and fill `out` with the two rows, as `INSERT INTO ? SELECT * FROM ?` does.\n\nFixed by #2682.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/AlaSQL/alasql/pull/3231",
+   "title": "Fix INSERT SELECT from asynchronous file sources to close #3154",
+   "state": "open",
+   "author": "ob666",
+   "merged": false
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:07Z"
+}

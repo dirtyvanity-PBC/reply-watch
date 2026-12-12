@@ -1,0 +1,52 @@
+{
+ "url": "https://github.com/Agent-Field/CodeAF/issues/2940",
+ "repo": "Agent-Field/CodeAF",
+ "number": 2940,
+ "title": "hosted chat sandbox has no package manager or build tools, and operators cannot add any",
+ "state": "open",
+ "author": "AbirAbbas",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "feature",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "area:session",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "needs grooming",
+   "by": "AbirAbbas"
+  }
+ ],
+ "assignees": [],
+ "body": "## What is wrong\n\nA hosted chat's sandbox has `python3`, `git`, `curl` and `openssh-client`, and nothing else a project usually needs to run its own tests: no `pip`, `pytest`, `go`, `node`, `make` or `gcc`. A chat's user is not root, so the chat cannot install them either. Seen in a production-style run on the hosted org line: a chat was asked to run a Python project's tests and could not, because there was no way to get `pytest` or any third-party dependency into the sandbox.\n\nToday an operator has no setting that changes this. The tools come from the sessionhost image, and the only way to add one is to build a different image.\n\nThis is documented as a known limit (`docs/organizations.md`, \"Known limits\", and the operator README); this issue is for removing the limit.\n\n## What to do\n\nPick one, or both:\n\n- **A way for operators to extend the image.** For example a documented `FROM` line for the sessionhost image plus the one directory the sandbox fence must allow for added tools, or a supported build argument listing extra packages. The operator keeps control of what is installed; the default stays small.\n- **A fuller default.** A second, larger image tag (`pip`, a C toolchain, `make`, Node and Go) that an operator can choose with one variable, so \"my team's chats can run tests\" is a setting and not a fork.\n\nWhichever is picked has to keep the fence as it is: tools live in a read-only location the chat can execute but not write, and the chat still cannot reach another chat's files or any token.\n\n## Acceptance\n\nIn a hosted chat on the compose stack with the chosen setting applied, the chat runs `pytest` on a small project that imports one third-party package, and the run passes. The manual page for hosted chats names the setting and the default's contents, and the \"no pip, pytest, go, node, make or gcc\" limit is removed from the docs in the same change.\n\nOn the `org/main` feature line (#2903).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Agent-Field/CodeAF/pull/2944",
+   "title": "org: fixes from the production run-through (removal of link joiners, Railway script, backup recipe)",
+   "state": "closed",
+   "author": "AbirAbbas",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/Agent-Field/CodeAF/pull/2903",
+   "title": "org: hosted organisations — org server, hosted chats, self-hosting stack",
+   "state": "closed",
+   "author": "AbirAbbas",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:06Z"
+}

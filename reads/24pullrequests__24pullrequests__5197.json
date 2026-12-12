@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/24pullrequests/24pullrequests/issues/5197",
+ "repo": "24pullrequests/24pullrequests",
+ "number": 5197,
+ "title": "[FEATURE]: Suggest projects less often when they have a large backlog of open issues and pull requests",
+ "state": "open",
+ "author": "andrew",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "andrew"
+  }
+ ],
+ "assignees": [],
+ "body": "### Would you like to have a new feature? Please describe.\n\nProjects are suggested in random order. The dashboard picks 12 at random from the active projects matching a user's languages, the homepage picks 6 at random, and the project list is shuffled. Nothing takes into account how much unreviewed work a project already has.\n\nA project with hundreds of open issues and pull requests is a sign that its maintainers are behind. Sending more contributors there adds to the pile. Suggestions should weight those projects down, or leave them out above some threshold, so that contributors are pointed at projects with the capacity to review what they receive.\n\n### How would this feature be beneficial for the project\n\nIt fits the contributor pledge, which asks participants to respect maintainers' time and attention. The site can apply the same idea to what it recommends, and contributors are more likely to get a review on a project that is keeping up.\n\n### Additional context\n\nThe `projects` table does not store any backlog numbers today. `Project#update_from_github` already fetches the repository from the GitHub API during the `projects:contribulator` task, and that response includes `open_issues_count`, which counts open issues and open pull requests together. Storing it on the project would be enough for a first version; a separate count of open pull requests would need another API call.\n\nOpen questions are what counts as a large backlog, since a big project can have many open issues and still review quickly, and whether to scale by something like recent merge activity instead of using a raw count.",
+ "comments": [
+  {
+   "author": "Vasundhara117",
+   "assoc": "NONE",
+   "date": "2026-12-01",
+   "body": "Hi @andrew,\n\nI'd be interested in exploring this issue.\n\nI think considering project backlog during recommendations is a useful extension of the contributor pledge, especially to avoid directing contributors towards repositories that may already be struggling to review incoming contributions.\n\nOne approach could be to start with `open_issues_count` as a signal, while keeping project activity or recent merge history in mind so that larger, actively maintained projects aren't unfairly penalized.\n\nI'd like to investigate how the existing project recommendation flow works and propose a small, testable implementation that fits the current architecture.\n\nWould you be open to contributions on this approach?\n\nThanks!"
+  },
+  {
+   "author": "andrew",
+   "assoc": "MEMBER",
+   "date": "2026-12-02",
+   "body": "@Vasundhara117 yep sounds good to me"
+  },
+  {
+   "author": "Vasundhara117",
+   "assoc": "NONE",
+   "date": "2026-12-02",
+   "body": "Thanks, Andrew! Could you assign this issue to me so I can take it forward?"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "Vasundhara117"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:05Z"
+}

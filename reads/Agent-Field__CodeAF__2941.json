@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/Agent-Field/CodeAF/issues/2941",
+ "repo": "Agent-Field/CodeAF",
+ "number": 2941,
+ "title": "factory services' model spend bypasses the organization's model door, spend table and cap",
+ "state": "open",
+ "author": "AbirAbbas",
+ "assoc": "COLLABORATOR",
+ "created": "2026-11-25",
+ "updated": "2026-11-25",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "sev:serious",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "area:provider",
+   "by": "AbirAbbas"
+  },
+  {
+   "name": "needs grooming",
+   "by": "AbirAbbas"
+  }
+ ],
+ "assignees": [],
+ "body": "## What is wrong\n\nSWE-AF, PR-AF and the runner call the model provider directly, each with its own copy of the key. They do not go through the organization's model door, so:\n\n- their spend is not in the organization spend table or in anyone's My space;\n- no person's or chat's limit counts it, and no limit can stop it;\n- a factory job's own view can disagree with the bill. In one production-style run the job view said the job cost `0.00027` while the provider billed about $0.56 for it.\n\nA hosted chat's model calls are metered and capped by the door. Factory work started from the same organization is not, so the organization's cap does not bound what the organization can spend. Today the only guard is a credit limit on the key at the provider, which the docs now say in \"Known limits\".\n\n## What to do\n\nRoute the factory services through the door the chats already use:\n\n- give SWE-AF, PR-AF and the runner a factory bearer, minted by the server and held as a hash like a chat's, instead of a copy of the provider key;\n- point their model base URL at the organization server's model door, so the key stays on the server;\n- attribute their spend to the person who started the job where there is one, and to an organization line (\"factory\") where there is not, so the table adds up and the cap applies;\n- keep the job's own cost display reading from the same metered figure, so it cannot disagree with the table.\n\nThe default for an existing install should not change silently: a stack that has no factory bearer configured keeps calling the provider as it does now.\n\n## Acceptance\n\nOn the compose stack with the stub model, a SWE-AF job's model calls appear as rows in the organization spend table under the person who started it, the job view's cost equals the sum of those rows, and with the organization cap set below the job's cost the job is refused with the cap's sentence instead of running on. The \"factory spend bypasses the door\" limit is removed from `docs/organizations.md`, the operator README and the manual page in the same change.\n\nOn the `org/main` feature line (#2903).\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [
+  {
+   "url": "https://github.com/Agent-Field/CodeAF/pull/2944",
+   "title": "org: fixes from the production run-through (removal of link joiners, Railway script, backup recipe)",
+   "state": "closed",
+   "author": "AbirAbbas",
+   "merged": true
+  },
+  {
+   "url": "https://github.com/Agent-Field/CodeAF/pull/2903",
+   "title": "org: hosted organisations — org server, hosted chats, self-hosting stack",
+   "state": "closed",
+   "author": "AbirAbbas",
+   "merged": true
+  }
+ ],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:06Z"
+}

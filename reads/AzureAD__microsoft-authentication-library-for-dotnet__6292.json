@@ -1,0 +1,62 @@
+{
+ "url": "https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/6292",
+ "repo": "AzureAD/microsoft-authentication-library-for-dotnet",
+ "number": 6292,
+ "title": "[Feature Request] Client-driven regulatory-target receipt validation",
+ "state": "closed",
+ "author": "melmasry",
+ "assoc": "NONE",
+ "created": "2026-11-18",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "agentic-cli",
+   "by": "melmasry"
+  },
+  {
+   "name": "feature",
+   "by": "melmasry"
+  }
+ ],
+ "assignees": [],
+ "body": "## Feature request: validate age-verification targets in ID tokens\r\n\r\nWe would like MSAL.NET to check that an ID token covers the same age-verification targets the application requested. Please confirm whether this check belongs in MSAL.NET and agree on the design before we open an implementation draft, as required by CONTRIBUTING.md.\r\n\r\n## Background\r\n\r\nAn application can request age-verification information using the `xms_agvs` claim. The returned value describes the user's age-verification status.\r\n\r\nThe application can also specify **targets**: the regulatory policies it wants evaluated. For example:\r\n\r\n```json\r\n{\r\n  \"id_token\": {\r\n    \"xms_agvs\": {\r\n      \"essential\": true,\r\n      \"additionalProperties\": [\r\n        \"interrupt-if-not-verified\",\r\n        \"target-mc\"\r\n      ]\r\n    }\r\n  }\r\n}\r\n```\r\n\r\nHere, the **requested target** is `mc`. The returned ID token includes the **received targets** in `xms_agvt`, for example `+mc` or `-mc`. We refer to this returned list as the target receipt.\r\n\r\nBoth `+mc` and `-mc` identify `mc`. The signs are part of the target result, not cryptographic signatures. Matching the target does **not** mean age verification passed, establish adulthood, or authorize access.\r\n\r\n## Why this matters\r\n\r\nThe application should not accept age-verification information evaluated for different policies than it requested. This could happen if the request was changed or a cached ID token came from an earlier request with different targets.\r\n\r\nThe check connects the application's original request to the returned result. It does not replace normal token validation or the application's access decisions.\r\n\r\n## Proposed behavior\r\n\r\n- **Read the original request through the existing claims API.** Extract `target-*` strings from `id_token.xms_agvs.additionalProperties`. An absent claims request or an empty target set does **not** disable receipt validation. This is not a new claims-building API or a resource-server claims challenge.\r\n- **Compare target identities.** Requested `mc` matches either `+mc` or `-mc`. It does not match `+sm` or `+mc,+sm`. Compare the complete target sets, ignoring case and order.\r\n- **Validate empty requests too.** With no requested ID-token targets, accept only an absent/empty-string receipt or exactly one signed `all` identity (`+all` or `-all`, case-insensitive). Reject any other identity or additional entry, including `+all,+mc` and duplicate `all` entries. This replaces the earlier explicit-target opt-in proposal.\r\n- **Reject invalid receipts.** Malformed, non-string (including JSON `null`), duplicate, extra, or different received targets fail with `age_assurance_target_mismatch`, even when `xms_agvs` is zero. Missing/empty receipts also fail when the requested set is nonempty. Receipt entries retain their required `+`/`-` prefix; whitespace is not trimmed. Repeated requested targets count once. `all` remains a literal identity, not a wildcard: explicitly requesting `all` still requires a sole signed `all` receipt.\r\n- **Keep the original request.** Capture the expected targets separately for each operation so later changes cannot alter what that operation validates.\r\n- **Check before accepting the result.** Validate network and broker results before MSAL-owned cache writes where possible, and cached results before returning success or scheduling proactive refresh. MSAL cannot undo writes already made to an external broker's own cache.\r\n- **Inspect ID tokens only.** Access tokens remain opaque. An empty requested set does not require an ID token on flows that do not return one; if an ID token is present, validate its receipt.\r\n\r\n### Acceptance examples\r\n\r\n| Requested identities | Received `xms_agvt` | Result |\r\n|---|---|---|\r\n| Empty/absent | Missing or `\"\"` | Accept |\r\n| Empty/absent | `+all` or `-ALL` | Accept |\r\n| Empty/absent | `+mc` | Mismatch |\r\n| Empty/absent | `+all,+mc` or `+all,-ALL` | Mismatch |\r\n| Empty/absent | `all`, whitespace, JSON `null`, or a non-string value | Mismatch |\r\n| `mc,sm` | `-SM,+mc` | Accept |\r\n| `mc` | Missing/empty, `+all`, or `+mc,+sm` | Mismatch |\r\n| `all` | `+all` or `-all` | Accept |\r\n| `all` | Missing/empty or `+mc` | Mismatch |\r\n\r\nExercise these cases on network, cache, and broker boundaries, including rejection before cache writes or proactive refresh. An untargeted request must not silently accept a named receipt left in a shared ID-token cache by an earlier targeted request.\r\n\r\n## Cache and recovery decisions\r\n\r\n1. **Proposed API:** use the existing client-claims API. Its cache separation applies to access tokens, not ID tokens or refresh tokens.\r\n2. **Proposed mismatch handling:** a later request for different targets can replace a shared ID token while an earlier access token remains cached. Reject a mismatched receipt rather than automatically acquiring another token, deleting cache entries, prompting the user, or skipping validation.\r\n3. **Needs SDK-owner agreement:** should MSAL or the application own this check? Where should it run for network, cache, and broker results? How should applications recover when targets change, a cache already contains a different receipt, or requests run concurrently?\r\n4. **Needs SDK-owner agreement:** confirm the public error contract, broker compatibility, the new empty-request rule (including its impact on app-configured targets and existing cached receipts), and whether to open an implementation draft. Approval of the earlier claims-preservation changes does not imply approval of this validation design. The validation-helper and separate ID-token cache-key suggestions in the discussion remain open design decisions.\r\n\r\n## Related work\r\n\r\n[AB#3810655](https://identitydivision.visualstudio.com/Engineering/_workitems/edit/3810655).\r\n\r\n",
+ "comments": [
+  {
+   "author": "bgavrilMS",
+   "assoc": "MEMBER",
+   "date": "2026-11-20",
+   "body": "For cache - do we want to cache id tokens by this field as well? \n\nFor validation, can we just have some validation helpers? "
+  },
+  {
+   "author": "melmasry",
+   "assoc": "NONE",
+   "date": "2026-11-20",
+   "body": "> For cache - do we want to cache id tokens by this field as well?\n> \n> For validation, can we just have some validation helpers?\n\nFor caching, separating ID tokens by the original requested claims/targets would avoid one target request replacing the ID token associated with another. We can have separate cache for different requested targets. Could we reuse the existing client-claims cache-key mechanism for this, rather than keying on the returned receipt?\n\nFor validation, an SDK-provided helper would centralize the parsing and comparison logic. However, the application must remember to call it before relying on every result, including cached results. That is different from automatic enforcement inside MSAL.\n"
+  }
+ ],
+ "comment_count": 2,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "hossnrabbit/msal-id-jag-benchmarks",
+   "pushed": "2026-12-12",
+   "commits": 5,
+   "mentions": [],
+   "files": [
+    ".github/workflows/id-jag-cache-benchmarks-manual.yml",
+    "tests/Microsoft.Identity.Test.Performance/AccessTokenCacheItemBenchmarks.cs",
+    "tests/Microsoft.Identity.Test.Performance/AccessTokenCacheItemBenchmarks.md",
+    "tests/Microsoft.Identity.Test.Performance/Microsoft.Identity.Test.Performance.csproj",
+    "tests/Microsoft.Identity.Test.Performance/Program.cs",
+    "tests/Microsoft.Identity.Test.Performance/TokenCacheLookupStorageBenchmarks.cs",
+    "tests/Microsoft.Identity.Test.Performance/TokenCacheSnapshotBenchmarks.cs"
+   ]
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:10Z"
+}

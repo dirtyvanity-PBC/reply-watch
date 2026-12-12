@@ -1,0 +1,29 @@
+{
+ "url": "https://github.com/AlaSQL/alasql/issues/3151",
+ "repo": "AlaSQL/alasql",
+ "number": 3151,
+ "title": "SELECT * in a grouped query shows internal keys such as a + 1 and $$_VALUES_COUNT(DISTINCT b)",
+ "state": "open",
+ "author": "mathiasrw",
+ "assoc": "MEMBER",
+ "created": "2026-11-26",
+ "updated": "2026-11-26",
+ "labels": [
+  {
+   "name": "Bug: Code provided to reproduced",
+   "by": "mathiasrw"
+  }
+ ],
+ "assignees": [],
+ "body": "```js\nalasql('SELECT * FROM ? GROUP BY a + 1', [[{a: 1, b: 2}, {a: 1, b: 3}]]);\nalasql('SELECT *, COUNT(DISTINCT b) AS m FROM ? GROUP BY a', [[{a: 1, b: 2}, {a: 1, b: 3}]]);\n```\n\nIt gives `[{'a + 1': 2, a: 1, b: 2}]` and `[{a: 1, '$$_VALUES_COUNT(DISTINCT b)': {2: true, 3: true}, b: 2, m: 2}]`.\n\nIt should give `[{a: 1, b: 2}]` and `[{a: 1, b: 2, m: 2}]`, as SQLite does.\n\nFixed by #2647.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:08Z"
+}

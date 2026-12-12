@@ -1,0 +1,36 @@
+{
+ "url": "https://github.com/AlaSQL/alasql/issues/3179",
+ "repo": "AlaSQL/alasql",
+ "number": 3179,
+ "title": "A correlated scalar subquery inside CROSS APPLY throws a TypeError",
+ "state": "open",
+ "author": "mathiasrw",
+ "assoc": "MEMBER",
+ "created": "2026-11-27",
+ "updated": "2026-11-28",
+ "labels": [
+  {
+   "name": "Bug: Code provided to reproduced",
+   "by": "mathiasrw"
+  }
+ ],
+ "assignees": [],
+ "body": "```js\nalasql('CREATE TABLE t (k INT); INSERT INTO t VALUES (1), (2), (3)');\nalasql('CREATE TABLE u (k INT, v INT); INSERT INTO u VALUES (1, 10), (3, 30)');\nalasql('SELECT t.k, x.m FROM t CROSS APPLY (SELECT (SELECT MAX(v) FROM u WHERE u.k <= t.k) AS m) x');\n```\n\nIt throws `TypeError: Cannot read properties of undefined (reading 'k')`. Expected `[{k: 1, m: 10}, {k: 2, m: 10}, {k: 3, m: 30}]`, which is what the same query gives without the scalar subquery, `CROSS APPLY (SELECT MAX(v) AS m FROM u WHERE u.k <= t.k) x`.\n\nThe scalar subquery does not get the row of the SELECT around the APPLY. Step 8 of #3164 reads APPLY with the outer row and may fix this.",
+ "comments": [
+  {
+   "author": "abhi478jeetur-rgb",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-11-28",
+   "body": "Reproduced on 4.23.2 (Linux, Node 24) — the scalar-subquery form throws, the other two forms work:\n\n```js\n// throws\nalasql('SELECT t.k, x.m FROM t CROSS APPLY (SELECT (SELECT MAX(v) FROM u WHERE u.k <= t.k) AS m) x');\n// plain aggregate in the APPLY source -> [{k:1,m:10},{k:2,m:10},{k:3,m:30}]\nalasql('SELECT t.k, x.m FROM t CROSS APPLY (SELECT MAX(v) AS m FROM u WHERE u.k <= t.k) x');\n// scalar subquery in the SELECT list -> same correct rows\nalasql('SELECT t.k, (SELECT MAX(v) FROM u WHERE u.k <= t.k) AS m FROM t');\n```\n\nSo the correlation itself is fine — it only breaks when the scalar subquery sits inside the APPLY source. The error I get is `TypeError: Cannot read properties of null (reading 'length')`, from the APPLY callback path (`applyselect`/`doJoin`): the inner select hands back null data instead of rows, so the join never sees a row to correlate against. Slightly different wording from yours, presumably main vs 4.23.2, but the same failure.\n\nYour pointer at step 8 of #3164 looks right to me — the APPLY subquery needs the outer row in scope, and right now the nested scalar query doesn't get it.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T07:07Z"
+}
