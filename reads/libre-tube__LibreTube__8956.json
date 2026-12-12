@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/libre-tube/LibreTube/issues/8956",
+ "repo": "libre-tube/LibreTube",
+ "number": 8956,
+ "title": "Newpipe -> LibreTube",
+ "state": "open",
+ "author": "Bastilla123",
+ "assoc": "NONE",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "Bastilla123"
+  }
+ ],
+ "assignees": [],
+ "body": "### Describe your suggested feature\n\nI have a hugh playlist in Newpipe and a don't want to manual migrate it to LibreTube. Now i write a small sourcecode in Python which makes i automatical. Export a Backup from Newpipe. Unzip newpipe.db which ist a sqlite DB. Now my Python skript make Rest:\n\nimport sqlite3\nimport json\nconn = sqlite3.connect(\"./newpipe.db\")\n\ncur = conn.cursor()\ncur.execute('select playlists.name, streams.url from playlist_stream_join playlistjoin inner join playlists on playlistjoin.playlist_id = playlists.uid '\n            'inner join streams on playlistjoin.stream_id = streams.uid '\n            )\n\nplaylists = cur.fetchall()\n\noldname = ''\nvideplaylists = []\n\ndict = {\"playlists\":[]}\nfor row in playlists:\n    print(playlists)\n    if row[0] != oldname:\n\n        oldname = row[0]\n        newdict = {\"name\": row[0], \"type\": \"playlist\", \"visibility\": \"private\",\n         \"videos\": []}\n        dict[\"playlists\"].append(newdict)\n    newdict['videos'].append(row[1])\n\n\njson.dump( dict, open( 'newplaylist.json', 'w' ) )\n\n\n### Other details\n\n_No response_\n\n### Acknowledgements\n\n- [x] I have searched the existing issues and this is a new ticket, **NOT** a duplicate or related to another open issue.\n- [x] I have written a short but informative title.\n- [x] I will fill out all of the requested information in this form.",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}

@@ -1,0 +1,56 @@
+{
+ "url": "https://github.com/librelane/librelane/issues/1096",
+ "repo": "librelane/librelane",
+ "number": 1096,
+ "title": "Make flow factory case-insensitive",
+ "state": "open",
+ "author": "donn",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "⛓️‍💥 breaking change",
+   "by": "donn"
+  },
+  {
+   "name": "✨ enhancement",
+   "by": "donn"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nThe step factory has been case-insensitive as far as I remember for convenience. The flow factory, on the other hand, hasn't. This is a weird inconsistency.\n\nWe handle it on the CLI side for `librelane --flow` and `librelane.help` (latter starting #1094), but the API needs to be updated.\n\n### Proposal\n\nIt should just always be case-insensitive. This is technically an API break because you can have two flows named `Flow` and `flow` right now in certain niche use-cases.\n\n### LLM Policy Confirmation\n\n- [x] The text in this feature request is majority human-written or originally human-written before translation.\n",
+ "comments": [
+  {
+   "author": "The-Naggar",
+   "assoc": "NONE",
+   "date": "2026-12-09",
+   "body": "hey @donn ,\ni would like to work on this if no one is."
+  },
+  {
+   "author": "donn",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "@The-Naggar This one is a three line code change, the blocker is I need to release 3.1.0 first. But thank you."
+  },
+  {
+   "author": "The-Naggar",
+   "assoc": "NONE",
+   "date": "2026-12-10",
+   "body": "@donn mybad then ,\n\nCan I work on any other issues I can work on not release related ?"
+  }
+ ],
+ "comment_count": 3,
+ "prs": [],
+ "claims": [
+  "The-Naggar"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:35Z"
+}

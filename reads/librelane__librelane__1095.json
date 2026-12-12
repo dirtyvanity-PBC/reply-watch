@@ -1,0 +1,35 @@
+{
+ "url": "https://github.com/librelane/librelane/issues/1095",
+ "repo": "librelane/librelane",
+ "number": 1095,
+ "title": "Step, Flow: replace list class variables with tuples wherever possible",
+ "state": "open",
+ "author": "donn",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "labels": [
+  {
+   "name": "⛓️‍💥 breaking change",
+   "by": "donn"
+  },
+  {
+   "name": "✨ enhancement",
+   "by": "donn"
+  }
+ ],
+ "assignees": [],
+ "body": "### Description\n\nCurrently, there are some class variables that use mutable types, namely:\n\n- Flow.Steps\n- Flow.config_vars\n- Step.config_vars\n- Step.inputs\n- Step.outputs\n- Step.output_processors\n\nPython's reference semantics makes this setup quite dangerous - step objects may assume they're editing the instance when they're editing the class variable, despite the documentation.\n\n### Proposal\n\nWe should use tuples wherever possible for these, at least in-flight. The simplest way to do this is to add an __init_subclass__ that turns any iterables into tuples.\n\n### LLM Policy Confirmation\n\n- [x] The text in this feature request is majority human-written or originally human-written before translation.\n",
+ "comments": [],
+ "comment_count": 0,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:36Z"
+}

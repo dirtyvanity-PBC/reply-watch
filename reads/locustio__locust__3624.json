@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/locustio/locust/issues/3624",
+ "repo": "locustio/locust",
+ "number": 3624,
+ "title": "Make --json / --json-file output contain the same stats as the CLI, CSV and HTML reports",
+ "state": "open",
+ "author": "RavimalRanathunga",
+ "assoc": "NONE",
+ "created": "2026-11-29",
+ "updated": "2026-12-05",
+ "labels": [
+  {
+   "name": "feature request",
+   "by": "RavimalRanathunga"
+  }
+ ],
+ "assignees": [],
+ "body": "### Prerequisites\n\n- [x] I am using [the latest version of Locust](https://github.com/locustio/locust/releases/)\n- [x] I am suggesting a new feature, not asking a question\n\n### Description\n\n`--json` and `--json-file` currently write the raw serialized `StatsEntry` objects (the same data workers send to the master):\n\n```json\n[\n    {\n        \"name\": \"/api/items\",\n        \"method\": \"GET\",\n        \"num_requests\": 38,\n        \"num_failures\": 1,\n        \"total_response_time\": 944,\n        \"max_response_time\": 46,\n        \"min_response_time\": 5,\n        \"response_times\": {\"8\": 1, \"27\": 1, \"14\": 2, ...},\n        \"num_reqs_per_sec\": {\"1795937038\": 4, ...},\n        ...\n    }\n]\n```\n\nTo get the numbers the CLI summary, `_stats.csv` and the HTML report already show (average, median, percentiles, requests/s), you have to compute them yourself from the response time histogram. The JSON output is also missing things the other outputs have:\n\n- the Aggregated row\n- failures (`_failures.csv` / CLI \"Error report\")\n- exceptions (`_exceptions.csv`)\n- run info such as start/end time, duration and host (HTML report)\n\nSomething like this would make it useful in CI pipelines without extra processing:\n\n```json\n{\n    \"start_time\": \"...\",\n    \"end_time\": \"...\",\n    \"duration\": \"...\",\n    \"host\": \"...\",\n    \"requests\": [\n        {\"method\": \"GET\", \"name\": \"/api/items\", \"num_requests\": 38, \"num_failures\": 1,\n         \"avg_response_time\": 24.8, \"median_response_time\": 25, \"min_response_time\": 5, \"max_response_time\": 46,\n         \"total_rps\": 20.4, \"total_fail_per_sec\": 0.5, \"avg_content_length\": 123,\n         \"response_time_percentiles\": {\"0.5\": 25, \"0.66\": 33, \"0.95\": 44, \"0.99\": 46, \"1.0\": 46}}\n    ],\n    \"aggregated\": {...},\n    \"failures\": [{\"method\": \"GET\", \"name\": \"/api/items\", \"error\": \"...\", \"occurrences\": 1}],\n    \"exceptions\": []\n}\n```\n\nMost of this already exists: `StatsEntry.to_dict()`, `StatsError.to_dict()` and the data gathered in `get_html_report()`. Percentiles would follow `PERCENTILES_TO_REPORT`, like the CLI and CSV output.\n\nSince this changes the format of an existing output, how would you prefer to handle compatibility?\n\n1. Change the `--json` / `--json-file` output (breaking change, noted in the changelog)\n2. Keep the current output and add the new format behind a new option\n3. Something else\n\nI'm happy to implement it (with tests and docs) once there's agreement on the approach. Related: #3089",
+ "comments": [
+  {
+   "author": "shamshadkhalil",
+   "assoc": "NONE",
+   "date": "2026-12-05",
+   "body": "I'd like to work on this.\n\nSince there wasn't a maintainer decision yet on compatibility, I implemented the new report as the default `--json` / `--json-file` output (run info, per-endpoint stats, Aggregated totals, failures and exceptions, using the same numbers as the CLI, CSV and HTML reports), and added `--json-legacy` so existing pipelines can still get the raw StatsEntry list.\n\nHappy to drop the legacy flag, or put the new format behind a new option, if you'd rather handle compatibility differently.\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "shamshadkhalil"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:36Z"
+}

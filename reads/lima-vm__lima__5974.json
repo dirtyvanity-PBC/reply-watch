@@ -1,0 +1,66 @@
+{
+ "url": "https://github.com/lima-vm/lima/issues/5974",
+ "repo": "lima-vm/lima",
+ "number": 5974,
+ "title": "limactl: Add an --all flag for batch operations (stop, restart, delete)",
+ "state": "open",
+ "author": "HMM-210",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-11",
+ "labels": [
+  {
+   "name": "enhancement",
+   "by": "unsuman"
+  },
+  {
+   "name": "priority/low",
+   "by": "unsuman"
+  },
+  {
+   "name": "area/cli",
+   "by": "unsuman"
+  }
+ ],
+ "assignees": [
+  "HMM-210"
+ ],
+ "body": "### Description\n\nCurrently, `limactl` allows users to specify individual instance names, and some commands support passing multiple names. However, there is no consistent, explicit way to apply an operation to all applicable Lima instances without first enumerating their names.\n\nAlthough similar results can be achieved through existing commands and shell utilities, these approaches are not necessarily as convenient or straightforward as providing native `--all` support.\n\nThe goal is not to replace support for multiple instance names, but to provide an explicit batch-operation mode that allows users to target all applicable instances without manually specifying their names.\n\nThis would improve the user experience (UX) by making batch operations easier to discover and use, while providing a consistent interface across commands.\n\n## Proposal\n\nAdd an `--all` (or `-a`) flag to the following commands:\n\n1. **`limactl stop --all`**: Stop all currently running instances.\n2. **`limactl restart --all`**: Restart all currently running instances.\n3. **`limactl delete --all`**: Delete all existing instances.\n\nThe flag should be mutually exclusive with explicitly provided instance names.\n\n## Relation to [#581](https://github.com/lima-vm/lima/issues/581) and deletion safety\n\nThe existing [#581](https://github.com/lima-vm/lima/issues/581) discusses adding `--all` to `limactl delete`. This proposal builds on that discussion by considering batch operations across `stop`, `restart`, and `delete` as a consistent CLI feature.\n\nThe discussion in #581 also raised several safety considerations:\n\n- **Confirmation:** The original proposal suggested displaying a warning and prompting the user before deleting all instances.\n- **Running instances:** On January 25, 2022, @jandubois suggested that if some instances are still running, the command should fail and instruct the user to retry with `--force`. It should not delete stopped instances if it cannot delete all of them.\n- **Instance names:** Specifying `--all` together with explicit instance names should result in an error.\n\nThese considerations should be taken into account when defining the behavior of `delete --all`.\n\n## Questions for maintainers\n\n1. Would a consistent `--all` flag across `stop`, `restart`, and `delete` fit Lima's CLI design?\n2. Should `delete --all` follow the safety behavior discussed in #581, including requiring `--force` when running instances are present and avoiding partial deletion?\n3. Should interactive confirmation be required by default, with an explicit way to skip it for automation?\n\nI would be happy to implement this once the expected behavior and scope are agreed upon.",
+ "comments": [
+  {
+   "author": "jandubois",
+   "assoc": "MEMBER",
+   "date": "2026-12-08",
+   "body": "> 1. Would a consistent `--all` flag across `stop`, `restart`, and `delete` fit Lima's CLI design?\n\nYes, I think adding `--all` fits and would be useful.\n\n> 2. Should `delete --all` follow the safety behavior discussed in #581, including requiring `--force` when running instances are present and avoiding partial deletion?\n\nI think so.\n\n> 3. Should interactive confirmation be required by default, with an explicit way to skip it for automation?> \n\nI'm undecided if `delete --all` needs an \"Are you sure?\" prompt or not. I think I would prefer not. However, there should not be an `-a` short option; it should always require the full `--all`.\n\nEither way, `stop -all` and `restart --all` should not require confirmation.\n\n> I would be happy to implement this once the expected behavior and scope are agreed upon.\n\nWait for feedback from other maintainers; these are just my opinions."
+  },
+  {
+   "author": "HMM-210",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "@jandubois\n\nThanks for sharing your thoughts. I’m genuinely interested in implementing this feature and currently have some free time to work on it.\n\nI’d be happy to start a PR once the expected behavior and scope are clear. I’ll wait for feedback from the other maintainers. If they feel this feature isn't worth pursuing at this point, I'm also fine with closing the issue.\n\n"
+  },
+  {
+   "author": "unsuman",
+   "assoc": "MEMBER",
+   "date": "2026-12-10",
+   "body": "> >  3. Should interactive confirmation be required by default, with an explicit way to skip it for automation?>\n>\n> I'm undecided if delete --all needs an \"Are you sure?\" prompt or not.\n\nI think we can skip the interactive confirmation to maintain consistency, since we don't have it for `limactl delete INST1 INST2`. And of course no one can type `--all` by accident, but the shorthand should be avoided"
+  },
+  {
+   "author": "HMM-210",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-10",
+   "body": "@jandubois @unsuman\n\nUnderstood. I will proceed without the interactive prompt and without `-a`.\n\nI strongly suggest requiring `--force` for `delete --all` in all cases, regardless of whether the instances are running or stopped. This aligns with Lima's existing `network delete --force` convention. A similar safety principle is used by other container management tools, such as Docker and Podman, which require explicit confirmation for broad cleanup operations by default and allow `--force` to bypass it. They wouldn't require such safeguards without a serious reason.\n\nAs mentioned, I am ready to implement this. Could you please assign the issue to me?"
+  }
+ ],
+ "comment_count": 4,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [
+  "forks HTTP 403"
+ ],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T05:36Z"
+}
