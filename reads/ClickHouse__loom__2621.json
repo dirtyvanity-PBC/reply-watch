@@ -1,0 +1,46 @@
+{
+ "url": "https://github.com/ClickHouse/loom/issues/2621",
+ "repo": "ClickHouse/loom",
+ "number": 2621,
+ "title": "A model id with a vendor prefix has no price, so its calls bill $0 and the daily cost cap cannot trip",
+ "state": "open",
+ "author": "aniketbhoir-git",
+ "assoc": "CONTRIBUTOR",
+ "created": "2026-12-08",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "zlareb1"
+  },
+  {
+   "name": "help wanted",
+   "by": "zlareb1"
+  },
+  {
+   "name": "up-for-grabs",
+   "by": "zlareb1"
+  }
+ ],
+ "assignees": [],
+ "body": "### Company\n\nIndependent\n\n### Component\n\nBackground workers\n\n### Describe what's wrong\n\n**Observed.** On one single-user install that sends its model calls through OpenRouter (`LOOM_LLM_PROVIDER=openai` with an OpenRouter base URL), every call to a vendor-prefixed model id is logged at $0:\n\n| `model` in `loom.agent_events` | Rows with tokens | Input tokens | Output tokens | `upstream_cost_usd` |\n|---|---|---|---|---|\n| `google/gemini-3.8-flash` | 8,731 | 4,599,197 | 265,040 | 0 |\n| `anthropic/claude-haiku-5.5` | 544 | 600,160 | 88,996 | 0 |\n| `openai/gpt-6-luna` | 3 | 64,086 | 7,502 | 0 |\n| `gpt-6.1-sol` (no prefix) | 121 | 244,944 | 44,920 | 0.9348 |\n\nThe model with no vendor prefix is priced; the three with one are not. The three namespaces on this install have no cap of their own, so the default `LOOM_DEFAULT_DAILY_COST_CAP_USD=1.0` applies. The largest spend the ledger shows on any calendar day is $0.31, so the cap never comes near tripping. Applying the model's list price to the logged tokens gives an estimated $3.4 for one busy day of `google/gemini-3.8-flash` alone (an estimate; the price I used is not Loom's).\n\n**From reading the code (v1.4.2 and `main` at `a81ddbd`, same on both).**\n\n- `PRICE_PER_1K_TOKENS` in `server/observability/cost_accumulator.py` is keyed by the bare model name, or `vertex:<name>`. An id that is not a key bills $0 (`_llm_rates` uses `.get(model, (0.0, 0.0))`), and `_note_unpriced` writes one WARNING per process.\n- `namespaces_over_cap` (`server/observability/budget.py`) sums `upstream_cost_usd` over the last day, so it reads $0 for these calls, and the entity extractor, the conflict resolver and other capped workers keep running.\n- The call's span is marked unpriced (`priced=is_priced(model)`), but `/v1/health` has no problem for it.\n- `openai/gpt-6-luna` is a model the table lists as `gpt-6-luna`. A lookup that falls back to the part after the last `/` would price those 3 rows. It would not price `google/gemini-3.8-flash`: the table has no `gemini-3.8-flash` entry. It would not price `anthropic/claude-haiku-5.5` either: the table key is `claude-haiku-5-5`, with dashes, and the id has a dot.\n\n### Does it reproduce on the latest release or `main`?\n\nYes\n\n### How to reproduce\n\n```python\nfrom server.observability import cost_accumulator as cost\ncost.is_priced(\"gpt-6-luna\")          # True\ncost.is_priced(\"openai/gpt-6-luna\")   # False: the same model, billed $0\n```\n\nRead-only queries on an install that uses such ids:\n\n```sql\nSELECT model, count() n, sum(input_tokens) s_in, sum(output_tokens) s_out,\n  round(sum(upstream_cost_usd), 4) logged_usd\nFROM loom.agent_events\nWHERE input_tokens > 0 OR output_tokens > 0\nGROUP BY model ORDER BY s_in DESC\n\nSELECT count() namespaces, min(daily_cost_cap_usd) cap_min, max(daily_cost_cap_usd) cap_max\nFROM loom.namespaces FINAL\n```\n\n### Expected behavior\n\nOne of these, your choice of which:\n\n1. A price lookup falls back on the id after the vendor prefix when the full id is not in the table, so `openai/<model>` and `anthropic/<model>` ids that name a listed model are priced. For `anthropic/claude-haiku-5.5` the fallback would also have to read the dot as a dash.\n2. A setting for the price of a model the table does not list, so an operator on a gateway can price `google/gemini-3.8-flash` themselves.\n3. `/v1/health` reports a problem when a model has run under a cost cap and has no price, naming the model. Today only a WARNING in the log says so, once per process.\n\n### Error message and logs\n\n```text\nno price for model 'google/gemini-3.8-flash': its calls bill $0 in agent_events.upstream_cost_usd and on spans until PRICE_PER_1K_TOKENS learns it\n```\n\n### Environment\n\n```text\nLoom server: 1.4.2 now; the older rows come from 1.2.x and 1.3.0 builds\nPlatform: Docker Compose, bundled ClickHouse 26.11.9, WSL2 (Windows 11), single user, auth off\nLLM provider: openai-compatible (OpenRouter); model google/gemini-3.8-flash until 2026-12-08, anthropic/claude-haiku-5.5 since; embeddings: local\nEntity extraction: on\n```\n\n### Related issues and pull requests\n\nRelated: https://github.com/ClickHouse/loom/pull/2290 (cached-read rates of listed models)\n\n### How this was found\n\nAn AI tool found it, and I have not reproduced it myself\n\n### Additional context\n\nThe AI tool ran the read-only queries above against the install and read the code on `v1.4.2` and `main`. It did not run the Python snippet. I found no open or closed issue on unpriced models under a cost cap; #2444 priced `claude-fable-5-2` and `claude-mythos-5-2` by exact id and leaves prefixed ids unpriced.\n\nI did not write a patch for option 1 because a prefix fallback has a hazard: `server/assistant/app/service.py` checks `is_priced_for(...)` and then indexes `PRICE_PER_1K_TOKENS[definition.price_model]` directly, so a lookup that accepts a prefixed id must change that call site too. It would also assume that a gateway bills a vendor's list price. I would send the pull request for whichever option you prefer.\n\n### Redaction\n\n- [x] I removed tokens, keys, passwords and personal or customer data from everything above.\n",
+ "comments": [
+  {
+   "author": "VanshajPoonia",
+   "assoc": "CONTRIBUTOR",
+   "date": "2026-12-09",
+   "body": "I'd like to take this one. I would go with option 1 and add a fallback in the price lookup in `server/observability/cost_accumulator.py` that tries the id after the vendor prefix and reads dots as dashes. I would also change the direct `PRICE_PER_1K_TOKENS` index in `server/assistant/app/service.py` to use the same lookup."
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "VanshajPoonia"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T00:00Z"
+}

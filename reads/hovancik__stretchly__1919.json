@@ -1,0 +1,63 @@
+{
+ "url": "https://github.com/hovancik/stretchly/issues/1919",
+ "repo": "hovancik/stretchly",
+ "number": 1919,
+ "title": "[Bug]:   Invisible break window stays on screen after Cmd+X early in a fullscreen break on macOS",
+ "state": "open",
+ "author": "JakeLDev",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-10",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "hovancik"
+  },
+  {
+   "name": "help wanted",
+   "by": "hovancik"
+  }
+ ],
+ "assignees": [],
+ "body": "### Version\n\n- [x] I'm using version 1.22.1\n\n### Known issues\n\n- [x] I've checked Known issues\n\n### Existing issues\n\n- [x] I've checked Existing issues\n\n### Preferences and configuration file\n\n- [x] I've checked Preferences and the configuration file\n\n### What operating system are you using?\n\nmacOS\n\n### Operating System Version\n\nmacOS 27.0.1 (26A434)\n\n### Reproduction steps\n\n1. Turn on Fullscreen breaks. I use 2 displays and show breaks on all screens.\n2. Start a mini break (stretchly mini, or wait for one).\n3. Press Cmd+X less than about 1 second after the break appears.\n4. Try to click anything on a display that had a break window.\n...\n**Reproduces how often:** most of the time when Cmd+X comes within 1 second of the break showing. On 1.22.1, 4 of 4 presses under 0.75 s left a window. On master, 7 of 8 presses between 0.34 and 0.98 s left a window.\n\n\n### Expected Behavior\n\nThe break windows close, and the screen can be used again.\n\n### Actual Behavior\n\nThe break looks closed, but an invisible window stays on top of one display and takes all clicks there. It stays until Stretchly is restarted. The macOS window list shows it as a Stretchly window at layer 101, at the size the break window had before it went fullscreen.\n\n### Relevant log output\n\n```shell\n[2026-12-04 11:46:05.589] [info]  Stretchly: showing window 1 of 2\n[2026-12-04 11:46:05.752] [info]  Stretchly: showing window 2 of 2\n[2026-12-04 11:46:06.636] [info]  Stretchly: end break shortcut pressed during Mini break\n[2026-12-04 11:46:06.739] [info]  Stretchly: finishing Mini break (shouldPlanNext: true)\n\nUser Note: Nothing is logged when the window leaks. This break left one window on screen.\n```\n\n### Preferences\n\n```shell\n\"fullscreen\": true,\n\"transparentMode\": true,\n\"microbreakInterval\": 1200000,\n\"breakDuration\": 120000,\n\"openAtLogin\": true\n```\n\n### Additional information\n\nI think the cause is this. On macOS, setKiosk(true) starts an animated move of the window into its own fullscreen Space. If the break ends during that move, closeWindows() calls destroy() on the window. In Electron, destroy() closes the NSWindow directly and skips the check that close() makes for a fullscreen transition. macOS then keeps a window that no longer belongs to the app. Waiting only for enter-full-screen is not enough: a destroy at that event still left windows behind.\n\nI have a fix that I tested locally. If the window is still moving into fullscreen, it makes the window invisible and click-through at once. Then it waits for enter-full-screen, leaves kiosk mode, and destroys the window on leave-full-screen. A 3 second timer destroys the window if an event never comes. Windows that are not in a transition close at once, as now. With the fix I had 0 leftover windows in 44 closed breaks: mini and long breaks, synthetic and real Cmd+X, the postpone command, late closes, regular-window mode and Fullscreen off. I did not test Windows, Linux, one display, or strict mode.\n\nI'll open a PR if you agree with this approach 😁. Happy to discuss!\n\nThis is the same bug as #999, which was closed in 2022 with a request to report it if it still happens. It still happens on 1.22.1 and master. #999 also reports it when the screen locks just as a break starts. With the fix, breaks that started while my screen was locked left no window, because the 3 second timer removed them.\n\nAI disclosure: I used an AI coding assistant to investigate the cause\n\n### Code of Conduct\n\n- [x] I agree to follow this project's Code of Conduct",
+ "comments": [
+  {
+   "author": "hovancik",
+   "assoc": "OWNER",
+   "date": "2026-12-10",
+   "body": "Hey, I do not have macOS anymore so PR would be nice, we can then discuss the code :) "
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [
+  {
+   "fork": "yd-yin/stretchly",
+   "pushed": "2026-12-10",
+   "commits": 1,
+   "mentions": [],
+   "files": [
+    "app/css/break.css",
+    "app/locales/zh-CN.json",
+    "app/longBreak-renderer.js",
+    "app/main.js",
+    "app/miniBreak-renderer.js",
+    "app/utils/utils.js",
+    "test/utils.js"
+   ]
+  },
+  {
+   "fork": "LysineAD/stretchly_customized",
+   "pushed": "2026-12-06",
+   "commits": 1,
+   "mentions": [],
+   "files": []
+  }
+ ],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T00:00Z"
+}

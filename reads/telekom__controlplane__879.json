@@ -1,0 +1,50 @@
+{
+ "url": "https://github.com/telekom/controlplane/issues/879",
+ "repo": "telekom/controlplane",
+ "number": 879,
+ "title": "fix(notification): resolveTemplate cache-miss fallback is inverted",
+ "state": "open",
+ "author": "ron96g",
+ "assoc": "MEMBER",
+ "created": "2026-11-23",
+ "updated": "2026-11-24",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "ron96g"
+  },
+  {
+   "name": "help wanted",
+   "by": "ron96g"
+  },
+  {
+   "name": "notification",
+   "by": "ron96g"
+  },
+  {
+   "name": "performance",
+   "by": "ron96g"
+  }
+ ],
+ "assignees": [],
+ "body": "## Summary\n\n`NotificationHandler.resolveTemplate` in `notification/internal/handler/notification_handler.go` has its cache-hit and cache-miss branches inverted. The API-server lookup that is meant to cover a **cache miss** only runs on a **cache hit**.\n\n```go\nparsedTemplateWrapper, ok := n.TemplateCache.Get(templateName)\nif !ok {\n    // cache MISS -> fail immediately\n    return nil, errors.New(fmt.Sprintf(\"No template found in cache for channel %q and purpose %q\", ...))\n} else {\n    // comment: \"this logic should address this corner-case situation by trying to find\n    // the template, even if it's not yet cached\"\n\n    // cache HIT -> GET from API server, check Ready, parse, write to cache\n    err := scopedClient.Get(ctx, templateRef.K8s(), template)\n    ...\n    parsedTemplate, err := rendering.ParseTemplate(template)\n    ...\n    n.TemplateCache.Set(templateName, parsedTemplate)\n}\nreturn parsedTemplateWrapper, nil // always the value read from the cache before the branch\n```\n\n## Problems\n\n1. **Cache miss blocks immediately.** The fallback lookup described in the code comment (templates not yet cached right after operator start) never runs on a miss. The Notification is set to `Blocked` (`Channel or template cannot be resolved`).\n2. **Cache hit does unnecessary work.** Every notification and channel triggers an API-server GET and a full template re-parse.\n3. **Freshly parsed result is discarded.** `parsedTemplate` is written to the cache, but the function returns the stale `parsedTemplateWrapper` read before the branch.\n\n## Impact\n\nLimited. The notification controller watches `NotificationTemplate` and re-queues the affected notifications (`MapTemplateToNotification` in `notification/internal/controller/index.go`). The template controller fills the cache and then updates the template status, which triggers that watch again, so notifications blocked at startup usually recover.\n\nObservable effects:\n- temporary `Blocked` conditions on Notifications after operator start\n- an extra GET and re-parse on every send\n\n## Behaviour to keep\n\nOn a cache hit, the current code re-checks the template's `Ready` condition. The template controller does not delete the cache entry when an updated template fails validation (`notification/internal/handler/notificationtemplate_handler.go`), so this check is what currently stops a stale, invalid template from being used.\n\n## Suggested fix\n\n1. Cache hit: return the cached value directly.\n2. Cache miss: GET the template from the environment namespace, check it is Ready, parse it, store it in the cache, and return the newly parsed value.\n3. In the template handler, delete the cache entry when a template fails validation or parsing, so stale versions are never used.\n4. Add unit tests for the miss, hit and invalid-template paths.\n\n## Related\n\n`TemplateCache` (`notification/internal/templatecache/cache.go`) is keyed only by template name. The API-server lookup uses the environment namespace. If several environments define a template with the same name, they overwrite each other's cache entry. Consider keying the cache by `namespace/name`.\n",
+ "comments": [
+  {
+   "author": "nixrdev",
+   "assoc": "NONE",
+   "date": "2026-11-24",
+   "body": "can i try it \n\n"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [
+  "nixrdev"
+ ],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T00:00Z"
+}

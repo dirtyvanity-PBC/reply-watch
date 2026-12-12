@@ -1,0 +1,40 @@
+{
+ "url": "https://github.com/theory/jsonpath/issues/46",
+ "repo": "theory/jsonpath",
+ "number": 46,
+ "title": "`match()` and `search()` accept patterns with an unescaped `}` or `]`",
+ "state": "open",
+ "author": "ahemtiaz",
+ "assoc": "NONE",
+ "created": "2026-12-04",
+ "updated": "2026-12-09",
+ "labels": [
+  {
+   "name": "bug",
+   "by": "theory"
+  },
+  {
+   "name": "help wanted",
+   "by": "theory"
+  }
+ ],
+ "assignees": [],
+ "body": "If the pattern given to `match()` or `search()` isn't a valid I-Regexp, the result should be \"no match\". An unescaped\n`}` or `]` isn't valid, but both are accepted as ordinary characters:\n\n- `$[?match(@,\"}|C\")]` on `[\"C\",\"}\"]` returns `[\"C\",\"}\"]`; it should return `[]`.\n- `$[?match(@,\"]\")]` on `[\"]\"]` returns `[\"]\"]`; it should return `[]`.\n\nAn unescaped `{` is already rejected, so only `}` and `]` get through. jsonpath-rfc9535 returns `[]` for these.\n",
+ "comments": [
+  {
+   "author": "theory",
+   "assoc": "OWNER",
+   "date": "2026-12-09",
+   "body": "Unfortunately I don't think anything can be done about this at the moment. The Go [regex Parser](https://pkg.go.dev/regexp/syntax#Parse) considers `}` to be valid, as do most other regular expression engines, based on some poking around on regex101.com. I compiled a test app with [strefethen/iregexp-rs](https://github.com/strefethen/iregexp-rs) to confirm that `}` isn't valid in I-Regexp. I think the only way this issue could be addressed would be to implement something like [strefethen/iregexp-rs](https://github.com/strefethen/iregexp-rs) in Go, perhaps using something like [Go-ABNF](https://pkg.go.dev/github.com/pandatix/go-abnf#section-readme) to compile a parser from the grammar that generates a [syntax.Regexp](https://pkg.go.dev/regexp/syntax#Regexp) object. Nothing like that appear to exist on pkg.go.dev at the moment, and it's not in my bucket list right now. :-)"
+  }
+ ],
+ "comment_count": 1,
+ "prs": [],
+ "claims": [],
+ "commits": [],
+ "forks": [],
+ "errors": [],
+ "reviews": [],
+ "review_comments": [],
+ "read_at": "2026-12-12T00:00Z"
+}
